@@ -9,7 +9,7 @@ import {
   type ReviewChoices, type RowChoice,
 } from '@lyftr/shared'
 import { ActivityIndicator } from 'react-native'
-import { Alert, AppText, Card, FieldHeader, FormPage, IconTileGroup, RequiredLegend, useDiscardGuard } from '../ui'
+import { Alert, AppText, FieldHeader, FormPage, IconTileGroup, RequiredLegend, useDiscardGuard } from '../ui'
 import { CalendarDays, Scale } from '../ui/icons'
 import { client } from '../../lib/lyftr'
 import { useImportDraft } from '../../stores/importDraft'
@@ -41,7 +41,7 @@ export function ImportReview() {
 
   // No draft (a reload, a deep link): there is nothing to review, so go back to Import & export.
   useEffect(() => {
-    if (!file && !result) router.replace('/settings/data')
+    if (!file && !result) router.replace('/settings/bring')
   }, [file, result])
 
   // Leaving drops the file. Deferred a tick so a development remount (cleanup, then setup) does
@@ -163,7 +163,7 @@ export function ImportReview() {
     }
   }
 
-  const goData = () => router.replace('/settings/data')
+  const goData = () => router.replace('/settings/bring')
 
   if (result) {
     return (
@@ -242,7 +242,7 @@ export function ImportReview() {
                 <AppText variant="heading">{t('settings.data.import.ask.title')}</AppText>
                 <RequiredLegend />
               </View>
-              <Card className="gap-4">
+              <View className="gap-4">
                 {asked.unit ? (
                   <View className={ring('unit')} onLayout={placeUnit}>
                     <FieldHeader icon={Scale} label={t('settings.data.import.unit.label')} required />
@@ -281,7 +281,7 @@ export function ImportReview() {
                     ) : null}
                   </View>
                 ) : null}
-              </Card>
+              </View>
             </View>
           ) : null}
 

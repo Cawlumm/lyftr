@@ -1,6 +1,9 @@
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { createWorkoutOutbox, type StorageAdapter } from '@lyftr/shared'
-import { runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
+import { useFinished } from './finished'
+import { useAuthStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { useWorkoutOutcome } from './workoutOutcome'
+import { finishWorkout, runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
@@ -58,7 +61,7 @@ describe('runFinish', () => {
   it('an answer in time is today\'s save', async () => {
     const t = make(async () => ({ outcome: 'sent', workout: { id: 42, progression: undefined } }))
     await expect(runFinish(t.deps)).resolves.toBe('saved')
-    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'saved', workoutId: 42, progression: undefined })
+    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'saved', workoutId: 42, clientId: 'cid-1', progression: undefined })
     expect(t.cancelSession).toHaveBeenCalled()
     expect(t.enqueue).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'cid-1', user_id: 7, state: 'pending', attempts: 0 }))
   })
@@ -123,5 +126,52 @@ describe('runFinish', () => {
     const t = make(async () => ({ outcome: 'retry', error: { response: { status: 502 } } }))
     await expect(runFinish(t.deps)).resolves.toBe('queued')
     expect(t.cancelSession).toHaveBeenCalled()
+  })
+})
+
+describe('the finish page', () => {
+  const start = (before: number | undefined, known: number | null) => {
+    useAuthStore.setState({ user: { id: 7, email: 'a@b.c', created_at: '' }, isAuthenticated: true })
+    useTrainingHistory.setState({ finished: known })
+    useFinished.getState().clear()
+    const set = { set_number: 1, target_reps: 10, target_weight: 0, actual_reps: 10, actual_weight: 0, completed: true }
+    useWorkoutSession.setState({
+      session: {
+        name: 'P', client_id: 'cid-9', started_at: '2026-12-21T17:00:00.000Z', tz_offset_minutes: -300, finished_before: before,
+        plan: { day_name: 'A', next_day_name: 'B' }, exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'X' } as never, notes: '', sets: [set] }],
+      },
+    })
+    // No answer that settles it: the workout stays on the phone.
+    const attempt = jest.fn(async () => ({ outcome: 'retry', error: {} }))
+    useWorkoutOutbox.setState({ enqueue: async () => {}, attempt, remove: async () => {} } as never)
+  }
+
+  it('hands the screen what it shows from the phone alone, and drops the list\'s toast', async () => {
+    start(0, 0)
+    await expect(finishWorkout()).resolves.toBe('queued')
+    expect(useFinished.getState().finish).toMatchObject({ day: '2026-12-21', nextDayName: 'B', clientId: 'cid-9', recap: { sets: 1, share: 'all' }, first: true, name: 'A' })
+    // This session's set is on today's peg, with no request for it.
+    expect(useFinished.getState().finish?.week.find((d) => d.day === '2026-12-21')).toMatchObject({ how: 'done', groups: [1] })
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
+    expect(useTrainingHistory.getState().finished).toBe(1)
+  })
+
+  it('takes the server\'s suggested targets to the screen, since the toast that offers them is dropped', async () => {
+    start(0, 0)
+    const progression = { program_id: 5, program_name: 'P', count: 2 }
+    useWorkoutOutbox.setState({ attempt: async () => ({ outcome: 'sent', result: {}, workout: { id: 1, progression } }) } as never)
+    await expect(finishWorkout()).resolves.toBe('saved')
+    expect(useFinished.getState().finish?.progression).toEqual(progression)
+  })
+
+  it.each([
+    ['the second', 1, 1],
+    ['one started first but finished after another', 0, 1],
+    ['an unknown history', undefined, null],
+  ])('%s gets the page too, and is not called a first', async (_name, before, known) => {
+    start(before, known)
+    await finishWorkout()
+    expect(useFinished.getState().finish).toMatchObject({ first: false, recap: { sets: 1 } })
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
   })
 })

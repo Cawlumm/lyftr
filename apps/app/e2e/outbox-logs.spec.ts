@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
+import { openMeal } from './foodHelpers'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { blackholeUntilSignal, lostResponse } from './faults'
@@ -54,22 +55,36 @@ const stubSearch = (page: Page) =>
     json: { data: [{ name: FOOD, calories: FOOD_KCAL, protein: 10, carbs: 30, fat: 5, fiber: 2, serving_size: '1 bowl', source: 'off' }] },
   }))
 
+// A waiting food marks its meal; opened, its own row carries the mark.
+const anyFoodMark = /^(food|meal)-status-pending$/
+
 const logFood = async (page: Page) => {
   await stubSearch(page)
   await page.goto(`/nutrition/log?meal=breakfast&date=${today}`)
-  await page.getByPlaceholder('Search food…').locator('visible=true').fill('outbox')
+  await page.getByPlaceholder('Food, brand or calories').locator('visible=true').fill('outbox')
   await page.getByText(FOOD, { exact: true }).click()
-  await page.getByRole('button', { name: 'Log food', exact: true }).click()
+  await page.getByRole('button', { name: 'Add to Breakfast', exact: true }).click()
 }
 
 const logWeight = async (page: Page) => {
   await page.goto('/weight')
   await expect(page.getByRole('main')).toBeVisible()
-  await page.getByText('Add date & note', { exact: true }).locator('visible=true').click()
+  // Nothing weighed yet, today's number or yesterday's: each has a way into the same sheet.
+  await page.getByRole('button', { name: /^(Enter my weight|Weigh in again)$|Type it$/ }).locator('visible=true').first().click()
+  // Named by its title and the line under it.
+  const sheet = page.getByRole('dialog', { name: /^(Weigh in|Weight)\b/ })
+  // Pressed on the number itself, the sheet opens on the keys; from a button, on the number. Wait for
+  // either before asking which: a count taken while the sheet is still coming is always 0.
+  const box = sheet.getByRole('textbox', { name: /^weight/ })
+  const type = sheet.getByRole('button', { name: /Type it$/ })
+  await expect(box.or(type).first()).toBeVisible()
+  if (await box.count() === 0) await type.click()
+  await sheet.getByRole('textbox', { name: /^weight/ }).fill('171.3')
+  await page.getByRole('button', { name: /^Today/ }).click()
   await page.locator('input[type="date"]').fill(WEIGH_DAY)
+  await page.getByRole('button', { name: 'Add a note' }).click()
   await page.getByPlaceholder(/morning/).fill(WEIGHT_NOTE)
-  await page.locator('input[inputmode="decimal"]').first().fill('171.3')
-  await page.getByRole('button', { name: 'Log weight', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
 test.describe('Saving food and weight without signal', () => {
@@ -79,27 +94,32 @@ test.describe('Saving food and weight without signal', () => {
 
   test('a food log in a black hole shows in the diary, counts in the day, survives reload and uploads once', async ({ page, request }) => {
     const before = await kcalToday(request)
+    // The day shows each meal's sum on its row.
+    const breakfast = ((await (await request.get(`${API}/food?date=${today}`, { headers: auth() })).json()).data ?? [])
+      .filter((l: { meal: string }) => l.meal === 'breakfast').reduce((n: number, l: { calories: number }) => n + l.calories, 0)
     const signal = await blackholeUntilSignal(page, '**/api/v1/food')
     await logFood(page)
 
     await page.waitForURL((u) => u.pathname === '/nutrition', { timeout: 15000 })
-    await expect(page.getByTestId('food-status-pending')).toBeVisible()
-    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
+    await expect(page.getByTestId('meal-status-pending')).toBeVisible()
     await expect(page.getByText('Saved on this phone')).toBeVisible({ timeout: 10000 })
     // Counted in the day while it waits.
-    await expect(page.getByText(String(Math.round(before + FOOD_KCAL)), { exact: true }).locator('visible=true').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(`^Breakfast, ${Math.round(breakfast + FOOD_KCAL).toLocaleString('en-US')} kcal, .*Not uploaded$`) })).toBeVisible()
 
     // Still silent after a reload: the row is still there, and the server has nothing.
     await page.reload()
+    await openMeal(page, 'breakfast')
     await expect(page.getByTestId('food-status-pending')).toBeVisible()
+    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
     expect(await savedFood(request)).toHaveLength(0)
 
     // Signal returns; the app start uploads it by itself.
     signal()
     await page.reload()
-    await expect(page.getByTestId('food-status-pending')).toHaveCount(0, { timeout: 20000 })
+    await expect(page.getByTestId(anyFoodMark)).toHaveCount(0, { timeout: 20000 })
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
-    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
+    await openMeal(page, 'breakfast')
+    await expect(page.getByTestId('food-entry').filter({ hasText: FOOD })).toBeVisible()
     expect(await kcalToday(request)).toBe(before + FOOD_KCAL)
   })
 
@@ -112,13 +132,14 @@ test.describe('Saving food and weight without signal', () => {
     // the diary shows the row once, as saved.
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
     await expect.poll(() => queued(page)).toBe(1)
-    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toHaveCount(1)
-    await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
+    await openMeal(page, 'breakfast')
+    await expect(page.getByTestId('food-entry').filter({ hasText: FOOD })).toHaveCount(1)
+    await expect(page.getByTestId(anyFoodMark)).toHaveCount(0)
 
     await page.unroute('**/api/v1/food**')
     await page.reload()
     await expect.poll(() => queued(page), { timeout: 20000 }).toBe(0)
-    await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
+    await expect(page.getByTestId(anyFoodMark)).toHaveCount(0)
     expect(await savedFood(request)).toHaveLength(1)
   })
 
@@ -155,7 +176,7 @@ test.describe('Saving food and weight without signal', () => {
     await page.unroute('**/api/v1/food**')
     await page.reload()
     await expect.poll(() => queued(page), { timeout: 20000 }).toBe(0)
-    await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
+    await expect(page.getByTestId(anyFoodMark)).toHaveCount(0)
     expect(await savedFood(request)).toHaveLength(0)
   })
 })

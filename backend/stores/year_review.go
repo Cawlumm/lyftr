@@ -3,7 +3,6 @@ package stores
 import (
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -28,11 +27,18 @@ type YearMuscle struct {
 }
 
 type YearRecord struct {
-	ExerciseID int64   `json:"exercise_id"`
-	Name       string  `json:"name"`
-	BeforeLbs  float64 `json:"before_lbs"`
-	BestLbs    float64 `json:"best_lbs"`
-	GainLbs    float64 `json:"gain_lbs"`
+	ExerciseID int64  `json:"exercise_id"`
+	Name       string `json:"name"`
+	Equipment  string `json:"equipment"`
+	// CatalogName and IsCustom are models.Exercise's.
+	CatalogName string  `json:"catalog_name,omitempty"`
+	IsCustom    bool    `json:"is_custom,omitempty"`
+	BeforeLbs   float64 `json:"before_lbs"`
+	BeforeReps  int     `json:"before_reps"`
+	BestLbs     float64 `json:"best_lbs"`
+	BestReps    int     `json:"best_reps"`
+	BestDay     string  `json:"best_day"`
+	GainLbs     float64 `json:"gain_lbs"`
 }
 
 type YearRecords struct {
@@ -98,8 +104,19 @@ type yearBlock struct {
 	muscle     string
 	sets, reps int
 	volume     float64
-	maxWeight  float64
+	// The heaviest set of the block, with the most reps at that weight; zero with no weight.
+	top liftSet
+	day string
 }
+
+type liftSet struct {
+	weight float64
+	reps   int
+}
+
+// SQLite takes a query's bare columns from the row its one MAX() came from, so with this ordering
+// by weight and then reps, st.weight and st.reps beside it are that set's.
+const heaviestSet = `MAX(CASE WHEN st.weight > 0 THEN st.weight * 100000 + st.reps ELSE 0 END)`
 
 // YearReview rolls up one calendar year of the caller's workouts, the year being each
 // workout's own local year. Only working sets (not warm-up, at least one rep) count.
@@ -161,7 +178,7 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 	// One row per exercise per workout, in the order the workouts happened.
 	rows, err = s.db.Query(
 		`SELECT w.id, e.id, e.muscle_group, COUNT(*), SUM(st.reps), SUM(st.weight * st.reps),
-		        MAX(CASE WHEN st.weight > 0 THEN st.weight ELSE 0 END)
+		        `+heaviestSet+`, st.weight, st.reps, substr(`+localTimestamp+`, 1, 10)
 		 FROM workouts w
 		 JOIN workout_exercises we ON we.workout_id = w.id
 		 JOIN exercises e ON e.id = we.exercise_id
@@ -177,9 +194,14 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 	var blocks []yearBlock
 	for rows.Next() {
 		var b yearBlock
-		if err := rows.Scan(&b.workoutID, &b.exerciseID, &b.muscle, &b.sets, &b.reps, &b.volume, &b.maxWeight); err != nil {
+		var key, weight float64
+		var reps int
+		if err := rows.Scan(&b.workoutID, &b.exerciseID, &b.muscle, &b.sets, &b.reps, &b.volume, &key, &weight, &reps, &b.day); err != nil {
 			rows.Close()
 			return r, fmt.Errorf("scan year review block: %w", err)
+		}
+		if key > 0 {
+			b.top = liftSet{weight, reps}
 		}
 		blocks = append(blocks, b)
 	}
@@ -238,7 +260,6 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 		return r, err
 	}
 
-	names := map[int64]string{}
 	var ids []int64
 	for _, e := range r.TopExercises {
 		ids = append(ids, e.ExerciseID)
@@ -246,36 +267,17 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 	for _, rec := range r.Records.Top {
 		ids = append(ids, rec.ExerciseID)
 	}
-	if len(ids) > 0 {
-		join, args := translationJoin(locale)
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-		for _, id := range ids {
-			args = append(args, id)
-		}
-		rows, err = s.db.Query(`SELECT e.id, `+localizedName+` FROM exercises e`+join+` WHERE e.id IN (`+marks+`)`, args...)
-		if err != nil {
-			return r, fmt.Errorf("year review names: %w", err)
-		}
-		for rows.Next() {
-			var id int64
-			var name string
-			if err := rows.Scan(&id, &name); err != nil {
-				rows.Close()
-				return r, err
-			}
-			names[id] = name
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return r, err
-		}
-		rows.Close()
+	names, err := s.exerciseFacts(ids, locale)
+	if err != nil {
+		return r, fmt.Errorf("year review names: %w", err)
 	}
 	for i := range r.TopExercises {
-		r.TopExercises[i].Name = names[r.TopExercises[i].ExerciseID]
+		r.TopExercises[i].Name = names[r.TopExercises[i].ExerciseID].name
 	}
 	for i := range r.Records.Top {
-		r.Records.Top[i].Name = names[r.Records.Top[i].ExerciseID]
+		facts := names[r.Records.Top[i].ExerciseID]
+		r.Records.Top[i].Name, r.Records.Top[i].Equipment = facts.name, facts.equipment
+		r.Records.Top[i].CatalogName, r.Records.Top[i].IsCustom = facts.catalogName, facts.custom
 	}
 	return r, nil
 }
@@ -283,10 +285,10 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 // yearRecords counts weight PRs: a workout whose heaviest working set beats the running
 // best, which starts at the heaviest weight lifted before the year. An exercise with no
 // weighted history before the year has no number to beat, so its first workout only sets
-// the baseline.
+// the baseline; see below for when its jump from there is shown.
 func (s *WorkoutStore) yearRecords(uid int64, from string, blocks []yearBlock, r *YearReview) error {
 	rows, err := s.db.Query(
-		`SELECT we.exercise_id, MAX(st.weight)
+		`SELECT we.exercise_id, `+heaviestSet+`, st.weight, st.reps
 		 FROM workouts w
 		 JOIN workout_exercises we ON we.workout_id = w.id
 		 JOIN sets st ON st.workout_exercise_id = we.id
@@ -296,15 +298,16 @@ func (s *WorkoutStore) yearRecords(uid int64, from string, blocks []yearBlock, r
 	if err != nil {
 		return fmt.Errorf("year review prior best: %w", err)
 	}
-	before := map[int64]float64{}
+	start := map[int64]liftSet{}
 	for rows.Next() {
 		var id int64
-		var w float64
-		if err := rows.Scan(&id, &w); err != nil {
+		var key float64
+		var set liftSet
+		if err := rows.Scan(&id, &key, &set.weight, &set.reps); err != nil {
 			rows.Close()
 			return err
 		}
-		before[id] = w
+		start[id] = set
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -312,29 +315,42 @@ func (s *WorkoutStore) yearRecords(uid int64, from string, blocks []yearBlock, r
 	}
 	rows.Close()
 
-	running := map[int64]float64{}
-	for id, w := range before {
-		running[id] = w
-	}
+	best := map[int64]YearRecord{}
 	for _, b := range blocks {
-		if b.maxWeight <= 0 {
+		if b.top.weight <= 0 {
 			continue
 		}
-		cur, seen := running[b.exerciseID]
-		switch {
-		case !seen:
-			running[b.exerciseID] = b.maxWeight
-		case b.maxWeight > cur:
-			r.Records.Count++
-			running[b.exerciseID] = b.maxWeight
+		cur, seen := best[b.exerciseID]
+		if !seen {
+			first, had := start[b.exerciseID]
+			if !had {
+				first = b.top
+			}
+			cur = YearRecord{ExerciseID: b.exerciseID, BeforeLbs: first.weight, BeforeReps: first.reps, BestLbs: first.weight}
 		}
+		if b.top.weight > cur.BestLbs {
+			r.Records.Count++
+			cur.BestLbs, cur.BestReps, cur.BestDay = b.top.weight, b.top.reps, b.day
+			cur.GainLbs = cur.BestLbs - cur.BeforeLbs
+		}
+		best[b.exerciseID] = cur
 	}
 
-	var top []YearRecord
-	for id, prior := range before {
-		if best := running[id]; best > prior {
-			top = append(top, YearRecord{ExerciseID: id, BeforeLbs: prior, BestLbs: best, GainLbs: best - prior})
+	// Jumps over what was lifted before the year come first; in a first year there is no such
+	// thing, and the jumps within it are what there is.
+	var top, within []YearRecord
+	for id, rec := range best {
+		if rec.GainLbs <= 0 {
+			continue
 		}
+		if _, had := start[id]; had {
+			top = append(top, rec)
+		} else {
+			within = append(within, rec)
+		}
+	}
+	if len(top) == 0 {
+		top = within
 	}
 	sort.Slice(top, func(i, j int) bool {
 		if top[i].GainLbs != top[j].GainLbs {

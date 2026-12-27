@@ -12,7 +12,9 @@ import { useTheme } from '../../theme/useTheme'
 // The server this app talks to. With a cloud offered it is also where the account lives:
 // crossing between Lyftr Cloud and a server signs out first, so one operator's session is
 // never sent to another's server.
-export function ServerSection() {
+/** `page`: on its own page, which names it, with the address ready to type: a change takes no tap
+ *  more than it did when the field stood on Settings. */
+export function ServerSection({ page = false }: { page?: boolean }) {
   const { t } = useTranslation()
   const { brand } = useTheme()
   const cloudOffered = useServerStore((s) => s.cloudOffered)
@@ -30,7 +32,6 @@ export function ServerSection() {
   const backend = (
     <>
       <SettingsRow
-        icon={Server}
         label={t('settings.server.backend.label')}
         right={
           <View className="max-w-[60%] flex-row items-center gap-2">
@@ -49,6 +50,7 @@ export function ServerSection() {
           label={t('settings.server.url.label')}
           value={form.url}
           onChangeText={form.setUrl}
+          autoFocus={page}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -78,7 +80,7 @@ export function ServerSection() {
 
   if (!cloudOffered) {
     return (
-      <SettingsGroup title={t('settings.server.title')} footnote={t('settings.server.footnote')}>
+      <SettingsGroup title={page ? undefined : t('settings.server.title')} footnote={t('settings.server.footnote')}>
         {backend}
       </SettingsGroup>
     )

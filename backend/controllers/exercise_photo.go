@@ -3,7 +3,10 @@ package controllers
 import (
 	"errors"
 	"io"
+	"io/fs"
+	"log"
 	"net/http"
+	"os"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/stores"
@@ -19,6 +22,9 @@ func photoFailure(c *gin.Context, err error) bool {
 		return true
 	case errors.Is(err, stores.ErrPhotoTooLarge):
 		utils.Fail(c, utils.CodePhotoTooLarge, nil)
+		return true
+	case errors.Is(err, stores.ErrPhotoBusy):
+		utils.Fail(c, utils.CodePhotoBusy, nil)
 		return true
 	}
 	return customExerciseFailure(c, err, "")
@@ -36,37 +42,66 @@ func (h *Handler) UploadExercisePhoto(c *gin.Context) {
 	if err := h.s.Exercise.CheckOwned(uid, id); customExerciseFailure(c, err, "") {
 		return
 	}
-	// The route's body cap (middleware) answers with a MaxBytesError; the file read below is
-	// bounded again so the limit holds wherever the handler is mounted.
-	if err := c.Request.ParseMultipartForm(stores.MaxPhotoBytes + 1<<20); err != nil {
+	upload, discard, err := h.receivePhoto(c.Request)
+	if err != nil {
 		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		var disk *fs.PathError
+		switch {
+		case errors.As(err, &tooLarge):
 			utils.Fail(c, utils.CodePhotoTooLarge, nil)
-		} else {
+		case errors.As(err, &disk):
+			log.Printf("exercise photo: receive: %v", err)
+			utils.InternalError(c)
+		default:
 			utils.Fail(c, utils.CodePhotoInvalid, nil)
 		}
 		return
 	}
-	file, _, err := c.Request.FormFile("photo")
-	if err != nil {
-		utils.Fail(c, utils.CodePhotoInvalid, nil)
-		return
-	}
-	defer file.Close()
-	src, err := io.ReadAll(io.LimitReader(file, stores.MaxPhotoBytes+1))
-	if err != nil {
-		utils.Fail(c, utils.CodePhotoInvalid, nil)
-		return
-	}
-	if len(src) > stores.MaxPhotoBytes {
-		utils.Fail(c, utils.CodePhotoTooLarge, nil)
-		return
-	}
-	e, err := h.s.Exercise.SetPhoto(uid, id, src)
+	defer discard()
+	e, err := h.s.Exercise.SetPhoto(c.Request.Context(), uid, id, upload)
 	if photoFailure(c, err) {
 		return
 	}
 	utils.OK(c, e)
+}
+
+// receivePhoto streams the multipart field "photo" to disk and reads nothing else into memory:
+// an upload may have to wait for its turn to decode. The route's body cap (middleware) ends an
+// oversized body with a MaxBytesError; the store bounds the photo again, so the limit holds
+// wherever the handler is mounted.
+func (h *Handler) receivePhoto(r *http.Request) (upload io.Reader, discard func(), err error) {
+	parts, err := r.MultipartReader()
+	if err != nil {
+		return nil, nil, err
+	}
+	var file *os.File
+	var remove func()
+	// Not the named result: a failing return sets that to nil before this runs.
+	defer func() {
+		if err != nil && remove != nil {
+			remove()
+		}
+	}()
+	for {
+		part, nextErr := parts.NextPart()
+		// Not errors.Is: a body cut short comes back as a wrapped EOF and is a failure.
+		if nextErr == io.EOF {
+			break
+		}
+		if nextErr != nil {
+			return nil, nil, nextErr
+		}
+		if file == nil && part.FormName() == "photo" && part.FileName() != "" {
+			var spoolErr error
+			if file, remove, spoolErr = h.s.Photos.Spool(part); spoolErr != nil {
+				return nil, nil, spoolErr
+			}
+		}
+	}
+	if file == nil {
+		return nil, nil, http.ErrMissingFile
+	}
+	return file, remove, nil
 }
 
 // DeleteExercisePhoto removes the photo; it is idempotent.

@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { apiErrorMessage, i18n, type AnyOutboxEntry, type FoodLog, type FoodOutboxEntry, type LogOutboxEntry, type OutboxEntry, type Workout, type WeightLog, type WeightOutboxEntry } from '@lyftr/shared'
-import { useAuthStore, useLogOutbox, useServerStore, useWorkoutOutbox } from './lyftr'
+import { editQueues, useAuthStore, useLogOutbox, useServerStore, useWorkoutOutbox } from './lyftr'
 
 // The signed-in person's queued workouts, newest start first. Another account's entries stay
 // on the device but are never shown here.
@@ -33,12 +33,18 @@ export function useLogUploads(): LogOutboxEntry[] {
   return useMemo(() => entries.filter((e) => e.user_id === userId), [entries, userId])
 }
 
-// Both queues: what the backoff timer waits on and what signing out warns about.
+// Both queues and the changes to programs and workouts: what the backoff timer waits on and what
+// signing out warns about.
 export function useUploadCounts() {
+  const edits = useSyncExternalStore(editQueues.subscribe, editQueues.pending, editQueues.pending)
   const workouts = usePendingUploads()
   const logs = useLogUploads()
+  const refused = useSyncExternalStore(editQueues.subscribe, editQueues.refused, editQueues.refused).length
   const serverUrl = useServerStore((s) => s.serverUrl)
-  return useMemo(() => countUploads([...workouts, ...logs], serverUrl), [workouts, logs, serverUrl])
+  return useMemo(() => {
+    const { waiting, needsFix } = countUploads([...workouts, ...logs], serverUrl)
+    return { waiting: waiting + edits, needsFix: needsFix + refused }
+  }, [workouts, logs, serverUrl, edits, refused])
 }
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)
@@ -58,7 +64,7 @@ export const outboxReason = (e: AnyOutboxEntry): string => {
   return i18n.t('outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
 }
 
-// The queued workout shaped as a list row: the same WorkoutCard draws it. Negative id, so it
+// The queued workout shaped as a list row: the same lists draw it. Negative id, so it
 // can never be taken for a server workout; exercise details come from the session snapshot.
 export const pendingAsWorkout = (e: OutboxEntry): Workout => {
   const sent: any[] = Array.isArray(e.payload.exercises) ? e.payload.exercises : []
@@ -75,7 +81,7 @@ export const pendingAsWorkout = (e: OutboxEntry): Workout => {
 
 const num = (v: unknown) => Number(v) || 0
 
-// A queued food log shaped as a diary row: the same FoodEntryRow draws it. Negative id, so it
+// A queued food log shaped as a diary row: the amount sheet opens on it. Negative id, so it
 // can never be taken for a server entry.
 export const pendingAsFoodLog = (e: FoodOutboxEntry): FoodLog => {
   const p = e.payload

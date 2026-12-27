@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { recordCreatedUser } from './userRegistry'
 import { API_BASE } from './config'
+import { skipOnboarding, finishOnboarding, register, submitRegister } from './onboardingHelpers'
 
 // Ports web/e2e/auth.spec.ts one test to one test, in the same order. Where the Expo app
 // differs from the Vite app the assertion is adapted, not dropped:
@@ -11,7 +12,7 @@ import { API_BASE } from './config'
 //  - the field placeholder is the example URL, not "Leave blank to use this site";
 //  - Settings rows are buttons that navigate, not links, so "Change" / "Change email" are
 //    the Password and Email rows;
-//  - one test is added: the demo button, once shown, really signs in on web (C06 � on native
+//  - one test is added: the demo button, once shown, really signs in on web (C06 - on native
 //    it opens the hosted demo instead);
 //  - the password-too-long rule reads "At most 72 characters (...)".
 
@@ -30,12 +31,13 @@ test('registers a new user and lands on the dashboard', { tag: '@mobile' }, asyn
   await emailField(page).fill(email)
   await passwordField(page).fill('password123')
   await confirmField(page).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
-  await page.waitForURL(url => new URL(url).pathname === '/')
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
+  // A new account is sent to onboarding first (onboarding.spec.ts walks it); this test is about
+  // the app shell, so finish it on the server and land on Home.
+  const token = await skipOnboarding(page)
 
   // Record for globalTeardown to delete (cascades its data) — keeps register
   // test users from accumulating in the DB across runs.
-  const token = await page.evaluate(() => localStorage.getItem('access_token'))
   if (token) recordCreatedUser(token)
 })
 
@@ -119,10 +121,8 @@ test('changes the password, then signs in with the new one', { tag: '@mobile' },
   await emailField(page).fill(email)
   await passwordField(page).fill(oldPassword)
   await confirmField(page).fill(oldPassword)
-  await page.getByRole('button', { name: /create account/i }).click()
-  await page.waitForURL(url => new URL(url).pathname === '/')
-
-  const token = await page.evaluate(() => localStorage.getItem('access_token'))
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
+  const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
   // Via the Settings link rather than a direct goto: the row is the only entry point in
@@ -166,10 +166,8 @@ test('a wrong current password shows an error without signing the user out', asy
   await emailField(page).fill(email)
   await passwordField(page).fill('password123')
   await confirmField(page).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
-  await page.waitForURL(url => new URL(url).pathname === '/')
-
-  const token = await page.evaluate(() => localStorage.getItem('access_token'))
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
+  const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
   // Straight to the route — the same landing the /.well-known/change-password redirect
@@ -196,10 +194,8 @@ test('changes the account email and signs in with the new address', async ({ pag
   await emailField(page).fill(email)
   await passwordField(page).fill(password)
   await confirmField(page).fill(password)
-  await page.getByRole('button', { name: /create account/i }).click()
-  await page.waitForURL(url => new URL(url).pathname === '/')
-
-  const token = await page.evaluate(() => localStorage.getItem('access_token'))
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
+  const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
   await page.goto('/settings')
@@ -213,7 +209,7 @@ test('changes the account email and signs in with the new address', async ({ pag
   await expect(page.getByText(/other devices are signed out/i)).toBeVisible()
 
   await page.goto('/settings')
-  await expect(page.getByText(moved)).toBeVisible()
+  await expect(page.getByRole('main').getByText(moved)).toBeVisible()
 
   // This device stays signed in: the client swapped in the pair the server returned. The
   // other devices are the ones signed out (covered by the backend tests).
@@ -243,10 +239,8 @@ test('a wrong current password on change email shows an error without signing th
   await emailField(page).fill(email)
   await passwordField(page).fill('password123')
   await confirmField(page).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
-  await page.waitForURL(url => new URL(url).pathname === '/')
-
-  const token = await page.evaluate(() => localStorage.getItem('access_token'))
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
+  const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
   await page.goto('/settings/email')
@@ -334,11 +328,13 @@ test('demo sign-in button appears when the server reports demo mode', async ({ p
 // than opening the hosted demo. This stack has no demo account, so the test registers one
 // under the demo credentials (and records it for teardown) behind the same demo_mode intercept.
 test('demo sign-in button signs in on web', async ({ page, request }) => {
-  const res = await request.post(`${API_BASE}/auth/register`, {
-    data: { email: 'demo@lyftr.local', password: 'password123' },
-  })
+  const res = await register(request, 'demo@lyftr.local', 'password123')
   // Already there (a server that really seeds it) is fine: the credentials are the same.
-  if (res.ok()) recordCreatedUser((await res.json()).data.token)
+  if (res.ok()) {
+    const token = (await res.json()).data.token
+    recordCreatedUser(token)
+    await finishOnboarding(request, token)
+  }
 
   await page.route('**/api/v1/info', async route => {
     const res = await route.fetch()

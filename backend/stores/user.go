@@ -2,11 +2,14 @@ package stores
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/models"
 )
@@ -45,9 +48,6 @@ func (s *UserStore) IsAdmin(uid int64) (bool, error) {
 // ErrAmbiguousEmail means an address matches several accounts that differ only in letter
 // case, and none of them is spelled exactly as given.
 var ErrAmbiguousEmail = errors.New("address matches several accounts")
-
-// ErrEmailTaken means another account already holds the address, ignoring letter case.
-var ErrEmailTaken = errors.New("email already registered")
 
 // matchEmail is the one place an address becomes an account. NOCASE decides what "the
 // same address" means (no Go code folds case, so Go and SQL cannot disagree): an exact
@@ -133,10 +133,6 @@ func (s *UserStore) BumpTokenVersion(uid int64) error {
 	return err
 }
 
-// ErrPasswordChanged means the stored hash moved between the handler reading it and
-// this update running — a second password change racing the first.
-var ErrPasswordChanged = errors.New("password changed concurrently")
-
 // ChangePassword swaps the hash and invalidates every token minted against the old one,
 // returning the new token version so the caller can re-issue a pair for the device that
 // made the change.
@@ -148,7 +144,7 @@ var ErrPasswordChanged = errors.New("password changed concurrently")
 // tokens alive. Compare-and-set makes the loser fail loudly instead.
 func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, error) {
 	if newHash == "" {
-		return 0, ErrEmptyHash
+		return 0, accounts.ErrEmptyHash
 	}
 	v, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
 		res, err := tx.Exec(
@@ -163,7 +159,7 @@ func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, err
 			return 0, err
 		}
 		if n == 0 {
-			return 0, ErrPasswordChanged
+			return 0, accounts.ErrPasswordChanged
 		}
 		var v int
 		if err := tx.QueryRow(`SELECT token_version FROM users WHERE id = ?`, uid).Scan(&v); err != nil {
@@ -174,15 +170,56 @@ func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, err
 	return int(v), err
 }
 
-const userSettingsSelect = `SELECT user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name FROM user_settings`
+const settingsColumns = `user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment, plates_lbs, plates_kg, food_hidden, less_motion`
+
+const userSettingsSelect = `SELECT ` + settingsColumns + ` FROM user_settings`
+
+type rowScanner interface{ Scan(dest ...any) error }
+
+// scanSettings reads settingsColumns. Equipment is stored as a JSON array and comes back as a
+// non-nil slice, so it never serialises as null.
+func scanSettings(row rowScanner) (models.UserSettings, error) {
+	var st models.UserSettings
+	var equipment, lbs, kg string
+	if err := row.Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget,
+		&st.Timezone, &st.DisplayName, &st.OnboardedAt, &st.Goal, &st.DaysPerWeek, &st.Experience, &equipment, &lbs, &kg, &st.FoodHidden, &st.LessMotion); err != nil {
+		return models.UserSettings{}, err
+	}
+	st.Equipment = []string{}
+	if err := json.Unmarshal([]byte(equipment), &st.Equipment); err != nil || st.Equipment == nil {
+		st.Equipment = []string{}
+	}
+	d := models.DefaultUserSettings(st.UserID)
+	st.PlatesLbs, st.PlatesKg = readPlates(lbs, d.PlatesLbs), readPlates(kg, d.PlatesKg)
+	return st, nil
+}
+
+// readPlates reads a stored plate set; an empty one (never set) is the default.
+func readPlates(stored string, def models.PlateSet) models.PlateSet {
+	var p models.PlateSet
+	if stored == "" || json.Unmarshal([]byte(stored), &p) != nil || p.Sizes == nil {
+		return def
+	}
+	return p
+}
+
+// storedPlates is a sent plate set as it is kept, largest first and each size once; nil when not sent.
+func storedPlates(p *models.PlateSet) (*string, error) {
+	if p == nil {
+		return nil, nil
+	}
+	sizes := append([]float64{}, p.Sizes...)
+	slices.Sort(sizes)
+	slices.Reverse(sizes)
+	b, err := json.Marshal(models.PlateSet{Bar: p.Bar, Sizes: slices.Compact(sizes)})
+	str := string(b)
+	return &str, err
+}
 
 // GetSettings returns the user's settings row, or sql.ErrNoRows if none (the
 // controller owns the default fallback).
 func (s *UserStore) GetSettings(uid int64) (models.UserSettings, error) {
-	var st models.UserSettings
-	err := s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid).
-		Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
-	return st, err
+	return scanSettings(s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid))
 }
 
 // UpsertSettings applies a partial update and returns the merged row in a single
@@ -193,12 +230,40 @@ func (s *UserStore) GetSettings(uid int64) (models.UserSettings, error) {
 // concurrent partial updates could lose one another's change, and returns the
 // stored row without a second SELECT. A nil pointer binds as SQL NULL; a non-nil
 // pointer (incl. an explicit 0) binds as its value, so intentional zeros survive.
+//
+// onboarded_at is the exception to "the request carries the value": it is the server's
+// clock, stamped only when onboarding_done is true, and never overwritten once set.
 func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) (models.UserSettings, error) {
 	d := models.DefaultUserSettings(uid)
-	var st models.UserSettings
-	err := s.db.QueryRow(
-		`INSERT INTO user_settings (user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name)
-		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?))
+	var equipment *string
+	if req.Equipment != nil {
+		list := *req.Equipment
+		if list == nil {
+			list = []string{}
+		}
+		b, err := json.Marshal(list)
+		if err != nil {
+			return models.UserSettings{}, err
+		}
+		str := string(b)
+		equipment = &str
+	}
+	var doneAt *string
+	if req.OnboardingDone != nil && *req.OnboardingDone {
+		now := time.Now().UTC().Format(time.RFC3339)
+		doneAt = &now
+	}
+	lbs, err := storedPlates(req.PlatesLbs)
+	if err != nil {
+		return models.UserSettings{}, err
+	}
+	kg, err := storedPlates(req.PlatesKg)
+	if err != nil {
+		return models.UserSettings{}, err
+	}
+	return scanSettings(s.db.QueryRow(
+		`INSERT INTO user_settings (`+settingsColumns+`)
+		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, 0), COALESCE(?, 0))
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   weight_unit    = COALESCE(?, user_settings.weight_unit),
 		   calorie_target = COALESCE(?, user_settings.calorie_target),
@@ -206,8 +271,17 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		   carb_target    = COALESCE(?, user_settings.carb_target),
 		   fat_target     = COALESCE(?, user_settings.fat_target),
 		   timezone       = COALESCE(?, user_settings.timezone),
-		   display_name   = COALESCE(?, user_settings.display_name)
-		 RETURNING user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name`,
+		   display_name   = COALESCE(?, user_settings.display_name),
+		   onboarded_at   = COALESCE(user_settings.onboarded_at, ?),
+		   goal           = COALESCE(?, user_settings.goal),
+		   days_per_week  = COALESCE(?, user_settings.days_per_week),
+		   experience     = COALESCE(?, user_settings.experience),
+		   equipment      = COALESCE(?, user_settings.equipment),
+		   plates_lbs     = COALESCE(?, user_settings.plates_lbs),
+		   plates_kg      = COALESCE(?, user_settings.plates_kg),
+		   food_hidden    = COALESCE(?, user_settings.food_hidden),
+		   less_motion    = COALESCE(?, user_settings.less_motion)
+		 RETURNING `+settingsColumns,
 		uid,
 		req.WeightUnit, d.WeightUnit,
 		req.CalorieTarget, d.CalorieTarget,
@@ -216,12 +290,15 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		req.FatTarget, d.FatTarget,
 		req.Timezone, d.Timezone,
 		req.DisplayName, d.DisplayName,
+		doneAt,
+		req.Goal, d.Goal,
+		req.DaysPerWeek, d.DaysPerWeek,
+		req.Experience, d.Experience,
+		equipment, "[]",
+		lbs, kg, req.FoodHidden, req.LessMotion,
 		req.WeightUnit, req.CalorieTarget, req.ProteinTarget, req.CarbTarget, req.FatTarget, req.Timezone, req.DisplayName,
-	).Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
-	if err != nil {
-		return models.UserSettings{}, err
-	}
-	return st, nil
+		doneAt, req.Goal, req.DaysPerWeek, req.Experience, equipment, lbs, kg, req.FoodHidden, req.LessMotion,
+	))
 }
 
 // ErrRegistrationClosed means the instance is in first-user mode and the slot was
@@ -294,7 +371,7 @@ func emailTakenTx(tx *sql.Tx, email string, exceptID int64) error {
 	var taken int
 	switch err := tx.QueryRow(`SELECT 1 FROM users WHERE email = ? COLLATE NOCASE AND id != ? LIMIT 1`, email, exceptID).Scan(&taken); {
 	case err == nil:
-		return ErrEmailTaken
+		return accounts.ErrEmailTaken
 	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	}
@@ -330,20 +407,13 @@ func (s *UserStore) ChangeEmail(uid int64, verifiedHash, email string) (models.U
 			return 0, err
 		}
 		if n == 0 {
-			return 0, ErrPasswordChanged
+			return 0, accounts.ErrPasswordChanged
 		}
-		return 0, tx.QueryRow(`SELECT id, email, token_version, created_at, updated_at FROM users WHERE id = ?`, uid).
-			Scan(&u.ID, &u.Email, &u.TokenVersion, &u.CreatedAt, &u.UpdatedAt)
+		return 0, tx.QueryRow(`SELECT id, email, token_version, `+isAdminExpr+`, created_at, updated_at FROM users WHERE id = ?`, uid).
+			Scan(&u.ID, &u.Email, &u.TokenVersion, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt)
 	})
 	return u, err
 }
-
-// ErrEmptyHash guards the two statements that WRITE a password. Everywhere else an
-// empty argument simply matches no rows and surfaces as an error, so a guard would be
-// noise -- but these two would store the empty string, and bcrypt rejects it against
-// every password, silently locking the account out while still bumping token_version.
-// A caller that forgets to hash should fail loudly instead.
-var ErrEmptyHash = errors.New("refusing to store an empty password hash")
 
 // ErrNoSuchUser means no account carries that address.
 var ErrNoSuchUser = errors.New("no account with that email")
@@ -361,7 +431,7 @@ var ErrNoSuchUser = errors.New("no account with that email")
 // case and the operator should see which account was actually changed.
 func (s *UserStore) ResetPassword(email, newHash string) (string, error) {
 	if newHash == "" {
-		return "", ErrEmptyHash
+		return "", accounts.ErrEmptyHash
 	}
 	u, spellings, err := s.matchEmail(email)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -440,7 +510,7 @@ func (s *UserStore) GetByExactEmail(email string) (models.User, []string, error)
 
 // AccountData is how much an account holds, for showing an operator what a delete takes.
 type AccountData struct {
-	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, ActiveSessions, CustomExercises int
+	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, OwnFoods, ActiveSessions, CustomExercises, SyncParcels int
 }
 
 // CountData counts the rows Delete will cascade through for one account. It mirrors the
@@ -457,9 +527,11 @@ func (s *UserStore) CountData(uid int64) (AccountData, error) {
 		(SELECT COUNT(*) FROM weight_logs WHERE user_id = ?),
 		(SELECT COUNT(*) FROM programs WHERE user_id = ?),
 		(SELECT COUNT(*) FROM saved_foods WHERE user_id = ?),
+		(SELECT COUNT(*) FROM own_foods WHERE user_id = ?),
 		(SELECT COUNT(*) FROM active_sessions WHERE user_id = ?),
-		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?)`,
-		uid, uid, uid, uid, uid, uid, uid, uid).
-		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.ActiveSessions, &d.CustomExercises)
+		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?),
+		(SELECT COUNT(*) FROM sync_parcels WHERE user_id = ?)`,
+		uid, uid, uid, uid, uid, uid, uid, uid, uid, uid).
+		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.OwnFoods, &d.ActiveSessions, &d.CustomExercises, &d.SyncParcels)
 	return d, err
 }

@@ -221,6 +221,104 @@ func TestUploadPhoto_RejectsTooManyPixels(t *testing.T) {
 	}
 }
 
+// A full 24 MP phone photo, sent by something that does not resize first, is under the limit;
+// the next size up is not. Both are header-only, so an accepted one fails to decode.
+func TestUploadPhoto_PixelLimitTakesA24MPPhone(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	if code, resp := uploadPhoto(t, uid, ex, pngHeader(5712, 4284), "image/png"); resp["code"] != "PHOTO_INVALID" {
+		t.Errorf("24 MP: %d %v, want it past the size check", code, resp)
+	}
+	if code, resp := uploadPhoto(t, uid, ex, pngHeader(6000, 4500), "image/png"); resp["code"] != "PHOTO_TOO_LARGE" {
+		t.Errorf("27 MP: %d %v", code, resp)
+	}
+}
+
+// The kinds that take several times the memory to decode get half the limit.
+func TestUploadPhoto_HalfTheLimitForDearFiles(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	deep := func(w, h uint32) []byte {
+		b := pngHeader(w, h)
+		b[24] = 16 // IHDR bit depth; the checksum follows it
+		binary.BigEndian.PutUint32(b[29:], crc32.ChecksumIEEE(b[12:29]))
+		return b
+	}
+	progressive := func(w, h int) []byte { return jpegHeader(nil, 0xC2, 1, w, h) }
+	for name, big := range map[string][]byte{"16-bit PNG": deep(5000, 3000), "progressive JPEG": progressive(5000, 3000)} {
+		if code, resp := uploadPhoto(t, uid, ex, big, ""); resp["code"] != "PHOTO_TOO_LARGE" {
+			t.Errorf("%s at 15 MP: %d %v", name, code, resp)
+		}
+	}
+	for name, ok := range map[string][]byte{"16-bit PNG": deep(4000, 3000), "progressive JPEG": progressive(4000, 3000)} {
+		if code, resp := uploadPhoto(t, uid, ex, ok, ""); resp["code"] != "PHOTO_INVALID" {
+			t.Errorf("%s at 12 MP: %d %v, want it past the size check", name, code, resp)
+		}
+	}
+}
+
+// jpegHeader is a JPEG frame header and scan header, which is all the size check reads.
+func jpegHeader(before []byte, frame byte, comps, w, h int) []byte {
+	out := append([]byte{0xFF, 0xD8}, before...)
+	out = append(out, 0xFF, frame, 0, byte(8+3*comps), 8, byte(h>>8), byte(h), byte(w>>8), byte(w), byte(comps))
+	for i := range comps {
+		out = append(out, byte(i+1), 0x11, 0)
+	}
+	return append(out, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0)
+}
+
+// The progressive marker's two bytes turn up by chance in EXIF and in the video a motion photo
+// carries; only the frame header counts. Stray and fill bytes before it do not hide it.
+func TestUploadPhoto_ReadsTheRealFrameHeader(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	exif := []byte{0xFF, 0xE1, 0, 6, 0xFF, 0xC2, 0, 0}
+	motion := append(jpegHeader(exif, 0xC0, 3, 5712, 4284), 0xFF, 0xD9, 0xFF, 0xC2, 0, 0)
+	if _, resp := uploadPhoto(t, uid, ex, motion, ""); resp["code"] != "PHOTO_INVALID" {
+		t.Errorf("baseline 24 MP with the marker in EXIF and after the image: %v, want it past the size check", resp)
+	}
+	padded := jpegHeader([]byte{0x00, 0x12, 0xFF, 0x00, 0xFF}, 0xC2, 3, 5000, 3000)
+	if _, resp := uploadPhoto(t, uid, ex, padded, ""); resp["code"] != "PHOTO_TOO_LARGE" {
+		t.Errorf("progressive 15 MP behind stray bytes: %v", resp)
+	}
+}
+
+func TestUploadPhoto_CMYKCostsMore(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	for _, tc := range []struct {
+		name  string
+		frame byte
+		w, h  int
+		want  string
+	}{
+		{"baseline 12 MP", 0xC0, 4000, 3000, "PHOTO_INVALID"},
+		{"baseline 15 MP", 0xC0, 5000, 3000, "PHOTO_TOO_LARGE"},
+		{"progressive 6 MP", 0xC2, 3000, 2000, "PHOTO_INVALID"},
+		{"progressive 8 MP", 0xC2, 4000, 2000, "PHOTO_TOO_LARGE"},
+	} {
+		if _, resp := uploadPhoto(t, uid, ex, jpegHeader(nil, tc.frame, 4, tc.w, tc.h), ""); resp["code"] != tc.want {
+			t.Errorf("CMYK %s: %v, want %s", tc.name, resp, tc.want)
+		}
+	}
+}
+
+// Only the photo is kept while an upload waits, and nothing of it afterwards.
+func TestUploadPhoto_LeavesNoSpoolFile(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	uploadPhoto(t, uid, ex, []byte("not a photo"), "")
+	uploadPhoto(t, uid, ex, testJPEG(t, 50, 50), "")
+	if files := photoFiles(t); len(files) != 2 {
+		t.Errorf("files = %v, want the photo and its thumbnail", files)
+	}
+}
+
 func TestUploadPhoto_OtherUsersExercise404(t *testing.T) {
 	setupTestDB(t)
 	a := createTestUser(t)
@@ -377,5 +475,28 @@ func TestServerInfo_AdvertisesCustomExercisePhotos(t *testing.T) {
 	th.ServerInfo(c)
 	if got := decodeResponse(t, w)["data"].(map[string]any)["custom_exercise_photos"]; got != true {
 		t.Errorf("custom_exercise_photos = %v, want true", got)
+	}
+}
+
+// A body that stops after a whole photo, before the closing boundary, is a failed upload.
+func TestUploadPhoto_CutShortBodyIsRefused(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, _ := mw.CreateFormFile("photo", "p.jpg")
+	part.Write(testJPEG(t, 50, 50))
+	mw.WriteField("note", "cut off here")
+	c, w := newContext(uid, http.MethodPut, "/api/v1/exercises/1/photo", nil)
+	c.Request, _ = http.NewRequest(http.MethodPut, c.Request.URL.String(), &body)
+	c.Request.Header.Set("Content-Type", mw.FormDataContentType())
+	setParam(c, "id", fmt.Sprint(ex))
+	th.UploadExercisePhoto(c)
+	if code := decodeResponse(t, w)["code"]; code != "PHOTO_INVALID" {
+		t.Errorf("%d %v", w.Code, code)
+	}
+	if files := photoFiles(t); len(files) != 0 {
+		t.Errorf("files left: %v", files)
 	}
 }

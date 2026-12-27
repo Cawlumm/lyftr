@@ -13,6 +13,9 @@ export default function WorkoutsLayout() {
         headerShown: false,
         contentStyle: { backgroundColor: colors.base },
       }}
-    />
+    >
+      {/* A part of Train beside History, not a page on top of it: no slide. */}
+      <Stack.Screen name="exercises" options={{ animation: 'none' }} />
+    </Stack>
   )
 }

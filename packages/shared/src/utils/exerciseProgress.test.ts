@@ -1,6 +1,6 @@
 import type { ExerciseProgressPoint } from '../types'
 import { i18n } from '../i18n'
-import { metricsFor, seriesFor, trend, formatSets, defaultRange } from './exerciseProgress'
+import { metricsFor, seriesFor, formatSets, defaultRange } from './exerciseProgress'
 
 const pt = (over: Partial<ExerciseProgressPoint> = {}): ExerciseProgressPoint => ({
   workout_id: 1, name: 'Push', started_at: '2026-10-01T12:00:00Z', sets: [],
@@ -43,26 +43,6 @@ describe('seriesFor', () => {
   it('tolerates a missing list', () => {
     expect(seriesFor(null, vol)).toEqual([])
     expect(seriesFor(undefined, vol)).toEqual([])
-  })
-})
-
-describe('trend', () => {
-  it('is null under two points', () => {
-    expect(trend([])).toBeNull()
-    expect(trend([{ value: 5 }])).toBeNull()
-  })
-  it('reports the delta and whole percent', () => {
-    expect(trend([{ value: 100 }, { value: 105 }, { value: 112 }])).toEqual({ first: 100, last: 112, delta: 12, pct: 12 })
-    expect(trend([{ value: 200 }, { value: 194 }])).toEqual({ first: 200, last: 194, delta: -6, pct: -3 })
-  })
-  it('rounds the percent', () => {
-    expect(trend([{ value: 3 }, { value: 4 }])?.pct).toBe(33)
-  })
-  it('has no percent when first is not above zero', () => {
-    expect(trend([{ value: 0 }, { value: 4 }])).toEqual({ first: 0, last: 4, delta: 4, pct: null })
-  })
-  it('reads 0 for no change', () => {
-    expect(trend([{ value: 10 }, { value: 10 }])?.pct).toBe(0)
   })
 })
 

@@ -1,19 +1,17 @@
-import { ActivityIndicator, View } from 'react-native'
+import { Image, View } from 'react-native'
 import { router } from 'expo-router'
 import { dataImport, useAsyncAction, useTranslation } from '@lyftr/shared'
-import { Alert, SettingsGroup, SettingsRow } from '../ui'
-import { FileSpreadsheet } from '../ui/icons'
+import { Alert, Button, SettingsRow } from '../ui'
+import { OBJECT_IMAGES } from '../ui/objects/images'
 import { client, useServerInfo } from '../../lib/lyftr'
 import { pickImportFile } from '../../lib/pickImportFile'
 import { useImportDraft } from '../../stores/importDraft'
-import { useTheme } from '../../theme/useTheme'
 
-// The Import half of Settings > Import & export: one row that picks a file, asks the server what
-// is in it, and opens the review page. A failure is said here, under the row, where the tap was.
-// Hidden on a server that does not advertise it, so a newer app on an older server shows no dead row.
+// Bringing workouts in, before there is a file: what will happen, and one button that picks it,
+// asks the server what is in it and opens the review page. A failure is said here, by the button.
+// Nothing on a server that does not advertise it.
 export function ImportSection() {
   const { t } = useTranslation()
-  const { accent } = useTheme()
   const supported = dataImport(useServerInfo())
 
   const start = useAsyncAction(async () => {
@@ -32,18 +30,20 @@ export function ImportSection() {
   if (!supported) return null
 
   return (
-    <View className="gap-3">
-      <SettingsGroup title={t('settings.data.import.section.title')} footnote={t('settings.data.import.section.footnote')}>
-        <SettingsRow
-          icon={FileSpreadsheet}
-          label={t('settings.data.import.section.label')}
-          description={t('settings.data.import.section.description')}
-          right={start.busy ? <ActivityIndicator color={accent} accessibilityLabel={t('settings.data.import.busy')} /> : undefined}
-          chevron={!start.busy}
-          onPress={() => { if (!start.busy) void start.run() }}
-        />
-      </SettingsGroup>
+    <View className="gap-4">
+      <Image source={OBJECT_IMAGES['gym-bag']} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170, alignSelf: 'center' }} />
+      <View>
+        <SettingsRow label={t('settings.data.import.bring.skipped')} description={t('settings.data.import.bring.skippedHint')} />
+        <SettingsRow label={t('settings.data.import.bring.seeFirst')} description={t('settings.data.import.bring.seeFirstHint')} divider />
+      </View>
       {start.error ? <Alert variant="error" size="compact">{start.error}</Alert> : null}
+      <Button
+        size="pill"
+        title={t('settings.data.import.bring.choose')}
+        onPress={() => { void start.run() }}
+        loading={start.busy}
+        loadingTitle={t('settings.data.import.busy')}
+      />
     </View>
   )
 }

@@ -3,23 +3,22 @@ import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
 
 // Ports web/e2e/programs.spec.ts one test to one test. Differences from the Vite app:
-//  - queries are by role and accessible name: headings, links and labelled buttons replace
-//    the `.card` and `input[placeholder="10"]` selectors;
-//  - the set inputs in the program form placeholder "0" and are labelled "Set reps" and
-//    "Set weight" (DayExercisesEditor renders ExerciseFormCard), so the fills target those;
+//  - queries are by role and accessible name;
 //  - program cards are links whose Start, Edit and Delete buttons appear on hover or focus at
 //    this project's desktop width, so the delete test hovers the card and does not branch on
 //    a kebab.
-const E2E_PROGRAM_NAME = 'Test Program E2E'
 const SEED_PROGRAM_NAME = 'Seeded Test Program'
 const SEED_SEARCH_PROGRAM_NAME = 'ZZZ E2E SearchTarget Program'
 const SUPERSET_PROGRAM_NAME = 'E2E Superset Program'
+// Plan offers its search from this many programs on.
+const SEARCH_FROM = 9
+const FILLER_NAME = 'E2E Filler Program'
 
 let programId: number
 let authToken: string
 
 const ours = (p: { name: string }) =>
-  p.name === SEED_PROGRAM_NAME || p.name === SEED_SEARCH_PROGRAM_NAME || p.name === E2E_PROGRAM_NAME || p.name === SUPERSET_PROGRAM_NAME
+  p.name === SEED_PROGRAM_NAME || p.name === SEED_SEARCH_PROGRAM_NAME || p.name.startsWith(FILLER_NAME) || p.name === SUPERSET_PROGRAM_NAME
 
 test.describe('Programs', () => {
   test.beforeAll(async ({ request, workerAuth }) => {
@@ -38,6 +37,7 @@ test.describe('Programs', () => {
     }
     programId = await createProgram(SEED_PROGRAM_NAME, 'Created by E2E seed')
     await createProgram(SEED_SEARCH_PROGRAM_NAME, 'Created by E2E seed for search')
+    for (let i = 2; i < SEARCH_FROM; i++) await createProgram(`${FILLER_NAME} ${i}`, '')
   })
 
   test.afterAll(async ({ request }) => {
@@ -49,41 +49,19 @@ test.describe('Programs', () => {
   })
 
   test('page loads and shows programs or empty state', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Programs', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
     await expect(
       page.getByRole('link', { name: SEED_PROGRAM_NAME, exact: true }).or(page.getByText(/no programs|create your first/i)),
     ).toBeVisible()
   })
 
-  test('create program via add page', async ({ page }) => {
+  test('a new empty program opens on itself', async ({ page, request }) => {
     await page.goto('/programs/new')
-    await expect(page.getByText('New program', { exact: true }).first()).toBeVisible()
-
-    await page.getByPlaceholder('e.g., Push Pull Legs', { exact: true }).fill(E2E_PROGRAM_NAME)
-    await page.getByPlaceholder(/description or goals/i).fill('Test description')
-
-    // Programs are day-nested: add a workout day before its exercise editor appears.
-    await page.getByRole('button', { name: /add workout day/i }).click()
-    await page.getByRole('button', { name: /add exercise/i }).first().click()
-    const search = page.getByPlaceholder(/search exercises/i)
-    await expect(search).toBeVisible()
-    await search.fill('squat')
-    // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
-    await page.getByRole('button', { name: /^(?!Create a custom exercise).*squat/i }).first().click()
-
-    // A new set row starts empty: both inputs show the "0" placeholder.
-    const reps = page.getByRole('textbox', { name: 'Set reps' }).first()
-    const weight = page.getByRole('textbox', { name: 'Set weight' }).first()
-    await expect(reps).toHaveAttribute('placeholder', '0')
-    await expect(weight).toHaveAttribute('placeholder', '0')
-    await reps.fill('5')
-    await weight.fill('225')
-    await expect(reps).toHaveValue('5')
-    await expect(weight).toHaveValue('225')
-
-    await page.getByRole('button', { name: /save program/i }).click()
-    await page.waitForURL('**/programs')
-    await expect(page.getByRole('link', { name: E2E_PROGRAM_NAME, exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /^Start empty/ }).click()
+    await expect(page).toHaveURL(/\/programs\/\d+$/)
+    await expect(page.getByRole('button', { name: /^Rename Program / })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add an exercise' })).toBeVisible()
+    await request.delete(`${API}/programs/${page.url().split('/').pop()}`, { headers: { Authorization: `Bearer ${authToken}` } })
   })
 
   test('search filters program list', async ({ page }) => {
@@ -104,7 +82,7 @@ test.describe('Programs', () => {
   })
 
   test('search input stays focused while typing', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Programs', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
     const searchInput = page.getByPlaceholder(/search programs/i)
     await searchInput.click()
     await searchInput.pressSequentially('Se')
@@ -128,19 +106,6 @@ test.describe('Programs', () => {
     await expect(page).toHaveURL(new RegExp(`/programs/${programId}$`))
   })
 
-  test('target weight unit shown correctly in program add form', async ({ page }) => {
-    await page.goto('/programs/new')
-    await page.getByRole('button', { name: /add workout day/i }).click()
-    await page.getByRole('button', { name: /add exercise/i }).first().click()
-    await page.getByPlaceholder(/search exercises/i).fill('deadlift')
-    const row = page.getByRole('button', { name: /^(?!Create a custom exercise).*deadlift/i }).first()
-    await expect(row).toBeVisible()
-    await row.click()
-
-    // A fresh account defaults to lb, and the weight column header carries the unit.
-    await expect(page.getByText('Weight (lb)', { exact: true }).first()).toBeVisible()
-  })
-
   // Supersets (#227): link in the editor, save, and the link is what a reload, the detail
   // page and a started workout all see.
   test('a superset linked in the editor is saved, shown after reload, and kept when the workout starts', async ({ page, request }) => {
@@ -160,24 +125,16 @@ test.describe('Programs', () => {
       .map((e: { superset_group: number | null }) => e.superset_group)
     expect(await groups()).toEqual([null, null])
 
-    await page.goto(`/programs/${id}/edit`)
-    await expect(page.getByRole('heading', { name: 'Edit program' })).toBeVisible()
-    await page.getByRole('button', { name: /^Superset .+ with .+/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Make a superset' })
-    await expect(sheet).toBeVisible()
-    await sheet.getByRole('button', { name: 'Create superset', exact: true }).click()
-    await expect(sheet).toBeHidden()
-    await expect(page.getByRole('group', { name: /^Superset A, 2 exercises/ })).toBeVisible()
-    await page.getByRole('button', { name: 'Save changes' }).click()
+    await page.goto(`/programs/${id}`)
+    await page.getByRole('button', { name: /^Change / }).first().click()
+    await page.getByRole('button', { name: /^Superset with / }).click()
     await expect.poll(async () => (await groups()).every((g: number | null) => g !== null)).toBe(true)
     const saved = await groups()
     expect(saved[0]).toBe(saved[1])
 
-    await page.goto(`/programs/${id}/edit`)
+    await page.reload()
     await expect(page.getByRole('group', { name: /^Superset A, 2 exercises/ })).toBeVisible()
-
-    await page.goto(`/programs/${id}`)
-    await page.getByRole('button', { name: 'Start workout' }).click()
+    await page.getByRole('button', { name: 'Start Upper' }).click()
     await expect.poll(() => page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('lyftr_active_session') ?? 'null')
       return s ? s.exercises.map((e: { superset_group: number | null }) => e.superset_group !== null) : null
@@ -197,9 +154,9 @@ test.describe('Programs', () => {
     await expect(page.getByRole('link', { name: SEED_PROGRAM_NAME, exact: true })).toBeVisible()
   })
 
-  test('edit program preserves existing data', async ({ page }) => {
+  test('the old edit address leads to the program, which is changed where it is read', async ({ page }) => {
     await page.goto(`/programs/${programId}/edit`)
-    await expect(page.getByRole('heading', { name: 'Edit program' })).toBeVisible()
-    await expect(page.getByRole('textbox').first()).toHaveValue(SEED_PROGRAM_NAME)
+    await expect(page).toHaveURL(new RegExp(`/programs/${programId}$`))
+    await expect(page.getByRole('button', { name: `Rename ${SEED_PROGRAM_NAME}` })).toBeVisible()
   })
 })

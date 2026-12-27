@@ -6,6 +6,7 @@ import { useImageRetry } from '../../../hooks/useImageRetry'
 import { useTheme } from '../../../theme/useTheme'
 import { useExercisePhoto } from '../../../hooks/useExercisePhoto'
 import { useGroupColors } from './colors'
+import { Tinted } from '../ExerciseImage'
 
 export interface ExerciseThumbProps {
   url?: string
@@ -35,10 +36,14 @@ export function ExerciseThumb({ url, tag, colorIndex = 0, size = 48, photo }: Ex
         <Icon icon={Dumbbell} size={Math.round(size / 2)} color={c.ink} strokeWidth={1.8} />
       </View>
       {own.uri ? (
-        <Image source={{ uri: own.uri }} resizeMode="cover" style={[box, { position: 'absolute', left: 0, top: 0 }]} />
+        <Tinted style={[box, { position: 'absolute', left: 0, top: 0 }]}>
+          <Image source={{ uri: own.uri }} resizeMode="cover" style={box} />
+        </Tinted>
       ) : null}
       {!photo?.photoId && url && !failed ? (
-        <Image key={key} source={{ uri: url }} onError={onError} resizeMode="cover" style={[box, { position: 'absolute', left: 0, top: 0 }]} />
+        <Tinted style={[box, { position: 'absolute', left: 0, top: 0 }]}>
+          <Image key={key} source={{ uri: url }} onError={onError} resizeMode="cover" style={box} />
+        </Tinted>
       ) : null}
       {tag ? (
         <View

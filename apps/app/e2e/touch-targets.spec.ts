@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
+import { registerFreshUser, signInAs, startNewLifter } from './onboardingHelpers'
 
 // Touch targets: on a phone every control a thumb can land on has a hit box of at least
 // 44x44 (Apple HIG 44pt, WCAG 2.2 SC 2.5.5 AAA 44px; Material asks 48dp). The box is the
@@ -19,12 +20,6 @@ const EXEMPT: RegExp[] = [
   // The two arrows that reorder a program day are 16px glyphs stacked flush: 44 tall each would
   // overlap. Each gets 44 wide x 22 tall instead (see ProgramDaysEditor).
   /^Move day \d+ (up|down) 44x22$/,
-  // The "N exercises" bar that opens a day is full width and flush with its card's bottom edge
-  // (overflow hidden), so padding it out would be clipped; it keeps its 37px height.
-  /^\d+ exercises? \d+x37$/,
-  // A platform switch: react-native-web draws the <input> at 2:1 of its 20px height, and there
-  // is no way to enlarge its hit box short of enlarging the control itself.
-  /^(Dark mode|Rest timer) 40x20$/,
 ]
 
 // Overlaps that were there before the padding. The day-name input is wider than its column and
@@ -32,18 +27,14 @@ const EXEMPT: RegExp[] = [
 const EXEMPT_OVERLAP: RegExp[] = [/^Remove day \d+-\d+ \/ INPUT \(field\)/]
 
 // tabindex=0 catches the pressables that carry no role (react-native-web renders them as a div).
-// The dashboard's consistency heatmap: 7 x 12 cells packed into one card width, each opened to
-// read its day. A cell cannot be 44px wide without the grid scrolling sideways.
-const HEATMAP = '[data-testid="heatmap-week"]'
-
 const SCAN = `a[href], button, [role=button], [role=link], [role=tab], [role=switch], [tabindex="0"]`
 
-const scan = (page: Page) => page.evaluate(({ sel, min, heatmap }) => {
+const scan = (page: Page) => page.evaluate(({ sel, min }) => {
   const doc = document.documentElement
   const visible = (el: Element) => (el as HTMLElement).checkVisibility({ checkVisibilityCSS: true })
   const els = [...document.querySelectorAll(sel)].filter(visible)
   const name = (el: Element) => (el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.id || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)
-  const boxes = els.filter((el) => !el.closest(heatmap)).map((el) => ({ el, name: name(el), r: el.getBoundingClientRect() })).filter((b) => b.r.width > 0 && b.r.height > 0)
+  const boxes = els.map((el) => ({ el, name: name(el), r: el.getBoundingClientRect() })).filter((b) => b.r.width > 0 && b.r.height > 0)
   const small = boxes
     .filter((b) => b.r.width < min - 0.5 || b.r.height < min - 0.5)
     .map((b) => `${b.name} ${Math.round(b.r.width)}x${Math.round(b.r.height)}`)
@@ -88,19 +79,25 @@ const scan = (page: Page) => page.evaluate(({ sel, min, heatmap }) => {
     }
   }
   return { small, unreachable, overlaps }
-}, { sel: SCAN, min: MIN, heatmap: HEATMAP })
+}, { sel: SCAN, min: MIN })
 
 async function check(page: Page, path: string) {
-  // Tall, so the whole page is on screen and every control can be hit-tested.
-  await page.setViewportSize({ width: 390, height: 2400 })
+  // Tall, so the whole page is on screen and every control can be hit-tested: what a form scrolls
+  // under its footer reads as covered. The new-exercise form is the longest.
+  await page.setViewportSize({ width: 390, height: 3200 })
   await page.goto(path)
+  await checkHere(page, path)
+}
+
+// Soft, so one run names everything that is wrong with a screen.
+async function checkHere(page: Page, path: string) {
   await expect(page.getByRole('heading').locator('visible=true').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   const { small, unreachable, overlaps } = await scan(page)
   const keep = (s: string) => !EXEMPT.some((re) => re.test(s))
-  expect(small.filter(keep), `${path}: controls under ${MIN}x${MIN}`).toEqual([])
-  expect(unreachable, `${path}: part of a hit box does not reach the control`).toEqual([])
-  expect(overlaps.filter((s) => !EXEMPT_OVERLAP.some((re) => re.test(s))), `${path}: overlapping hit areas`).toEqual([])
+  expect.soft(small.filter(keep), `${path}: controls under ${MIN}x${MIN}`).toEqual([])
+  expect.soft(unreachable, `${path}: part of a hit box does not reach the control`).toEqual([])
+  expect.soft(overlaps.filter((s) => !EXEMPT_OVERLAP.some((re) => re.test(s))), `${path}: overlapping hit areas`).toEqual([])
 }
 
 let token: string
@@ -181,18 +178,65 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('workout detail', async ({ page }) => { await check(page, `/workouts/${workoutId}`) })
   test('programs', async ({ page }) => { await check(page, '/programs') })
   test('program detail', async ({ page }) => { await check(page, `/programs/${programId}`) })
-  test('program edit', async ({ page }) => { await check(page, `/programs/${programId}/edit`) })
   test('exercise new', async ({ page }) => { await check(page, '/workouts/exercise/new') })
+  test('training progress', async ({ page }) => { await check(page, '/progress') })
   test('nutrition', async ({ page }) => { await check(page, '/nutrition') })
   test('weight', async ({ page }) => { await check(page, '/weight') })
   test('settings', async ({ page }) => { await check(page, '/settings') })
   test('change password', async ({ page }) => { await check(page, '/settings/password') })
   test('year in review', async ({ page }) => { await check(page, '/year-review') })
   test('log workout', async ({ page }) => { await check(page, '/workouts/new') })
-  test('edit workout', async ({ page }) => { await check(page, `/workouts/${workoutId}/edit`) })
   test('exercise detail', async ({ page }) => { await check(page, `/workouts/exercise/${exerciseId}`) })
   test('exercise workouts', async ({ page }) => { await check(page, `/workouts/exercise/${exerciseId}/workouts`) })
   test('food entry', async ({ page }) => { await check(page, `/nutrition/${foodId}`) })
   test('log food', async ({ page }) => { await check(page, '/nutrition/log') })
   test('weight entry', async ({ page }) => { await check(page, `/weight/${weightId}`) })
+
+  // The signed-out screens, the welcome screen's two buttons and the folded server row included.
+  test.describe('signed out', () => {
+    test.use({ storageState: { cookies: [], origins: [] } })
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name !== 'mobile', 'the phone project only')
+    })
+    test('welcome', async ({ page }) => { await check(page, '/welcome') })
+    test('sign in', async ({ page }) => { await check(page, '/login') })
+    test('register', async ({ page }) => { await check(page, '/register') })
+    test('sign in with the server settings open', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 2400 })
+      await page.goto('/login')
+      await page.getByRole('button', { name: 'Server settings' }).click()
+      await expect(page.getByPlaceholder('https://your-server.example.com')).toBeVisible()
+      const { small, unreachable, overlaps } = await scan(page)
+      expect(small, 'controls under 44x44').toEqual([])
+      expect(unreachable, 'part of a hit box does not reach the control').toEqual([])
+      expect(overlaps, 'overlapping hit areas').toEqual([])
+    })
+  })
+
+  // Only an account that has not onboarded can open it, so it is checked as a fresh one.
+  test.describe('not yet onboarded', () => {
+    test.use({ storageState: { cookies: [], origins: [] } })
+    test('onboarding', async ({ page, request }) => {
+      await signInAs(page, await registerFreshUser(request, 'touch'))
+      await check(page, '/onboarding')
+    })
+
+    // Home before anything is logged, a new lifter's running workout, and the screen after it.
+    test('the first workout', async ({ page, request }) => {
+      const user = await registerFreshUser(request, 'touch')
+      await startNewLifter(request, user.token)
+      await signInAs(page, user)
+      await check(page, '/')
+      await page.getByRole('button', { name: /^Start / }).first().click()
+      await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
+      // Loaded afresh, like every other screen here: the tab the workout was started from stays laid
+      // out behind it, and its controls would be scanned with these.
+      await check(page, '/workouts/active')
+      await page.getByRole('button', { name: /^Complete set 1, / }).click()
+      await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
+      await page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ }).getByRole('button', { name: 'Finish', exact: true }).click()
+      await expect(page.getByTestId('finish-next')).toBeVisible()
+      await checkHere(page, 'the first finish')
+    })
+  })
 })

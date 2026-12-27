@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, View } from 'react-native'
-import { BookOpen, ChevronRight, Dumbbell, Moon, X } from '../ui/icons'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { ActivityIndicator, FlatList, Pressable, View, useWindowDimensions } from 'react-native'
+import { BookOpen, ChevronRight, Dumbbell, Moon } from '../ui/icons'
 import type { Program, ProgramDay, UiMessage } from '@lyftr/shared'
 import { workoutDays, dayLabel, todaysDay, uiMessage, useTranslation } from '@lyftr/shared'
-import { AppText, EmptyState, ErrorState, Field, IconButton } from '../ui'
+import { AppText, EmptyState, ErrorState, Field, Sheet, SheetHead } from '../ui'
 import { client } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 import { pickProgramDay } from '../programs/DayPickerSheet'
@@ -11,13 +11,15 @@ import { pickProgramDay } from '../programs/DayPickerSheet'
 interface Props {
   onSelect: (program: Program, day: ProgramDay) => void
   onClose: () => void
+  /** What the pick is for; without it, loading a program into the workout form. */
+  title?: string
 }
 
-// Port of web/components/ProgramPicker.tsx: dimmed overlay + centered card, with the
+// Port of web/components/ProgramPicker.tsx: a sheet with the
 // same two-step pick-a-program-then-pick-a-day flow (a single-workout-day program
 // skips the day step, same as web). One directed addition over web: a search field —
 // client-side name filter, since the program list is a single un-paginated fetch.
-export function ProgramPicker({ onSelect, onClose }: Props) {
+export function ProgramPicker({ onSelect, onClose, title: purpose }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
   const [programs, setPrograms] = useState<Program[]>([])
@@ -45,28 +47,18 @@ export function ProgramPicker({ onSelect, onClose }: Props) {
   // DayPickerSheet.tsx's pickProgramDay — reused here instead of re-branching it.
   const pickProgram = (p: Program) => pickProgramDay(p, onSelect, setDayPickFor)
 
-  const title = dayPickFor ? dayPickFor.name : t('workouts.form.programPicker.title')
+  const title = dayPickFor ? dayPickFor.name : purpose ?? t('workouts.form.programPicker.title')
   const subtitle = dayPickFor ? t('workouts.form.programPicker.pickDay') : t('workouts.form.programPicker.pickProgram')
 
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={dayPickFor ? () => setDayPickFor(null) : onClose}>
-      <View className="flex-1 items-center justify-center bg-black/60 px-4">
-        {/* maxHeight is layout math NativeWind percentages don't cover reliably — inline. */}
-        <View className={`w-full rounded-2xl border border-surface-border bg-surface-base ${Platform.OS === 'web' ? 'max-w-lg' : ''}`} style={{ maxHeight: '80%' }}>
-          <View className="flex-row items-center justify-between border-b border-surface-border px-4 py-3">
-            <View className="flex-1 pr-2">
-              <AppText variant="heading" numberOfLines={1}>{title}</AppText>
-              <AppText variant="caption" color="muted" className="mt-0.5">{subtitle}</AppText>
-            </View>
-            <IconButton
-              icon={X}
-              label={t('workouts.form.programPicker.close')}
-              variant="ghost"
-              size="md"
-              onPress={dayPickFor ? () => setDayPickFor(null) : onClose}
-            />
-          </View>
+  const { height } = useWindowDimensions()
+  const titleId = useId()
+  const back = dayPickFor ? () => setDayPickFor(null) : onClose
 
+  return (
+    // Android's back and Escape step back from the days to the programs, as the head's button does.
+    <Sheet open onClose={back} labelledBy={titleId} width="lg">
+      <SheetHead title={title} sub={subtitle} titleId={titleId} onClose={back} closeName={t('workouts.form.programPicker.close')} />
+      <View style={{ maxHeight: height * 0.65 }}>
           {dayPickFor ? (
             <FlatList
               data={workoutDays(dayPickFor)}
@@ -169,8 +161,7 @@ export function ProgramPicker({ onSelect, onClose }: Props) {
               )}
             </>
           )}
-        </View>
       </View>
-    </Modal>
+    </Sheet>
   )
 }

@@ -1,0 +1,245 @@
+//go:build firestore
+
+// Package firestore keeps accounts and what their phones sent in Google Firestore, for a server that
+// runs on Google and sleeps between visits. Only a build with the tag firestore has it: the client
+// is larger than all the rest of the server.
+//
+//	people/{id}                  the account, its reset codes and the state of its sync log
+//	people/{id}/parcels/{seq}    the log
+//	emails/{hash of accounts.Key} the account's id, which is what keeps an address unique
+//	sessions/{jti}               a refresh token
+//	limits/{row}                 a limit somebody has used
+//
+// indexes.json holds what must be set on the database: when old sessions and limits go away by
+// themselves, and which fields need no index.
+package firestore
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log"
+	"strconv"
+	"time"
+
+	fs "cloud.google.com/go/firestore"
+	"github.com/Cawlumm/lyftr-backend/accounts"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
+	"google.golang.org/api/iterator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// DB is one Firestore database. Accounts and Sync are its two sides.
+type DB struct{ c *fs.Client }
+
+// Open connects to a database, "(default)" or another, signed in as the service the program runs as. With
+// FIRESTORE_EMULATOR_HOST set it is the emulator there.
+func Open(ctx context.Context, project, database string) (*DB, error) {
+	c, err := fs.NewClientWithDatabase(ctx, project, database)
+	if err != nil {
+		return nil, err
+	}
+	return &DB{c}, nil
+}
+
+func (d *DB) Close() error { return d.c.Close() }
+
+// person is people/{id}. While Gone is set the account is being deleted, and nothing else is left in it.
+type person struct {
+	Email    string     `firestore:"email"`
+	Password string     `firestore:"password"`
+	Version  int        `firestore:"version"`
+	Consent  *time.Time `firestore:"consent"`
+	Created  time.Time  `firestore:"created"`
+	Updated  time.Time  `firestore:"updated"`
+	Gone     bool       `firestore:"gone"`
+	Change   string     `firestore:"change"` // the mark of the last one, see Accounts.change
+	// Codes is when each reset code runs out, by its hash.
+	Codes map[string]time.Time `firestore:"codes"`
+	Sync  syncState            `firestore:"sync"`
+}
+
+type session struct {
+	Person  int64     `firestore:"person"`
+	First   string    `firestore:"first"` // the token its session began with
+	Used    time.Time `firestore:"used"`
+	Revoked time.Time `firestore:"revoked"`
+	Expires time.Time `firestore:"expires"`
+}
+
+type limit struct {
+	Whole time.Time `firestore:"whole"`
+}
+
+func (d *DB) person(id int64) *fs.DocumentRef {
+	return d.c.Collection("people").Doc(strconv.FormatInt(id, 10))
+}
+
+// email is a hash because the name of a document may turn up in Google's logs, which its contents do not.
+// It has no key: who holds a list of addresses could look for them there, but only the owner of the project
+// can read those logs, and a key that was lost would leave everybody without their account.
+func (d *DB) email(address string) *fs.DocumentRef {
+	h := sha256.Sum256([]byte(accounts.Key(address)))
+	return d.c.Collection("emails").Doc(hex.EncodeToString(h[:]))
+}
+
+func (d *DB) session(jti string) *fs.DocumentRef { return d.c.Collection("sessions").Doc(jti) }
+
+func (d *DB) limit(u accounts.Use) *fs.DocumentRef { return d.c.Collection("limits").Doc(u.Row()) }
+
+func missing(err error) bool { return status.Code(err) == codes.NotFound }
+
+// do runs fn as one transaction. Firestore runs it again when somebody else was faster, so fn sets what
+// it answers anew each time and does nothing outside the database.
+func (d *DB) do(ctx context.Context, fn func(tx *fs.Transaction) error) error {
+	return d.c.RunTransaction(ctx, func(_ context.Context, tx *fs.Transaction) error { return fn(tx) }, fs.MaxAttempts(20))
+}
+
+// read decodes a document into v and tells whether there is one.
+func read(s *fs.DocumentSnapshot, err error, v any) (bool, error) {
+	if missing(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, s.DataTo(v)
+}
+
+// readPerson gives ErrNone for an account that is not there or is being deleted.
+func readPerson(s *fs.DocumentSnapshot, err error) (p person, _ error) {
+	ok, err := read(s, err, &p)
+	if err == nil && (!ok || p.Gone) {
+		err = accounts.ErrNone
+	}
+	return p, err
+}
+
+func random(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b) // does not fail
+	return hex.EncodeToString(b)
+}
+
+// remove deletes an account: first it is made gone for everybody, then what it holds goes, and what says
+// that it is gone goes last, so that FinishDeletes finds it after a failure.
+//
+// The person may hang up, and cannot ask again: the account is gone for them. So it goes on without them.
+func (d *DB) remove(ctx context.Context, id int64) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	ref := d.person(id)
+	var there bool
+	if err := d.do(ctx, func(tx *fs.Transaction) error {
+		var p person
+		s, err := tx.Get(ref)
+		if there, err = read(s, err, &p); err != nil || !there || p.Gone {
+			return err
+		}
+		if err := tx.Delete(d.email(p.Email)); err != nil {
+			return err
+		}
+		return tx.Set(ref, person{Gone: true})
+	}); err != nil || !there {
+		return err
+	}
+	// After a restore this line is what tells who had left (cloudrun/RUNBOOK.md).
+	log.Printf("deleted account %d", id)
+	for _, q := range []fs.Query{
+		d.c.Collection("sessions").Where("person", "==", id),
+		ref.Collection("parcels").Query,
+	} {
+		if err := d.empty(ctx, q); err != nil {
+			return err
+		}
+	}
+	_, err := ref.Delete(ctx)
+	return err
+}
+
+// empty deletes everything a query finds.
+func (d *DB) empty(ctx context.Context, q fs.Query) error {
+	const at = 300
+	for {
+		found, err := q.Select().Limit(at).Documents(ctx).GetAll()
+		if err != nil || len(found) == 0 {
+			return err
+		}
+		if err := d.do(ctx, func(tx *fs.Transaction) error {
+			for _, s := range found {
+				if err := tx.Delete(s.Ref); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+}
+
+// FinishDeletes does the rest of every deletion that stopped halfway. The server calls it when it
+// starts, and every hour.
+func (d *DB) FinishDeletes(ctx context.Context) error {
+	it := d.c.Collection("people").Where("gone", "==", true).Select().Documents(ctx)
+	defer it.Stop()
+	var failed error
+	for {
+		s, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			return failed
+		}
+		if err != nil {
+			return errors.Join(failed, err)
+		}
+		id, err := strconv.ParseInt(s.Ref.ID, 10, 64)
+		if err == nil {
+			err = d.remove(ctx, id)
+		}
+		if err == nil {
+			log.Printf("finished deleting account %d", id)
+		}
+		failed = errors.Join(failed, err)
+	}
+}
+
+// Restored makes a database that was put back from a copy fit to be used: the accounts named are deleted
+// again, whose people left after the copy was made, and every log gets a new epoch, so that the phones
+// offer all they hold. It may be run again after a failure.
+func (d *DB) Restored(ctx context.Context, left []int64) (renewed int, err error) {
+	for _, id := range left {
+		if err := d.remove(ctx, id); err != nil {
+			return 0, fmt.Errorf("deleting account %d: %w", id, err)
+		}
+	}
+	it := d.c.Collection("people").Select("sync.epoch").Documents(ctx)
+	defer it.Stop()
+	for {
+		s, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			return renewed, nil
+		}
+		if err != nil {
+			return renewed, err
+		}
+		var p person
+		if err := s.DataTo(&p); err != nil {
+			return renewed, err
+		}
+		if p.Sync.Epoch == "" {
+			continue // never synced, or being deleted
+		}
+		id, err := strconv.ParseInt(s.Ref.ID, 10, 64)
+		if err != nil {
+			return renewed, err
+		}
+		if _, err := (Sync{DB: d}).Renew(ctx, id, p.Sync.Epoch); err != nil && !errors.Is(err, phonesync.ErrNobody) {
+			return renewed, err
+		}
+		renewed++
+	}
+}

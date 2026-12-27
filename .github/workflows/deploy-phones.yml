@@ -1,0 +1,87 @@
+name: Deploy the hosted server for phones
+
+# Manual only, from main, and a person agrees to it in the environment "phones". It builds the server with
+# its Firestore side, puts it beside the running one, asks it whether it is well, and then sends everybody
+# to it. What it needs and how to go back: cloudrun/RUNBOOK.md.
+#
+# There is no key: GitHub vouches for this run, and Google lets it be the deploy account while it lasts.
+# This repository is public and so are its logs, so the names of the project are secrets, which GitHub
+# blots out there.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-phones
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: phones
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      PROJECT: ${{ secrets.PHONES_PROJECT }}
+      REGION: ${{ secrets.PHONES_REGION }}
+      DATABASE: ${{ secrets.PHONES_DATABASE }}
+      REGISTRATION: ${{ vars.PHONES_REGISTRATION }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: main-${{ github.sha }}
+    steps:
+      - name: Require a green CI run of this commit
+        run: |
+          ok="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main&status=success" --jq .total_count)"
+          [ "$ok" -ge 1 ] || { echo "::error::CI has not passed for $GITHUB_SHA on main."; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ secrets.PHONES_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.PHONES_DEPLOY_ACCOUNT }}
+
+      - name: Build and store the image
+        id: image
+        run: |
+          name="$REGION-docker.pkg.dev/$PROJECT/phones/server"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --build-arg "VERSION=$VERSION" --build-arg TAGS=firestore -t "$name:$GITHUB_SHA" backend
+          docker push --quiet "$name:$GITHUB_SHA"
+          echo "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$name:$GITHUB_SHA" | cut -d@ -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Address of the service
+        id: service
+        env:
+          PROVIDER: ${{ secrets.PHONES_IDENTITY_PROVIDER }}
+        run: |
+          url="$(gcloud run services describe phones --region="$REGION" --project="$PROJECT" --format='value(status.url)')"
+          echo "::add-mask::$url"
+          echo "::add-mask::${url#https://}"
+          number="$(cut -d/ -f2 <<<"$PROVIDER")"   # Google puts it in a second address of the service
+          echo "::add-mask::$number"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # For smoke.sh: the service is private, and this says who asks.
+      - id: asker
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ secrets.PHONES_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.PHONES_DEPLOY_ACCOUNT }}
+          token_format: id_token
+          id_token_audience: ${{ steps.service.outputs.url }}
+          create_credentials_file: false
+
+      - name: Deploy
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          ID_TOKEN: ${{ steps.asker.outputs.id_token }}
+        run: cloudrun/deploy.sh "$REGION-docker.pkg.dev/$PROJECT/phones/server@$DIGEST" "$VERSION"

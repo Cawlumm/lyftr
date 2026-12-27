@@ -1,32 +1,19 @@
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import { ShieldCheck } from '../../../src/components/ui/icons'
 import { useAsyncAction, useTranslation, differentRuleLabel, lengthRuleLabel, matchRuleLabel, newPasswordRules } from '@lyftr/shared'
-import {
-  Alert,
-  AppText,
-  Button,
-  Card,
-  PageHeader,
-  PasswordField,
-  PasswordRule,
-  Screen, scrollBleed,
-} from '../../../src/components/ui'
+import { AppText, Button, FormPage, PasswordField, PasswordRule } from '../../../src/components/ui'
+import { OBJECT_IMAGES } from '../../../src/components/ui/objects/images'
+import { DoneState } from '../../../src/components/settings/DoneState'
+import { SettingsPage } from '../../../src/components/settings/SettingsPage'
 import { client } from '../../../src/lib/lyftr'
-import { useTheme } from '../../../src/theme/useTheme'
 
 // Its own screen rather than a panel inside Settings, matching web's /settings/password.
 // Web needs the route so /.well-known/change-password has somewhere to redirect; mobile
 // follows so the two platforms stay one flow, and so this becomes deep-linkable if app
 // links are ever added.
-//
-// Laid out beat for beat with that page — back link, header, the form on a card, and a
-// centred confirmation card on success — so the two do not merely do the same thing, they
-// read as the same screen.
+
 export default function ChangePasswordScreen() {
   const { t } = useTranslation()
-  const { brand } = useTheme()
 
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -58,95 +45,46 @@ export default function ChangePasswordScreen() {
 
   // Success replaces the form rather than sitting above it. Three filled-looking boxes
   // under a success banner invite a second submit that could only fail — the current
-  // password is no longer current. The card carries its own heading, so the page header
-  // is dropped here rather than saying the same words twice.
+  // password is no longer current.
   if (done) {
     return (
-      <Screen maxWidth="narrow">
-        <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false}>
-          <View className="gap-5 py-4">
-            <PageHeader back={backNav} />
-            <Card className="items-center gap-3 p-6">
-              <View className="h-12 w-12 items-center justify-center rounded-full border border-success-500/20 bg-success-500/10">
-                <ShieldCheck size={24} color={brand.successSoft} strokeWidth={2.2} />
-              </View>
-              <View className="gap-1">
-                <AppText variant="title" className="text-center">{t('settings.account.password.changedTitle')}</AppText>
-                <AppText variant="body" color="muted" className="text-center">
-                  {t('settings.account.password.changedBody')}
-                </AppText>
-              </View>
-              <Button title={t('settings.account.backToSettings')} variant="secondary" onPress={back} className="mt-1" />
-            </Card>
-          </View>
-        </ScrollView>
-      </Screen>
+      <SettingsPage
+        back={backNav}
+        foot={<Button size="pill" title={t('settings.account.backToSettings')} onPress={back} />}
+      >
+        <DoneState picture={OBJECT_IMAGES['calendar-check']!} title={t('settings.account.password.changedTitle')}>
+          <AppText variant="body" color="secondary" className="text-center">{t('settings.account.password.changedBody')}</AppText>
+        </DoneState>
+      </SettingsPage>
     )
   }
 
   return (
-    <Screen maxWidth="narrow">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View className="gap-5 py-4">
-          <PageHeader
-            back={backNav}
-            title={t('settings.account.password.pageTitle')}
-            subtitle={t('settings.account.password.pageSubtitle')}
-          />
-
-          <Card className="gap-4">
-            <PasswordField
-              id="current-password"
-              label={t('settings.account.password.current')}
-              value={current}
-              onChangeText={setCurrent}
-              textContentType="password"
-            />
-            {/* newPassword lets the OS keychain offer to generate and save one, and stops
-                it filing the new value under the old password's entry. */}
-            <PasswordField
-              id="new-password"
-              label={t('settings.account.password.new')}
-              value={next}
-              onChangeText={setNext}
-              textContentType="newPassword"
-            >
-              <PasswordRule state={rules.length}>{lengthRuleLabel(next)}</PasswordRule>
-              <PasswordRule state={rules.different}>{differentRuleLabel()}</PasswordRule>
-            </PasswordField>
-            <PasswordField
-              id="confirm-password"
-              label={t('settings.account.password.confirmNew')}
-              value={confirm}
-              onChangeText={setConfirm}
-              textContentType="newPassword"
-            >
-              <PasswordRule state={rules.match}>{matchRuleLabel(rules.match)}</PasswordRule>
-            </PasswordField>
-
-            {/* Form-level, so it belongs beside the action it blocked rather than hanging
-                off one field — pinning it to the confirm box pointed the user at the wrong
-                input for an error about the current password. */}
-            {save.error ? <Alert variant="error">{save.error}</Alert> : null}
-
-            <View className="flex-row gap-2">
-              <Button
-                title={t('common.cancel')}
-                variant="secondary"
-                onPress={back}
-                disabled={save.busy}
-              />
-              <Button
-                title={t('settings.account.password.submit')}
-                onPress={submit}
-                loading={save.busy}
-                disabled={!rules.ready}
-                className="flex-1"
-              />
-            </View>
-          </Card>
-        </View>
-      </ScrollView>
-    </Screen>
+    <FormPage
+      title={t('settings.account.password.pageTitle')}
+      subtitle={t('settings.account.password.pageSubtitle')}
+      fallback="/settings"
+      // A wrong current password, or a change that landed elsewhere first. The rules say the rest
+      // under their fields, and the button waits for them.
+      error={save.error}
+      primary={{ label: t('settings.account.password.submit'), onPress: submit, busy: save.busy, disabled: !rules.ready }}
+    >
+      <PasswordField
+        id="current-password"
+        label={t('settings.account.password.current')}
+        value={current}
+        onChangeText={setCurrent}
+        textContentType="password"
+      />
+      {/* newPassword lets the OS keychain offer to generate and save one, and stops
+          it filing the new value under the old password's entry. */}
+      <PasswordField id="new-password" label={t('settings.account.password.new')} value={next} onChangeText={setNext} textContentType="newPassword">
+        <PasswordRule state={rules.length}>{lengthRuleLabel(next)}</PasswordRule>
+        <PasswordRule state={rules.different}>{differentRuleLabel()}</PasswordRule>
+      </PasswordField>
+      <PasswordField id="confirm-password" label={t('settings.account.password.confirmNew')} value={confirm} onChangeText={setConfirm} textContentType="newPassword">
+        <PasswordRule state={rules.match}>{matchRuleLabel(rules.match)}</PasswordRule>
+      </PasswordField>
+    </FormPage>
   )
 }

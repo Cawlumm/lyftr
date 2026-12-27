@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
+import { registerFreshUser, signInAs } from './onboardingHelpers'
 
 // The route walk behind the polish checklist in docs/TESTING.md. Every route, at the four
 // widths the layouts are designed for, in both themes: nothing scrolls sideways, nothing
@@ -64,11 +65,23 @@ const overflow = (page: Page) => page.evaluate(() => {
 test.describe('Route walk, signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  for (const [name, path] of [['login', '/login'], ['register', '/register']] as const) {
+  for (const [name, path] of [['welcome', '/welcome'], ['login', '/login'], ['register', '/register']] as const) {
     test(`${name}`, async ({ page }, testInfo) => {
       await walk(page, testInfo, name, path)
     })
   }
+})
+
+// /onboarding is the one screen only a not-yet-onboarded account can see (everyone else is sent
+// to the app), so it is walked as a fresh account made here, not the worker's.
+test.describe('Route walk, not yet onboarded', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('onboarding', async ({ page, request }, testInfo) => {
+    await signInAs(page, await registerFreshUser(request, 'polish'))
+    await walk(page, testInfo, 'onboarding', '/onboarding')
+    await expect(page.getByRole('heading', { name: "What's your main goal?" })).toBeVisible()
+  })
 })
 
 test.describe('Route walk, signed in', () => {
@@ -124,7 +137,6 @@ test.describe('Route walk, signed in', () => {
     ['workout-new', () => '/workouts/new'],
     ['workout-start', () => '/workouts/start'],
     ['workout-detail', () => `/workouts/${ids.workout}`],
-    ['workout-edit', () => `/workouts/${ids.workout}/edit`],
     ['exercises', () => '/workouts/exercises'],
     ['exercise-detail', () => `/workouts/exercise/${ids.exercise}`],
     ['exercise-workouts', () => `/workouts/exercise/${ids.exercise}/workouts`],
@@ -134,13 +146,13 @@ test.describe('Route walk, signed in', () => {
     ['programs', () => '/programs'],
     ['program-new', () => '/programs/new'],
     ['program-detail', () => `/programs/${ids.program}`],
-    ['program-edit', () => `/programs/${ids.program}/edit`],
     ['program-exercise', () => `/programs/exercise/${ids.exercise}`],
     ['program-exercise-workouts', () => `/programs/exercise/${ids.exercise}/workouts`],
     ['program-exercise-new', () => '/programs/exercise/new'],
     ['nutrition', () => '/nutrition'],
     ['nutrition-log', () => '/nutrition/log'],
     ['nutrition-entry', () => `/nutrition/${ids.food}`],
+    ['settings-credits', () => '/settings/credits'],
     ['weight', () => '/weight'],
     ['weight-entry', () => `/weight/${ids.weight}`],
     ['settings', () => '/settings'],

@@ -4,25 +4,27 @@ import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   customExercises, CUSTOM_EXERCISE_MUSCLES, customExercisePhotos, EXERCISE_SEARCH_DEBOUNCE_MS, exerciseSteps, linesToText, textLines, uiMessage, useAsyncAction, useTranslation,
-  trackingTypeOf, uuidV4, type Exercise, type TrackingType, type UiMessage,
+  trackingTypeOf, uuidV4, DEFAULT_TRACKING_TYPE, shortExerciseName, type Exercise, type TrackingType, type UiMessage,
 } from '@lyftr/shared'
-import { Dumbbell, FileText, Layers, Lock, Pencil, Target, Timer } from '../ui/icons'
+import { ChevronDown, ChevronUp, Lock } from '../ui/icons'
 import {
-  AppText, Button, Card, EmptyState, ErrorState, FieldHeader, FormField, FormPage, IconTileGroup, PhotoSlot, RequiredLegend, SR_ONLY, useDiscardGuard, type PhotoSlotLabels,
+  AppText, Button, EmptyState, ErrorState, FormField, FormPage, IconTileGroup, PhotoSlot, SR_ONLY, useDiscardGuard, type PhotoSlotLabels,
 } from '../ui'
 import { interactive, TOUCH_MIN } from '../ui/interaction'
+import { Sky } from '../ui/Sky'
 import { client, useServerInfo } from '../../lib/lyftr'
-import { uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
+import { cameraSupported, uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
 import { cancelExerciseCreate, hasExerciseCreate, resolveExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
 import { usePhotoPicker } from '../../hooks/usePhotoPicker'
 import { useTheme } from '../../theme/useTheme'
-import { muscleLabel, titleCase } from '../../utils/exerciseUtils'
+import { equipmentLabel, muscleLabel } from '../../utils/exerciseUtils'
 import {
-  categoryTiles, DEFAULT_CATEGORY, equipmentTiles, muscleGroupsFor, startCategory, startEquipment, startMuscle, TRACKING_TYPE_OPTIONS,
+  equipmentTiles, muscleGroupsFor, startCategory, startEquipment, startMuscle, TRACKING_TYPE_OPTIONS,
 } from './exerciseOptions'
 import { BodyMapPicker } from './BodyMapPicker'
-import { MAX_SECONDARY_MUSCLES, MAX_STEPS, MAX_STEP_LENGTH, MAX_STEPS_TEXT, categoryTrackingType, cleanName, cleanStep, validateCustomExercise, type CustomExerciseErrors } from './validateCustomExercise'
+import { ObjectTiles } from '../exercises/ObjectTiles'
+import { MAX_SECONDARY_MUSCLES, MAX_STEPS, MAX_STEP_LENGTH, MAX_STEPS_TEXT, cleanName, cleanStep, validateCustomExercise, type CustomExerciseErrors } from './validateCustomExercise'
 
 type Base = '/workouts' | '/programs'
 const SCROLL_MARGIN = 12
@@ -40,7 +42,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const scrollRef = useRef<ScrollViewInstance>(null)
-  const pos = useRef({ name: 0, steps: 0, muscle: 0 })
+  const pos = useRef({ name: 0, steps: 0, muscle: 0, rest: 0 })
   const nameRef = useRef<TextInputInstance>(null)
   const [announcement, setAnnouncement] = useState('')
 
@@ -49,8 +51,9 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
     name: e ? e.name : (initialName ?? '').trim(),
     muscle: startMuscle(e?.muscle_group),
     equipment: startEquipment(e?.equipment),
+    // Not asked for: it only ever set the starting tracking type. A stored one is sent back as it was.
     category: startCategory(e?.category),
-    tracking: e ? trackingTypeOf(e) : categoryTrackingType(DEFAULT_CATEGORY),
+    tracking: e ? trackingTypeOf(e) : DEFAULT_TRACKING_TYPE,
     secondary: (e?.secondary_muscles ?? []).filter((m) => CUSTOM_EXERCISE_MUSCLES.includes(m)),
     // The steps, one per line: what is typed is plain text, each line one step when saved.
     notes: e ? exerciseSteps(e).join('\n') : '',
@@ -58,10 +61,9 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const [name, setName] = useState(initial.name)
   const [muscle, setMuscle] = useState<string | null>(initial.muscle)
   const [equipment, setEquipment] = useState(initial.equipment)
-  const [category, setCategory] = useState(initial.category)
   const [tracking, setTracking] = useState<TrackingType>(initial.tracking)
-  // A saved exercise's type is a choice already made; a new one follows its category until picked.
-  const trackingTouched = useRef(mode === 'edit')
+  // What can wait is folded away on a new one; an edit came for any of it.
+  const [rest, setRest] = useState(mode === 'edit')
   const [secondary, setSecondary] = useState<string[]>(initial.secondary)
   const [notes, setNotes] = useState(initial.notes)
   const steps = textLines(notes)
@@ -80,7 +82,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const [saved, setSaved] = useState<Exercise | null>(null)
 
   const dirty = !saved && (
-    name !== initial.name || muscle !== initial.muscle || equipment !== initial.equipment || category !== initial.category || tracking !== initial.tracking
+    name !== initial.name || muscle !== initial.muscle || equipment !== initial.equipment || tracking !== initial.tracking
     || steps.join('\n') !== textLines(initial.notes).join('\n') || secondary.join() !== initial.secondary.join() || !!staged || photoRemoved
   )
   const guard = useDiscardGuard(dirty)
@@ -149,7 +151,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
       name: cleanName(name),
       muscle_group: muscle ?? '',
       equipment,
-      category,
+      category: initial.category,
       tracking_type: tracking,
       secondary_muscles: secondary.filter((m) => m !== muscle),
       instructions: sent,
@@ -179,7 +181,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
     ? { label: t('exercises.custom.photo.openSettings'), onPress: () => { void Linking.openSettings() } }
     : undefined
   const photoLabels: PhotoSlotLabels = {
-    add: t('exercises.custom.photo.add'), addHint: t('exercises.custom.photo.addHint'),
+    add: t(cameraSupported ? 'exercises.custom.form.photoPick' : 'exercises.custom.form.photoPickWeb'), addHint: '',
     replace: t('exercises.custom.photo.replace'), remove: t('exercises.custom.photo.remove'),
     choose: t('exercises.custom.photo.choose'), take: t('exercises.custom.photo.take'),
     sourceTitle: t('exercises.custom.photo.sourceTitle'), preview: t('exercises.custom.photo.preview'),
@@ -213,7 +215,8 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
       nameRef.current?.focus()
       announce(t(found.name === 'controlChars' ? 'exercises.custom.form.nameControlChars' : 'exercises.custom.form.nameRequired'))
     } else if (found.steps) {
-      scrollTo(pos.current.steps)
+      setRest(true)
+      scrollTo(pos.current.rest + pos.current.steps)
       announce(stepsError(found.steps))
     } else if (found.muscle) {
       scrollTo(pos.current.muscle)
@@ -229,20 +232,20 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const busy = save.busy || sendPhoto.busy
   const groups = muscleGroupsFor(t)
 
+  const heading = (words: string) => <AppText variant="bodySemibold" className="mb-2">{words}</AppText>
+  const summary = `${equipmentLabel(equipment)}, ${t(TRACKING_TYPE_OPTIONS.find((o) => o.value === tracking)!.labelKey).toLocaleLowerCase()}`
+  const Fold = rest ? ChevronUp : ChevronDown
+  // Quiet until a name and a muscle are there; a tap on it then says which is missing.
+  const ready = !!name.trim() && !!muscle
+
   return (
     <FormPage
       title={t(mode === 'edit' ? 'exercises.custom.form.editTitle' : 'exercises.custom.form.createTitle')}
-      subtitle={(
-        <View className="flex-row items-center gap-1">
-          <Lock size={11} color={colors.txMuted} />
-          <AppText variant="caption" color="muted">{t('exercises.custom.form.privateNote')}</AppText>
-        </View>
-      )}
+      subtitle={<AppText variant="body" color="secondary">{t('exercises.custom.form.privateNote')}</AppText>}
       onBack={goBack}
       guard={guard}
       scrollRef={scrollRef}
-      primary={{ label, onPress: submit, busy: save.busy }}
-      secondary={{ label: t('common.cancel'), onPress: goBack }}
+      primary={{ label, onPress: submit, busy: save.busy, disabled: !ready, onDisabledPress: submit }}
       error={saved ? (sendPhoto.error ? `${t('exercises.custom.photo.savedNoPhoto')} ${sendPhoto.error}` : null) : save.error || pointer}
       footer={saved ? (
         <View className="flex-row gap-3">
@@ -258,24 +261,8 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
         accessibilityState={saved ? { disabled: true } : undefined}
         style={saved ? { opacity: 0.6 } : undefined}
       >
-      <RequiredLegend />
-
-      {photosOn ? (
-        <PhotoSlot
-          filled={!!staged || !!existingPhotoId}
-          uri={staged?.uri ?? own.uri}
-          pending={!!staged}
-          busy={busy}
-          error={pickError}
-          errorAction={settingsAction}
-          labels={photoLabels}
-          onPick={(source: PhotoSource) => { void choosePhoto(source) }}
-          onRemove={removePhoto}
-        />
-      ) : null}
-
       <View onLayout={(ev) => { pos.current.name = ev.nativeEvent.layout.y }}>
-        <FieldHeader icon={Pencil} label={t('exercises.custom.form.name')} requiredInput />
+        {heading(t('exercises.custom.form.name'))}
         <FormField
           ref={nameRef}
           accessibilityLabel={t('exercises.custom.form.name')}
@@ -291,9 +278,8 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
           // Enter saves on the web; on a phone Done just puts the keyboard away.
           onSubmitEditing={() => { if (Platform.OS === 'web') submit() }}
           footer={nearMatches.length > 0 ? (
-            <View className="mt-2 gap-1 rounded-xl border border-warning-500/30 bg-warning-500/10 p-3">
+            <View className="mt-2 rounded-2xl border border-surface-border bg-surface-raised px-3 py-2">
               <AppText variant="subheading">{t('exercises.custom.form.nearMatches')}</AppText>
-              <AppText variant="caption" color="muted">{t('exercises.custom.form.nearMatchesHint')}</AppText>
               {nearMatches.map((m) => (
                 <Pressable
                   key={m.id}
@@ -301,12 +287,9 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
                   accessibilityLabel={t('exercises.custom.form.useMatch', { name: m.name })}
                   onPress={() => finish(m)}
                   style={{ minHeight: TOUCH_MIN }}
-                  className={`flex-row items-center justify-between gap-2 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
+                  className={`flex-row items-center justify-between gap-3 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
                 >
-                  <View className="flex-1">
-                    <AppText variant="bodySemibold" numberOfLines={2}>{m.name}</AppText>
-                    <AppText variant="caption" color="muted" numberOfLines={1}>{titleCase(muscleLabel(m.muscle_group))}</AppText>
-                  </View>
+                  <AppText variant="body" color="secondary" className="min-w-0 flex-1" numberOfLines={2}>{shortExerciseName(m.name)}</AppText>
                   <AppText variant="bodySemibold" color="brand">{t('exercises.custom.form.useThis')}</AppText>
                 </Pressable>
               ))}
@@ -315,68 +298,87 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
         />
       </View>
 
-      <View onLayout={(ev) => { pos.current.steps = ev.nativeEvent.layout.y }}>
-        <FieldHeader icon={FileText} label={t('exercises.custom.form.instructions')} hint={t('exercises.custom.form.instructionsHint')} />
-        <FormField
-          accessibilityLabel={t('exercises.custom.form.instructions')}
-          value={notes}
-          onChangeText={(v) => { setNotes(v); setErrors((p) => ({ ...p, steps: undefined })) }}
-          placeholder={t('exercises.custom.form.instructionsPlaceholder')}
-          multiline
-          editable={!saved}
-          error={errors.steps ? stepsError(errors.steps) : null}
-        />
-      </View>
-
       <View onLayout={(ev) => { pos.current.muscle = ev.nativeEvent.layout.y }}>
-        <FieldHeader icon={Target} label={t('exercises.custom.form.muscle')} required />
-        <Card className="gap-3">
-          <AppText variant="caption" color="muted">{t('exercises.custom.form.muscleHint')}</AppText>
-          <BodyMapPicker value={muscle} secondary={secondary} onChange={pickMuscle} groups={groups} invalid={!!errors.muscle} />
-          {errors.muscle ? <AppText variant="caption" color="error" role={Platform.OS === 'web' ? 'alert' : undefined}>{t('exercises.custom.form.muscleRequired')}</AppText> : null}
-        </Card>
+        {heading(muscle ? t('exercises.custom.form.muscleIs', { muscle: muscleLabel(muscle) }) : t('exercises.custom.form.muscle'))}
+        <BodyMapPicker plain value={muscle} secondary={secondary} onChange={pickMuscle} groups={groups} invalid={!!errors.muscle} />
+        {errors.muscle ? <AppText variant="caption" color="error" role={Platform.OS === 'web' ? 'alert' : undefined}>{t('exercises.custom.form.muscleRequired')}</AppText> : null}
       </View>
 
-      <View>
-        <FieldHeader icon={Target} label={t('exercises.custom.form.otherMuscles')} />
-        <Card className="gap-3">
-          <AppText variant="caption" color={muscle || secondary.length > 0 ? 'muted' : 'secondary'}>
-            {muscle || secondary.length > 0 ? t('exercises.custom.form.otherMusclesHint', { max: MAX_SECONDARY_MUSCLES }) : t('exercises.custom.form.otherMusclesLocked')}
-          </AppText>
-          <BodyMapPicker mode="multi" value={secondary} main={muscle} max={MAX_SECONDARY_MUSCLES} onChange={setSecondary} groups={groups} />
-        </Card>
-      </View>
+      <View className="border-t border-surface-border pt-1" onLayout={(ev) => { pos.current.rest = ev.nativeEvent.layout.y }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: rest }}
+          aria-expanded={rest}
+          onPress={() => setRest((v) => !v)}
+          style={{ minHeight: 56 }}
+          className={`flex-row items-center gap-3 py-2 active:opacity-70 ${interactive('hover:opacity-80')}`}
+        >
+          <View className="min-w-0 flex-1">
+            <AppText variant="subheading">{t('exercises.custom.form.rest')}</AppText>
+            <AppText variant="caption" color="secondary">{rest ? t('exercises.custom.form.canWait') : summary}</AppText>
+          </View>
+          <Fold size={20} color={colors.txMuted} />
+        </Pressable>
+        {rest ? (
+          <View className="gap-4 pt-2">
+            <View>
+              {heading(t('exercises.custom.form.equipment'))}
+              <ObjectTiles radio label={t('exercises.custom.form.equipment')} options={equipmentTiles(t)} value={equipment} onPick={setEquipment} />
+            </View>
 
-      <View>
-        <FieldHeader icon={Dumbbell} label={t('exercises.custom.form.equipment')} />
-        <IconTileGroup
-          layout="tile"
-          label={t('exercises.custom.form.equipment')}
-          options={equipmentTiles(t)}
-          value={equipment}
-          onChange={setEquipment}
-        />
-      </View>
+            <View>
+              {heading(t('exercises.custom.form.log'))}
+              <IconTileGroup
+                check={false}
+                label={t('exercises.custom.form.log')}
+                options={TRACKING_TYPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
+                value={tracking}
+                onChange={setTracking}
+              />
+              {mode === 'edit' ? <AppText variant="caption" color="muted" className="mt-2">{t('exercises.custom.form.trackingHintEdit')}</AppText> : null}
+            </View>
 
-      <View>
-        <FieldHeader icon={Layers} label={t('exercises.custom.form.category')} />
-        <IconTileGroup
-          label={t('exercises.custom.form.category')}
-          options={categoryTiles(t)}
-          value={category}
-          onChange={(c) => { setCategory(c); if (!trackingTouched.current) setTracking(categoryTrackingType(c)) }}
-        />
-      </View>
+            {photosOn ? (
+              <View>
+                {heading(t('exercises.custom.form.photo'))}
+                <PhotoSlot
+                  slim
+                  filled={!!staged || !!existingPhotoId}
+                  uri={staged?.uri ?? own.uri}
+                  pending={!!staged}
+                  busy={busy}
+                  error={pickError}
+                  errorAction={settingsAction}
+                  labels={photoLabels}
+                  onPick={(source: PhotoSource) => { void choosePhoto(source) }}
+                  onRemove={removePhoto}
+                />
+              </View>
+            ) : null}
 
-      <View>
-        <FieldHeader icon={Timer} label={t('exercises.tracking.label')} />
-        <AppText variant="caption" color="muted" className="mb-2">{t(mode === 'edit' ? 'exercises.custom.form.trackingHintEdit' : 'exercises.custom.form.trackingHint')}</AppText>
-        <IconTileGroup
-          label={t('exercises.tracking.label')}
-          options={TRACKING_TYPE_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: t(o.labelKey) }))}
-          value={tracking}
-          onChange={(v) => { trackingTouched.current = true; setTracking(v) }}
-        />
+            <View>
+              {heading(t('exercises.custom.form.otherMuscles'))}
+              <AppText variant="caption" color={muscle || secondary.length > 0 ? 'muted' : 'secondary'} className="mb-2">
+                {muscle || secondary.length > 0 ? t('exercises.custom.form.otherMusclesHint', { max: MAX_SECONDARY_MUSCLES }) : t('exercises.custom.form.otherMusclesLocked')}
+              </AppText>
+              <BodyMapPicker plain mode="multi" value={secondary} main={muscle} max={MAX_SECONDARY_MUSCLES} onChange={setSecondary} groups={groups} />
+            </View>
+
+            <View onLayout={(ev) => { pos.current.steps = ev.nativeEvent.layout.y }}>
+              {heading(t('exercises.custom.form.instructions'))}
+              <AppText variant="caption" color="muted" className="mb-2">{t('exercises.custom.form.instructionsHint')}</AppText>
+              <FormField
+                accessibilityLabel={t('exercises.custom.form.instructions')}
+                value={notes}
+                onChangeText={(v) => { setNotes(v); setErrors((p) => ({ ...p, steps: undefined })) }}
+                placeholder={t('exercises.custom.form.instructionsPlaceholder')}
+                multiline
+                editable={!saved}
+                error={errors.steps ? stepsError(errors.steps) : null}
+              />
+            </View>
+          </View>
+        ) : null}
       </View>
       </View>
       {announcement ? <View accessibilityLiveRegion="polite" style={SR_ONLY}><AppText>{announcement}</AppText></View> : null}
@@ -411,7 +413,8 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
   if (mode === 'create' && info && !customExercises(info)) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
-        <EmptyState icon={Lock} title={t('exercises.custom.unsupportedTitle')} subtitle={t('exercises.custom.unsupportedBody')} action={<Button title={t('common.goBack')} variant="secondary" onPress={goBack} />} />
+        <Sky page />
+        <EmptyState icon={Lock} pose="mascotPlug" title={t('exercises.custom.unsupportedTitle')} subtitle={t('exercises.custom.unsupportedBody')} action={<Button title={t('common.goBack')} variant="secondary" onPress={goBack} />} />
       </SafeAreaView>
     )
   }
@@ -420,6 +423,7 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
   if (error || (exercise && !exercise.is_custom)) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+        <Sky page />
         <ErrorState
           size="page"
           title={t('exercises.custom.form.loadFailed')}
@@ -433,6 +437,7 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
   if (!exercise) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-surface-base" edges={['top']}>
+        <Sky page />
         <ActivityIndicator color={accent} accessibilityLabel={Platform.OS === 'web' ? t('common.loading') : undefined} />
       </SafeAreaView>
     )

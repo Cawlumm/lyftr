@@ -2,10 +2,6 @@ import { Platform, Switch } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTheme } from '../../theme/useTheme'
 
-// react-native-web draws an on thumb in activeThumbColor, not thumbColor, and defaults it to
-// Material teal (#009688), so on web the thumb went green against the brand track.
-const WEB_ON_THUMB = (Platform.OS === 'web' ? { activeThumbColor: '#ffffff' } : null) as object
-
 interface Props {
   value: boolean
   onValueChange: (next: boolean) => void
@@ -13,11 +9,12 @@ interface Props {
   accessibilityLabel?: string
 }
 
-// The app's boolean control — a themed platform Switch (brand-tinted track) with a
+// The app's boolean control — a themed platform Switch (on, it fills like the main button) with a
 // selection tick on flip, so every on/off setting reads and feels the same. Booleans use
 // this instead of a two-segment control (common iOS and workout-tracker convention).
 export function Toggle({ value, onValueChange, disabled = false, accessibilityLabel }: Props) {
-  const { colors, accent } = useTheme()
+  const { colors } = useTheme()
+  const thumb = value ? colors.ctaInk : '#ffffff'
   return (
     <Switch
       value={value}
@@ -27,10 +24,12 @@ export function Toggle({ value, onValueChange, disabled = false, accessibilityLa
         Haptics.selectionAsync().catch(() => {})
         onValueChange(v)
       }}
-      trackColor={{ false: colors.border, true: accent }}
-      thumbColor="#ffffff"
-      {...WEB_ON_THUMB}
-      ios_backgroundColor={colors.border}
+      trackColor={{ false: colors.track, true: colors.cta }}
+      thumbColor={thumb}
+      // react-native-web draws an on thumb in activeThumbColor, not thumbColor, and defaults it
+      // to Material teal.
+      {...((Platform.OS === 'web' ? { activeThumbColor: colors.ctaInk } : null) as object)}
+      ios_backgroundColor={colors.track}
     />
   )
 }

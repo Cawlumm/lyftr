@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { StyleSheet } from 'react-native'
 import { render, screen } from '@testing-library/react-native'
+import { StyleSheet } from 'react-native'
 import { ArrowLeft } from './icons'
 
 jest.mock('expo-router', () => ({
@@ -16,7 +16,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 import { Button, Field, IconButton, MonthBars, PasswordField, ProportionBar } from '.'
-import { GradientButton, IconInput } from '../authui'
+import { AuthField } from '../authui'
 
 // The screen-reader names and roles C11/C12 introduced. Pinned explicitly (not a snapshot) so
 // dropping one fails with the name of the thing that went missing. The language is en
@@ -28,13 +28,12 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByLabelText('Go back')).toBeTruthy()
   })
 
-  it('every back button on the five screens is labelled with common.goBack', () => {
+  it('every back button on the form screens is labelled with common.goBack', () => {
     const files = [
-      'app/(tabs)/workouts/new.tsx',
+      'src/components/workouts/LogPast.tsx',
       'app/(tabs)/workouts/start.tsx',
-      'app/(tabs)/programs/new.tsx',
-      'app/(tabs)/programs/[id]/edit.tsx',
-      'app/(tabs)/nutrition/log.tsx',
+      'src/components/program/NewProgram.tsx',
+      'src/components/food/AddFood.tsx',
     ]
     for (const f of files) {
       expect(readFileSync(join(__dirname, '../../..', f), 'utf8')).toMatch(/((accessibilityLabel|label)=\{|label: )t\('common\.goBack'\)/)
@@ -51,9 +50,14 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByPlaceholderText('Search').props.accessibilityLabel).toBeUndefined()
   })
 
-  it('IconInput names its TextInput from the label, not the upper-cased copy', async () => {
-    await render(<IconInput label="Email" icon="mail" value="" onChangeText={jest.fn()} />)
+  it('AuthField names its TextInput from the label, not the upper-cased copy', async () => {
+    await render(<AuthField label="Email" value="" onChangeText={jest.fn()} />)
     expect(screen.getByLabelText('Email')).toBeTruthy()
+  })
+
+  it('AuthField fills its box, so iOS cannot clip the characters and the whole box takes the tap', async () => {
+    await render(<AuthField label="Confirm password" password value="" onChangeText={jest.fn()} />)
+    expect(StyleSheet.flatten(screen.getByLabelText('Confirm password').props.style).height).toBeGreaterThanOrEqual(44)
   })
 
   it('PasswordField labels the input and a show/hide toggle button', async () => {
@@ -69,15 +73,9 @@ describe('accessibility labels and roles (en)', () => {
     expect(StyleSheet.flatten(toggle.props.style)).toMatchObject({ paddingHorizontal: 13, paddingVertical: 13 })
   })
 
-  it('Button and GradientButton are role=button', async () => {
-    await render(
-      <>
-        <Button title="Save" onPress={jest.fn()} />
-        <GradientButton title="Sign in" onPress={jest.fn()} />
-      </>,
-    )
+  it('Button is role=button', async () => {
+    await render(<Button title="Save" onPress={jest.fn()} />)
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 
   it('MonthBars is a single image with the sentence as its label', async () => {

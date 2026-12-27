@@ -1,3 +1,4 @@
+import { dayToInstant, todayStr, utcOffsetMinutes } from '@lyftr/shared'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 import { saveFoodLog, saveWeightLog } from './saveLog'
@@ -25,6 +26,16 @@ describe('saveLog', () => {
     expect(e).toMatchObject({ kind: 'weight.log', user_id: 7, server_url: 'https://s.example', state: 'pending' })
     expect(e.payload).toMatchObject({ weight: 175, notes: 'hi', logged_on: '2026-12-08', client_id: e.client_id })
     expect(typeof e.payload.logged_at).toBe('string')
+  })
+
+  it('a food filed today carries the time it was saved, another day its noon', async () => {
+    jest.setSystemTime(new Date('2026-12-09T08:05:03.000Z'))
+    await queue(saveFoodLog({ food: { name: 'Oats' }, meal: 'breakfast', day: todayStr() }))
+    await queue(saveFoodLog({ food: { name: 'Soup' }, meal: 'dinner', day: '2026-12-01' }))
+    const [today, earlier] = useLogOutbox.getState().entries.map((e) => e.payload as any)
+    expect(today.logged_at).toBe('2026-12-09T08:05:03.000Z')
+    expect(today.tz_offset_minutes).toBe(utcOffsetMinutes(today.logged_at))
+    expect(earlier.logged_at).toBe(dayToInstant('2026-12-01'))
   })
 
   it('Edit and retry mints a new client_id and removes the refused entry once the new one is held', async () => {

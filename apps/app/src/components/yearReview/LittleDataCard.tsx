@@ -1,45 +1,26 @@
-import { View } from 'react-native'
-import { formatNumber, todayStr, useTranslation, type YearReview } from '@lyftr/shared'
-import { AppText, Icon } from '../ui'
-import { Trophy } from '../ui/icons'
-import { useTheme } from '../../theme/useTheme'
+import { Image, View } from 'react-native'
+import { router } from 'expo-router'
+import { recapYearFor, todayStr, useTranslation, type YearReview } from '@lyftr/shared'
+import { AppText, Button } from '../ui'
+import { BRAND_IMAGES } from '../ui/brand'
 
-// Under the minimum, the recap is not drawn at all; the card says how far along they are.
+// Under the server's minimum: no thin statistics, no share. The current year says how far is left;
+// a finished year cannot be logged into any more, so it says what a recap needs.
 export function LittleDataCard({ review }: { review: YearReview }) {
   const { t } = useTranslation()
-  const { accent } = useTheme()
-  const needed = Math.max(1, review.min_workouts)
-  const logged = Math.min(review.workouts, needed)
-  const remaining = Math.max(1, needed - review.workouts)
-  const past = review.year < Number(todayStr().slice(0, 4))
-  const label = t('yearReview.little.progressLabel', { logged: formatNumber(review.workouts, { decimals: 0 }), needed: formatNumber(needed, { decimals: 0 }) })
+  const open = review.year >= recapYearFor(todayStr()).year
+  const left = Math.max(0, review.min_workouts - review.workouts)
   return (
-    <View className="flex-1 items-start justify-center gap-4">
-      <View className="h-[72px] w-[72px] items-center justify-center rounded-[22px] bg-brand-500/15">
-        <Icon icon={Trophy} size={36} color={accent} />
-      </View>
-      <AppText variant="title" headingLevel={2} className="text-[28px] leading-[32px]">{t('yearReview.little.title')}</AppText>
-      <AppText variant="body" color="secondary" className="text-base leading-6">
-        {`${t('yearReview.little.logged', { count: review.workouts, year: String(review.year) })} ${
-          // A finished year can't be topped up: say what a recap needs instead of "log N more".
-          past ? t('yearReview.little.closed', { min: needed }) : t('yearReview.little.more', { count: remaining })
-        }`}
+    <View className="flex-1 items-center justify-center gap-4 px-2 pb-10">
+      <Image source={BRAND_IMAGES.mascotParty} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
+      <AppText variant="heading" headingLevel={2} className="text-center">{t('yearReview.little.title')}</AppText>
+      <AppText variant="body" color="secondary" className="text-center">
+        {t('yearReview.little.logged', { count: review.workouts, year: String(review.year) })}{' '}
+        {open
+          ? t('yearReview.little.more', { count: left })
+          : t('yearReview.little.closed', { min: review.min_workouts })}
       </AppText>
-      <View className="w-full gap-1.5">
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel={label}
-          accessibilityValue={{ min: 0, max: needed, now: logged }}
-          aria-valuemin={0}
-          aria-valuemax={needed}
-          aria-valuenow={logged}
-          className="h-3 w-full overflow-hidden rounded-md bg-surface-muted"
-        >
-          <View className="h-3 rounded-md bg-brand-700" style={{ width: `${Math.round((logged / needed) * 100)}%` }} />
-        </View>
-        <AppText variant="caption" color="muted">{label}</AppText>
-      </View>
+      {open ? <Button size="pill" title={t('yearReview.little.start')} onPress={() => router.replace('/workouts/start')} className="self-stretch" /> : null}
     </View>
   )
 }

@@ -20,7 +20,9 @@ const NON_COPY_PROPS = [
   // values, not labels
   'value', 'defaultValue', 'min', 'max', 'step', 'tabIndex',
   // enums and tokens the component switches on
-  'variant', 'size', 'tone', 'icon', 'kind', 'mode', 'layout', 'edges', 'behavior',
+  'variant', 'size', 'tone', 'icon', 'kind', 'mode', 'control', 'layout', 'edges', 'behavior',
+  // which part of a tab a header is on; which shape the running workout takes
+  'part', 'as', 'pose',
   'haptic', 'descriptionTone', 'descriptionId', 'animationType', 'presentation',
   'resizeMode', 'resizeMethod', 'contentFit', 'pointerEvents', 'role', 'accessibilityRole', 'backBehavior',
   // keyboard, scrolling, camera and live-region behaviour
@@ -32,7 +34,7 @@ const NON_COPY_PROPS = [
   // colours and geometry
   'color', 'colors', 'defaultFill', 'thumbColor', 'fill', 'fillOpacity', 'stroke',
   'strokeOpacity', 'strokeLinecap', 'strokeLinejoin', 'textAnchor', 'bg', 'border',
-  'background', 'xmlns', 'viewBox', 'd',
+  'background', 'xmlns', 'viewBox', 'd', 'transform',
   // chart wiring
   'dataKey', 'stackId', 'domain', 'interval',
   // the aria-* props that are state or ids, not text (aria-label, aria-description
@@ -52,6 +54,8 @@ const NON_COPY_OBJECT_KEYS = [
   'fontSize', 'fill', 'stroke', 'strokeWidth', 'radius', 'r', 'cursor', 'letterSpacing',
   'plate', 'plateEdge', 'collar', 'kind', 'source',
   'alignItems', 'alignSelf', 'justifyContent', 'flexDirection', 'textAlign', 'position',
+  // a screen's transition
+  'animation',
   'overflow', 'display',
 ]
 
@@ -101,6 +105,8 @@ const noLiteralString = {
       // setters and updaters whose string argument names a state or a field
       'setPhase', 'setGymState', 'setExercisesSheet', 'setTab', 'updateSet', 'onUpdateSet', 'changeFilter',
       'sanitizeNumericInput',
+      // an answer key of the onboarding flow: flow.setAnswer('goal', value)
+      'setAnswer', 'flow\\.setAnswer',
       // navigation, class names and logging are not copy
       'router\\..*', 'navigate', 'cn', 'clsx', 'console\\..*',
     ],
