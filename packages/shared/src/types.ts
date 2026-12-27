@@ -161,6 +161,14 @@ export interface Workout {
   progression?: ProgressionResult
 }
 
+/** What GET /workouts?short=N answers; the client puts it back together as workouts. */
+export interface ShortWorkouts {
+  workouts: (Pick<Workout, 'id' | 'name' | 'started_at' | 'tz_offset_minutes'> & {
+    exercises?: { exercise_id: number; sets?: Partial<Pick<Set, 'reps' | 'weight' | 'is_warmup'>>[] }[]
+  })[]
+  exercises: Pick<Exercise, 'id' | 'name' | 'catalog_name' | 'muscle_group' | 'equipment' | 'is_custom' | 'tracking_type'>[]
+}
+
 // Summary of staged routine suggestions, used for the finish toast (#40).
 export interface ProgressionResult {
   program_id: number

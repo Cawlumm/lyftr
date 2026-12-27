@@ -109,6 +109,34 @@ describe('foodAPI day windowing', () => {
 // derives a new instant in this zone and wants this zone's offset; a screen that
 // resends the timestamp it loaded must keep the offset that instant was recorded with,
 // or an edit that never touched the date moves the workout's day.
+describe('the short list of workouts', () => {
+  const answering = (data: unknown) => {
+    const client = createClient(memStorage())
+    client.api.defaults.adapter = async (config: any) => ({ data: { data }, status: 200, statusText: 'OK', headers: {}, config })
+    return client.workoutAPI.list({ limit: 100, short: 1000 })
+  }
+
+  it('comes back as workouts, each exercise in its rows', async () => {
+    const press = { id: 7, name: 'Press', muscle_group: 'chest', equipment: 'barbell', tracking_type: 'weight_reps' }
+    expect(await answering({
+      workouts: [
+        { id: 2, name: 'B', started_at: '2026-07-02T10:00:00Z', tz_offset_minutes: -240, exercises: [{ exercise_id: 7, sets: [{ reps: 5, weight: 100 }] }, { exercise_id: 7 }] },
+        { id: 1, name: 'A', started_at: '2026-07-01T10:00:00Z' },
+      ],
+      exercises: [press],
+    })).toEqual([
+      { id: 2, name: 'B', started_at: '2026-07-02T10:00:00Z', tz_offset_minutes: -240, exercises: [{ exercise_id: 7, exercise: press, sets: [{ reps: 5, weight: 100 }] }, { exercise_id: 7, exercise: press }] },
+      { id: 1, name: 'A', started_at: '2026-07-01T10:00:00Z', exercises: [] },
+    ])
+  })
+
+  it('is left alone where the server answers whole workouts, or nothing', async () => {
+    const whole = [{ id: 1, name: 'A', exercises: [] }]
+    expect(await answering(whole)).toBe(whole)
+    expect(await answering(null)).toBeNull()
+  })
+})
+
 describe('workoutAPI tz_offset_minutes', () => {
   const captureBody = () => {
     const calls: Array<{ url?: string; body: any }> = []
