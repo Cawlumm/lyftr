@@ -20,6 +20,7 @@ import { addFoods, addMany, onDay, removeFood, say, useFoodNotice, withdraw } fr
 import { haptic } from '../../lib/haptics'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { pendingAsFoodLog, useLogUploads } from '../../lib/pendingUploads'
+import { useOnReceived } from '../../lib/received'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
@@ -90,6 +91,7 @@ export function FoodDay() {
 
   useEffect(() => { void fetchSettings() }, [fetchSettings])
   useFocusEffect(useCallback(() => { void reload() }, [reload]))
+  useOnReceived(reload)
   // Something was taken back, maybe from another page or after its request landed late.
   const changed = useFoodNotice((s) => s.changed)
   const seen = useRef(changed)

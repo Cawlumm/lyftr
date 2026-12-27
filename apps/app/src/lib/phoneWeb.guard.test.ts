@@ -10,12 +10,13 @@ const PHONE_ONLY = [
   'src/components/onboarding/HowItWorks.tsx',
   'src/components/dashboard/BackupReminder.tsx',
   'src/components/settings/PhoneData.tsx',
-  'src/lib/phoneQueuedWords.ts',
+  'src/lib/phoneQueuedWords.ts', 'src/lib/usePhoneSync.ts',
 ]
 // Loaded only by the files above, so they need no twin of their own.
 const PHONE_HELPERS = [
   'src/components/auth/WelcomeBackSheet.tsx', 'src/components/auth/startFailure.ts',
   'src/components/backup/useLoadBackup.tsx', 'src/lib/backupFiles.ts',
+  'src/components/settings/BackedUpLine.tsx', 'src/lib/phoneAccount.ts',
 ]
 
 const exported = (path: string) => [...codeOf(path).matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1])

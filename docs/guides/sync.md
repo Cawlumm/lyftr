@@ -30,6 +30,19 @@ The app does it in three files of `packages/shared/src/phone/`, each the only ho
 - A refusal of one document names its `uid` in `params` and stores nothing of that visit. Set that document aside, say so, and send the rest.
 - `402 SUBSCRIPTION_REQUIRED` and `413 SYNC_ACCOUNT_FULL` leave everything on the phone. Visit without `docs` to go on receiving.
 
+## The account in the app
+
+`packages/shared/src/phone/account.ts`, bound in `apps/app/src/lib/phoneAccount.ts`. `phoneAccount` is null with the phone switch off and on a build that names no hosted service, and whatever offers it is absent then.
+
+- **The phone goes on answering every screen.** The account has a client, tokens and a note of its own under `phone_…` keys, so its session is never a server person's (`useAuthStore`).
+- `signIn` and `register` make the phone's person if there is none and get what the account holds before they answer; `enterPhone()` comes after. `true` means all of it is here, so the settings say whether onboarding is still to come. `false` means there was no answer: the rest comes by itself, and settings that arrive later still win over answers given meanwhile.
+- The data on a phone belongs to one account. Signing in to another rejects with `OtherAccountError` and sends nothing; `{ adopt: true }` is for after the person was asked.
+- Signing out keeps the data and the marks. Only the next sign-in to the same account sends them.
+- A visit is made when the app is opened or comes back (not twice in half a minute with nothing to say), five seconds after an edit, when the app goes to the back with an edit not sent, and again and again with longer pauses while there is no signal and the app is in front. Never in a workout's way: nothing waits for one.
+- What came makes the stores read again, and a page that is up too when it gives its read to `useOnReceived`.
+- Settings has one line for all of it (`BackedUpLine.tsx`).
+- `LYFTR_API=/path/to/lyftr-api npx jest src/phone/account` (in `packages/shared`) runs the account's tests against a built server, which it kills and puts back from a copy. Without the variable they run against a stand-in.
+
 ## What the server must hold to
 
 - **`phonesync.Store` is all that may depend on a database.** `contract_test.go` says what each side must do and runs against all of them. A new side is added to `eachStore` first.

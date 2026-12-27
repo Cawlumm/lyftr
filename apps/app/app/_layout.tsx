@@ -17,6 +17,7 @@ import {
 import { useNeedsOnboarding } from '../src/lib/useNeedsOnboarding'
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
+import { usePhoneSync } from '../src/lib/usePhoneSync'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
@@ -127,6 +128,7 @@ export default function RootLayout() {
   useServerInfo()
   useDocumentChrome(mode)
   useOutboxTriggers()
+  usePhoneSync()
   const [fontsLoaded, fontError] = useFonts({
     Outfit_700Bold,
     Outfit_800ExtraBold,

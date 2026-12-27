@@ -10,6 +10,7 @@ import { edgeBleed } from '../ui/ContentColumn'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { DISCS } from '../progress/liftArt'
 import { readRange } from '../../lib/historyRows'
+import { useOnReceived } from '../../lib/received'
 
 const SMALLEST = 26
 const LARGEST = 45
@@ -104,6 +105,7 @@ export function MonthView({ header, bottom }: { header: React.ReactNode; bottom:
     if (!focused.current) { focused.current = true; return }
     load()
   }, [load]))
+  useOnReceived(load)
 
   const colourOf = dayColours([...(rows ?? [])].reverse().map((r) => r.name))
   // Each name in full beside its plate, for reading the month by.

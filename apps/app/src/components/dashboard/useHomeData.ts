@@ -7,6 +7,7 @@ import {
   type UserSettings,
 } from '@lyftr/shared'
 import { client, useAuthStore, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
+import { useOnReceived } from '../../lib/received'
 
 const DEFAULT_FOOD: DailyStats = {
   date: '', total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0, total_fiber: 0, workout_count: 0,
@@ -106,6 +107,7 @@ export function useHomeData() {
       load().catch(() => {})
     }, [load])
   )
+  useOnReceived(useCallback(() => { load().catch(() => {}) }, [load]))
 
   const retry = useCallback(() => {
     setError(null)

@@ -1,6 +1,7 @@
 import './marker'
 import { phoneError, type Backend, type Phone } from '../backend'
 import type { ServerInfo } from '../client'
+import { createPhoneAccount } from './account'
 import { fromFile, toFile, type BackupContents } from './backupFile'
 import { allHere, covers, deletedHere, loadBackup } from './backupLoad'
 import { i18n } from '../i18n'
@@ -290,8 +291,9 @@ export function createPhone({
     },
   }, now)
 
-  return {
+  const phone: Phone = {
     sync: { ...sync, onEdited: (tell) => { edited.add(tell); return () => { edited.delete(tell) } } },
+    account: (deps) => createPhoneAccount(phone, deps),
     info: { name: 'Lyftr', version, ...flags },
     backup,
 
@@ -332,4 +334,5 @@ export function createPhone({
       }
     },
   }
+  return phone
 }

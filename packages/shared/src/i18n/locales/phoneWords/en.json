@@ -22,7 +22,21 @@
       "lastSavedHere": "Last backup file: {{date}}, in the folder you picked.",
       "neverSaved": "Last backup file: never.",
       "saveHere": "Save on this phone",
-      "saveHereSub": "Pick a folder, such as Documents. Works with no network"
+      "saveHereSub": "Pick a folder, such as Documents. Works with no network",
+      "backedUpToday": "Backed up today at {{time}}.",
+      "backedUpOn": "Backed up {{day}} at {{time}}.",
+      "backingUp": "Backing up your data.",
+      "signInAgain": "Not backing up. Sign in again to go on. Everything is still on this phone.",
+      "backupWaits": {
+        "signal": "Waiting for signal.",
+        "server": "Waiting for the server.",
+        "lapsed": "Your plan has ended. New entries stay on this phone only.",
+        "full": "Your account is full. New entries stay on this phone only.",
+        "clock": "Check the date on this phone. It is ahead, so new entries are not backed up.",
+        "other": "The data on this phone belongs to another account."
+      },
+      "notBackedUp_one": "{{count}} entry could not be backed up. It is still on this phone.",
+      "notBackedUp_other": "{{count}} entries could not be backed up. They are still on this phone."
     }
   },
   "errors": {
@@ -159,6 +173,8 @@
     "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone.",
     "loadFailedAside": "The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged.",
     "savedHere": "The file is in the folder you picked.",
-    "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed."
+    "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed.",
+    "eraseMessageAccount": "Everything on this phone is deleted and you are signed out. Your account keeps its copy: sign in again to get it back.",
+    "eraseMessageWaiting": "Everything on this phone is deleted and you are signed out. Your latest changes are not in your account yet and would be lost. Connect to the internet first, or save a file."
   }
 }

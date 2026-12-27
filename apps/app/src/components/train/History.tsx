@@ -20,6 +20,7 @@ import { flushOutbox, useSettingsStore, useWorkoutSession } from '../../lib/lyft
 import { pendingAsWorkout, usePendingUploads } from '../../lib/pendingUploads'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { readHistory } from '../../lib/historyRows'
+import { useOnReceived } from '../../lib/received'
 import { storage } from '../../lib/storage'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
@@ -122,6 +123,7 @@ export function History() {
     if (!focusedOnce.current) { focusedOnce.current = true; return }
     reload()
   }, [reload]))
+  useOnReceived(reload)
 
   // Which query the rows on screen answer. Keeping the previous results while a new search runs is
   // right until that search fails: then they are a different query's answer, and the error takes

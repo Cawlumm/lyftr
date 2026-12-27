@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { uiMessage, type HistoryRow, type Program, type UiMessage } from '@lyftr/shared'
 import { client, useBests, useSettingsStore } from '../../lib/lyftr'
+import { useOnReceived } from '../../lib/received'
 import { readHistory } from '../../lib/historyRows'
 
 // Enough for the last workout and to say whether today was trained and this week is done.
@@ -40,6 +41,7 @@ export function usePlan() {
     void syncBests()
     void load()
   }, [load, syncBests]))
+  useOnReceived(load)
 
   const replace = useCallback((program: Program) => setPrograms((ps) => (ps ?? []).map((p) => (p.id === program.id ? program : p))), [])
 

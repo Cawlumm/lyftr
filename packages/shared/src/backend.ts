@@ -1,6 +1,8 @@
 // Who answers: the server, or the phone's own data (docs/guides/phone.md). The screens keep
 // calling the same functions; `switchBackend` is the one place that decides where a call goes.
+import type { StoreApi, UseBoundStore } from 'zustand'
 import type { LyftrClient, ServerInfo } from './client'
+import type { StorageAdapter } from './storage'
 import type { User } from './types'
 
 // Every call the phone has to answer. `api` and `authAPI` talk to a server by definition. A
@@ -20,8 +22,65 @@ export interface Phone {
   backup: PhoneBackup
   /** Keeps this phone in step with the others of an account. */
   sync: PhoneSync
+  account(deps: AccountDeps): PhoneAccount
   backend(hooks: { onHistoryChanged: (workoutId?: number) => void }): Backend
   info: ServerInfo
+}
+
+/** What the phone's person asks an account for. */
+export interface AccountDeps {
+  storage: StorageAdapter
+  /** The hosted service. */
+  url: string
+  /** The person on the phone is the one using the app. */
+  inUse: () => boolean
+  isForeground: () => boolean
+  /** Documents of these kinds came from another phone. */
+  onReceived: (kinds: Set<string>) => void
+}
+
+export interface PhoneAccountState {
+  /** `ended`: the server no longer knows the session; the same person has to sign in again. */
+  session: 'none' | 'in' | 'ended'
+  email: string | null
+  isHydrated: boolean
+  /** When both sides were last known to hold the same. */
+  at: string | null
+  /** Changes here that are on no server yet. */
+  waiting: number
+  /** Entries the server will not take as they are. */
+  refused: number
+  /** Why the last visit did not do all: no signal, no answer of the server's, the data is another
+   *  account's, or what the server said (SyncTrouble). */
+  problem: SyncTrouble | 'signal' | 'server' | 'other' | null
+}
+
+export interface AccountStart {
+  /** The data on this phone was another account's and is to become this one's. Asked of the person. */
+  adopt?: boolean
+}
+
+/** An account the phone's data is kept in step with. The phone goes on answering every screen. */
+export interface PhoneAccount {
+  use: UseBoundStore<StoreApi<PhoneAccountState>>
+  hydrate(): Promise<void>
+  /**
+   * Signs in, makes the phone's person if there is none, and gets what the account holds. True: all of
+   * it is here, so the settings say whether onboarding is still to come. False: it comes later, by
+   * itself. Rejects as the server did, or with an OtherAccountError. The caller enters the phone after it.
+   */
+  signIn(email: string, password: string, how?: AccountStart): Promise<boolean>
+  register(email: string, password: string, extra?: { inviteCode?: string; consent?: boolean }, how?: AccountStart): Promise<boolean>
+  /** The data stays, and what was not sent stays marked for the next sign-in to this account. */
+  signOut(): Promise<void>
+  /** Deletes the account and all the server has of it. The data on this phone stays. */
+  deleteAccount(password: string): Promise<void>
+  /** A visit at once. True: it was made. */
+  now(): Promise<boolean>
+  /** The app was opened or came to the front. */
+  opened(): void
+  /** The app goes to the back. */
+  closing(): void
 }
 
 /** A document as it travels between the phones of one account (phone/syncText.ts). */

@@ -36,6 +36,7 @@ import { client, useAuthStore, useServerStore, useSettingsStore } from '../../..
 import { useTheme } from '../../../src/theme/useTheme'
 import { useLogUploads } from '../../../src/lib/pendingUploads'
 import { useQueuedWords } from '../../../src/lib/onPhone'
+import { useOnReceived } from '../../../src/lib/received'
 
 const RANGES = ['month', 'quarter', 'year', 'all'] as const
 type Range = typeof RANGES[number]
@@ -137,6 +138,7 @@ export default function Weight() {
     if (!focusedOnce.current) { focusedOnce.current = true; return }
     refreshAll()
   }, [refreshAll]))
+  useOnReceived(refreshAll)
 
   // What was last weighed: what waits on this phone comes before what the server holds.
   const pending = merged.pending.some((e) => e.state === 'pending')

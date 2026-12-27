@@ -10,6 +10,7 @@ import {
   editQueues, phoneData, useAuthStore, useBests, useLastSets, useLogOutbox, useSettingsStore,
   useTrainingHistory, useUsualFood, useWorkoutOutbox, useWorkoutSession,
 } from './lyftr'
+import { phoneAccount, reread } from './phoneAccount'
 import { saveExport } from './saveExport'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -97,15 +98,6 @@ async function textOf(uri: string): Promise<string> {
   }
 }
 
-// What the app has read is read again.
-function reread() {
-  void useSettingsStore.getState().changeServer()
-  useLastSets.getState().changed()
-  useBests.getState().changed()
-  useUsualFood.getState().forget()
-  useTrainingHistory.getState().reset()
-}
-
 const onDevice = (device: NonNullable<typeof phoneData>) => ({
   /** When the last file was made, and whether it is known to lie where the person put it. */
   lastSaved: logged('last saved', async (): Promise<{ at: string; here: boolean } | null> => {
@@ -177,7 +169,10 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
     } catch (error) {
       throw moved ? Object.assign(new Error('not loaded'), { putAside: true, cause: error }) : error
     }
-    if (useAuthStore.getState().isAuthenticated) return reread()
+    if (useAuthStore.getState().isAuthenticated) {
+      void useSettingsStore.getState().changeServer()
+      return reread()
+    }
     useAuthStore.setState({ phoneFailed: false })
     await useAuthStore.getState().enterPhone()
   }),
@@ -187,6 +182,8 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
     // What is kept beside the database goes first: killed half way, nothing of this person is left
     // for the next. And again at the end, for what a screen wrote meanwhile.
     await forgetKept()
+    // Before the data: a visit on its way must not bring the account's back. The account keeps its own.
+    await phoneAccount?.signOut()
     await device.erase()
     if (useAuthStore.getState().place === 'phone') await useAuthStore.getState().logout()
     useAuthStore.setState({ phoneData: false })

@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
-import { formatDay, instantToDay, useTranslation } from '@lyftr/shared'
+import { create } from 'zustand'
+import { formatDay, instantToDay, useTranslation, type PhoneAccountState } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { takeConnectWish, wishToConnect } from '../../lib/connectWish'
 import { useAuthStore } from '../../lib/lyftr'
+import { phoneAccount } from '../../lib/phoneAccount'
 import { useLoadBackup } from '../backup/useLoadBackup'
 import { Alert, AppText, Button, ConfirmSheet, SettingsGroup, SettingsRow } from '../ui'
 import { Server } from '../ui/icons'
+import { BackedUpLine } from './BackedUpLine'
+
+const NOBODY = create(() => null)
+
+/** The account this phone is backed up to, or null. */
+function useAccount(): PhoneAccountState | null {
+  const state = (phoneAccount?.use ?? NOBODY)() as PhoneAccountState | null
+  return state && state.session !== 'none' ? state : null
+}
 
 // The way to an own server for someone whose data is on the phone: out of the phone, its data kept,
 // and on to today's sign-in. `title` names the group; without it the rows stand under their page's.
@@ -18,6 +29,7 @@ export function PhoneData({ title }: { title?: string }) {
   const [failed, setFailed] = useState(false)
   const confirmed = useRef(false)
   const files = useLoadBackup()
+  const account = useAccount()
   const [lastSaved, setLastSaved] = useState<{ at: string; here: boolean } | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const [erasing, setErasing] = useState(false)
@@ -74,15 +86,17 @@ export function PhoneData({ title }: { title?: string }) {
 
   return (
     <SettingsGroup title={title}>
-      {/* Never a promise about a copy that cannot be made yet. */}
-      <AppText variant="caption" color="secondary" className="mb-1">
-        {t(backupFiles ? 'settings.phone.keptSaveCopy' : 'settings.phone.kept')}
-      </AppText>
+      {account ? <BackedUpLine account={account} /> : (
+        // Never a promise about a copy that cannot be made yet.
+        <AppText variant="caption" color="secondary" className="mb-1">
+          {t(backupFiles ? 'settings.phone.keptSaveCopy' : 'settings.phone.kept')}
+        </AppText>
+      )}
       {backupFiles ? (
         <>
-          <AppText variant="caption" color="muted" className="mb-1">
+          {account && !lastSaved ? null : <AppText variant="caption" color="muted" className="mb-1">
             {lastSaved ? t(lastSaved.here ? 'settings.phone.lastSavedHere' : 'settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved.at), 'monthDayYear') }) : t('settings.phone.neverSaved')}
-          </AppText>
+          </AppText>}
           {backupFiles.saveHere ? (
             <View testID="backup-save-here" collapsable={false}>
               <SettingsRow label={t('settings.phone.saveHere')} description={t('settings.phone.saveHereSub')} chevron onPress={() => { void save(true) }} />
@@ -113,7 +127,7 @@ export function PhoneData({ title }: { title?: string }) {
             open={erasing}
             destructive
             title={t('backup.eraseTitle')}
-            message={t('backup.eraseMessage')}
+            message={t(!account ? 'backup.eraseMessage' : account.waiting ? 'backup.eraseMessageWaiting' : 'backup.eraseMessageAccount')}
             confirmLabel={t('backup.erase')}
             confirmTestID="backup-erase-confirm"
             cancelLabel={t('common.cancel')}

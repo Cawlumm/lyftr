@@ -53,6 +53,8 @@ const onPhone = process.env.EXPO_PUBLIC_PHONE === '1' ? phone : null
 export const phoneOffered = !!onPhone
 /** The phone's own data, for what only the phone does with it (backupFiles.ts). */
 export const phoneData = onPhone
+/** The hosted service's address, or '' on a build that has none. */
+export const hostedUrl = defaultServerUrl
 
 // The account's own writes to workouts, wherever they were made.
 const historyChanged = (workoutId?: number) => {

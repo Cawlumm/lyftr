@@ -22,7 +22,22 @@
       "lastSavedHere": "Último archivo de copia: {{date}}, en la carpeta que elegiste.",
       "neverSaved": "Último archivo de copia: nunca.",
       "saveHere": "Guardar en este teléfono",
-      "saveHereSub": "Elige una carpeta, por ejemplo Documentos. Funciona sin red"
+      "saveHereSub": "Elige una carpeta, por ejemplo Documentos. Funciona sin red",
+      "backedUpToday": "Copia guardada hoy a las {{time}}.",
+      "backedUpOn": "Copia guardada el {{day}} a las {{time}}.",
+      "backingUp": "Guardando una copia de tus datos.",
+      "signInAgain": "No se está guardando la copia. Vuelve a iniciar sesión para seguir. Todo sigue en este teléfono.",
+      "backupWaits": {
+        "signal": "Esperando señal.",
+        "server": "Esperando al servidor.",
+        "lapsed": "Tu plan terminó. Lo nuevo se queda solo en este teléfono.",
+        "full": "Tu cuenta está llena. Lo nuevo se queda solo en este teléfono.",
+        "clock": "Revisa la fecha de este teléfono. Está adelantada y no se guarda copia de lo nuevo.",
+        "other": "Los datos de este teléfono son de otra cuenta."
+      },
+      "notBackedUp_one": "No se pudo guardar copia de {{count}} entrada. Sigue en este teléfono.",
+      "notBackedUp_many": "No se pudo guardar copia de {{count}} entradas. Siguen en este teléfono.",
+      "notBackedUp_other": "No se pudo guardar copia de {{count}} entradas. Siguen en este teléfono."
     }
   },
   "errors": {
@@ -166,6 +181,8 @@
     "startAgainMessage": "Empiezas sin nada. Los datos que no se pudieron abrir se apartan en este teléfono.",
     "loadFailedAside": "No se pudo cargar el archivo. Los datos que no se pudieron abrir se han apartado en este teléfono, sin cambios.",
     "savedHere": "El archivo está en la carpeta que elegiste.",
-    "unread": "No se pudo leer el archivo. Inténtalo de nuevo o elígelo desde otro sitio. No se ha cambiado nada."
+    "unread": "No se pudo leer el archivo. Inténtalo de nuevo o elígelo desde otro sitio. No se ha cambiado nada.",
+    "eraseMessageAccount": "Se borra todo lo de este teléfono y se cierra tu sesión. Tu cuenta conserva su copia: inicia sesión otra vez para recuperarla.",
+    "eraseMessageWaiting": "Se borra todo lo de este teléfono y se cierra tu sesión. Tus últimos cambios aún no están en tu cuenta y se perderían. Conéctate antes a internet o guarda un archivo."
   }
 }

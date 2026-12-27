@@ -155,6 +155,8 @@ export interface SettingsStore {
   // The app was pointed at another server with the same account signed in: nothing held from the
   // last one carries over. Stands on the new one's stored copy if there is one, and reads.
   changeServer: () => Promise<void>
+  // They were changed on another phone: what is shown stays until the answer is there.
+  reread: () => Promise<void>
   // Device-only prefs, no network. Call before first render.
   hydratePrefs: () => Promise<void>
   // Resolves at once when the store already stands on the account's own values, from a read or
@@ -679,6 +681,8 @@ export function createSettingsStore(
 
     // `loaded` stays up: taking it down would put the app behind its loader, and the server
     // field with it. Until the copy or the read answers, the defaults stand, flagged.
+    reread: () => read(),
+
     changeServer: async () => {
       // Before the first read has settled: that one is forgotten with the rest, so ask again.
       if (!get().loaded) {
