@@ -16,6 +16,7 @@ All configuration lives in a `.env` file at the project root.
 | `REGISTRATION` | `first-user` | Who may create an account: `open`, `first-user`, or `closed`. See below. |
 | `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Unset means no code. Only set it on a server you run for other people. |
 | `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
+| `PHONE_SYNC` | `false` | Lets the phones of one account keep each other in step through this server. No released app uses it yet. After restoring a backup, run `./lyftr-api sync-restored` once. |
 | `TRUSTED_PROXIES` | `172.28.0.10` (Compose); unset elsewhere | Proxy IPs/CIDRs whose `X-Forwarded-For` is believed for rate limiting. Set: exactly that list. Unset: loopback and private ranges (a startup warning in production). `none`: trust no forwarded header. See below. |
 | `DEMO_MODE` | `false` | Seeds the demo account and sample data. Leave off — its password is public. |
 | `OEDB_CATALOG_URLS` | GitHub Pages, then the raw catalog branch | Comma-separated copies of the open-exercise-db catalog, tried in order. Point it at a mirror to host your own; `off` imports nothing. See [Exercise Library](../exercise-library/). |

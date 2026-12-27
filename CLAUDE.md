@@ -14,6 +14,7 @@ Most rules here were paid for by a bug. Where one names a file, that file is the
 | a number or weight someone types or reads | [Numbers & Locale](docs/guides/numbers.md) | Store canonical, show the user's notation; `number.ts` converts both ways. |
 | screen copy | [UI Strings](docs/guides/ui-strings.md) | Copy goes through `t()`, with matching keys in every locale. |
 | the API client, saving or sign-out | [Failing Requests](docs/guides/failing-requests.md) | Every request settles, and only the server may end a session. |
+| sync between phones | [Sync](docs/guides/sync.md) | The server keeps, the phones decide; a tidy never lowers a number. |
 | how a set is entered, shown or counted | [Tracking types](docs/guides/tracking-types.md) | The exercise says what to ask for; the set says what it is. |
 | a form page | [Form pages](docs/guides/form-pages.md) | Build it from `FormPage` and the shared field pieces. |
 | onboarding, starter plans or first workouts | [Onboarding](docs/guides/onboarding.md) | No question blocks, and no retry makes a second plan. |

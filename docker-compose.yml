@@ -19,6 +19,8 @@ services:
       - INVITE_CODE=${INVITE_CODE:-}
       - TERMS_URL=${TERMS_URL:-}
       - PRIVACY_URL=${PRIVACY_URL:-}
+      # Phones of one account keep each other in step through this server. Off when unset.
+      - PHONE_SYNC=${PHONE_SYNC:-}
       - DEMO_MODE=${DEMO_MODE:-false}
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}

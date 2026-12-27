@@ -52,6 +52,10 @@ type Config struct {
 	// consent and records when it was given.
 	TermsURL   string
 	PrivacyURL string
+
+	// PhoneSync lets the phones of one account keep each other in step through this server
+	// (POST /api/v1/sync). Off by default.
+	PhoneSync bool
 }
 
 // MinInviteCodeLength is the shortest INVITE_CODE accepted: a guessable code is worse than none.
@@ -184,6 +188,10 @@ func Load() {
 		log.Fatal(err)
 	}
 
+	if C.PhoneSync, err = parseSwitch(os.Getenv("PHONE_SYNC")); err != nil {
+		log.Fatalf("PHONE_SYNC: %v", err)
+	}
+
 	if C.Registration == RegistrationFirstUser && C.DemoMode {
 		log.Printf("WARNING: REGISTRATION=first-user with DEMO_MODE=true — the seeded demo " +
 			"account already occupies the users table, so registration will never open. " +
@@ -308,6 +316,20 @@ func splitList(raw string) []string {
 		}
 	}
 	return out
+}
+
+// parseSwitch reads a setting that is off when unset. A value it cannot read is an error, so that a
+// typo does not leave a feature silently off.
+func parseSwitch(raw string) (bool, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false, nil
+	}
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("must be true or false, got %q", raw)
+	}
+	return v, nil
 }
 
 // getEnvBool reads a boolean env var via strconv.ParseBool — the same spellings the

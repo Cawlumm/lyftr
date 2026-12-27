@@ -1,0 +1,45 @@
+# Sync between phones
+
+**The rule: the server keeps, the phones decide.**
+
+The app's data lives on the phone. With an account, `POST /api/v1/sync` lets the phones of that account hold the same. Each visit sends what changed on this phone and gets what is new for it, in one request. The server stores each visit's documents as one squeezed parcel under the account's next number. It never merges and never reads a document beyond `uid` and `edited_at`.
+
+Off unless `PHONE_SYNC=true`. While it is off the route is absent and `/info` says nothing; while it is on, `/info` has `"phone_sync": true`.
+
+## One visit
+
+`{"epoch", "after", "push", "docs"}`. `epoch` and `after` are the `epoch` and `seq` of the last answer, `""` and `0` before the first. `docs` are the changed documents, `push` a random id for this lot. The answer is `204` when nothing is new, or `{"epoch", "seq", "more", "parcels": [[document, …], …]}`. `more` means visit again at once.
+
+A document is a JSON object with `uid` (up to 64 characters), `edited_at` in the one form `2026-01-02T03:04:05.678Z`, `deleted_at` (null or a moment) and whatever else the phone keeps.
+
+## What a phone must hold to
+
+`phonesync/phones_test.go` has a phone in a hundred lines that does all of it.
+
+- **The later `edited_at` stands. A deletion is an edit.** In the same moment the larger text of the whole document stands, compared as it was sent, so every phone picks alike. A document received is kept and passed on as the text it came as, never written out again.
+- A new edit takes a moment later than the one it replaces, also when the clock went back.
+- What was sent stays marked as unsent until an answer comes. Without an answer, send the same lot with the same `push` again. A document edited meanwhile stays marked.
+- Store `epoch` and `seq` in the same transaction as the documents they came with.
+- **A new `epoch` means the server was put back from a backup:** mark every document unsent and visit again.
+- An unknown kind of document is kept and never dropped; another phone may have a newer app.
+- Send at most about 800 KB in one visit; the request may be 900 KB, a document 128 KB.
+- A refusal of one document names its `uid` in `params` and stores nothing of that visit. Set that document aside, say so, and send the rest.
+- `402 SUBSCRIPTION_REQUIRED` and `413 SYNC_ACCOUNT_FULL` leave everything on the phone. Visit without `docs` to go on receiving.
+
+## What the server must hold to
+
+- **`phonesync.Store` is all that may depend on a database.** `contract_test.go` says what each side must do and runs against all of them. A new side is added to `eachStore` first.
+- **A tidy never gives a document a lower number than it had.** A phone reads on from the number it has seen; a document moved below that would never reach it. Nor does a tidy touch the newest few parcels: the answer to a push leaves out that push's own parcel.
+- A tidy keeps both of two versions made in the same moment. Which one stands is the phones' rule and is not repeated on the server.
+- Documents are stored as the text they came as. Encoding them again would change what phones compare.
+- `words.txt` is part of the stored format. Never edit it; a new list gets a new number.
+- Limits are on the text as well as on what is stored (`MaxText`, `pageText`): a megabyte of one letter squeezes to a kilobyte.
+- An edit more than 48 hours ahead is refused, or it would win until that day comes.
+- The demo account does not sync: strangers share it.
+- Deleting the account deletes its log (foreign keys). The JSON export has the last version of every document as `phone_documents`, the marks of deleted ones too.
+
+## After putting a database back from a backup
+
+Run `./lyftr-api sync-restored` once. It gives every log a new epoch, and the phones bring back what the backup misses. The server notices by itself only when a phone knows a later number than it does; once another phone has pushed past that number nobody can tell, so do not rely on it.
+
+What no phone holds any more is not brought back.

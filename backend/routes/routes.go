@@ -12,7 +12,7 @@ import (
 )
 
 // bodyLimits raises the 1 MB default where a legitimate payload can exceed it: a workout
-// or program with many exercises and sets, and the live-session snapshot.
+// or program with many exercises and sets, and the live-session snapshot. Sync has a lower one.
 var bodyLimits = map[string]int64{
 	"PUT /api/v1/active-session":      4 << 20,
 	"POST /api/v1/workouts":           4 << 20,
@@ -22,6 +22,7 @@ var bodyLimits = map[string]int64{
 	"PUT /api/v1/exercises/:id/photo": 10 << 20,
 	"POST /api/v1/import/preview":     controllers.ImportBodyLimit,
 	"POST /api/v1/import":             controllers.ImportBodyLimit,
+	"POST /api/v1/sync":               controllers.SyncBodyLimit,
 }
 
 func Setup(r *gin.Engine, h *controllers.Handler) {
@@ -160,6 +161,11 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.PATCH("programs/:id/days/:dayId/exercises/:exId", h.UpdateProgramExercise)
 		protected.DELETE("programs/:id/days/:dayId/exercises/:exId", h.RemoveProgramExercise)
 		protected.POST("programs/:id/days/:dayId/exercises/:exId/restore", h.RestoreProgramExercise)
+
+		// What the account's phones send each other. Off unless PHONE_SYNC is on.
+		if config.C.PhoneSync {
+			protected.POST("sync", h.Sync)
+		}
 
 		// Export: streams the whole account, so it outlives the server's write timeout
 		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)

@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"github.com/Cawlumm/lyftr-backend/middleware"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"github.com/Cawlumm/lyftr-backend/stores"
 )
 
@@ -23,6 +24,10 @@ type Handler struct {
 	// token would otherwise be a password oracle): 5 at once, then 1 a minute, keyed on the
 	// user id. Only failures count; a right password refunds its token.
 	reauthByUser *middleware.Limiter
+	// syncByUser holds one account's phones to 60 visits at once, then 30 a minute: a full restore of
+	// the largest account fits, a phone stuck in a loop does not.
+	syncByUser *middleware.Limiter
+	sync       *phonesync.Server
 }
 
 func NewHandler(s *stores.Stores) *Handler {
@@ -31,6 +36,8 @@ func NewHandler(s *stores.Stores) *Handler {
 		loginByEmail: middleware.NewLimiter(20, 20, 10000),
 		loginByPair:  middleware.NewLimiter(5, 5, 10000),
 		reauthByUser: middleware.NewLimiter(1, 5, 10000),
+		syncByUser:   middleware.NewLimiter(30, 60, 10000),
+		sync:         phonesync.NewServer(s.Sync),
 	}
 }
 

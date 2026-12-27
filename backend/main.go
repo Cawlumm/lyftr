@@ -61,6 +61,7 @@ var subcommands = map[string]func(args []string) int{
 	"demo-reset":     runDemoReset,
 	"export":         runExport,
 	"reset-password": runResetPassword,
+	"sync-restored":  runSyncRestored,
 }
 
 // dispatchSubcommand runs a subcommand and reports its exit code, or -1 to carry on and

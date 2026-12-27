@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Sync between phones (additive, off by default)
+
+With `PHONE_SYNC=true`: `POST /api/v1/sync` (docs/guides/sync.md has the request, the answer and the rules), `"phone_sync": true` in `GET /info`, and `./lyftr-api sync-restored` to run after restoring a backup. The JSON export gains `phone_documents`, empty where nothing was synced.
+
 ## Photo upload: a lower pixel limit and a busy answer
 
 `PUT /exercises/:id/photo` refuses a photo over 26 megapixels (was 40) with `413 PHOTO_TOO_LARGE`. The app resizes

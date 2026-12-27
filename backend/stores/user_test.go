@@ -40,6 +40,8 @@ func seedAccount(t *testing.T, conn *sql.DB, email string, n int) int64 {
 		mustExec(t, conn, `INSERT INTO own_foods (user_id, name, used_at) VALUES (?, ?, '2026-03-01')`, uid, "food"+string(rune('a'+i)))
 	}
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
+	mustExec(t, conn, `INSERT INTO sync_logs (user_id, epoch, seq) VALUES (?, 'e', 1)`, uid)
+	mustExec(t, conn, `INSERT INTO sync_parcels (user_id, seq, size, body) VALUES (?, 1, 2, 'x')`, uid)
 	p := mustExec(t, conn, `INSERT INTO programs (user_id, name) VALUES (?, 'p')`, uid)
 	d := mustExec(t, conn, `INSERT INTO program_days (program_id) VALUES (?)`, p)
 	pe := mustExec(t, conn, `INSERT INTO program_exercises (program_id, exercise_id, program_day_id) VALUES (?, ?, ?)`, p, ex, d)
@@ -103,12 +105,12 @@ func TestCountDataCountsOnlyThatAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := AccountData{Workouts: 3, Sets: 6, FoodLogs: 3, WeightLogs: 3, Programs: 1, SavedFoods: 3, OwnFoods: 3, ActiveSessions: 1}
+	want := AccountData{Workouts: 3, Sets: 6, FoodLogs: 3, WeightLogs: 3, Programs: 1, SavedFoods: 3, OwnFoods: 3, ActiveSessions: 1, SyncParcels: 1}
 	if got != want {
 		t.Errorf("a: got %+v, want %+v", got, want)
 	}
 	got, _ = s.CountData(b)
-	want = AccountData{Workouts: 1, Sets: 2, FoodLogs: 1, WeightLogs: 1, Programs: 1, SavedFoods: 1, OwnFoods: 1, ActiveSessions: 1}
+	want = AccountData{Workouts: 1, Sets: 2, FoodLogs: 1, WeightLogs: 1, Programs: 1, SavedFoods: 1, OwnFoods: 1, ActiveSessions: 1, SyncParcels: 1}
 	if got != want {
 		t.Errorf("b: got %+v, want %+v", got, want)
 	}
@@ -133,9 +135,9 @@ func TestCountDataCoversEveryUserOwnedTable(t *testing.T) {
 	}
 	rows.Close()
 	// refresh_tokens are credentials, exercise_tracking_overrides a preference (like user_settings)
-	// and deleted_workout_client_ids server bookkeeping, not data the account holds, so CountData
+	// and deleted_workout_client_ids and sync_logs server bookkeeping, not data the account holds, so CountData
 	// leaves them out.
-	want := []string{"active_sessions", "deleted_log_client_ids", "deleted_workout_client_ids", "exercise_tracking_overrides", "food_logs", "own_foods", "programs", "refresh_tokens", "saved_foods", "user_settings", "weight_logs", "workouts"}
+	want := []string{"active_sessions", "deleted_log_client_ids", "deleted_workout_client_ids", "exercise_tracking_overrides", "food_logs", "own_foods", "programs", "refresh_tokens", "saved_foods", "sync_logs", "sync_parcels", "user_settings", "weight_logs", "workouts"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("user-owned tables = %v, want %v; add any new table to UserStore.CountData", got, want)
 	}
@@ -161,6 +163,8 @@ func TestDeleteCascadesEveryChildTable(t *testing.T) {
 		"weight_logs":       `SELECT COUNT(*) FROM weight_logs WHERE user_id = ?`,
 		"saved_foods":       `SELECT COUNT(*) FROM saved_foods WHERE user_id = ?`,
 		"own_foods":         `SELECT COUNT(*) FROM own_foods WHERE user_id = ?`,
+		"sync_logs":         `SELECT COUNT(*) FROM sync_logs WHERE user_id = ?`,
+		"sync_parcels":      `SELECT COUNT(*) FROM sync_parcels WHERE user_id = ?`,
 		"programs":          `SELECT COUNT(*) FROM programs WHERE user_id = ?`,
 		"workout_exercises": `SELECT COUNT(*) FROM workout_exercises WHERE workout_id IN (SELECT id FROM workouts WHERE user_id = ?)`,
 	}

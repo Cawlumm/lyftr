@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
 // seedExportAccount holds one row in every table the export covers, with values that make a
@@ -41,6 +43,10 @@ func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOf
 	mustExec(t, conn, `INSERT INTO food_logs (user_id, name, calories, fiber, brand, logged_on) VALUES (?, ?, 250, 3, 'br', '2026-03-01')`, uid, "food-"+tag)
 	mustExec(t, conn, `INSERT INTO saved_foods (user_id, name, brand, fiber) VALUES (?, ?, 'br', 2)`, uid, "saved-"+tag)
 	mustExec(t, conn, `INSERT INTO own_foods (user_id, name, used_at) VALUES (?, ?, '2026-03-01')`, uid, "own-"+tag)
+	if _, err := phonesync.NewServer(NewSyncStore(conn)).Visit(t.Context(), uid, phonesync.Visit{Push: "p", Docs: []json.RawMessage{
+		json.RawMessage(`{"uid":"phone-` + tag + `","edited_at":"2026-03-01T00:00:00.000Z"}`)}}); err != nil {
+		t.Fatal(err)
+	}
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
 	return uid
 }

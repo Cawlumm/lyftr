@@ -272,6 +272,7 @@ func alterMigrations() {
 	setClientIDMigration()
 	devicePreferencesMigration()
 	programRemovalMigration()
+	phoneSyncMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1589,4 +1590,29 @@ func programRemovalMigration() {
 	ensureColumn("program_days", "removed_at", `ALTER TABLE program_days ADD COLUMN removed_at TEXT`)
 	ensureColumn("program_exercises", "removed_at", `ALTER TABLE program_exercises ADD COLUMN removed_at TEXT`)
 	ensureColumn("program_exercises", "removed_with", `ALTER TABLE program_exercises ADD COLUMN removed_with TEXT NOT NULL DEFAULT ''`)
+}
+
+// phoneSyncMigration holds what an account's phones send each other (package phonesync): one row for
+// the state of the account's log, and its parcels. bytes and text are the parcels' sums, squeezed and
+// as text.
+func phoneSyncMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS sync_logs (
+		  user_id   INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		  epoch     TEXT    NOT NULL,
+		  seq       INTEGER NOT NULL DEFAULT 0,
+		  tidied    INTEGER NOT NULL DEFAULT 0,
+		  bytes     INTEGER NOT NULL DEFAULT 0,
+		  text      INTEGER NOT NULL DEFAULT 0,
+		  last_push TEXT    NOT NULL DEFAULT ''
+		);
+		CREATE TABLE IF NOT EXISTS sync_parcels (
+		  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  seq     INTEGER NOT NULL,
+		  size    INTEGER NOT NULL,
+		  body    BLOB    NOT NULL,
+		  PRIMARY KEY (user_id, seq)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create sync tables: %v", err)
+	}
 }
