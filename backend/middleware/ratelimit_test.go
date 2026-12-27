@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"fmt"
+	"net"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -117,6 +118,22 @@ func TestRefundGivesATokenBackUpToBurst(t *testing.T) {
 		t.Error("refund went past the burst")
 	}
 	l.Refund("unknown")
+}
+
+func TestNetwork(t *testing.T) {
+	for addr, want := range map[string]string{
+		"2001:db8:1:2::1":    "2001:db8:1::/48",
+		"2001:db8:1:ffff::1": "2001:db8:1::/48",
+		"2001:db8:2::1":      "2001:db8:2::/48",
+		"192.0.2.1":          "192.0.2.1",
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/", nil)
+		c.Request.RemoteAddr = net.JoinHostPort(addr, "1")
+		if got := Network(c); got != want {
+			t.Errorf("%s: %s, want %s", addr, got, want)
+		}
+	}
 }
 
 func TestPlace(t *testing.T) {

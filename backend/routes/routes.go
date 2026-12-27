@@ -49,7 +49,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	// Auth (public)
 	auth := api.Group("/auth")
 	{
-		auth.POST("/register", ipLimit(), h.Register)
+		auth.POST("/register", ipLimit(), middleware.RateLimitNetwork(middleware.NewLimiter(20, 20, 10000)), h.Register)
 		auth.POST("/login", ipLimit(), h.Login)
 		auth.POST("/refresh", ipLimit(), h.RefreshToken)
 		auth.POST("/logout", ipLimit(), h.Logout)

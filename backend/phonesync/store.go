@@ -40,6 +40,10 @@ type Log struct {
 	Seq int64
 	// Tidied is what Seq was when the log was last tidied.
 	Tidied int64
+	// Tidies and Unfinished are for a side whose Replace takes several steps: how many were begun, and
+	// whether the last one stopped halfway, so that the log must be tidied again although nothing is new.
+	Tidies     int64
+	Unfinished bool
 }
 
 // Parcel is a list of documents, squeezed. Docs is how many, and Size their length as text.
@@ -61,12 +65,13 @@ type Store interface {
 	// it has text bytes of them, and always gives one if there is one.
 	Since(ctx context.Context, uid int64, after, upTo int64, limit, text int) ([]Parcel, error)
 	// Replace puts parcels in place of all those up to upTo, and sets Tidied to upTo. It does nothing
-	// if Tidied is no longer was: another server has tidied the log since parcels was made from it,
-	// and putting a document back below where that one moved it would hide it from a phone. Whoever reads
+	// if Tidied or Tidies is no longer as in was: another server has tidied the log since parcels was made
+	// from it, and putting a document back below where that one moved it would hide it from a phone. Whoever reads
 	// meanwhile, or after a failure half way, must find every document of parcels at the number it had
 	// or at the one it gets: a side that cannot do it all at once writes a parcel before it deletes
-	// those it was made from. Tidied is set no later than the first change can be seen.
-	Replace(ctx context.Context, uid, was, upTo int64, parcels []Parcel) error
+	// those it was made from. Tidied is set no later than the first change can be seen, and Unfinished until
+	// the last is made.
+	Replace(ctx context.Context, uid int64, was Log, upTo int64, parcels []Parcel) error
 	// Renew gives the log a new epoch if it still has the one named, and starts it if there is none.
 	Renew(ctx context.Context, uid int64, was string) (Log, error)
 }

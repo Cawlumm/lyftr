@@ -510,6 +510,39 @@ func TestAFullLogIsTidied(t *testing.T) {
 	same(t, a, b)
 }
 
+// A server that stopped in the middle of a tidy has marked the log as tidied and made no room. The next
+// one must tidy it although nothing is new, or the account is full for good.
+func TestATidyThatStoppedHalfwayIsDoneAgain(t *testing.T) {
+	st := newMemory()
+	s := phonesync.NewServer(st)
+	a := newPhone(t, s)
+	page := strings.Repeat("a", 120<<10)
+	visit := func(n int) {
+		for i := range 6 {
+			a.edit(fmt.Sprint(i), n*10+i, page)
+		}
+		a.visit(false)
+	}
+	const room = phonesync.MaxText / (6 * 121 << 10)
+	for n := range room {
+		visit(n)
+	}
+	st.stop = true
+	if err := s.Tidy(t.Context(), 1); err == nil {
+		t.Fatal("it did not stop")
+	}
+	if log, _ := st.Log(t.Context(), 1); !log.Unfinished || log.Tidied != log.Seq {
+		t.Fatalf("%+v", log)
+	}
+	a.s = phonesync.NewServer(st)
+	for n := range 10 {
+		visit(room + n)
+	}
+	if log, _ := st.Log(t.Context(), 1); log.Unfinished || log.Seq != room+10 {
+		t.Fatalf("%+v", log)
+	}
+}
+
 func TestAReadOnlyAccountReceivesButDoesNotStore(t *testing.T) {
 	s := phonesync.NewServer(newMemory())
 	a, b := newPhone(t, s), newPhone(t, s)
@@ -630,7 +663,7 @@ type failing struct {
 	asked int
 }
 
-func (f *failing) Replace(context.Context, int64, int64, int64, []phonesync.Parcel) error {
+func (f *failing) Replace(context.Context, int64, phonesync.Log, int64, []phonesync.Parcel) error {
 	f.asked++
 	return errors.New("no")
 }

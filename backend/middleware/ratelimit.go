@@ -112,7 +112,13 @@ func Reject(c *gin.Context, wait time.Duration) {
 // Place is where a request comes from, for a limit. ClientIP only reads forwarding headers from the
 // trusted proxies configured on the engine, so a caller cannot choose its own. An IPv6 address counts
 // as its /64: one connection is given at least that many, and could use a new one for each request.
-func Place(c *gin.Context) string {
+func Place(c *gin.Context) string { return within(c, 64) }
+
+// Network is the /48 around an IPv6 place, for a looser limit beside that of the place: a tunnel or a
+// rented server is often given a whole one, which is 65,536 places. For IPv4 it is the place.
+func Network(c *gin.Context) string { return within(c, 48) }
+
+func within(c *gin.Context, bits int) string {
 	ip, err := netip.ParseAddr(c.ClientIP())
 	if err != nil {
 		return c.ClientIP()
@@ -120,13 +126,18 @@ func Place(c *gin.Context) string {
 	if ip = ip.Unmap().WithZone(""); ip.Is4() {
 		return ip.String()
 	}
-	return netip.PrefixFrom(ip, 64).Masked().String()
+	return netip.PrefixFrom(ip, bits).Masked().String()
 }
 
 // RateLimitIP limits a route per place.
-func RateLimitIP(l *Limiter) gin.HandlerFunc {
+func RateLimitIP(l *Limiter) gin.HandlerFunc { return rateLimit(l, Place) }
+
+// RateLimitNetwork limits a route per network.
+func RateLimitNetwork(l *Limiter) gin.HandlerFunc { return rateLimit(l, Network) }
+
+func rateLimit(l *Limiter, from func(*gin.Context) string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if ok, wait := l.Allow(Place(c)); !ok {
+		if ok, wait := l.Allow(from(c)); !ok {
 			Reject(c, wait)
 			c.Abort()
 			return

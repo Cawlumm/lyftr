@@ -122,16 +122,18 @@ func TestContract(t *testing.T) {
 		equal(t, "always one", numbers(since(0, 3, 10, 1)), []int64{1})
 		equal(t, "none", numbers(since(3, 3, 10, 1000)), nil)
 
+		was, err := st.Log(ctx, 1)
+		must(t, err)
 		one := parcel("both")
 		one.Seq = 2
-		must(t, st.Replace(ctx, 1, 0, 2, []phonesync.Parcel{one}))
+		must(t, st.Replace(ctx, 1, was, 2, []phonesync.Parcel{one}))
 		equal(t, "after a replace", numbers(since(0, 9, 10, 1000)), []int64{2, 3})
-		if log, _ := st.Log(ctx, 1); log.Tidied != 2 || log.Seq != 3 || log.Epoch != first.Epoch {
+		if log, _ := st.Log(ctx, 1); log.Tidied != 2 || log.Unfinished || log.Seq != 3 || log.Epoch != first.Epoch {
 			t.Fatalf("after a replace = %+v", log)
 		}
 		late := parcel("made before the other")
 		late.Seq = 1
-		must(t, st.Replace(ctx, 1, 0, 3, []phonesync.Parcel{late}))
+		must(t, st.Replace(ctx, 1, was, 3, []phonesync.Parcel{late}))
 		equal(t, "after a replace that came too late", numbers(since(0, 9, 10, 1000)), []int64{2, 3})
 
 		renewed, err := st.Renew(ctx, 1, first.Epoch)
@@ -148,7 +150,7 @@ func TestContract(t *testing.T) {
 		if _, err := st.Renew(ctx, 99, ""); !errors.Is(err, phonesync.ErrNobody) {
 			t.Fatalf("renew for nobody = %v", err)
 		}
-		must(t, st.Replace(ctx, 99, 0, 5, []phonesync.Parcel{one}))
+		must(t, st.Replace(ctx, 99, was, 5, []phonesync.Parcel{one}))
 		if ps, err := st.Since(ctx, 99, 0, 9, 9, 9); err != nil || len(ps) != 0 {
 			t.Fatalf("a replace for nobody left %v %v", ps, err)
 		}
@@ -163,7 +165,7 @@ func TestContract(t *testing.T) {
 			t.Fatalf("past MaxStored = %v after %d", fill, n)
 		}
 		full, _ := st.Log(ctx, 2)
-		must(t, st.Replace(ctx, 2, 0, full.Seq, nil))
+		must(t, st.Replace(ctx, 2, full, full.Seq, nil))
 		if _, _, err := st.Append(ctx, 2, "airy", phonesync.Parcel{Size: phonesync.MaxText, Body: []byte("x")}); err != nil {
 			t.Fatal(err)
 		}
@@ -174,7 +176,8 @@ func TestContract(t *testing.T) {
 		if log, _ := st.Log(ctx, 2); log.Seq != full.Seq+1 {
 			t.Fatalf("a refused parcel took a number: %+v", log)
 		}
-		must(t, st.Replace(ctx, 2, full.Seq, full.Seq+1, nil))
+		full, _ = st.Log(ctx, 2)
+		must(t, st.Replace(ctx, 2, full, full.Seq, nil))
 		crowd := phonesync.Parcel{Docs: phonesync.MaxDocs, Size: 10, Body: []byte("x")}
 		if _, _, err := st.Append(ctx, 2, "crowd", crowd); err != nil {
 			t.Fatal(err)
@@ -190,6 +193,7 @@ type memory struct {
 	mu   chan struct{}
 	logs map[int64]*memoryLog
 	n    int
+	stop bool // the next Replace stops after its first step
 }
 
 type memoryLog struct {
@@ -260,17 +264,25 @@ func (m *memory) Since(_ context.Context, uid int64, after, upTo int64, limit, t
 	return out, nil
 }
 
-func (m *memory) Replace(_ context.Context, uid, was, upTo int64, parcels []phonesync.Parcel) error {
+func (m *memory) Replace(_ context.Context, uid int64, was phonesync.Log, upTo int64, parcels []phonesync.Parcel) error {
 	defer m.lock()()
-	if l := m.logs[uid]; l != nil && l.Tidied == was {
-		now := append([]phonesync.Parcel{}, parcels...)
-		for _, p := range l.parcels {
-			if p.Seq > upTo {
-				now = append(now, p)
-			}
-		}
-		l.parcels, l.Tidied = now, upTo
+	l := m.logs[uid]
+	if l == nil || l.Tidied != was.Tidied || l.Tidies != was.Tidies {
+		return nil
 	}
+	l.Tidied, l.Unfinished = upTo, true
+	l.Tidies++
+	if m.stop {
+		m.stop = false
+		return errors.New("stopped halfway")
+	}
+	now := append([]phonesync.Parcel{}, parcels...)
+	for _, p := range l.parcels {
+		if p.Seq > upTo {
+			now = append(now, p)
+		}
+	}
+	l.parcels, l.Unfinished = now, false
 	return nil
 }
 

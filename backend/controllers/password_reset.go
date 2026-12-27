@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/textproto"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -70,13 +71,13 @@ func (h *Handler) ForgotPassword(c *gin.Context) {
 		utils.ValidationError(c, err)
 		return
 	}
-	place := middleware.Place(c)
+	place, network := middleware.Place(c), middleware.Network(c)
 	if !h.take(c, use(resetByPair, place, accounts.Key(req.Email))) {
 		return
 	}
 	ctx, known := context.WithoutCancel(c.Request.Context()), h.known(c, req.Email)
 	h.reset.sending.Go(func() {
-		if err := h.sendCode(ctx, req.Email, place, known); err != nil {
+		if err := h.sendCode(ctx, req.Email, place, network, known); err != nil {
 			log.Printf("password reset mail: %v", err)
 		}
 	})
@@ -125,6 +126,8 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 		}
 		return
 	}
+	// Whoever had the mail is the owner, also when strangers have used up what the account may try.
+	h.remember(c, req.Email)
 	utils.OK(c, gin.H{"reset": true})
 }
 
@@ -176,8 +179,9 @@ func readCode(typed string) string {
 	return strings.NewReplacer(" ", "", "-", "", "O", "0", "I", "1", "L", "1").Replace(strings.ToUpper(typed))
 }
 
-// sendCode mails a code to the account with this address. known means that it has signed in from place.
-func (h *Handler) sendCode(ctx context.Context, email, place string, known bool) error {
+// sendCode mails a code to the account with this address. known means that it has signed in from place, which is
+// a part of network.
+func (h *Handler) sendCode(ctx context.Context, email, place, network string, known bool) error {
 	user, err := h.accounts.ByEmail(ctx, email)
 	if errors.Is(err, accounts.ErrNone) || (err == nil && isDemoAccount(user.Email)) {
 		return nil
@@ -186,12 +190,16 @@ func (h *Handler) sendCode(ctx context.Context, email, place string, known bool)
 		return err
 	}
 	now := h.now()
-	byPlace, byUser, daily := use(mailByPlace, place), use(mailByUser, strconv.FormatInt(user.ID, 10)), accounts.Use{Limit: h.reset.daily}
-	uses := []accounts.Use{byPlace}
-	if !known {
-		uses = append(uses, byUser)
+	daily := accounts.Use{Limit: h.reset.daily}
+	byPlace := []accounts.Use{use(mailByPlace, place)}
+	if network != place {
+		byPlace = append(byPlace, use(mailByNetwork, network))
 	}
-	if wait, err := h.accounts.Take(ctx, now, uses...); err != nil {
+	var byUser []accounts.Use
+	if !known {
+		byUser = []accounts.Use{use(mailByUser, strconv.FormatInt(user.ID, 10))}
+	}
+	if wait, err := h.accounts.Take(ctx, now, slices.Concat(byPlace, byUser)...); err != nil {
 		return err
 	} else if wait > 0 {
 		return fmt.Errorf("not sent to user %d: they, or the place that asked, had as many as one may", user.ID)
@@ -199,7 +207,7 @@ func (h *Handler) sendCode(ctx context.Context, email, place string, known bool)
 	if wait, err := h.accounts.Take(ctx, now, daily); err != nil {
 		return err
 	} else if wait > 0 {
-		h.giveBack(ctx, uses...)
+		h.giveBack(ctx, slices.Concat(byPlace, byUser)...)
 		return fmt.Errorf("WARNING: MAIL_DAILY_LIMIT is reached, NOBODY gets a code for the next %s. Not sent to user %d", wait.Round(time.Minute), user.ID)
 	}
 	code := newCode()
@@ -221,10 +229,10 @@ If you did not ask for this, do nothing: your password is unchanged. Never give 
 	// cost people their code for the rest of the day. After any other failure it may have. The place's
 	// use stays spent, as its request does: that it was answered must not tell anything.
 	var answer *textproto.Error
-	var network *net.OpError
+	var dial *net.OpError
 	refused := errors.As(err, &answer)
-	if refused || (errors.As(err, &network) && network.Op == "dial") {
-		h.giveBack(ctx, append(uses[1:], daily)...)
+	if refused || (errors.As(err, &dial) && dial.Op == "dial") {
+		h.giveBack(ctx, append(byUser, daily)...)
 	}
 	if refused {
 		// A mail server's sentence often repeats the address, which does not belong in the log.

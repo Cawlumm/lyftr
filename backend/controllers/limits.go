@@ -11,7 +11,6 @@ import (
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
-	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -40,6 +39,8 @@ var (
 	// mailByPlace is what one place can have sent, so that a few cannot use up what the whole server may
 	// send in a day.
 	mailByPlace = accounts.Limit{Name: "mail-place", Burst: 10, Every: 2 * time.Hour}
+	// mailByNetwork is the same for all of a wide IPv6 network, see middleware.Network.
+	mailByNetwork = accounts.Limit{Name: "mail-network", Burst: 20, Every: time.Hour}
 	// knownPlace is spent while an account has signed in from a place in the last 30 days. The limits
 	// that strangers elsewhere can use up do not hold there; those of the place itself do.
 	knownPlace = accounts.Limit{Name: "known", Burst: 1, Every: 30 * 24 * time.Hour}
@@ -94,8 +95,17 @@ func (h *Handler) known(c *gin.Context, email string) bool {
 	return yes
 }
 
-func (h *Handler) remember(c *gin.Context, u models.User) {
-	if _, err := h.accounts.Take(c.Request.Context(), h.now(), use(knownPlace, middleware.Place(c), accounts.Key(u.Email))); err != nil {
+// remember makes the place of the request known for 30 days from now. A place that was made known within
+// the last day is left as it is, which saves writing it at every renewal of a session.
+func (h *Handler) remember(c *gin.Context, email string) {
+	ctx, known := c.Request.Context(), use(knownPlace, middleware.Place(c), accounts.Key(email))
+	left, err := h.accounts.Take(ctx, h.now(), known)
+	if err == nil && left > 0 && left < knownPlace.Every-24*time.Hour {
+		if err = h.accounts.GiveBack(ctx, known); err == nil {
+			_, err = h.accounts.Take(ctx, h.now(), known)
+		}
+	}
+	if err != nil {
 		log.Printf("limits: %v", err)
 	}
 }

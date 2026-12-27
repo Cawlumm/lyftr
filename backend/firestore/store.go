@@ -77,6 +77,8 @@ func (d *DB) person(id int64) *fs.DocumentRef {
 }
 
 // email is a hash because the name of a document may turn up in Google's logs, which its contents do not.
+// It has no key: who holds a list of addresses could look for them there, but only the owner of the project
+// can read those logs, and a key that was lost would leave everybody without their account.
 func (d *DB) email(address string) *fs.DocumentRef {
 	h := sha256.Sum256([]byte(accounts.Key(address)))
 	return d.c.Collection("emails").Doc(hex.EncodeToString(h[:]))
@@ -138,6 +140,9 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 	}); err != nil || !there {
 		return err
 	}
+	// The person may have hung up, and cannot ask again: the account is gone for them.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
 	for _, q := range []fs.Query{
 		d.c.Collection("sessions").Where("person", "==", id),
 		ref.Collection("parcels").Query,
@@ -171,7 +176,8 @@ func (d *DB) empty(ctx context.Context, q fs.Query) error {
 	}
 }
 
-// FinishDeletes does the rest of every deletion that stopped halfway. The server calls it when it starts.
+// FinishDeletes does the rest of every deletion that stopped halfway. The server calls it when it
+// starts, and every hour.
 func (d *DB) FinishDeletes(ctx context.Context) error {
 	it := d.c.Collection("people").Where("gone", "==", true).Select().Documents(ctx)
 	defer it.Stop()

@@ -123,7 +123,7 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
-	h.remember(c, user)
+	h.remember(c, user.Email)
 	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
@@ -180,7 +180,7 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 
 	h.giveBack(c.Request.Context(), uses...)
-	h.remember(c, user)
+	h.remember(c, user.Email)
 
 	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
@@ -463,6 +463,8 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		utils.InternalError(c)
 		return
 	}
+	// A phone that stays signed in never signs in again.
+	h.remember(c, claims.Email)
 
 	utils.OK(c, gin.H{"token": access, "refresh_token": refresh})
 }

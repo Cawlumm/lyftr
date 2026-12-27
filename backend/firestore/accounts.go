@@ -11,6 +11,8 @@ import (
 	fs "cloud.google.com/go/firestore"
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // Accounts is the Firestore side of accounts.Store.
@@ -36,7 +38,7 @@ func (a Accounts) Create(ctx context.Context, email, hash string, consentAt *tim
 	now := time.Now().UTC()
 	p := person{Email: email, Password: hash, Version: 1, Consent: consentAt, Created: now, Updated: now}
 	err := a.do(ctx, func(tx *fs.Transaction) error {
-		if err := free(tx, a.email(email)); err != nil {
+		if done, err := free(tx, a.email(email), id); err != nil || done {
 			return err
 		}
 		if err := tx.Create(a.email(email), address{id}); err != nil {
@@ -50,15 +52,16 @@ func (a Accounts) Create(ctx context.Context, email, hash string, consentAt *tim
 	return p.user(id), nil
 }
 
-// free refuses an address that an account has.
-func free(tx *fs.Transaction, ref *fs.DocumentRef) error {
-	switch _, err := tx.Get(ref); {
-	case missing(err):
-		return nil
-	case err != nil:
-		return err
+// free refuses an address that another account has, and tells whether this one has it already. That
+// happens when a transaction was stored and the answer got lost: it is then run again.
+func free(tx *fs.Transaction, ref *fs.DocumentRef, id int64) (ours bool, err error) {
+	var at address
+	s, err := tx.Get(ref)
+	taken, err := read(s, err, &at)
+	if err == nil && taken && at.Person != id {
+		err = accounts.ErrEmailTaken
 	}
-	return accounts.ErrEmailTaken
+	return taken, err
 }
 
 func (a Accounts) ByEmail(ctx context.Context, email string) (models.User, error) {
@@ -67,7 +70,7 @@ func (a Accounts) ByEmail(ctx context.Context, email string) (models.User, error
 	if ok, err := read(s, err, &at); err != nil {
 		return models.User{}, err
 	} else if !ok {
-		return models.User{}, accounts.ErrNone
+		at.Person = 0 // nobody's: looked up all the same, so that the time does not tell that there is none
 	}
 	u, err := a.ByID(ctx, at.Person)
 	if err == nil && accounts.Key(u.Email) != accounts.Key(email) { // it moved between the two reads
@@ -121,6 +124,10 @@ func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash string) (
 		return 0, accounts.ErrEmptyHash
 	}
 	err = a.change(ctx, id, func(_ *fs.Transaction, p *person) error {
+		if p.Password == hash && hash != was { // stored already, see free
+			version = p.Version
+			return nil
+		}
 		if p.Password != was {
 			return accounts.ErrPasswordChanged
 		}
@@ -138,7 +145,7 @@ func (a Accounts) SetEmail(ctx context.Context, id int64, was, email string) (u 
 	err = a.change(ctx, id, func(tx *fs.Transaction, p *person) error {
 		moves := accounts.Key(p.Email) != accounts.Key(email)
 		if moves {
-			if err := free(tx, a.email(email)); err != nil {
+			if _, err := free(tx, a.email(email), id); err != nil {
 				return err
 			}
 		}
@@ -171,7 +178,7 @@ func (a Accounts) EndSessions(ctx context.Context, id int64) error {
 func (a Accounts) Delete(ctx context.Context, id int64) error { return a.remove(ctx, id) }
 
 func (a Accounts) KeepSession(ctx context.Context, jti, after string, id int64, _, expires time.Time) error {
-	return a.do(ctx, func(tx *fs.Transaction) error {
+	err := a.do(ctx, func(tx *fs.Transaction) error {
 		if _, err := readPerson(tx.Get(a.person(id))); err != nil {
 			return err
 		}
@@ -187,6 +194,10 @@ func (a Accounts) KeepSession(ctx context.Context, jti, after string, id int64, 
 		}
 		return tx.Create(a.session(jti), s)
 	})
+	if status.Code(err) == codes.AlreadyExists { // stored already, see free: no two tokens have one jti
+		return nil
+	}
+	return err
 }
 
 func (a Accounts) Rotate(ctx context.Context, jti string, id int64, now time.Time) (r accounts.Rotation, err error) {
@@ -254,6 +265,9 @@ func (a Accounts) UseCode(ctx context.Context, u models.User, code, hash string,
 		return accounts.ErrEmptyHash
 	}
 	return changed(a.change(ctx, u.ID, func(_ *fs.Transaction, p *person) error {
+		if p.Password == hash && hash != u.Password { // stored already, see free
+			return nil
+		}
 		if !p.Codes[code].After(now) || p.Email != u.Email || p.Password != u.Password {
 			return accounts.ErrNoReset
 		}

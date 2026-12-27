@@ -104,10 +104,10 @@ func (s *SyncStore) Since(ctx context.Context, uid int64, after, upTo int64, lim
 	return out, rows.Err()
 }
 
-func (s *SyncStore) Replace(ctx context.Context, uid, was, upTo int64, parcels []phonesync.Parcel) error {
+func (s *SyncStore) Replace(ctx context.Context, uid int64, was phonesync.Log, upTo int64, parcels []phonesync.Parcel) error {
 	return inTxDo(s.db, func(tx *sql.Tx) error {
 		// The log may have been tidied, or the account deleted, since the parcels were read.
-		if r, err := readSyncRow(tx, ctx, uid); err != nil || r.Epoch == "" || r.Tidied != was {
+		if r, err := readSyncRow(tx, ctx, uid); err != nil || r.Epoch == "" || r.Tidied != was.Tidied {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_parcels WHERE user_id = ? AND seq <= ?`, uid, upTo); err != nil {

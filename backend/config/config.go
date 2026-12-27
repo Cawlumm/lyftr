@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -209,8 +210,10 @@ func Load() {
 		log.Fatalf("PHONES_ONLY: %v", err)
 	}
 	C.FirestoreProject = os.Getenv("FIRESTORE_PROJECT")
-	if C.FirestoreProject != "" && !C.PhonesOnly {
-		log.Fatal("FIRESTORE_PROJECT needs PHONES_ONLY=true: everything else is kept in SQLite")
+	if C.FirestoreProject != "" {
+		if err := checkFirestore(C.PhonesOnly, os.Getenv("TRUSTED_PROXIES")); err != nil {
+			log.Fatal(err)
+		}
 	}
 	if C.PhonesOnly {
 		C.PhoneSync = true
@@ -380,6 +383,19 @@ func checkPhonesOnly(c *Config) error {
 	}
 	if c.Registration == RegistrationFirstUser {
 		return fmt.Errorf("PHONES_ONLY needs REGISTRATION open or closed, not first-user")
+	}
+	return nil
+}
+
+// checkFirestore refuses what a server on Google must not leave out.
+func checkFirestore(phonesOnly bool, proxies string) error {
+	if !phonesOnly {
+		return errors.New("FIRESTORE_PROJECT needs PHONES_ONLY=true: everything else is kept in SQLite")
+	}
+	// Google's own front is in none of the ranges that are trusted when nothing is set. Every caller would
+	// have its address, and all people would share one limit.
+	if strings.TrimSpace(proxies) == "" {
+		return errors.New("FIRESTORE_PROJECT needs TRUSTED_PROXIES: the addresses of whatever stands in front (Cloud Run: 169.254.0.0/16)")
 	}
 	return nil
 }

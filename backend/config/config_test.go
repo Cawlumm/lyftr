@@ -286,3 +286,15 @@ func TestPhonesOnlyRefusesWhatItDoesNotHave(t *testing.T) {
 		}
 	}
 }
+
+func TestFirestoreNeedsToKnowWhatStandsInFront(t *testing.T) {
+	for _, c := range []struct {
+		phones  bool
+		proxies string
+		ok      bool
+	}{{true, "169.254.0.0/16", true}, {true, "none", true}, {true, " ", false}, {false, "169.254.0.0/16", false}} {
+		if err := checkFirestore(c.phones, c.proxies); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}

@@ -16,7 +16,10 @@ import (
 )
 
 // Sync is the Firestore side of phonesync.Store.
-type Sync struct{ *DB }
+type Sync struct {
+	*DB
+	marked func() // for a test: called between the first step of Replace and the next
+}
 
 var _ phonesync.Store = Sync{}
 
@@ -26,7 +29,10 @@ type syncState struct {
 	Epoch  string `firestore:"epoch"`
 	Seq    int64  `firestore:"seq"`
 	Tidied int64  `firestore:"tidied"`
-	Push   string `firestore:"push"` // the id of the newest one
+	// Tidies counts the replaces begun, and Unfinished is set from the first step of one to its last.
+	Tidies     int64  `firestore:"tidies"`
+	Unfinished bool   `firestore:"unfinished"`
+	Push       string `firestore:"push"` // the id of the newest one
 	size
 }
 
@@ -50,7 +56,7 @@ func pack(p phonesync.Parcel) parcel {
 }
 
 func (s syncState) log() phonesync.Log {
-	return phonesync.Log{Epoch: s.Epoch, Seq: s.Seq, Tidied: s.Tidied}
+	return phonesync.Log{Epoch: s.Epoch, Seq: s.Seq, Tidied: s.Tidied, Tidies: s.Tidies, Unfinished: s.Unfinished}
 }
 
 func (d *DB) parcels(uid int64) *fs.CollectionRef { return d.person(uid).Collection("parcels") }
@@ -143,11 +149,15 @@ var errOvertaken = errors.New("another server is tidying this log")
 // place of the old one with its number; and only then deletes the others. Each is written or deleted
 // only if it is still as it was when the log was marked. Without that a server that is slow, and was
 // overtaken by one that tidied the log again, would delete what the other has just moved there.
-func (s Sync) Replace(ctx context.Context, uid, was, upTo int64, parcels []phonesync.Parcel) error {
+//
+// Parcels are written lowest number first. When two servers do this at once, one that has moved a document
+// to a low number has then changed a parcel the other wants to delete, before it drops the document from a
+// higher one.
+func (s Sync) Replace(ctx context.Context, uid int64, was phonesync.Log, upTo int64, parcels []phonesync.Parcel) error {
 	var old map[string]fs.Precondition
 	var stale bool
 	err := s.change(ctx, uid, func(tx *fs.Transaction, st *syncState) (bool, error) {
-		if stale = st.Epoch == "" || st.Tidied != was; stale {
+		if stale = st.Epoch == "" || st.Tidied != was.Tidied || st.Tidies != was.Tidies; stale {
 			return true, nil
 		}
 		found, err := tx.Documents(s.parcels(uid).Where("seq", "<=", upTo).Select()).GetAll()
@@ -158,7 +168,8 @@ func (s Sync) Replace(ctx context.Context, uid, was, upTo int64, parcels []phone
 		for _, f := range found {
 			old[f.Ref.ID] = asItWas(f)
 		}
-		st.Tidied = upTo
+		st.Tidied, st.Unfinished = upTo, true
+		st.Tidies++
 		return false, nil
 	})
 	if errors.Is(err, phonesync.ErrNobody) || (err == nil && stale) {
@@ -166,6 +177,9 @@ func (s Sync) Replace(ctx context.Context, uid, was, upTo int64, parcels []phone
 	}
 	if err != nil {
 		return err
+	}
+	if s.marked != nil {
+		s.marked()
 	}
 	for _, p := range parcels {
 		ref, row := s.parcel(uid, p.Seq), pack(p)
@@ -204,6 +218,9 @@ func (s Sync) Replace(ctx context.Context, uid, was, upTo int64, parcels []phone
 				return true, err
 			}
 			st.add(p.size)
+		}
+		if st.Tidies == was.Tidies+1 { // else another server has begun one, which is not done
+			st.Unfinished = false
 		}
 		return false, nil
 	})

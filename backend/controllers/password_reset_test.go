@@ -19,6 +19,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/mail"
 	"github.com/Cawlumm/lyftr-backend/utils"
+	"github.com/gin-gonic/gin"
 )
 
 type sentMail struct{ to, subject, body string }
@@ -220,6 +221,54 @@ func TestAKnownPlaceGetsItsMail(t *testing.T) {
 	}
 }
 
+// Known means for 30 days from the last time, also for a phone that stays signed in and never signs in again.
+func TestAPlaceStaysKnownWhileItIsUsed(t *testing.T) {
+	setupReset(t)
+	start := time.Now()
+	defer func() { th.now = time.Now }()
+	at := func(days int) *gin.Context {
+		th.now = func() time.Time { return start.Add(time.Duration(days) * 24 * time.Hour) }
+		c, _ := newContext(0, "POST", "/x", nil)
+		c.Request.RemoteAddr = home + ":1"
+		return c
+	}
+	for _, day := range []int{0, 1, 29, 57} {
+		th.remember(at(day), "person@example.com")
+	}
+	if !th.known(at(86), "PERSON@example.com") || th.known(at(88), "person@example.com") {
+		t.Fatal("not known for 30 days from the last time")
+	}
+}
+
+// A place where the owner has just used a code from the mail is theirs.
+func TestAResetMakesThePlaceKnown(t *testing.T) {
+	box := setupReset(t)
+	ask(t, "person@example.com", time.Now())
+	reset("person@example.com", wrongCode, "new password")
+	c, _ := newContext(0, "POST", "/x", nil)
+	if th.known(c, "person@example.com") {
+		t.Fatal("known after a wrong code")
+	}
+	if code, _ := reset("person@example.com", box.code(), "new password"); code != 200 || !th.known(c, "person@example.com") {
+		t.Fatal("not known", code)
+	}
+}
+
+// Somebody with a whole /48 has 65,536 places.
+func TestOneNetworkCannotUseUpTheMailOfTheDay(t *testing.T) {
+	box := setupReset(t)
+	for n := range 40 {
+		email := fmt.Sprintf("p%d@example.com", n)
+		if _, err := db.DB.Exec(`INSERT INTO users (email, password_hash) VALUES (?, 'x')`, email); err != nil {
+			t.Fatal(err)
+		}
+		askFrom(t, fmt.Sprintf("2001:db8:1:%x::1", n), email, time.Now())
+	}
+	if n := len(box.sent); n != 20 {
+		t.Fatalf("%d mails for one network", n)
+	}
+}
+
 func TestOnePlaceCannotUseUpTheMailOfTheDay(t *testing.T) {
 	box := setupReset(t)
 	for n := range 40 {
@@ -362,7 +411,7 @@ func TestMailHasADailyLimit(t *testing.T) {
 	ask(t, "person@example.com", time.Now())
 	ask(t, "nobody@example.com", time.Now()) // spends none
 	ask(t, "person@example.com", time.Now())
-	if err := th.sendCode(t.Context(), "person@example.com", home, false); err == nil || strings.Contains(err.Error(), "@") || len(box.sent) != 2 {
+	if err := th.sendCode(t.Context(), "person@example.com", home, home, false); err == nil || strings.Contains(err.Error(), "@") || len(box.sent) != 2 {
 		t.Fatalf("a third mail: %v, %d sent", err, len(box.sent))
 	}
 }
@@ -405,7 +454,7 @@ func TestTheTimeToAnswerDoesNotTellWhetherAMailWasSent(t *testing.T) {
 func TestAnAccountGetsFewMailsADay(t *testing.T) {
 	box := setupReset(t)
 	for range 10 {
-		_ = th.sendCode(t.Context(), "person@example.com", home, false)
+		_ = th.sendCode(t.Context(), "person@example.com", home, home, false)
 	}
 	if n := len(box.sent); n < 2 || n > 5 {
 		t.Fatalf("%d mails at once", n)
@@ -415,7 +464,7 @@ func TestAnAccountGetsFewMailsADay(t *testing.T) {
 func TestAMailServersAnswerIsNotLogged(t *testing.T) {
 	box := setupReset(t)
 	box.fail = fmt.Errorf("rcpt: %w", &textproto.Error{Code: 550, Msg: "<person@example.com>: rejected"})
-	err := th.sendCode(t.Context(), "person@example.com", home, false)
+	err := th.sendCode(t.Context(), "person@example.com", home, home, false)
 	if err == nil || strings.Contains(err.Error(), "@") || !strings.Contains(err.Error(), "550") {
 		t.Fatal(err)
 	}

@@ -28,7 +28,7 @@ func (s *Server) tidy(ctx context.Context, uid int64) error {
 	defer cancel()
 	log, err := s.store.Log(ctx, uid)
 	upTo := log.Seq
-	if err != nil || upTo == log.Tidied {
+	if err != nil || (upTo == log.Tidied && !log.Unfinished) {
 		return err
 	}
 	last, err := s.newest(ctx, uid, upTo)
@@ -61,7 +61,7 @@ func (s *Server) tidy(ctx context.Context, uid int64) error {
 		return err
 	}
 	flush()
-	return s.store.Replace(ctx, uid, log.Tidied, upTo, out)
+	return s.store.Replace(ctx, uid, log, upTo, out)
 }
 
 // Current gives the last version of every document the account's phones have sent, deletions too. Two
