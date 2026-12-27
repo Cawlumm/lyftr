@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/stores"
@@ -44,6 +45,8 @@ var publicRoutes = map[string]string{
 	"POST /api/v1/auth/login":               "authenticates by credentials",
 	"POST /api/v1/auth/refresh":             "authenticates by refresh token",
 	"POST /api/v1/auth/logout":              "revokes the caller's own refresh token",
+	"POST /api/v1/auth/password/forgot":     "answers the same for every address",
+	"POST /api/v1/auth/password/reset":      "authenticates by a mailed code",
 }
 
 // tenantSeed is one account's rows, by the id each route addresses.
@@ -147,6 +150,7 @@ func allowlist() map[string]allowlisted {
 		"PUT /api/v1/me/password":         {reason: "changes the caller's own login; no id", skip: true},
 		"PUT /api/v1/me/email":            {reason: "changes the caller's own login; no id", skip: true},
 		"DELETE /api/v1/me":               {reason: "deletes only the caller; run as the last step of the test", skip: true},
+		"DELETE /api/v1/me/sessions":      {reason: "ends only the caller's own sessions; no id", skip: true},
 		"GET /api/v1/workouts":            {reason: forCaller},
 		"POST /api/v1/workouts":           {reason: forCaller, body: func(c int64) any { return workoutBody("B extra workout", c) }},
 		"GET /api/v1/weight":              {reason: forCaller},
@@ -176,6 +180,7 @@ func allowlist() map[string]allowlisted {
 		"GET /api/v1/programs":            {reason: forCaller},
 		"POST /api/v1/programs":           {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
 		"POST /api/v1/programs/starter":   {reason: "builds from catalog rows and the caller's own answers; a replayed client_id is looked up per user (programs_starter_test.go)", skip: true},
+		"POST /api/v1/sync":               {reason: "addresses documents by uid inside the caller's own log; TestSyncKeepsAccountsApart sends another account's uid", body: func(int64) any { return map[string]any{} }},
 		"GET /api/v1/export":              {reason: "streams the caller's whole account; scanned for A's data"},
 	}
 }
@@ -459,6 +464,7 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 	st.Photos.SetDir(filepath.Join(t.TempDir(), "exercise-photos"))
 	gin.SetMode(gin.TestMode)
 	a.r = gin.New()
+	config.C.PhoneSync = true
 	Setup(a.r, controllers.NewHandler(st))
 
 	res, err := db.DB.Exec(`INSERT INTO exercises (name, muscle_group, category) VALUES ('Catalog Bench', 'chest', 'strength')`)

@@ -1,8 +1,12 @@
 package utils
 
 import (
+	"compress/gzip"
 	"errors"
+	"io"
 	"net/http"
+	"strings"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -11,6 +15,29 @@ import (
 func OK(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, gin.H{"data": data})
 }
+
+// OKRaw is OK for data that is JSON text already and can be large: it is not encoded a second time, and
+// is squeezed here for a client that takes it, since a server may stand without a proxy that would.
+func OKRaw(c *gin.Context, data []byte) {
+	c.Header("Content-Type", "application/json; charset=utf-8")
+	c.Header("Vary", "Accept-Encoding")
+	var w io.Writer = c.Writer
+	if len(data) > 1024 && strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
+		c.Header("Content-Encoding", "gzip")
+		g := gzips.Get().(*gzip.Writer)
+		defer gzips.Put(g)
+		g.Reset(c.Writer)
+		defer g.Close()
+		w = g
+	}
+	c.Status(http.StatusOK)
+	// A failed write means the client has gone; there is nobody to tell.
+	_, _ = io.WriteString(w, `{"data":`)
+	_, _ = w.Write(data)
+	_, _ = io.WriteString(w, `}`)
+}
+
+var gzips = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
 
 func Created(c *gin.Context, data any) {
 	c.JSON(http.StatusCreated, gin.H{"data": data})

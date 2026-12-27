@@ -2,6 +2,7 @@ package stores
 
 import (
 	"bufio"
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
 // ExportSchemaVersion is bumped when the JSON export changes in a way a reader of the
@@ -177,6 +179,7 @@ var ExportTableKeys = map[string]string{
 	"saved_foods":       "saved_foods",
 	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
+	"sync_parcels":      "phone_documents",
 
 	"exercise_tracking_overrides": "tracking_overrides",
 }
@@ -184,6 +187,9 @@ var ExportTableKeys = map[string]string{
 // ExportOmitted lists the tables the export leaves out, with why.
 var ExportOmitted = map[string]string{
 	"users":                      "the account itself: credentials and tokens stay on the server",
+	"sync_logs":                  "server bookkeeping: how far the account's phones are",
+	"reset_codes":                "credentials, not data the account holds",
+	"limits":                     "server bookkeeping: how often somebody tried to sign in, for a few hours",
 	"refresh_tokens":             "credentials, not data the account holds",
 	"active_sessions":            "a workout in progress: a client-shaped draft that is saved as a workout when finished",
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
@@ -279,9 +285,7 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 	d := newJSONDoc(w)
 	steps := []func() error{
 		d.open,
-		func() error { return d.value("schema_version", ExportSchemaVersion) },
-		func() error { return d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)) },
-		func() error { return d.value("app_version", meta.AppVersion) },
+		func() error { return d.head(meta) },
 		func() error { return d.value("units", exportUnits()) },
 		func() error { return d.value("settings", settings) },
 		func() error {
@@ -316,6 +320,9 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.array("own_foods", s.flatRows("own_foods", uid))
 		},
+		func() error {
+			return d.phoneDocuments(context.Background(), uid, phonesync.NewServer(NewSyncStore(s.db)))
+		},
 		d.close,
 	}
 	for _, step := range steps {
@@ -324,6 +331,38 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		}
 	}
 	return nil
+}
+
+// WritePhonesJSON is WriteJSON for a server for phones only, where an account holds nothing but what its
+// phones sent.
+func WritePhonesJSON(ctx context.Context, w io.Writer, uid int64, sync *phonesync.Server, meta ExportMeta) error {
+	d := newJSONDoc(w)
+	for _, step := range []func() error{
+		d.open,
+		func() error { return d.head(meta) },
+		func() error { return d.phoneDocuments(ctx, uid, sync) },
+		d.close,
+	} {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d *jsonDoc) head(meta ExportMeta) error {
+	return errors.Join(
+		d.value("schema_version", ExportSchemaVersion),
+		d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)),
+		d.value("app_version", meta.AppVersion))
+}
+
+// phoneDocuments is what the account's phones hold and sent here, as they sent it: the last version of
+// each document, and the mark of each one that was deleted.
+func (d *jsonDoc) phoneDocuments(ctx context.Context, uid int64, sync *phonesync.Server) error {
+	return d.array("phone_documents", func(emit func(any) error) error {
+		return sync.Current(ctx, uid, func(doc json.RawMessage) error { return emit(doc) })
+	})
 }
 
 func (s *ExportStore) settings(uid int64) (ExportSettings, error) {

@@ -70,6 +70,13 @@ cp ./data/lyftr.db.backup ./data/lyftr.db
 docker compose up -d
 ```
 
+If you turned on `PHONE_SYNC`, run this once before anybody uses the app again. It makes every phone
+send what it holds, so that nothing saved after the backup stays on one phone only:
+
+```bash
+docker compose exec backend ./lyftr-api sync-restored
+```
+
 ## Update to the latest version
 
 ```bash

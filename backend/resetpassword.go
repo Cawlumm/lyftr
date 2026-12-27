@@ -29,9 +29,9 @@ Run it against the container holding your data volume:
   docker compose exec backend ./lyftr-api reset-password you@example.com
 `
 
-// runResetPassword is the operator's recovery path. There is no self-service reset: a
-// self-hosted instance has no mail server to send a link through, so recovery belongs to
-// whoever has a shell on the box.
+// runResetPassword is the operator's recovery path. The app's own reset
+// (controllers/password_reset.go) needs a mail server, which most self-hosted instances do not
+// have; without one, recovery belongs to whoever has a shell on the box.
 //
 // The password is prompted for, never taken as a flag. A --password argument is visible in
 // `ps`, in shell history, and in any process-listing the container exports, which is why

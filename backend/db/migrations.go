@@ -272,6 +272,10 @@ func alterMigrations() {
 	setClientIDMigration()
 	devicePreferencesMigration()
 	programRemovalMigration()
+	phoneSyncMigration()
+	passwordResetMigration()
+	limitsMigration()
+	sessionMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1589,4 +1593,65 @@ func programRemovalMigration() {
 	ensureColumn("program_days", "removed_at", `ALTER TABLE program_days ADD COLUMN removed_at TEXT`)
 	ensureColumn("program_exercises", "removed_at", `ALTER TABLE program_exercises ADD COLUMN removed_at TEXT`)
 	ensureColumn("program_exercises", "removed_with", `ALTER TABLE program_exercises ADD COLUMN removed_with TEXT NOT NULL DEFAULT ''`)
+}
+
+// phoneSyncMigration holds what an account's phones send each other (package phonesync): one row for
+// the state of the account's log, and its parcels. bytes, text and docs are the parcels' sums:
+// squeezed, as text, and in documents.
+func phoneSyncMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS sync_logs (
+		  user_id   INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		  epoch     TEXT    NOT NULL,
+		  seq       INTEGER NOT NULL DEFAULT 0,
+		  tidied    INTEGER NOT NULL DEFAULT 0,
+		  bytes     INTEGER NOT NULL DEFAULT 0,
+		  text      INTEGER NOT NULL DEFAULT 0,
+		  docs      INTEGER NOT NULL DEFAULT 0,
+		  last_push TEXT    NOT NULL DEFAULT ''
+		);
+		CREATE TABLE IF NOT EXISTS sync_parcels (
+		  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  seq     INTEGER NOT NULL,
+		  docs    INTEGER NOT NULL,
+		  size    INTEGER NOT NULL,
+		  body    BLOB    NOT NULL,
+		  PRIMARY KEY (user_id, seq)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create sync tables: %v", err)
+	}
+}
+
+// passwordResetMigration holds the codes that let somebody who lost their password set a new one. Only
+// hashes of them; an account may have a few at a time.
+func passwordResetMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS reset_codes (
+		  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  code_hash  TEXT    NOT NULL,
+		  expires_at INTEGER NOT NULL,
+		  PRIMARY KEY (user_id, code_hash)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create reset_codes: %v", err)
+	}
+}
+
+// limitsMigration holds how much of a limit somebody has used (accounts.Limit): whole_at is the moment,
+// in unix milliseconds, when they have all of it again. The row means nothing after that.
+func limitsMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS limits (
+		  name     TEXT    PRIMARY KEY,
+		  whole_at INTEGER NOT NULL
+		) WITHOUT ROWID;
+		CREATE INDEX IF NOT EXISTS idx_limits_whole_at ON limits(whole_at)`); err != nil {
+		log.Fatalf("create limits: %v", err)
+	}
+}
+
+// sessionMigration lets the refresh tokens of one sign-in be ended together: session is the jti of the
+// first. A token from before is a session of its own (NULL).
+func sessionMigration() {
+	ensureColumn("refresh_tokens", "session", `ALTER TABLE refresh_tokens ADD COLUMN session TEXT`)
+	ensureIndex("idx_refresh_tokens_session", `CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session ON refresh_tokens(session)`)
 }

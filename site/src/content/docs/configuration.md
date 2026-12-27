@@ -16,6 +16,11 @@ All configuration lives in a `.env` file at the project root.
 | `REGISTRATION` | `first-user` | Who may create an account: `open`, `first-user`, or `closed`. See below. |
 | `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Unset means no code. Only set it on a server you run for other people. |
 | `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
+| `PHONE_SYNC` | `false` | Lets the phones of one account keep each other in step through this server. No released app uses it yet. After restoring a backup, run `./lyftr-api sync-restored` once. |
+| `PHONES_ONLY` | `false` | Leaves only accounts and sync between phones, for an app that keeps its data on the phone. The website and the normal app do not work with such a server. Also set `REGISTRATION` to `open` or `closed`: it does not start with `first-user`, the default of the Compose file. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | unset | Optional. Your mail server, so that people can get a code by mail when they forget their password. `SMTP_FROM` is required with `SMTP_HOST`; the port is `587` unless set. See [below](#if-you-forget-your-password). |
+| `SMTP_SECURITY` | `starttls`, or `tls` on port 465 | How the connection to the mail server is protected. `none` is for a relay on your own network and takes no password. |
+| `MAIL_DAILY_LIMIT` | `200` | The most messages the server sends in a day. Half of them can go out at once, the rest spread over the day. |
 | `TRUSTED_PROXIES` | `172.28.0.10` (Compose); unset elsewhere | Proxy IPs/CIDRs whose `X-Forwarded-For` is believed for rate limiting. Set: exactly that list. Unset: loopback and private ranges (a startup warning in production). `none`: trust no forwarded header. See below. |
 | `DEMO_MODE` | `false` | Seeds the demo account and sample data. Leave off — its password is public. |
 | `OEDB_CATALOG_URLS` | GitHub Pages, then the raw catalog branch | Comma-separated copies of the open-exercise-db catalog, tried in order. Point it at a mirror to host your own; `off` imports nothing. See [Exercise Library](../exercise-library/). |
@@ -138,15 +143,17 @@ change the case of your own address. The address is stored exactly as you type i
 
 Like a password change it **signs you out everywhere else**. The device you changed it on stays
 signed in, and you sign in with the new address from now on. The old one stops working at once.
-Lyftr cannot email the old address, so ending the other sessions is how a change made from a session
+Lyftr does not email the old address, so ending the other sessions is how a change made from a session
 that was not yours gets contained. Other devices stop on their next request to the server, as with a
 password change. Changing only the letter case, say `carter@` to `Carter@`, is the
 one exception: sign-in already ignores case, so nothing needs containing and no session ends.
 
 ## If you forget your password
 
-There is no self-service reset. Nothing here can email you a link, and an instance with no mail
-server could not send one. Recovery belongs to whoever has a shell on the server — which, since you
+If you set a mail server (`SMTP_HOST` above), the server can mail a six-digit code that sets a new
+password. It works once and for 15 minutes. No released app has the screen for it yet.
+
+Without a mail server, recovery belongs to whoever has a shell on the server — which, since you
 self-host, is you:
 
 ```bash
