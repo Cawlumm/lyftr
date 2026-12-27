@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"io"
 	"net/http"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
@@ -19,6 +18,9 @@ func photoFailure(c *gin.Context, err error) bool {
 		return true
 	case errors.Is(err, stores.ErrPhotoTooLarge):
 		utils.Fail(c, utils.CodePhotoTooLarge, nil)
+		return true
+	case errors.Is(err, stores.ErrPhotoBusy):
+		utils.Fail(c, utils.CodePhotoBusy, nil)
 		return true
 	}
 	return customExerciseFailure(c, err, "")
@@ -37,8 +39,14 @@ func (h *Handler) UploadExercisePhoto(c *gin.Context) {
 		return
 	}
 	// The route's body cap (middleware) answers with a MaxBytesError; the file read below is
-	// bounded again so the limit holds wherever the handler is mounted.
-	if err := c.Request.ParseMultipartForm(stores.MaxPhotoBytes + 1<<20); err != nil {
+	// bounded again by the store so the limit holds wherever the handler is mounted. A large
+	// part goes to a temporary file, not memory: the upload may have to wait for its turn.
+	defer func() {
+		if c.Request.MultipartForm != nil {
+			c.Request.MultipartForm.RemoveAll()
+		}
+	}()
+	if err := c.Request.ParseMultipartForm(1 << 20); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			utils.Fail(c, utils.CodePhotoTooLarge, nil)
@@ -53,16 +61,7 @@ func (h *Handler) UploadExercisePhoto(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-	src, err := io.ReadAll(io.LimitReader(file, stores.MaxPhotoBytes+1))
-	if err != nil {
-		utils.Fail(c, utils.CodePhotoInvalid, nil)
-		return
-	}
-	if len(src) > stores.MaxPhotoBytes {
-		utils.Fail(c, utils.CodePhotoTooLarge, nil)
-		return
-	}
-	e, err := h.s.Exercise.SetPhoto(uid, id, src)
+	e, err := h.s.Exercise.SetPhoto(c.Request.Context(), uid, id, file)
 	if photoFailure(c, err) {
 		return
 	}

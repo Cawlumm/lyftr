@@ -221,6 +221,47 @@ func TestUploadPhoto_RejectsTooManyPixels(t *testing.T) {
 	}
 }
 
+// A full 24 MP phone photo, sent by something that does not resize first, is under the limit;
+// the next size up is not. Both are header-only, so an accepted one fails to decode.
+func TestUploadPhoto_PixelLimitTakesA24MPPhone(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	if code, resp := uploadPhoto(t, uid, ex, pngHeader(5712, 4284), "image/png"); resp["code"] != "PHOTO_INVALID" {
+		t.Errorf("24 MP: %d %v, want it past the size check", code, resp)
+	}
+	if code, resp := uploadPhoto(t, uid, ex, pngHeader(6000, 4500), "image/png"); resp["code"] != "PHOTO_TOO_LARGE" {
+		t.Errorf("27 MP: %d %v", code, resp)
+	}
+}
+
+// The kinds that take several times the memory to decode get half the limit.
+func TestUploadPhoto_HalfTheLimitForDearFiles(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	deep := func(w, h uint32) []byte {
+		b := pngHeader(w, h)
+		b[24] = 16 // IHDR bit depth; the checksum follows it
+		binary.BigEndian.PutUint32(b[29:], crc32.ChecksumIEEE(b[12:29]))
+		return b
+	}
+	progressive := func(w, h int) []byte {
+		// SOI, a progressive frame header and a scan header: enough for the size check.
+		return []byte{0xFF, 0xD8, 0xFF, 0xC2, 0, 11, 8, byte(h >> 8), byte(h), byte(w >> 8), byte(w), 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0}
+	}
+	for name, big := range map[string][]byte{"16-bit PNG": deep(5000, 3000), "progressive JPEG": progressive(5000, 3000)} {
+		if code, resp := uploadPhoto(t, uid, ex, big, ""); resp["code"] != "PHOTO_TOO_LARGE" {
+			t.Errorf("%s at 15 MP: %d %v", name, code, resp)
+		}
+	}
+	for name, ok := range map[string][]byte{"16-bit PNG": deep(4000, 3000), "progressive JPEG": progressive(4000, 3000)} {
+		if code, resp := uploadPhoto(t, uid, ex, ok, ""); resp["code"] != "PHOTO_INVALID" {
+			t.Errorf("%s at 12 MP: %d %v, want it past the size check", name, code, resp)
+		}
+	}
+}
+
 func TestUploadPhoto_OtherUsersExercise404(t *testing.T) {
 	setupTestDB(t)
 	a := createTestUser(t)
