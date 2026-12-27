@@ -320,6 +320,31 @@ struct ActivityStoreTests {
       check(fresh == nil, "24. another workout does not inherit it")
     }
 
+    // 25. The app starts and tells the picture that is already held: the card keeps its number,
+    // so the press that woke the app still counts when JavaScript was first. A picture that
+    // differs gets a new number as before.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      let shown = await s.current()!
+      let restarted = store(dir, clock, drawn)
+      var again = shown
+      again.rev = 1
+      again.seq = nil
+      await restarted.publish(again, ackedSeq: 0)
+      let kept = await restarted.current()!.drawnSeq
+      check(kept == shown.drawnSeq, "25. the same picture told again keeps the card's number")
+      let taken = await restarted.press(kind: "set_done", sessionId: "s1", renderSeq: shown.drawnSeq)
+      check(taken, "25. the press that woke the app counts after JavaScript told its picture")
+      var other = await restarted.current()!
+      other.name = "Another name"
+      let before = other.drawnSeq
+      await restarted.publish(other, ackedSeq: 0)
+      let after = await restarted.current()!.drawnSeq
+      check(after > before, "25. a picture that differs gets a new number")
+    }
+
     // 23. The unit the card was written in stays with the snapshot: through a press, a restart
     // of the process and the file, and it goes with the workout.
     do {

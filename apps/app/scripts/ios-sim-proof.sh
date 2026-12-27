@@ -305,9 +305,23 @@ late_press skip
 # activity-alarm.json (ios-sim-state.py prints it beside the rest's end). An hour's rest: each
 # start of Maestro takes a minute or two, and the rest must outlast five of them.
 flow k-alarm-open '- pressKey: home' '- pressKey: home' \
-  '- openLink: "lyftr://workouts/active?activity-sample=hour-offer"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-offers-buzz)" \
-  '- tapOn: "Turn on"' "$WAIT3" "$(pic 19-app-asks-to-alert)" \
-  '- runFlow:' '    when:' '      visible: "Allow"' '    commands:' '      - tapOn: "Allow"' "$WAIT3" "$(pic 19-app-after-answer)" "$LOCKED"
+  '- openLink: "lyftr://workouts/active?activity-sample=hour-offer"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-offers-buzz)"
+# Both buttons by position: a tap by text did not find "Turn on" on the sheet (run 52040486310),
+# though the picture shows it. Where the hierarchy does not name it either, the place it stood
+# in that picture.
+locate offer
+turn_on="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-offer.json" --text 'Turn on')"
+echo "Turn on at ${turn_on:-201,727 (not in the hierarchy: the place in the picture)}" | tee -a "$OUT/allow.txt"
+flow k-alarm-turn-on '- tapOn:' "    point: \"${turn_on:-201,727}\"" "$WAIT3" "$(pic 19-app-asks-to-alert)"
+locate asks
+allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-asks.json" --text 'Allow')"
+if [ -n "$allow" ]; then
+  echo "Allow (alerts) at $allow" | tee -a "$OUT/allow.txt"
+  flow k-alarm-allow '- tapOn:' "    point: \"$allow\"" "$WAIT3" "$(pic 19-app-after-answer)" "$LOCKED"
+else
+  echo "no 'Allow' after Turn on: tried by text" | tee -a "$OUT/allow.txt"
+  flow k-alarm-allow '- runFlow:' '    when:' '      visible: "Allow"' '    commands:' '      - tapOn: "Allow"' "$WAIT3" "$(pic 19-app-after-answer)" "$LOCKED"
+fi
 state 40-alarm-app-alive
 expect 40-alarm-app-alive 'alarm: allowed True' 'the app may alert'
 expect 40-alarm-app-alive "sound lyftr-rest-silent.wav, words \['Rest over'\]" 'the alert is the title alone, with the silent sound'
@@ -356,7 +370,7 @@ expect 49-alarm-off 'alarm: none, switched off while a rest runs' 'off: no alert
 front() {
   local snapshot ends now
   flow "m-front-$1" '- pressKey: home' '- pressKey: home' \
-    '- openLink: "lyftr://workouts/active?activity-sample=rest-60"' "$PAUSE" "$OPEN" "$PAUSE" "${2:-$PAUSE}" "$OPEN" "$PAUSE"
+    '- openLink: "lyftr://workouts/active?activity-sample=rest-180"' "$PAUSE" "$OPEN" "$PAUSE" "${2:-$PAUSE}" "$OPEN" "$PAUSE"
   state "52-front-$1"
   expect "52-front-$1" 'rest_alert vibrate' "app in front ($1): the choice is in the snapshot"
   expect "52-front-$1" 'alarm: set for the end of the rest' "app in front ($1): the alert is set all the same"
@@ -410,10 +424,10 @@ rest_end() {
       '- longPressOn:' '    point: "50%,3%"' "$(pic "51-$name-expanded-after")" '- pressKey: home' \
       "$LOCKED" "$(pic "51-$name-lock-later")"
     echo "$name: islands pictured by $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
-    # The alert leaves the screen when it is answered. After a 60 s rest by a press on the card,
+    # The alert leaves the screen when it is answered. After a 180 s rest by a press on the card,
     # the app still stopped: "+15 s", which on the "Rest over" card stands where it stood before
     # and starts a rest of 15 s, and must log no set. After the others by opening the app.
-    if [ "$1" = 60 ]; then
+    if [ "$1" = 180 ]; then
       locate "$name-over"
       [ -n "$(point "$name-over" la-done "$DONE")" ] || fail "$name: no 'Set n done' on the Rest over card"
       # That the alert is on the screen before the press is for the picture to show
@@ -432,15 +446,16 @@ rest_end() {
   fi
   xcrun simctl launch "$UDID" "$BUNDLE_ID"
   sleep 15
-  if [ "$1" != 60 ]; then
+  if [ "$1" != 180 ]; then
     state "55-$name-app-opened"
     expect "55-$name-app-opened" ', 0 delivered' 'opening the app takes the alert off the screen'
     flow "$name-after-open" "$LOCKED" "$(pic "55-$name-lock-after-opening-the-app")"
   fi
 }
-rest_end 60
-rest_end 90
+# Rests long enough to outlast the start of Maestro that opens them: one of 60 s was over before
+# the app could be stopped (run 52040486310), one of 90 s had 20 s left.
 rest_end 180
+rest_end 300
 
 # 8. The sheet: every state and hard case of the design, each a made-up workout the proof build
 # brings up when its link is opened (src/lib/workoutActivitySample.ts). One flow an appearance.

@@ -4,6 +4,13 @@ import type { ActivityNative } from '../utils/activitySync'
 
 const HOURS_8 = 8 * 3600 * 1000
 
+// Field by field, whatever the order of the keys; a field that is absent equals one that is undefined.
+const sorted = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(sorted)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined && x !== null).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)]))
+      : v
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
+
 // The native half of the Live Activity, written out in TypeScript: a log, a snapshot and the rule
 // for a press. apps/app/modules/workout-activity/ios/ActivityStore.swift is the same rule, and the
 // macOS runner puts it through the same cases. Here it stands in for native in the tests.
@@ -51,10 +58,16 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
     },
     publishNow(next: ActivitySnapshot, ackedSeq: number): void {
       log = log.filter((a) => a.seq > ackedSeq)
-      seq += 1
       // A snapshot that names no choice for the end of a rest keeps the one native has: a start
       // of the app that has not read it yet must not switch an alert back on.
       const keptAlert = next.rest_alert ?? (snapshot?.session_id === next.session_id ? snapshot.rest_alert : undefined)
+      // The picture already held, told again: the card keeps its number, so a press that woke
+      // the app still counts when JavaScript told its picture first.
+      if (snapshot && !log.some((a) => a.session_id === next.session_id)) {
+        const told = { ...next, seq: snapshot.seq, rev: snapshot.rev, ...(keptAlert && { rest_alert: keptAlert }) }
+        if (sameJson(told, snapshot)) return
+      }
+      seq += 1
       snapshot = { ...next, seq, ...(keptAlert && { rest_alert: keptAlert }) }
       // What was pressed after JavaScript read the log is neither lost nor undone on screen.
       for (const late of log) snapshot = patchSnapshot(snapshot, late)

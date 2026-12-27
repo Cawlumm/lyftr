@@ -3,7 +3,7 @@ import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet } from '../
 import { createMemoryStorage } from '../testing/memoryStorage'
 import { createNativeActivityModel } from '../testing/nativeActivityModel'
 import { createActivitySync } from '../utils/activitySync'
-import { projectSnapshot, snapshotFormat, unitToShow } from '../utils/activitySnapshot'
+import { projectSnapshot, snapshotFormat, unitToShow, type ActivitySnapshot } from '../utils/activitySnapshot'
 import { remoteActionId, restAfterSet, type RemoteAction } from '../utils/remoteActions'
 
 const aSet = (over: Partial<ActiveSessionSet> = {}): ActiveSessionSet => ({
@@ -453,6 +453,24 @@ describe('the unit of the card through a start that does not know it', () => {
 
 // What the phone does at the end of a rest is the person's choice, kept on the phone. Native needs
 // it with JavaScript asleep, so it rides in the snapshot.
+describe('the app starts and tells the picture already held', () => {
+  it('keeps the card\'s number, so the press that woke the app still counts', () => {
+    const first = createNativeActivityModel()
+    const told = { schema: 1, session_id: 's1', rev: 4, finished: false, started_at: 1000, name: 'Push', current: { set_uid: 'u1', can_log: true }, upcoming: [], open_beyond: 0, rest_step_sec: 15, labels: {} } as never as ActivitySnapshot
+    first.publishNow(told, 0)
+    const shown = first.snapshot!
+    // A new process: what is on disk, and JavaScript counting its pictures from one again.
+    const native = createNativeActivityModel(shown)
+    native.publishNow({ ...told, rev: 1 }, 0)
+    expect(native.snapshot!.seq).toBe(shown.seq)
+    expect(native.press('set_done', 's1', shown.seq, 2000)).toBe(true)
+
+    const before = native.snapshot!.seq
+    native.publishNow({ ...told, name: 'Pull', rev: 2 }, native.log[0].seq)
+    expect(native.snapshot!.seq).toBeGreaterThan(before)
+  })
+})
+
 describe('the choice for the end of a rest in the snapshot', () => {
   const formatWith = (restAlert?: string) => () => snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs, restAlert })
 

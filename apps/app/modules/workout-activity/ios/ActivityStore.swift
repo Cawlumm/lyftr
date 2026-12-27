@@ -192,11 +192,24 @@ public actor ActivityStore {
     log.removeAll { $0.seq <= ackedSeq }
     if log.count != before { rewriteLog() }
     var drawn = next
-    seq += 1
-    drawn.seq = seq
     // A start of the app that has not read the choice for the end of a rest names none: the one
     // held for this workout stands, so an alert that was switched off is not set again.
     if drawn.rest_alert == nil, snapshot?.session_id == drawn.session_id { drawn.rest_alert = snapshot?.rest_alert }
+    // The picture that is already held, told again (the app has started and says what it knows):
+    // the card keeps its number. A press wakes the app, and JavaScript may tell its picture
+    // before that press is handed in; with a new number the press was for a card that no longer
+    // counted and was dropped (simulator run 52040486310).
+    if let held = snapshot, !log.contains(where: { $0.session_id == drawn.session_id }) {
+      var same = drawn
+      same.seq = held.seq
+      same.rev = held.rev
+      if same == held {
+        await draw()
+        return !log.isEmpty
+      }
+    }
+    seq += 1
+    drawn.seq = seq
     for late in log where late.session_id == drawn.session_id {
       drawn = SnapshotPatch.apply(late, to: drawn)
     }

@@ -138,6 +138,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/proof"
           cp "$RUNNER_TEMP"/prebuild.log "$RUNNER_TEMP"/xcodebuild.log "$RUNNER_TEMP"/backend.log "$RUNNER_TEMP/proof/" 2>/dev/null || true
           gzip -f "$RUNNER_TEMP/proof/xcodebuild.log" 2>/dev/null || true
+          # Why the app's process ended, when it ended by itself.
+          mkdir -p "$RUNNER_TEMP/proof/crashes"
+          cp ~/Library/Logs/DiagnosticReports/Lyftr* ~/Library/Logs/DiagnosticReports/WorkoutActivity* "$RUNNER_TEMP/proof/crashes/" 2>/dev/null || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
