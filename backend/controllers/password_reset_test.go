@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/textproto"
@@ -11,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/mail"
-	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
@@ -53,7 +52,7 @@ func setupReset(t *testing.T) *postbox {
 	config.C.MailDailyLimit = 200
 	box := &postbox{}
 	th = NewHandler(th.s)
-	th.reset.mailer = box
+	th.reset.mailer, th.reset.wait = box, 0
 	hash, _ := utils.HashPassword("old password")
 	if _, err := db.DB.Exec(`INSERT INTO users (id, email, password_hash) VALUES (7, 'Person@example.com', ?)`, hash); err != nil {
 		t.Fatal(err)
@@ -61,16 +60,14 @@ func setupReset(t *testing.T) *postbox {
 	return box
 }
 
-// ask sends the request and then does what RunMail would.
+// ask sends the request at a moment and waits for the mail.
 func ask(t *testing.T, email string, now time.Time) (int, string) {
 	t.Helper()
+	th.now = func() time.Time { return now }
+	defer func() { th.now = time.Now }()
 	c, w := newContext(0, "POST", "/x", map[string]string{"email": email})
 	th.ForgotPassword(c)
-	if len(th.reset.line) > 0 {
-		if err := th.sendCode(<-th.reset.line, now); err != nil {
-			t.Fatal(err)
-		}
-	}
+	th.FinishMail()
 	return w.Code, w.Body.String()
 }
 
@@ -304,64 +301,54 @@ func TestMailHasADailyLimit(t *testing.T) {
 	box := setupReset(t)
 	config.C.MailDailyLimit = 4 // half of it at once, half over the day
 	th = NewHandler(th.s)
-	th.reset.mailer = box
+	th.reset.mailer, th.reset.wait = box, 0
 	ask(t, "person@example.com", time.Now())
 	ask(t, "nobody@example.com", time.Now()) // spends none
 	ask(t, "person@example.com", time.Now())
-	if err := th.sendCode("person@example.com", time.Now()); err == nil || strings.Contains(err.Error(), "@") || len(box.sent) != 2 {
+	if err := th.sendCode(t.Context(), "person@example.com"); err == nil || strings.Contains(err.Error(), "@") || len(box.sent) != 2 {
 		t.Fatalf("a third mail: %v, %d sent", err, len(box.sent))
 	}
 }
 
-func TestRunMailGoesOnAfterAFailureAndStops(t *testing.T) {
-	box := setupReset(t)
-	box.fail = errors.New("mail server is down")
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { th.RunMail(ctx); close(done) }()
-	th.reset.line <- "person@example.com"
-	th.reset.line <- "nobody@example.com"
-	for len(th.reset.line) > 0 {
-		time.Sleep(time.Millisecond)
-	}
-	box.mu.Lock()
-	box.fail = nil
-	box.mu.Unlock()
-	th.reset.line <- "person@example.com"
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-		box.mu.Lock()
-		n := len(box.sent)
-		box.mu.Unlock()
-		if n == 1 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("nothing was sent after a failure")
-		}
-	}
-	cancel()
-	<-done
+// slowBox takes a while for each mail, or fails after it.
+type slowBox struct {
+	postbox
+	takes time.Duration
 }
 
-// The line fills sooner while there is a mail to send, so an answer that says it is full would tell
-// that there was one.
-func TestALineThatIsFullIsNotToldToAnybody(t *testing.T) {
+func (b *slowBox) Send(to, subject, body string) error {
+	time.Sleep(b.takes)
+	return b.postbox.Send(to, subject, body)
+}
+
+// The answer takes as long as it takes, not as long as the mail does.
+func TestTheTimeToAnswerDoesNotTellWhetherAMailWasSent(t *testing.T) {
 	setupReset(t)
-	_, usual := ask(t, "nobody@example.com", time.Now())
-	for len(th.reset.line) < cap(th.reset.line) {
-		th.reset.line <- "x@example.com"
-	}
-	c, w := newContext(0, "POST", "/x", map[string]string{"email": "person@example.com"})
-	th.ForgotPassword(c)
-	if w.Code != 200 || w.Body.String() != usual {
-		t.Fatal(w.Code, w.Body.String())
+	th.reset.wait = 200 * time.Millisecond
+	for name, box := range map[string]*slowBox{
+		"slower than the answer": {takes: 600 * time.Millisecond},
+		"it fails at once":       {postbox: postbox{fail: errors.New("down")}},
+	} {
+		th.reset.mailer = box
+		for _, email := range []string{"person@example.com", "nobody@example.com"} {
+			c, w := newContext(0, "POST", "/x", map[string]string{"email": email})
+			start := time.Now()
+			th.ForgotPassword(c)
+			if took := time.Since(start); w.Code != 200 || took < th.reset.wait || took > 500*time.Millisecond {
+				t.Errorf("%s, %s: %d after %v", name, email, w.Code, took)
+			}
+		}
+		th.FinishMail()
+		if box.fail == nil && len(box.sent) != 1 {
+			t.Errorf("%s: %d mails", name, len(box.sent))
+		}
 	}
 }
 
 func TestAnAccountGetsFewMailsADay(t *testing.T) {
 	box := setupReset(t)
 	for range 10 {
-		_ = th.sendCode("person@example.com", time.Now())
+		_ = th.sendCode(t.Context(), "person@example.com")
 	}
 	if n := len(box.sent); n < 2 || n > 5 {
 		t.Fatalf("%d mails at once", n)
@@ -371,7 +358,7 @@ func TestAnAccountGetsFewMailsADay(t *testing.T) {
 func TestAMailServersAnswerIsNotLogged(t *testing.T) {
 	box := setupReset(t)
 	box.fail = fmt.Errorf("rcpt: %w", &textproto.Error{Code: 550, Msg: "<person@example.com>: rejected"})
-	err := th.sendCode("person@example.com", time.Now())
+	err := th.sendCode(t.Context(), "person@example.com")
 	if err == nil || strings.Contains(err.Error(), "@") || !strings.Contains(err.Error(), "550") {
 		t.Fatal(err)
 	}
@@ -391,7 +378,7 @@ func TestAPasswordChangedWhileACodeIsTriedStands(t *testing.T) {
 	if _, err := db.DB.Exec(`UPDATE users SET password_hash = 'changed'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := th.s.Reset.Complete(7, stored, was.Password, "from the code"); !errors.Is(err, stores.ErrNoReset) {
+	if err := th.s.Reset.Complete(7, stored, was.Password, "from the code"); !errors.Is(err, accounts.ErrNoReset) {
 		t.Fatal(err)
 	}
 	if u, _ := th.s.User.GetByID(7); u.Password != "changed" {

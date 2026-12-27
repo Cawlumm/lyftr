@@ -57,6 +57,9 @@ type Config struct {
 	// PhoneSync lets the phones of one account keep each other in step through this server
 	// (POST /api/v1/sync). Off by default.
 	PhoneSync bool
+	// PhonesOnly leaves of the API what a phone with its own data needs, accounts and sync, and nothing
+	// else. It turns PhoneSync on. Off by default.
+	PhonesOnly bool
 
 	// Mail is the operator's mail server, for sending a code to somebody who lost their password. Unset
 	// means none, and the reset-password command is the way back in.
@@ -197,6 +200,16 @@ func Load() {
 
 	if C.PhoneSync, err = parseSwitch(os.Getenv("PHONE_SYNC")); err != nil {
 		log.Fatalf("PHONE_SYNC: %v", err)
+	}
+
+	if C.PhonesOnly, err = parseSwitch(os.Getenv("PHONES_ONLY")); err != nil {
+		log.Fatalf("PHONES_ONLY: %v", err)
+	}
+	if C.PhonesOnly {
+		C.PhoneSync = true
+		if err := checkPhonesOnly(C); err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	if C.Mail, C.MailDailyLimit, err = readMail(os.Getenv); err != nil {
@@ -351,6 +364,17 @@ func readMail(env func(string) string) (mail.Config, int, error) {
 		return c, 0, fmt.Errorf("MAIL_DAILY_LIMIT must be a number above 0")
 	}
 	return c, limit, c.Validate()
+}
+
+// checkPhonesOnly refuses what a server for phones only does not have.
+func checkPhonesOnly(c *Config) error {
+	if c.DemoMode {
+		return fmt.Errorf("PHONES_ONLY and DEMO_MODE cannot both be on: the demo account has its workouts on the server")
+	}
+	if c.Registration == RegistrationFirstUser {
+		return fmt.Errorf("PHONES_ONLY needs REGISTRATION open or closed, not first-user")
+	}
+	return nil
 }
 
 // parseSwitch reads a setting that is off when unset. A value it cannot read is an error, so that a

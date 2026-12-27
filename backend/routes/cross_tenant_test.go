@@ -150,6 +150,7 @@ func allowlist() map[string]allowlisted {
 		"PUT /api/v1/me/password":         {reason: "changes the caller's own login; no id", skip: true},
 		"PUT /api/v1/me/email":            {reason: "changes the caller's own login; no id", skip: true},
 		"DELETE /api/v1/me":               {reason: "deletes only the caller; run as the last step of the test", skip: true},
+		"DELETE /api/v1/me/sessions":      {reason: "ends only the caller's own sessions; no id", skip: true},
 		"GET /api/v1/workouts":            {reason: forCaller},
 		"POST /api/v1/workouts":           {reason: forCaller, body: func(c int64) any { return workoutBody("B extra workout", c) }},
 		"GET /api/v1/weight":              {reason: forCaller},

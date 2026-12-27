@@ -1,19 +1,20 @@
 package middleware
 
 import (
-	"database/sql"
+	"context"
 	"errors"
 	"strconv"
 	"strings"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
 
-// TokenVersions is what Auth needs from the user store: the account's current token
-// generation, or sql.ErrNoRows when the account is gone.
+// TokenVersions is what Auth needs from the accounts: the account's current token
+// generation, or accounts.ErrNone when the account is gone.
 type TokenVersions interface {
-	TokenVersion(uid int64) (int, error)
+	Version(ctx context.Context, uid int64) (int, error)
 }
 
 const UserIDKey = "user_id"
@@ -50,8 +51,8 @@ func Auth(versions TokenVersions) gin.HandlerFunc {
 			return
 		}
 
-		current, err := versions.TokenVersion(claims.UserID)
-		if errors.Is(err, sql.ErrNoRows) {
+		current, err := versions.Version(c.Request.Context(), claims.UserID)
+		if errors.Is(err, accounts.ErrNone) {
 			utils.Fail(c, utils.CodeSessionInvalid, nil)
 			c.Abort()
 			return

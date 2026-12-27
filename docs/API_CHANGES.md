@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Sign out everywhere, and a server for phones only (additive)
+
+`DELETE /me/sessions` ends every session of the caller, the one that asks too, and answers `200 {"signed_out": true}`. With `PHONES_ONLY=true` the server has only accounts, sync and the export of what phones sent; everything else answers `404`. The user in the answer to `PUT /me/email` now has the right `is_admin`. Limits on signing in no longer start again with the server.
+
 ## Password reset by mail (additive, off without a mail server)
 
 With `SMTP_HOST` set: `POST /auth/password/forgot` `{"email"}` answers `200 {"requested": true}` for every address, and `POST /auth/password/reset` `{"email", "code", "new_password"}` answers `200 {"reset": true}` or `400 RESET_CODE_INVALID`. Both answer `429` with `Retry-After` when asked too often. A reset ends every session. `GET /info`: `"password_reset": true`.

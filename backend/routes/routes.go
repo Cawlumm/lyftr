@@ -40,9 +40,6 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	// Public: "test connection" probe for the in-app server selector.
 	api.GET("/info", h.ServerInfo)
 
-	// Public: exercise thumbnails load through <img>/<Image>, which cannot send a token.
-	api.GET("/media/exercise-thumbs/:id", h.ExerciseThumb)
-
 	// Each public auth route has its own per-address bucket: 10 requests at once, then 10 a
 	// minute. Separate, so the app's token refreshes never spend a login's budget.
 	ipLimit := func() gin.HandlerFunc {
@@ -68,13 +65,34 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	protected := api.Group("/")
 	protected.Use(middleware.Auth(h.TokenVersions()))
 	{
+		protected.PUT("me/password", h.ChangePassword)
+		protected.PUT("me/email", h.ChangeEmail)
+		protected.DELETE("me", h.DeleteAccount)
+		protected.DELETE("me/sessions", h.SignOutEverywhere)
+
+		// What the account's phones send each other. Off unless PHONE_SYNC is on.
+		if config.C.PhoneSync {
+			protected.POST("sync", h.Sync)
+		}
+
+		// Export: streams the whole account, so it outlives the server's write timeout
+		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)
+	}
+
+	// Everything below keeps its data on the server, in SQLite. A server for phones only ends here:
+	// its handler has no stores for it (controllers.NewPhones).
+	if config.C.PhonesOnly {
+		return
+	}
+
+	// Public: exercise thumbnails load through <img>/<Image>, which cannot send a token.
+	api.GET("/media/exercise-thumbs/:id", h.ExerciseThumb)
+
+	{
 		// User
 		protected.GET("me", h.GetMe)
 		protected.GET("settings", h.GetSettings)
 		protected.PUT("settings", h.UpdateSettings)
-		protected.PUT("me/password", h.ChangePassword)
-		protected.PUT("me/email", h.ChangeEmail)
-		protected.DELETE("me", h.DeleteAccount)
 
 		// Workouts
 		protected.GET("workouts", h.ListWorkouts)
@@ -168,14 +186,6 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.PATCH("programs/:id/days/:dayId/exercises/:exId", h.UpdateProgramExercise)
 		protected.DELETE("programs/:id/days/:dayId/exercises/:exId", h.RemoveProgramExercise)
 		protected.POST("programs/:id/days/:dayId/exercises/:exId/restore", h.RestoreProgramExercise)
-
-		// What the account's phones send each other. Off unless PHONE_SYNC is on.
-		if config.C.PhoneSync {
-			protected.POST("sync", h.Sync)
-		}
-
-		// Export: streams the whole account, so it outlives the server's write timeout
-		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)
 
 		// Admin
 		admin := protected.Group("admin", middleware.AdminOnly(h.Admins()))

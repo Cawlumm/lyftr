@@ -29,26 +29,33 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		log.Printf("server info: could not determine registration state, reporting closed: %v", err)
 	}
 	info := gin.H{
-		"name":                   "lyftr",
-		"version":                config.C.Version,
-		"registration_open":      open,
-		"demo_mode":              config.C.DemoMode,
-		"custom_exercises":       true,
-		"custom_exercise_photos": true,
-		"exercise_history":       true,
-		"year_review":            true,
-		"data_import":            true,
-		"workout_client_id":      true,
-		"log_client_id":          true,
-		"program_edits":          true,
-		"training_progress":      true,
-		"usual_food":             true,
-		"workout_edits":          true,
-		"synced_preferences":     true,
-		"best_sets":              true,
-		"exercise_yours":         true,
-		"workout_summaries":      true,
-		"program_rounds":         true,
+		"name":              "lyftr",
+		"version":           config.C.Version,
+		"registration_open": open,
+		"demo_mode":         config.C.DemoMode,
+	}
+	// What the routes that keep their data on the server can do. A server for phones only has none.
+	if !config.C.PhonesOnly {
+		for _, can := range []string{
+			"custom_exercises",
+			"custom_exercise_photos",
+			"exercise_history",
+			"year_review",
+			"data_import",
+			"workout_client_id",
+			"log_client_id",
+			"program_edits",
+			"training_progress",
+			"usual_food",
+			"workout_edits",
+			"synced_preferences",
+			"best_sets",
+			"exercise_yours",
+			"workout_summaries",
+			"program_rounds",
+		} {
+			info[can] = true
+		}
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
 	if config.C.Mail.Enabled() {

@@ -134,7 +134,7 @@ func (h *Handler) DeleteAccount(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if utils.DBError(c, h.s.User.Delete(user.ID)) {
+	if utils.DBError(c, h.accounts.Delete(c.Request.Context(), user.ID)) {
 		return
 	}
 	utils.OK(c, gin.H{"deleted": true})

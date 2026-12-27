@@ -274,6 +274,7 @@ func alterMigrations() {
 	programRemovalMigration()
 	phoneSyncMigration()
 	passwordResetMigration()
+	limitsMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1634,5 +1635,18 @@ func passwordResetMigration() {
 		  locked_until INTEGER NOT NULL DEFAULT 0
 		)`); err != nil {
 		log.Fatalf("create password_resets: %v", err)
+	}
+}
+
+// limitsMigration holds how much of a limit somebody has used (accounts.Limit): whole_at is the moment,
+// in unix milliseconds, when they have all of it again. The row means nothing after that.
+func limitsMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS limits (
+		  name     TEXT    PRIMARY KEY,
+		  whole_at INTEGER NOT NULL
+		) WITHOUT ROWID;
+		CREATE INDEX IF NOT EXISTS idx_limits_whole_at ON limits(whole_at)`); err != nil {
+		log.Fatalf("create limits: %v", err)
 	}
 }

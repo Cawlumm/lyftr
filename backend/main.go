@@ -192,7 +192,7 @@ func main() {
 	// daily, and reads record rows too, so a fresh instance is usable before that pass
 	// finishes.
 	s := stores.New(db.DB)
-	if len(config.C.OEDBCatalogURLs) > 0 {
+	if len(config.C.OEDBCatalogURLs) > 0 && !config.C.PhonesOnly {
 		s.Exercise.UseSnapshot(oedb.NewSnapshot(config.C.OEDBCatalogURLs, config.Version()))
 	}
 	// Thumbnails live beside the database, so they share its volume and its backups.
@@ -215,17 +215,17 @@ func main() {
 		if config.C.DemoMode {
 			seed.DemoData(db.DB, s.Exercise)
 		}
+		if config.C.PhonesOnly {
+			return
+		}
 		s.Exercise.RunCatalogSync(ctx, stores.CatalogSyncInterval)
 	}()
 
 	h := controllers.NewHandler(s)
+	if config.C.PhonesOnly {
+		h = controllers.NewPhones(s.Accounts, s.Sync)
+	}
 	routes.Setup(r, h)
-
-	mailDone := make(chan struct{})
-	go func() {
-		defer close(mailDone)
-		h.RunMail(ctx)
-	}()
 
 	addr := ":" + config.C.Port
 	ln, err := net.Listen("tcp", addr)
@@ -241,6 +241,11 @@ func main() {
 	// Closing the last connection is what makes SQLite checkpoint and remove the -wal, so
 	// it happens after the drain and after the sync has stopped writing.
 	stop()
+	mailDone := make(chan struct{})
+	go func() {
+		defer close(mailDone)
+		h.FinishMail()
+	}()
 	late := time.After(syncStopWait)
 wait:
 	for _, done := range []chan struct{}{syncDone, mailDone} {

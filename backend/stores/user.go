@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/models"
 )
@@ -47,9 +48,6 @@ func (s *UserStore) IsAdmin(uid int64) (bool, error) {
 // ErrAmbiguousEmail means an address matches several accounts that differ only in letter
 // case, and none of them is spelled exactly as given.
 var ErrAmbiguousEmail = errors.New("address matches several accounts")
-
-// ErrEmailTaken means another account already holds the address, ignoring letter case.
-var ErrEmailTaken = errors.New("email already registered")
 
 // matchEmail is the one place an address becomes an account. NOCASE decides what "the
 // same address" means (no Go code folds case, so Go and SQL cannot disagree): an exact
@@ -135,10 +133,6 @@ func (s *UserStore) BumpTokenVersion(uid int64) error {
 	return err
 }
 
-// ErrPasswordChanged means the stored hash moved between the handler reading it and
-// this update running — a second password change racing the first.
-var ErrPasswordChanged = errors.New("password changed concurrently")
-
 // ChangePassword swaps the hash and invalidates every token minted against the old one,
 // returning the new token version so the caller can re-issue a pair for the device that
 // made the change.
@@ -150,7 +144,7 @@ var ErrPasswordChanged = errors.New("password changed concurrently")
 // tokens alive. Compare-and-set makes the loser fail loudly instead.
 func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, error) {
 	if newHash == "" {
-		return 0, ErrEmptyHash
+		return 0, accounts.ErrEmptyHash
 	}
 	v, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
 		res, err := tx.Exec(
@@ -165,7 +159,7 @@ func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, err
 			return 0, err
 		}
 		if n == 0 {
-			return 0, ErrPasswordChanged
+			return 0, accounts.ErrPasswordChanged
 		}
 		var v int
 		if err := tx.QueryRow(`SELECT token_version FROM users WHERE id = ?`, uid).Scan(&v); err != nil {
@@ -377,7 +371,7 @@ func emailTakenTx(tx *sql.Tx, email string, exceptID int64) error {
 	var taken int
 	switch err := tx.QueryRow(`SELECT 1 FROM users WHERE email = ? COLLATE NOCASE AND id != ? LIMIT 1`, email, exceptID).Scan(&taken); {
 	case err == nil:
-		return ErrEmailTaken
+		return accounts.ErrEmailTaken
 	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	}
@@ -413,20 +407,13 @@ func (s *UserStore) ChangeEmail(uid int64, verifiedHash, email string) (models.U
 			return 0, err
 		}
 		if n == 0 {
-			return 0, ErrPasswordChanged
+			return 0, accounts.ErrPasswordChanged
 		}
-		return 0, tx.QueryRow(`SELECT id, email, token_version, created_at, updated_at FROM users WHERE id = ?`, uid).
-			Scan(&u.ID, &u.Email, &u.TokenVersion, &u.CreatedAt, &u.UpdatedAt)
+		return 0, tx.QueryRow(`SELECT id, email, token_version, `+isAdminExpr+`, created_at, updated_at FROM users WHERE id = ?`, uid).
+			Scan(&u.ID, &u.Email, &u.TokenVersion, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt)
 	})
 	return u, err
 }
-
-// ErrEmptyHash guards the two statements that WRITE a password. Everywhere else an
-// empty argument simply matches no rows and surfaces as an error, so a guard would be
-// noise -- but these two would store the empty string, and bcrypt rejects it against
-// every password, silently locking the account out while still bumping token_version.
-// A caller that forgets to hash should fail loudly instead.
-var ErrEmptyHash = errors.New("refusing to store an empty password hash")
 
 // ErrNoSuchUser means no account carries that address.
 var ErrNoSuchUser = errors.New("no account with that email")
@@ -444,7 +431,7 @@ var ErrNoSuchUser = errors.New("no account with that email")
 // case and the operator should see which account was actually changed.
 func (s *UserStore) ResetPassword(email, newHash string) (string, error) {
 	if newHash == "" {
-		return "", ErrEmptyHash
+		return "", accounts.ErrEmptyHash
 	}
 	u, spellings, err := s.matchEmail(email)
 	if errors.Is(err, sql.ErrNoRows) {

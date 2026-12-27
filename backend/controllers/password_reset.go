@@ -4,9 +4,6 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
-	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -14,18 +11,18 @@ import (
 	"net/textproto"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/mail"
-	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
-	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
 
-// Mailer sends one message. Sending is slow and may fail; only RunMail calls it.
+// Mailer sends one message. Sending is slow and may fail; only sendCode calls it.
 type Mailer interface {
 	Send(to, subject, body string) error
 }
@@ -34,34 +31,30 @@ type Mailer interface {
 // that the time does not tell whether the address has an account.
 const resetFloor = 300 * time.Millisecond
 
+// forgotTime is how long every request for a code takes to answer, whatever happened meanwhile. A mail
+// server is done well within it. The mail is sent while the person waits because some hosts stop a
+// server's processor as soon as it has answered.
+const forgotTime = 3 * time.Second
+
 // passwordReset is what resetting by mail needs. No answer of it may tell whether an address has an
-// account, so the request only puts the address in a line: the lookup, the code and the mail all
-// happen in RunMail, after everybody has had the same answer.
+// account, so the lookup, the code and the mail happen beside the answer and never change it.
 type passwordReset struct {
-	mailer Mailer
-	line   chan string
-	// byEmail takes the address as typed, with or without an account: 2 at once and one more an hour,
-	// which is never more than 3 in an hour.
-	byEmail *middleware.Limiter
-	// byUser is the mail one account gets, at most 5 in a day, so that a few accounts cannot use up
-	// what daily, the limit of the whole server, leaves for everybody.
-	byUser *middleware.Limiter
-	daily  *middleware.Limiter
+	mailer  Mailer
+	daily   accounts.Limit
+	wait    time.Duration
+	sending sync.WaitGroup
 }
 
 func newPasswordReset(c *config.Config) *passwordReset {
 	if c == nil || !c.Mail.Enabled() {
 		return nil
 	}
-	const day = 24 * time.Hour
-	// A bucket gives its burst and then what flows in, so each gets a half of the limit.
+	// A limit gives its burst and then what flows in, so each gets a half of the day's.
 	later := max(1, c.MailDailyLimit/2)
 	return &passwordReset{
-		mailer:  mail.NewSender(c.Mail),
-		line:    make(chan string, 100),
-		byEmail: middleware.NewLimiterEvery(time.Hour, 2, 10000),
-		byUser:  middleware.NewLimiterEvery(day/2, 3, 10000),
-		daily:   middleware.NewLimiterEvery(day/time.Duration(later), max(1, c.MailDailyLimit-later), 1),
+		mailer: mail.NewSender(c.Mail),
+		daily:  accounts.Limit{Name: "mail-day", Burst: max(1, c.MailDailyLimit-later), Every: 24 * time.Hour / time.Duration(later)},
+		wait:   forgotTime,
 	}
 }
 
@@ -77,18 +70,27 @@ func (h *Handler) ForgotPassword(c *gin.Context) {
 		utils.ValidationError(c, err)
 		return
 	}
-	if ok, wait := h.reset.byEmail.Allow(strings.ToLower(req.Email)); !ok {
-		middleware.Reject(c, wait)
+	if !h.take(c, use(resetByEmail, accounts.Key(req.Email))) {
 		return
 	}
+	ctx := c.Request.Context()
+	h.reset.sending.Go(func() {
+		if err := h.sendCode(context.WithoutCancel(ctx), req.Email); err != nil {
+			log.Printf("password reset mail: %v", err)
+		}
+	})
 	select {
-	case h.reset.line <- req.Email:
-	default:
-		// The same answer still: the line fills sooner while a mail is being sent, so anything else
-		// would tell that there was one to send.
-		log.Print("password reset: too many requests are waiting, one was dropped")
+	case <-time.After(h.reset.wait):
+	case <-ctx.Done():
 	}
 	utils.OK(c, gin.H{"requested": true})
+}
+
+// FinishMail waits for the mails that are being sent. Call it once no request can come in any more.
+func (h *Handler) FinishMail() {
+	if h.reset != nil {
+		h.reset.sending.Wait()
+	}
 }
 
 // ResetPassword answers POST /auth/password/reset: the code from the mail and a new password. It
@@ -109,8 +111,8 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 		utils.Fail(c, utils.CodePasswordTooLong, nil)
 		return
 	}
-	err := h.completeReset(req)
-	if errors.Is(err, stores.ErrNoReset) {
+	err := h.completeReset(c.Request.Context(), req)
+	if errors.Is(err, accounts.ErrNoReset) {
 		select {
 		case <-time.After(resetFloor - time.Since(start)):
 		case <-c.Request.Context().Done():
@@ -128,80 +130,62 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 }
 
 // completeReset answers ErrNoReset for every reason a code is refused.
-func (h *Handler) completeReset(req models.ResetPasswordRequest) error {
-	user, err := h.s.User.GetByEmail(req.Email)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && isDemoAccount(user.Email)) {
-		return stores.ErrNoReset
+func (h *Handler) completeReset(ctx context.Context, req models.ResetPasswordRequest) error {
+	user, err := h.accounts.ByEmail(ctx, req.Email)
+	if errors.Is(err, accounts.ErrNone) || (err == nil && isDemoAccount(user.Email)) {
+		return accounts.ErrNoReset
 	}
 	if err != nil {
 		return err
 	}
-	stored, err := h.s.Reset.Try(user.ID, time.Now())
+	stored, err := h.accounts.TryCode(ctx, user.ID, h.now())
 	if err != nil {
 		return err
 	}
 	given := resetHash(user, strings.ReplaceAll(req.Code, " ", ""))
 	if !hmac.Equal([]byte(stored), []byte(given)) {
-		return stores.ErrNoReset
+		return accounts.ErrNoReset
 	}
 	hash, err := utils.HashPassword(req.NewPassword)
 	if err != nil {
 		return err
 	}
-	return h.s.Reset.Complete(user.ID, stored, user.Password, hash)
+	return h.accounts.UseCode(ctx, user.ID, stored, user.Password, hash)
 }
 
 // resetHash is what is stored of a code. It is keyed, because a million codes are soon tried against
 // a copied database. It also holds the address and the password it was made for: when either changes,
 // also by another way than this, the code is void.
 func resetHash(u models.User, code string) string {
-	m := hmac.New(sha256.New, []byte(config.C.JWTSecret))
-	m.Write([]byte(strings.Join([]string{"password reset", strconv.FormatInt(u.ID, 10), u.Email, u.Password, code}, "\x00")))
-	return hex.EncodeToString(m.Sum(nil))
+	return keyed("password reset", strconv.FormatInt(u.ID, 10), u.Email, u.Password, code)
 }
 
-// RunMail sends the mail that requests have asked for, one at a time, until ctx ends. What is still
-// waiting then is not sent; the person asks again.
-func (h *Handler) RunMail(ctx context.Context) {
-	if h.reset == nil {
-		return
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case email := <-h.reset.line:
-			if err := h.sendCode(email, time.Now()); err != nil {
-				log.Printf("password reset mail: %v", err)
-			}
-		}
-	}
-}
-
-func (h *Handler) sendCode(email string, now time.Time) error {
-	user, err := h.s.User.GetByEmail(email)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && isDemoAccount(user.Email)) {
+func (h *Handler) sendCode(ctx context.Context, email string) error {
+	user, err := h.accounts.ByEmail(ctx, email)
+	if errors.Is(err, accounts.ErrNone) || (err == nil && isDemoAccount(user.Email)) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if ok, _ := h.reset.byUser.Allow(strconv.FormatInt(user.ID, 10)); !ok {
-		return fmt.Errorf("not sent to user %d: they had 5 today", user.ID)
+	now := h.now()
+	wait, err := h.accounts.Take(ctx, now, use(mailByUser, strconv.FormatInt(user.ID, 10)), accounts.Use{Limit: h.reset.daily})
+	if err != nil {
+		return err
 	}
-	if ok, _ := h.reset.daily.Allow(""); !ok {
-		return fmt.Errorf("not sent to user %d: MAIL_DAILY_LIMIT is reached", user.ID)
+	if wait > 0 {
+		return fmt.Errorf("not sent to user %d: they had 5 today, or MAIL_DAILY_LIMIT is reached", user.ID)
 	}
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
 		return err
 	}
 	code := fmt.Sprintf("%06d", n)
-	locked, err := h.s.Reset.Issue(user.ID, resetHash(user, code), now)
+	locked, err := h.accounts.KeepCode(ctx, user.ID, resetHash(user, code), now)
 	if err != nil {
 		return err
 	}
-	body := "Your code is " + code + ". It works for " + strconv.Itoa(int(stores.ResetCodeLife.Minutes())) + ` minutes.
+	body := "Your code is " + code + ". It works for " + strconv.Itoa(int(accounts.CodeLife.Minutes())) + ` minutes.
 
 Enter it in the app together with a new password. Every device that is signed in will be signed out.
 

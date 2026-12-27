@@ -22,7 +22,8 @@ import (
 func (h *Handler) ExportData(c *gin.Context) {
 	uid := middleware.UserID(c)
 	format := c.DefaultQuery("format", "json")
-	if format != "json" && format != "csv" {
+	// The table is made of the workouts on the server, which a server for phones only has none of.
+	if format != "json" && (format != "csv" || h.s == nil) {
 		utils.Fail(c, utils.CodeInvalidExportFormat, nil)
 		return
 	}
@@ -36,7 +37,11 @@ func (h *Handler) ExportData(c *gin.Context) {
 	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(exportTime))
 	// The day in the filename is the account's today, the one question about now that
 	// needs the account's zone.
-	today, _ := h.resolveQueryDay(uid, "")
+	today := time.Now().UTC().Format(time.DateOnly)
+	if h.s != nil {
+		today, _ = h.resolveQueryDay(uid, "")
+	}
+	meta := stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()}
 
 	c.Header("Content-Disposition", `attachment; filename="lyftr-export-`+today+`.`+format+`"`)
 	c.Header("Cache-Control", "no-store")
@@ -46,7 +51,11 @@ func (h *Handler) ExportData(c *gin.Context) {
 		err = h.s.Export.WriteWorkoutsCSV(c.Writer, uid)
 	} else {
 		c.Header("Content-Type", "application/json; charset=utf-8")
-		err = h.s.Export.WriteJSON(c.Writer, uid, stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()})
+		if h.s == nil {
+			err = stores.WritePhonesJSON(c.Request.Context(), c.Writer, uid, h.sync, meta)
+		} else {
+			err = h.s.Export.WriteJSON(c.Writer, uid, meta)
+		}
 	}
 	if err == nil {
 		return

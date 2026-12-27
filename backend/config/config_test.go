@@ -270,3 +270,19 @@ func TestUnsetTrustedProxiesWarnsOnlyInProduction(t *testing.T) {
 		t.Error("warned in development")
 	}
 }
+
+func TestPhonesOnlyRefusesWhatItDoesNotHave(t *testing.T) {
+	for name, c := range map[string]struct {
+		c  Config
+		ok bool
+	}{
+		"open":       {Config{Registration: RegistrationOpen}, true},
+		"closed":     {Config{Registration: RegistrationClosed}, true},
+		"first user": {Config{Registration: RegistrationFirstUser}, false},
+		"demo":       {Config{Registration: RegistrationOpen, DemoMode: true}, false},
+	} {
+		if err := checkPhonesOnly(&c.c); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

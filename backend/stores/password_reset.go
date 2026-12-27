@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/Cawlumm/lyftr-backend/accounts"
 )
 
 // ResetStore holds the codes that let somebody who lost their password set a new one. It sees only
@@ -12,64 +14,45 @@ type ResetStore struct{ db *sql.DB }
 
 func NewResetStore(db *sql.DB) *ResetStore { return &ResetStore{db: db} }
 
-const (
-	// ResetCodeLife is how long a code works, and resetTries how many tries it takes.
-	ResetCodeLife = 15 * time.Minute
-	resetTries    = 5
-	// Wrong tries are also counted over all of an account's codes: resetFails within resetWindow, and
-	// no code works for resetLock.
-	resetFails  = 10
-	resetWindow = time.Hour
-	resetLock   = time.Hour
-)
+func readCode(tx *sql.Tx, uid int64) (c accounts.Code, err error) {
+	err = tx.QueryRow(`SELECT code_hash, expires_at, tries, fails, fails_from, locked_until FROM password_resets WHERE user_id = ?`, uid).
+		Scan(&c.Hash, &c.Expires, &c.Tries, &c.Fails, &c.FailsFrom, &c.LockedUntil)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return c, err
+}
 
-// ErrNoReset means there is no code to try: none was asked for, it ran out, or it was tried too often.
-var ErrNoReset = errors.New("no password reset to complete")
+func writeCode(tx *sql.Tx, uid int64, c accounts.Code) error {
+	_, err := tx.Exec(`INSERT OR REPLACE INTO password_resets (user_id, code_hash, expires_at, tries, fails, fails_from, locked_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, uid, c.Hash, c.Expires, c.Tries, c.Fails, c.FailsFrom, c.LockedUntil)
+	return err
+}
 
 // Issue makes hash the account's only code. It reports locked, and changes nothing, while the
 // account takes no codes.
 func (s *ResetStore) Issue(uid int64, hash string, now time.Time) (locked bool, err error) {
 	return inTx(s.db, func(tx *sql.Tx) (bool, error) {
-		var until int64
-		err := tx.QueryRow(`SELECT locked_until FROM password_resets WHERE user_id = ?`, uid).Scan(&until)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return false, err
+		c, err := readCode(tx, uid)
+		if err != nil || c.Renew(hash, now) {
+			return err == nil, err
 		}
-		if until > now.Unix() {
-			return true, nil
-		}
-		_, err = tx.Exec(`INSERT INTO password_resets (user_id, code_hash, expires_at) VALUES (?1, ?2, ?3)
-			ON CONFLICT (user_id) DO UPDATE SET code_hash = ?2, expires_at = ?3, tries = 0`, uid, hash, now.Add(ResetCodeLife).Unix())
-		return false, err
+		return false, writeCode(tx, uid, c)
 	})
 }
 
-// Try spends one try and answers with the hash to compare with. The try is counted before anybody
-// knows whether it is right, so that many at once cannot share one.
+// Try spends one try and answers with the hash to compare with.
 func (s *ResetStore) Try(uid int64, now time.Time) (hash string, err error) {
 	return inTx(s.db, func(tx *sql.Tx) (string, error) {
-		var hash string
-		var expires, from, until int64
-		var tries, fails int
-		err := tx.QueryRow(`SELECT code_hash, expires_at, tries, fails, fails_from, locked_until FROM password_resets WHERE user_id = ?`, uid).
-			Scan(&hash, &expires, &tries, &fails, &from, &until)
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", ErrNoReset
-		}
+		c, err := readCode(tx, uid)
 		if err != nil {
 			return "", err
 		}
-		if hash == "" || expires <= now.Unix() || tries >= resetTries || until > now.Unix() {
-			return "", ErrNoReset
+		hash, err := c.Try(now)
+		if err != nil {
+			return "", err
 		}
-		if now.Sub(time.Unix(from, 0)) >= resetWindow {
-			fails, from = 0, now.Unix()
-		}
-		if fails++; fails >= resetFails {
-			fails, until = 0, now.Add(resetLock).Unix()
-		}
-		_, err = tx.Exec(`UPDATE password_resets SET tries = tries + 1, fails = ?, fails_from = ?, locked_until = ? WHERE user_id = ?`, fails, from, until, uid)
-		return hash, err
+		return hash, writeCode(tx, uid, c)
 	})
 }
 
@@ -78,7 +61,7 @@ func (s *ResetStore) Try(uid int64, now time.Time) (hash string, err error) {
 // password changed, since Try.
 func (s *ResetStore) Complete(uid int64, codeHash, oldHash, newHash string) error {
 	if newHash == "" {
-		return ErrEmptyHash
+		return accounts.ErrEmptyHash
 	}
 	return inTxDo(s.db, func(tx *sql.Tx) error {
 		for _, q := range []struct {
@@ -94,7 +77,7 @@ func (s *ResetStore) Complete(uid int64, codeHash, oldHash, newHash string) erro
 				return err
 			}
 			if n, err := res.RowsAffected(); err != nil || n == 0 {
-				return errors.Join(err, ErrNoReset)
+				return errors.Join(err, accounts.ErrNoReset)
 			}
 		}
 		return nil

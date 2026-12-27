@@ -5,6 +5,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/Cawlumm/lyftr-backend/accounts"
 )
 
 func mustExec(t *testing.T, conn *sql.DB, q string, args ...any) int64 {
@@ -208,7 +210,7 @@ func TestChangeEmail(t *testing.T) {
 		conn, s := setup(t)
 		seedAccount(t, conn, "carter@x.com", 0)
 		me := seedAccount(t, conn, "me@x.com", 0)
-		if _, err := s.ChangeEmail(me, "x", "Carter@X.com"); !errors.Is(err, ErrEmailTaken) {
+		if _, err := s.ChangeEmail(me, "x", "Carter@X.com"); !errors.Is(err, accounts.ErrEmailTaken) {
 			t.Fatalf("err = %v, want ErrEmailTaken", err)
 		}
 	})
@@ -232,7 +234,7 @@ func TestChangeEmail(t *testing.T) {
 	t.Run("stale hash", func(t *testing.T) {
 		conn, s := setup(t)
 		me := seedAccount(t, conn, "me@x.com", 0)
-		if _, err := s.ChangeEmail(me, "stale", "new@x.com"); !errors.Is(err, ErrPasswordChanged) {
+		if _, err := s.ChangeEmail(me, "stale", "new@x.com"); !errors.Is(err, accounts.ErrPasswordChanged) {
 			t.Fatalf("err = %v, want ErrPasswordChanged", err)
 		}
 		var e string
@@ -246,7 +248,7 @@ func TestChangeEmail(t *testing.T) {
 		dropNocaseIndex(t, conn)
 		seedAccount(t, conn, "Carter@x.com", 0)
 		me := seedAccount(t, conn, "carter@x.com", 0)
-		if _, err := s.ChangeEmail(me, "x", "CARTER@x.com"); !errors.Is(err, ErrEmailTaken) {
+		if _, err := s.ChangeEmail(me, "x", "CARTER@x.com"); !errors.Is(err, accounts.ErrEmailTaken) {
 			t.Fatalf("err = %v, want ErrEmailTaken", err)
 		}
 	})
