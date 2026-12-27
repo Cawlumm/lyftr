@@ -194,7 +194,9 @@ sheet_tap() {
 
 # 0. A sheet that has nothing to do with alerts, before anything else: "Finish" on the workout
 # the app started with asks in a sheet, and "Go on training" closes it and changes nothing.
-flow sheet-finish-open '- openLink: "lyftr://workouts/active"' "$PAUSE" "$OPEN" "$PAUSE" '- tapOn: "Finish"' "$WAIT3" "$(pic 00-sheet-finish)"
+# The system asks "Open in Lyftr?" at the first link. In run 52088937001 the one tap on "Open"
+# was reported done and the question stood for minutes, so it is answered twice here.
+flow sheet-finish-open '- openLink: "lyftr://workouts/active"' "$PAUSE" "$OPEN" "$WAIT3" "$OPEN" "$PAUSE" '- tapOn: "Finish"' "$WAIT3" "$(pic 00-sheet-finish)"
 sheet_tap sheet-finish 'Go on training' 00-sheet-finish-after-tap
 has_text "$SHEET_SEEN" 'Finish' || fail "sheet sheet-finish: the workout screen is not there after the sheet"
 state 00-after-sheet
