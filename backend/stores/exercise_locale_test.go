@@ -509,3 +509,28 @@ func TestSearch_LocalizedCatalogQuery(t *testing.T) {
 		t.Fatalf("en results = %+v, want the same row in English: the shared row was never overwritten", en)
 	}
 }
+
+// English joins no translation, and must not read them to find that out: a plan that scans the
+// table does so once per exercise, which made every English list several times slower.
+func TestEnglishReadDoesNotScanTranslations(t *testing.T) {
+	_, conn, _, _ := customStore(t)
+	join, args := translationJoin("en")
+	rows, err := conn.Query(`EXPLAIN QUERY PLAN SELECT `+localizedName+` FROM exercises e`+join, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(detail, "SCAN tr") {
+			t.Fatalf("the English read scans the translations: %s", detail)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+}

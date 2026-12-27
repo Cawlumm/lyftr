@@ -26,17 +26,7 @@ jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: async () => {},
   hideAsync: async () => {},
 }))
-jest.mock('@expo-google-fonts/outfit', () => ({
-  useFonts: () => [true, null],
-  Outfit_700Bold: 1,
-  Outfit_800ExtraBold: 1,
-}))
-jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
-  PlusJakartaSans_500Medium: 1,
-  PlusJakartaSans_600SemiBold: 1,
-  PlusJakartaSans_700Bold: 1,
-  PlusJakartaSans_800ExtraBold: 1,
-}))
+jest.mock('@expo-google-fonts/outfit/useFonts', () => ({ useFonts: () => [true, null] }))
 jest.mock('../components/auth/LaunchScreen', () => ({
   LaunchScreen: () => mockMarker('LOADING'),
 }))

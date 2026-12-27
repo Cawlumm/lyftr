@@ -41,7 +41,12 @@ module.exports = [
     ignores: ['src/components/ui/icons.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        paths: [{ name: 'lucide-react-native', message: 'Import icons from src/components/ui/icons (add new ones there).' }],
+        paths: [
+          { name: 'lucide-react-native', message: 'Import icons from src/components/ui/icons (add new ones there).' },
+          // Each index requires every weight, and a required font file goes into the app.
+          { name: '@expo-google-fonts/outfit', message: "Import one weight, e.g. '@expo-google-fonts/outfit/700Bold'." },
+          { name: '@expo-google-fonts/plus-jakarta-sans', message: "Import one weight, e.g. '@expo-google-fonts/plus-jakarta-sans/700Bold'." },
+        ],
       }],
     },
   },

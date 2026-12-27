@@ -5,6 +5,10 @@ import { shortExerciseName,
 } from '@lyftr/shared'
 import type { HomeNext } from './homeNext'
 
+/** How many of the newest workouts to ask for: one week is drawn, at up to four workouts a day. More
+ *  than NEW_LIFTER_WORKOUTS, which Home's list also counts towards (useTrainingHistory.learn). */
+export const WEEK_WORKOUTS = 28
+
 // The week as Home draws it and talks about it: a peg for each day, a plate for each working set.
 export interface RackDay {
   day: string

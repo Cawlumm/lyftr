@@ -608,7 +608,7 @@ export function createClient(
   const EXPORT_TIMEOUT = 120000
 
   // A request that asks for many rows gets the bulk bound instead of the global 20s.
-  // The dashboard pulls 84 workouts with their exercises and sets, and the weight page
+  // Progress pulls 100 workouts at a time with their exercises and sets, and the weight page
   // pulls up to 1000 logs — both are megabyte-scale on a full account and neither is a
   // "something is wrong" case at 20s on a home server. Small paginated reads (the
   // default limit is 20) keep the tight bound, which is where a hang really does mean

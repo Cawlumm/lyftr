@@ -277,6 +277,7 @@ func alterMigrations() {
 	limitsMigration()
 	sessionMigration()
 	identityMigration()
+	workoutExercisesIndexMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1672,4 +1673,10 @@ func identityMigration() {
 		) WITHOUT ROWID`); err != nil {
 		log.Fatalf("create social_identities: %v", err)
 	}
+}
+
+// workoutExercisesIndexMigration indexes workout_exercises by exercise_id. Without it a read that
+// starts from an exercise, and the foreign key check on deleting one, scan every account's rows.
+func workoutExercisesIndexMigration() {
+	ensureIndex("idx_workout_exercises_exercise", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_exercise ON workout_exercises(exercise_id)`)
 }

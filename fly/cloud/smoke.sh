@@ -115,7 +115,10 @@ wait_healthy
 pass "GET /health through nginx returns 200"
 [ "$(http_code GET /api/v1/info)" = "200" ] || fail "GET /api/v1/info did not return 200"
 pass "GET /api/v1/info answers"
-if docker exec "$CURRENT" ps 2>/dev/null | grep -q '[c]rond'; then
+# Captured first for the same reason as the boot log below: piped, a crond that is found can fail the
+# pipeline and read as absent.
+procs="$(docker exec "$CURRENT" ps)" || fail "could not list the container's processes"
+if grep -q '[c]rond' <<<"$procs"; then
   fail "crond is running in the container"
 fi
 pass "no crond running"

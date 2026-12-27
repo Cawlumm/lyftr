@@ -21,9 +21,13 @@ COPY packages/shared ./packages/shared
 COPY apps/app/ ./apps/app/
 # Same command the CI `web-export` job runs: output lands in apps/app/dist.
 RUN EXPO_NO_TELEMETRY=1 CI=1 npm run export:web -w @lyftr/mobile
+# Compressed once here instead of at every download; nginx sends the .gz (gzip_static). The fonts
+# are only compressed this way: nginx has no type for .ttf, so gzip_types cannot name them.
+RUN find apps/app/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.ttf' \) -exec gzip -9 -k {} +
 
 # Stage 2: Runtime
-FROM nginx:alpine
+# slim: the same nginx without the image, GeoIP, XSLT and njs modules, which nothing here loads.
+FROM nginx:alpine-slim
 
 # Backend upstream for the /api proxy. Override at runtime (compose/`docker run -e`)
 # when the backend runs on a non-default port, e.g. BACKEND_ORIGIN=backend:3008.
