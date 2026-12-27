@@ -10,6 +10,8 @@ import { skipOnboarding, submitRegister } from './onboardingHelpers'
 // the Vite app's specs and password managers fill the visible field. The convention is
 // therefore: any locator on a shared id adds .locator('visible=true'), never a
 // per-screen id and never first().
+const SETUP_MS = 120_000
+
 export type WorkerAuth = { token: string; email: string }
 
 // One fresh, isolated account per worker — the foundation for test isolation.
@@ -41,7 +43,7 @@ export const test = base.extend<object, { workerAuth: WorkerAuth }>({
     await page.locator('#email').locator('visible=true').fill(email)
     await page.locator('#password').locator('visible=true').fill(password)
     await page.locator('#password-confirm').locator('visible=true').fill(password)
-    await submitRegister(page, () => page.getByRole('button', { name: 'Create account', exact: true }).click())
+    await submitRegister(page, () => page.getByRole('button', { name: 'Create account', exact: true }).click(), SETUP_MS)
     // A new account is gated onto /onboarding; finish it on the server so every spec starts on Home.
     const token = await skipOnboarding(page)
     await context.storageState({ path: storageStatePath })
@@ -54,7 +56,7 @@ export const test = base.extend<object, { workerAuth: WorkerAuth }>({
     recordCreatedUser(token)
 
     await use({ token, email })
-  }, { scope: 'worker', timeout: 120_000 }],
+  }, { scope: 'worker', timeout: SETUP_MS }],
 
   // The plate is what a workout shows by default. Most specs walk the list, so their pages hold a
   // person's choice of it; a spec about the plate stores its own over this.

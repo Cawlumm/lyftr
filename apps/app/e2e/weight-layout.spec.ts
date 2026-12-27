@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { test, expect } from './fixtures'
 import { API_BASE } from './config'
+import { cleanupSeed } from './seedHelpers'
 import { blackhole } from './faults'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
@@ -23,6 +24,10 @@ const dayAgo = (n: number) => {
 
 test.beforeAll(async ({ request, workerAuth }) => {
   const headers = { Authorization: `Bearer ${workerAuth.token}` }
+  // The page asks for today's number only while there is none, and another file on this worker
+  // (Home's, for one) may have left a weigh-in for today.
+  await cleanupSeed(request, workerAuth.token, `${API_BASE}/weight?limit=1000`, `${API_BASE}/weight`,
+    (l: { logged_on: string }) => l.logged_on >= dayAgo(0).day)
   const logs = await (await request.get(`${API_BASE}/weight?limit=1000`, { headers })).json()
   const have = (logs.data ?? []).filter((l: { notes?: string }) => l.notes === NOTE).length
   for (let n = have; n < COUNT; n++) {
@@ -33,6 +38,12 @@ test.beforeAll(async ({ request, workerAuth }) => {
     })
     expect(res.ok()).toBeTruthy()
   }
+})
+
+// More than a page of rows: left behind, a row that weight.spec.ts removes is replaced by the next page's.
+test.afterAll(async ({ request, workerAuth }) => {
+  await cleanupSeed(request, workerAuth.token, `${API_BASE}/weight?limit=1000`, `${API_BASE}/weight`,
+    (l: { notes?: string }) => l.notes === NOTE)
 })
 
 async function open(page: Page, path: string, width: number, height = 800) {
