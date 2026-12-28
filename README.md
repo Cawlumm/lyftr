@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="The workout app that’s fun to come back to. The word lyftr beside the kettlebell mascot holding a loaded barbell" width="100%" />
+  <img src="docs/banner.webp" alt="Lyftr. The workout app that’s fun to come back to. The kettlebell mascot holds a loaded barbell" width="100%" />
 </p>
 
 <p align="center">
