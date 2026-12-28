@@ -4,6 +4,8 @@
 #
 #   DRY_RUN=1 ./setup.sh base      print every command and run none
 #   ./setup.sh base                accounts, database, secret, image store, a private service, GitHub's sign-in
+#   ./setup.sh firebase            what ACCOUNT_LOGIN=firebase needs: the API and the server's role in it
+#   ./setup.sh mail                the empty secret for the mail service's password, which the server may read
 #   ./setup.sh protect             point-in-time recovery and a daily copy (these are never free)
 #   ./setup.sh check               look at what is there and say what is wrong
 #
@@ -55,6 +57,28 @@ database() {
   done < <(jq -r '.fieldOverrides[] | "\(.collectionGroup) \(.fieldPath) \(.ttl // false)"' "$here/../backend/firestore/indexes.json")
 }
 
+# firebase lets the server keep its passwords with Firebase Authentication. It switches no sign-in method
+# on and costs nothing. A role of its own, so that it holds no more than the calls the server makes:
+# sendEmail is for the mail that sets a new password.
+firebase() {
+  run gcloud services enable --project="$PROJECT" identitytoolkit.googleapis.com
+  local how=create
+  there gcloud iam roles describe "$AUTH_ROLE" --project="$PROJECT" && how=update
+  run gcloud iam roles "$how" "$AUTH_ROLE" --project="$PROJECT" --title="$SERVICE accounts at Firebase" \
+    --permissions=firebaseauth.users.create,firebaseauth.users.get,firebaseauth.users.update,firebaseauth.users.delete,firebaseauth.users.sendEmail \
+    --stage=GA --quiet --format=none
+  run gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_AS" \
+    --role="projects/$PROJECT/roles/$AUTH_ROLE" --condition=None --format=none
+}
+
+# logs keeps the page for a new password out of Google's log of requests: its address holds the code that
+# sets the password. The server's own log leaves it out by itself.
+logs() {
+  local filter="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND httpRequest.requestUrl:\"/account/action\""
+  says gcloud logging sinks describe _Default --project="$PROJECT" --flatten=exclusions --filter="exclusions.name=$SERVICE-account-action" --format='value(exclusions.name)' ||
+    run gcloud logging sinks update _Default --project="$PROJECT" --add-exclusion="name=$SERVICE-account-action,filter=$filter"
+}
+
 # google sends a JSON body to a Google address as whoever is signed in. The token is not an argument,
 # which every program on the machine could read.
 google() { # METHOD URL BODY
@@ -84,6 +108,15 @@ secret() {
     dry || openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add "$SECRET" --project="$PROJECT" --data-file=-
   fi
   run gcloud secrets add-iam-policy-binding "$SECRET" --project="$PROJECT" --member="serviceAccount:$RUN_AS" \
+    --role=roles/secretmanager.secretAccessor --format=none
+}
+
+# mail_secret makes the place for the password of the mail service, and leaves it empty: a person puts it
+# there (RUNBOOK.md). A secret without a value costs nothing.
+mail_secret() {
+  there gcloud secrets describe "$MAIL_SECRET" --project="$PROJECT" ||
+    run gcloud secrets create "$MAIL_SECRET" --project="$PROJECT" --replication-policy=automatic
+  run gcloud secrets add-iam-policy-binding "$MAIL_SECRET" --project="$PROJECT" --member="serviceAccount:$RUN_AS" \
     --role=roles/secretmanager.secretAccessor --format=none
 }
 
@@ -146,20 +179,25 @@ check() {
     echo "NOTE: the service is open to the public"
   # Everybody who can reach the database: the server, and the owners of the project.
   while read -r who role; do
-    [[ $who == "serviceAccount:$RUN_AS" && $role == roles/datastore.user ]] || [[ $role == roles/owner && $who == user:* ]] ||
+    [[ $who == "serviceAccount:$RUN_AS" && ($role == roles/datastore.user || $role == "projects/$PROJECT/roles/$AUTH_ROLE") ]] || [[ $role == roles/owner && $who == user:* ]] ||
       echo "LOOK: $role for $who"
   done < <(gcloud projects get-iam-policy "$PROJECT" --flatten='bindings[].members' --format='value(bindings.members,bindings.role)')
   for who in "$RUN_AS" "$DEPLOY_AS"; do
     ! says gcloud iam service-accounts keys list --iam-account="$who" --project="$PROJECT" --managed-by=user --format='value(name)' ||
       wrong "$who has a key file"
   done
+  says gcloud logging sinks describe _Default --project="$PROJECT" --flatten=exclusions --filter="exclusions.name=$SERVICE-account-action" --format='value(exclusions.name)' ||
+    wrong "Google's request log would keep the address of the page for a new password: run setup.sh logs"
   [[ $bad == 0 ]] && echo "nothing wrong found"
 }
 
 case ${1:-} in
-  base) apis; service_accounts; database; rules; secret; images; service; github ;;
+  base) apis; service_accounts; database; rules; secret; images; logs; service; github ;;
   database) database; rules ;;
+  firebase) firebase; logs ;;
+  logs) logs ;;
+  mail) mail_secret ;;
   protect) protect ;;
   check) check ;;
-  *) die "usage: setup.sh base|database|protect|check" ;;
+  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check" ;;
 esac

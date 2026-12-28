@@ -9,6 +9,11 @@ name: Deploy the hosted server for phones
 # blots out there.
 on:
   workflow_dispatch:
+    inputs:
+      switch_account_login:
+        description: Change who keeps the passwords (PHONES_ACCOUNT_LOGIN differs from the running server)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +48,14 @@ jobs:
       SMTP_FROM: ${{ vars.PHONES_SMTP_FROM }}
       TERMS_URL: ${{ vars.PHONES_TERMS_URL }}
       PRIVACY_URL: ${{ vars.PHONES_PRIVACY_URL }}
+      # own or firebase. It must be set, and must be what the running server has unless the box is ticked.
+      ACCOUNT_LOGIN: ${{ vars.PHONES_ACCOUNT_LOGIN }}
+      ACCOUNT_LOGIN_SWITCH: ${{ inputs.switch_account_login }}
+      FIREBASE_PROVIDERS: ${{ vars.PHONES_FIREBASE_PROVIDERS }}
+      FIREBASE_KEY: ${{ vars.PHONES_FIREBASE_KEY }}
+      MAIL_DAILY_LIMIT: ${{ vars.PHONES_MAIL_DAILY_LIMIT }}
+      # The address in a mailed link, where it is not the service's own.
+      PUBLIC_URL: ${{ secrets.PHONES_PUBLIC_URL }}
       GH_TOKEN: ${{ github.token }}
       VERSION: main-${{ github.sha }}
     steps:
