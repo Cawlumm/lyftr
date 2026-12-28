@@ -49,6 +49,10 @@ func runResetPassword(args []string) int {
 	// Load config and open the database exactly as the server does, so the command reads
 	// the same DB_PATH the running instance uses and cannot quietly touch a different file.
 	config.Load()
+	if config.C.UsesFirebase() {
+		fmt.Fprintln(os.Stderr, "ACCOUNT_LOGIN=firebase: Google keeps the passwords. Set a new one with the mail from the app, or in the Firebase console.")
+		return 1
+	}
 	db.Connect()
 
 	password, err := readNewPassword()

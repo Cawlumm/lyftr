@@ -18,7 +18,14 @@ import (
 type UserStore struct {
 	db     *sql.DB
 	photos *PhotoFiles
+	// keepGone holds the identities of a deleted account for accounts.Outside, see HoldGoneIdentities.
+	keepGone bool
 }
+
+// HoldGoneIdentities makes Delete keep the identities of the account for the server to remove where they
+// are kept beside this database. The server does it through accounts.Store; a command of the program that
+// deletes calls this.
+func (s *UserStore) HoldGoneIdentities() { s.keepGone = true }
 
 func NewUserStore(db *sql.DB) *UserStore { return &UserStore{db: db} }
 
@@ -476,6 +483,12 @@ func (s *UserStore) ResetPassword(email, newHash string) (string, error) {
 func (s *UserStore) Delete(uid int64) error {
 	var photos []string
 	err := inTxDo(s.db, func(tx *sql.Tx) error {
+		if s.keepGone {
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO gone_identities (user_id, provider, subject)
+				SELECT user_id, provider, subject FROM social_identities WHERE user_id = ?`, uid); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`DELETE FROM users WHERE id = ?`, uid); err != nil {
 			return err
 		}

@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"strconv"
-	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
@@ -20,23 +19,14 @@ func startFirestore(ctx context.Context) backend {
 	if err != nil {
 		log.Fatalf("firestore: %v", err)
 	}
+	accounts := firestore.Accounts{DB: d}
+	h := controllers.NewPhones(accounts, firestore.Sync{DB: d})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		again := time.NewTicker(time.Hour)
-		defer again.Stop()
-		for {
-			if err := d.FinishDeletes(ctx); err != nil && ctx.Err() == nil {
-				log.Printf("finishing deletions: %v", err)
-			}
-			select {
-			case <-again.C:
-			case <-ctx.Done():
-				return
-			}
-		}
+		finishDeletes(ctx, accounts)
 	}()
-	return backend{controllers.NewPhones(firestore.Accounts{DB: d}, firestore.Sync{DB: d}), done, d.Close}
+	return backend{h, done, d.Close}
 }
 
 // restoredFirestore is sync-restored on Firestore. It names the database it works on and never takes the

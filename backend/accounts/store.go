@@ -41,10 +41,14 @@ func Key(email string) string {
 	}, email)
 }
 
+// Outside removes an identity of a deleted account where it is kept beside this database: Google's user,
+// with ACCOUNT_LOGIN=firebase.
+type Outside func(ctx context.Context, of Identity) error
+
 // Store is all that may depend on a database. contract_test.go says what each side must do.
 //
 // Each method happens as a whole or not at all, also beside another server on the same database. Only
-// Delete may stop halfway.
+// Delete and FinishDeletes may stop halfway.
 //
 // For an account that is not there, or is being deleted, nothing is ever stored: a write that arrives
 // late must not leave something behind that nobody can delete. Where a method below does not say
@@ -80,7 +84,15 @@ type Store interface {
 	// gone is not an error. A side that cannot do it all at once first makes the account gone for every
 	// other method, then removes what it holds, and its record last. It must finish by itself what a
 	// failure left: the person can no longer sign in to ask again.
+	//
+	// After the account is gone its identities are given to Outside, if there is one. Whatever that
+	// fails on is kept and is not an error of Delete's: FinishDeletes gives it again.
 	Delete(ctx context.Context, id int64) error
+	// OnDelete sets Outside. Call it before the store is used. Without it no identity is kept.
+	OnDelete(outside Outside)
+	// FinishDeletes does the rest of every deletion that stopped halfway, or says why it cannot. The server
+	// calls it when it starts, and every hour.
+	FinishDeletes(ctx context.Context) error
 
 	// KeepSession records a refresh token by its jti. after is the token it was given for, "" at a
 	// sign-in: the two are then one session, and if that was revoked meanwhile the new token is too.

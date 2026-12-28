@@ -2,12 +2,14 @@ package mail
 
 import (
 	"bufio"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"io"
 	"math/big"
 	"mime"
@@ -144,7 +146,7 @@ func TestSend(t *testing.T) {
 			s := NewSender(cfg)
 			s.tls.RootCAs = roots
 			long := strings.Repeat("word ", 40) + "\n.\nünd ein Punkt allein\n"
-			if err := s.Send("to@example.com", "Neues Paßwort", long); err != nil {
+			if err := s.Send(context.Background(), "to@example.com", "Neues Paßwort", long); err != nil {
 				t.Fatal(err)
 			}
 			m, err := mail.ReadMessage(strings.NewReader(<-f.messages))
@@ -174,7 +176,7 @@ func TestSend(t *testing.T) {
 func TestSendRefusesAServerThatOffersNoTLS(t *testing.T) {
 	cert, _ := certificate(t)
 	f := startFake(t, cert, false, false)
-	err := NewSender(Config{Host: "127.0.0.1", Port: f.port, User: "me", Password: "secret", From: "a@example.com", Security: StartTLS}).Send("to@example.com", "s", "b")
+	err := NewSender(Config{Host: "127.0.0.1", Port: f.port, User: "me", Password: "secret", From: "a@example.com", Security: StartTLS}).Send(context.Background(), "to@example.com", "s", "b")
 	if err == nil || !strings.Contains(err.Error(), "STARTTLS") {
 		t.Fatal(err)
 	}
@@ -188,7 +190,7 @@ func TestSendRefusesAServerThatOffersNoTLS(t *testing.T) {
 func TestSendRefusesAnUnknownCertificate(t *testing.T) {
 	cert, _ := certificate(t)
 	f := startFake(t, cert, true, false)
-	if err := NewSender(Config{Host: "127.0.0.1", Port: f.port, From: "a@example.com", Security: TLS}).Send("to@example.com", "s", "b"); err == nil {
+	if err := NewSender(Config{Host: "127.0.0.1", Port: f.port, From: "a@example.com", Security: TLS}).Send(context.Background(), "to@example.com", "s", "b"); err == nil {
 		t.Fatal("sent to a server nobody vouches for")
 	}
 }
@@ -196,7 +198,7 @@ func TestSendRefusesAnUnknownCertificate(t *testing.T) {
 func TestAnAddressCannotAddAHeaderOrARecipient(t *testing.T) {
 	s := NewSender(Config{Host: "127.0.0.1", Port: "1", From: "a@example.com", Security: None})
 	for _, to := range []string{"x@example.com\r\nBcc: y@example.com", "x@example.com, y@example.com", "X <x@example.com>", "", "x"} {
-		if err := s.Send(to, "s", "b"); err == nil || !strings.Contains(err.Error(), "plain address") {
+		if err := s.Send(context.Background(), to, "s", "b"); err == nil || !strings.Contains(err.Error(), "plain address") {
 			t.Errorf("%q: %v", to, err)
 		}
 	}
@@ -229,6 +231,58 @@ func TestValidate(t *testing.T) {
 		c.change(&cfg)
 		if err := cfg.Validate(); (err == nil) != c.ok {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// What a caller may count as not sent: only a mail that surely did not go out. Once the server has the
+// whole of it and says nothing, it may have.
+func TestNotSent(t *testing.T) {
+	for name, c := range map[string]struct {
+		answers []string // to the greeting and to each command, then silence
+		notSent bool
+	}{
+		"hangs at once":           {nil, true},
+		"refuses the recipient":   {[]string{"220 hi", "250 hi", "250 ok", "550 no"}, true},
+		"refuses the message":     {[]string{"220 hi", "250 hi", "250 ok", "250 ok", "354 go", "554 no"}, true},
+		"silent with the message": {[]string{"220 hi", "250 hi", "250 ok", "250 ok", "354 go"}, false},
+	} {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ln.Close()
+		go func() {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+			r, data := bufio.NewReader(conn), false
+			for i, say := range c.answers {
+				if i > 0 {
+					for {
+						line, err := r.ReadString('\n')
+						if err != nil {
+							return
+						}
+						if !data || line == ".\r\n" {
+							break
+						}
+					}
+				}
+				data = strings.HasPrefix(say, "354")
+				_, _ = io.WriteString(conn, say+"\r\n")
+			}
+			_, _ = io.Copy(io.Discard, r)
+		}()
+		_, port, _ := net.SplitHostPort(ln.Addr().String())
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		err = NewSender(Config{Host: "127.0.0.1", Port: port, From: "a@example.com", Security: None}).
+			Send(ctx, "b@example.com", "s", "body")
+		cancel()
+		if err == nil || errors.Is(err, ErrNotSent) != c.notSent {
+			t.Error(name, err)
 		}
 	}
 }

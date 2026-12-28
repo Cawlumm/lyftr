@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Cawlumm/lyftr-backend/firebaseauth"
 	"github.com/Cawlumm/lyftr-backend/mail"
 	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/Cawlumm/lyftr-backend/social"
@@ -68,6 +69,13 @@ type Config struct {
 	// FirestoreDatabase is the database in it, which has another name after a restore.
 	FirestoreDatabase string
 
+	// AccountLogin is who keeps the passwords: LoginOwn, this server, or LoginFirebase, Google's Firebase
+	// Authentication. Only the second has the two fields after it.
+	AccountLogin string
+	Firebase     firebaseauth.Config
+	// FirebaseProviders is which of Apple and Google people can sign in with through Firebase.
+	FirebaseProviders []string
+
 	// Social is whether people can sign in with Apple or Google. Off by default.
 	Social social.Config
 
@@ -76,6 +84,9 @@ type Config struct {
 	Mail mail.Config
 	// MailDailyLimit is how many messages may leave in a day.
 	MailDailyLimit int
+	// PublicURL is where people reach this server, for the link that it mails itself (ACCOUNT_LOGIN=firebase
+	// with a mail server). No path and no slash at the end.
+	PublicURL string
 }
 
 // MinInviteCodeLength is the shortest INVITE_CODE accepted: a guessable code is worse than none.
@@ -240,6 +251,10 @@ func Load() {
 		log.Fatal(err)
 	}
 
+	if err := readLogin(C, os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+
 	if C.Registration == RegistrationFirstUser && C.DemoMode {
 		log.Printf("WARNING: REGISTRATION=first-user with DEMO_MODE=true — the seeded demo " +
 			"account already occupies the users table, so registration will never open. " +
@@ -397,6 +412,80 @@ func readMail(env func(string) string) (mail.Config, int, error) {
 		return c, 0, fmt.Errorf("MAIL_DAILY_LIMIT must be a number above 0")
 	}
 	return c, limit, c.Validate()
+}
+
+const (
+	LoginOwn      = "own"
+	LoginFirebase = "firebase"
+)
+
+// UsesFirebase reports whether Google keeps the passwords.
+func (c *Config) UsesFirebase() bool { return c.AccountLogin == LoginFirebase }
+
+// SocialProviders are those people can sign in with: in own mode the ones this server checks itself.
+func (c *Config) SocialProviders() []string {
+	if c.UsesFirebase() {
+		return append([]string{}, c.FirebaseProviders...)
+	}
+	return c.Social.Providers()
+}
+
+// readLogin reads ACCOUNT_LOGIN and what goes with firebase, after the settings it refuses beside it.
+func readLogin(c *Config, env func(string) string) error {
+	get := func(key string) string { return strings.TrimSpace(env(key)) }
+	switch c.AccountLogin = get("ACCOUNT_LOGIN"); c.AccountLogin {
+	case "":
+		c.AccountLogin = LoginOwn
+		return nil
+	case LoginOwn:
+		return nil
+	case LoginFirebase:
+	default:
+		return fmt.Errorf("ACCOUNT_LOGIN must be own or firebase, got %q", c.AccountLogin)
+	}
+	c.Firebase = firebaseauth.Config{Project: get("FIREBASE_PROJECT"), APIKey: get("FIREBASE_API_KEY"), Emulator: get("FIREBASE_AUTH_EMULATOR_HOST")}
+	c.FirebaseProviders = splitList(env("FIREBASE_PROVIDERS"))
+	slices.Sort(c.FirebaseProviders)
+	c.FirebaseProviders = slices.Compact(c.FirebaseProviders)
+	if c.Firebase.Project == "" {
+		return errors.New("ACCOUNT_LOGIN=firebase needs FIREBASE_PROJECT")
+	}
+	// The emulator takes anybody for the owner of the project.
+	if c.Firebase.Emulator != "" && c.Env == "production" {
+		return errors.New("FIREBASE_AUTH_EMULATOR_HOST is for tests, not for ENV=production")
+	}
+	for _, p := range c.FirebaseProviders {
+		if p != social.Apple && p != social.Google {
+			return fmt.Errorf("FIREBASE_PROVIDERS takes apple and google, got %q", p)
+		}
+	}
+	switch {
+	// With a mail server the link is ours to mail, and it needs the address of this one.
+	case get("SMTP_HOST") != "" && get("PUBLIC_URL") == "":
+		return errors.New("ACCOUNT_LOGIN=firebase with SMTP_HOST needs PUBLIC_URL, the address people reach this server at")
+	case get("SMTP_HOST") == "" && get("PUBLIC_URL") != "":
+		return errors.New("PUBLIC_URL goes with SMTP_HOST: without a mail server Google mails its own link")
+	case len(c.Social.GoogleClients) > 0:
+		return errors.New("ACCOUNT_LOGIN=firebase: Google sign-in is set up in Firebase (FIREBASE_PROVIDERS=google), unset GOOGLE_CLIENT_IDS")
+	case c.Registration == RegistrationFirstUser:
+		return errors.New("ACCOUNT_LOGIN=firebase needs REGISTRATION open or closed, not first-user")
+	case c.DemoMode:
+		return errors.New("ACCOUNT_LOGIN=firebase and DEMO_MODE cannot both be on: Google does not know the demo account")
+	// Without Apple's key an account could be deleted and Apple not told.
+	case slices.Contains(c.FirebaseProviders, social.Apple) && c.Social.AppleKey == nil:
+		return errors.New("FIREBASE_PROVIDERS=apple needs APPLE_CLIENT_IDS, APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY")
+	}
+	if raw := get("PUBLIC_URL"); raw != "" {
+		u, err := url.Parse(strings.TrimSuffix(raw, "/"))
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			return errors.New("PUBLIC_URL must be an address such as https://example.com, with nothing after the host")
+		}
+		if u.Scheme != "https" && c.Env == "production" {
+			return errors.New("PUBLIC_URL must be https: the link holds the code that sets a password")
+		}
+		c.PublicURL = u.Scheme + "://" + u.Host
+	}
+	return nil
 }
 
 // checkPhonesOnly refuses what a server for phones only does not have.

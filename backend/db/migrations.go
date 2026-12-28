@@ -278,6 +278,7 @@ func alterMigrations() {
 	sessionMigration()
 	identityMigration()
 	workoutExercisesIndexMigration()
+	goneIdentityMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1679,4 +1680,18 @@ func identityMigration() {
 // starts from an exercise, and the foreign key check on deleting one, scan every account's rows.
 func workoutExercisesIndexMigration() {
 	ensureIndex("idx_workout_exercises_exercise", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_exercise ON workout_exercises(exercise_id)`)
+}
+
+// goneIdentityMigration holds the identities of deleted accounts that are still to be removed where they
+// are kept (accounts.Outside). No key to users: the account is gone.
+func goneIdentityMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS gone_identities (
+		  user_id  INTEGER NOT NULL,
+		  provider TEXT    NOT NULL,
+		  subject  TEXT    NOT NULL,
+		  PRIMARY KEY (provider, subject)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create gone_identities: %v", err)
+	}
 }

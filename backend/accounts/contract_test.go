@@ -599,6 +599,9 @@ type memory struct {
 	codes    map[int64]map[string]time.Time
 	social   map[int64]map[string]accounts.Identity
 	limits   map[string]time.Time
+
+	outside accounts.Outside
+	gone    []accounts.Identity // still to be handed to outside
 }
 
 type memorySession struct {
@@ -758,8 +761,31 @@ func (m *memory) EndSessions(_ context.Context, id int64) error {
 	return nil
 }
 
-func (m *memory) Delete(_ context.Context, id int64) error {
+func (m *memory) OnDelete(outside accounts.Outside) { m.outside = outside }
+
+func (m *memory) FinishDeletes(ctx context.Context) error {
 	m.mu.Lock()
+	all := m.gone
+	m.gone = nil
+	m.mu.Unlock()
+	var failed error
+	for _, i := range all {
+		if err := m.outside(ctx, i); err != nil {
+			failed = errors.Join(failed, err)
+			m.mu.Lock()
+			m.gone = append(m.gone, i)
+			m.mu.Unlock()
+		}
+	}
+	return failed
+}
+
+func (m *memory) Delete(ctx context.Context, id int64) error {
+	m.mu.Lock()
+	if m.outside != nil {
+		m.gone = slices.AppendSeq(m.gone, maps.Values(m.social[id]))
+		defer func() { _ = m.FinishDeletes(ctx) }()
+	}
 	defer m.mu.Unlock()
 	delete(m.users, id)
 	delete(m.codes, id)
@@ -873,4 +899,64 @@ func (m *memory) GiveBack(_ context.Context, uses ...accounts.Use) error {
 		}
 	}
 	return nil
+}
+
+// What is kept beside the database is removed too, at once or by a later FinishDeletes.
+func TestDeletedIdentitiesAreHandedOutside(t *testing.T) {
+	eachStore(t, func(t *testing.T, st accounts.Store) {
+		var down bool
+		var handed []string
+		st.OnDelete(func(ctx context.Context, i accounts.Identity) error {
+			// The account is gone by now, and the store can be read.
+			if _, err := st.ByIdentity(ctx, i.Provider, i.Subject); !errors.Is(err, accounts.ErrNone) {
+				t.Errorf("still there: %v", err)
+			}
+			if down {
+				return errors.New("no answer")
+			}
+			handed = append(handed, i.Provider+" "+i.Subject)
+			return nil
+		})
+		want := func(what string, all ...string) {
+			t.Helper()
+			slices.Sort(handed)
+			if !slices.Equal(handed, all) {
+				t.Fatal(what, handed)
+			}
+			handed = nil
+		}
+		with := func(email, subject string) int64 {
+			t.Helper()
+			u, err := st.Create(ctx, email, "hash", nil, identity("password", subject, email), identity("google", subject, email))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return u.ID
+		}
+
+		stays := with("stays@example.com", "stays")
+		id := with("a@example.com", "a")
+		is(t, "delete", st.Delete(ctx, id), nil)
+		want("at once", "google a", "password a")
+		is(t, "finish", st.FinishDeletes(ctx), nil)
+		want("only once")
+
+		down = true
+		id = with("b@example.com", "b")
+		is(t, "delete while it cannot", st.Delete(ctx, id), nil)
+		_, err := st.ByID(ctx, id)
+		is(t, "gone at once", err, accounts.ErrNone)
+		with("b@example.com", "b2") // the address is free
+		if st.FinishDeletes(ctx) == nil {
+			t.Fatal("finished without an answer")
+		}
+		down = false
+		is(t, "finish", st.FinishDeletes(ctx), nil)
+		want("later", "google b", "password b")
+		is(t, "finish again", st.FinishDeletes(ctx), nil)
+		want("only once")
+		if _, err := st.ByID(ctx, stays); err != nil {
+			t.Fatal(err)
+		}
+	})
 }

@@ -118,6 +118,8 @@ type Person struct {
 	Issued, Expires time.Time
 	// Nonce is as the token holds it, another one for each sign-in.
 	Nonce string
+	// AtProvider is the provider's own id of the person where Subject is another one (Firebase's), else "".
+	AtProvider string
 }
 
 // Client talks to Apple and Google.
@@ -179,10 +181,32 @@ func (s *Client) Check(ctx context.Context, provider, token, nonce string, now t
 	if errors.Is(err, ErrUnreachable) {
 		return Person{}, err
 	}
+	if err != nil || !slices.Contains(issuers, is.Issuer) || len(is.Audience) != 1 || !slices.Contains(clients, is.Audience[0]) {
+		return Person{}, ErrInvalid
+	}
+	return is.person(provider, nonce)
+}
+
+// Claimed is what a token says, for a server that has another check its signature, issuer and audience
+// (ACCOUNT_LOGIN=firebase). It proves nothing until that other has taken the token. The nonce, the times and,
+// where clients are given, the app are held to all the same.
+func Claimed(provider, token, nonce string, clients []string, now time.Time) (Person, error) {
+	var is claims
+	if _, _, err := jwt.NewParser().ParseUnverified(token, &is); err != nil {
+		return Person{}, ErrInvalid
+	}
+	err := jwt.NewValidator(jwt.WithExpirationRequired(), jwt.WithTimeFunc(func() time.Time { return now })).Validate(is)
+	if err != nil || len(is.Audience) != 1 || (len(clients) > 0 && !slices.Contains(clients, is.Audience[0])) {
+		return Person{}, ErrInvalid
+	}
+	return is.person(provider, nonce)
+}
+
+// person holds a token to what every check of it asks and gives who it is about.
+func (is claims) person(provider, nonce string) (Person, error) {
 	want := sha256.Sum256([]byte(nonce))
-	if err != nil || !slices.Contains(issuers, is.Issuer) || len(is.Audience) != 1 || !slices.Contains(clients, is.Audience[0]) ||
-		subtle.ConstantTimeCompare([]byte(is.Nonce), []byte(hex.EncodeToString(want[:]))) != 1 ||
-		is.Subject == "" || len(is.Subject) > 255 || is.IssuedAt == nil {
+	if subtle.ConstantTimeCompare([]byte(is.Nonce), []byte(hex.EncodeToString(want[:]))) != 1 ||
+		is.Subject == "" || len(is.Subject) > 255 || is.IssuedAt == nil || is.ExpiresAt == nil {
 		return Person{}, ErrInvalid
 	}
 	p := Person{Provider: provider, Subject: is.Subject, Client: is.Audience[0], Issued: is.IssuedAt.Time, Expires: is.ExpiresAt.Time, Nonce: is.Nonce}

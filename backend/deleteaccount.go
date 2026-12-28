@@ -49,6 +49,9 @@ func runDeleteAccount(args []string) int {
 
 	s := stores.New(db.DB)
 	s.Photos.SetDir(filepath.Join(filepath.Dir(config.C.DBPath), "exercise-photos"))
+	if config.C.UsesFirebase() {
+		s.User.HoldGoneIdentities() // the server removes them at Google within the hour
+	}
 	u, spellings, err := s.User.GetByExactEmail(email)
 	switch {
 	case errors.Is(err, stores.ErrNoSuchUser):

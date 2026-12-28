@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
@@ -19,6 +20,8 @@ type AccountStore struct {
 	users *UserStore
 	fresh *RefreshStore
 	reset *ResetStore
+
+	outside accounts.Outside
 }
 
 var _ accounts.Store = (*AccountStore)(nil)
@@ -94,7 +97,56 @@ func (s *AccountStore) EndSessions(_ context.Context, id int64) error {
 	return s.users.BumpTokenVersion(id)
 }
 
-func (s *AccountStore) Delete(_ context.Context, id int64) error { return s.users.Delete(id) }
+func (s *AccountStore) Delete(ctx context.Context, id int64) error {
+	if err := s.users.Delete(id); err != nil {
+		return err
+	}
+	// The account is gone, so this is no longer the person's to hear of or to wait for.
+	if err := s.removeGone(context.WithoutCancel(ctx), `WHERE user_id = ?`, id); err != nil {
+		log.Printf("deleted account %d, finishing later: %v", id, err)
+	}
+	return nil
+}
+
+func (s *AccountStore) OnDelete(outside accounts.Outside) {
+	s.outside = outside
+	s.users.HoldGoneIdentities()
+}
+
+func (s *AccountStore) FinishDeletes(ctx context.Context) error { return s.removeGone(ctx, "") }
+
+// removeGone hands the identities that were kept to Outside, and forgets those it has removed.
+func (s *AccountStore) removeGone(ctx context.Context, where string, args ...any) error {
+	if s.outside == nil {
+		return nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT provider, subject FROM gone_identities `+where, args...)
+	if err != nil {
+		return err
+	}
+	var all []accounts.Identity
+	for rows.Next() {
+		var i accounts.Identity
+		if err := rows.Scan(&i.Provider, &i.Subject); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, i)
+	}
+	// Closed before Outside is called: the server has one connection, and Outside reads.
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	var failed error
+	for _, i := range all {
+		err := s.outside(ctx, i)
+		if err == nil {
+			_, err = s.db.ExecContext(ctx, `DELETE FROM gone_identities WHERE provider = ? AND subject = ?`, i.Provider, i.Subject)
+		}
+		failed = errors.Join(failed, err)
+	}
+	return failed
+}
 
 func (s *AccountStore) KeepSession(_ context.Context, jti, after string, id int64, now, expires time.Time) error {
 	return s.fresh.Issue(jti, after, id, now, expires)

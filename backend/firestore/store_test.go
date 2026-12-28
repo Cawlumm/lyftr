@@ -128,7 +128,7 @@ func losing(t *testing.T) (d *DB, lose *atomic.Bool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.Close() })
-	return &DB{c}, lose
+	return &DB{c: c}, lose
 }
 
 func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {

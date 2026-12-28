@@ -65,15 +65,16 @@ func GenerateSession(userID int64, email string, tokenVersion int) (SessionToken
 	if expiry == 0 {
 		expiry = 3600
 	}
-	access, err := generateToken(userID, email, "access", tokenVersion, time.Duration(expiry)*time.Second, "")
-	if err != nil {
-		return SessionTokens{}, err
-	}
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return SessionTokens{}, err
 	}
 	id := hex.EncodeToString(raw)
+	// The access token has the id too: it tells which refresh token it was made with (controllers.spare).
+	access, err := generateToken(userID, email, "access", tokenVersion, time.Duration(expiry)*time.Second, id)
+	if err != nil {
+		return SessionTokens{}, err
+	}
 	const life = 30 * 24 * time.Hour
 	refresh, err := generateToken(userID, email, "refresh", tokenVersion, life, id)
 	if err != nil {

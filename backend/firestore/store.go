@@ -35,7 +35,11 @@ import (
 )
 
 // DB is one Firestore database. Accounts and Sync are its two sides.
-type DB struct{ c *fs.Client }
+type DB struct {
+	c *fs.Client
+	// outside is accounts.Store.OnDelete.
+	outside accounts.Outside
+}
 
 // Open connects to a database, "(default)" or another, signed in as the service the program runs as. With
 // FIRESTORE_EMULATOR_HOST set it is the emulator there.
@@ -44,12 +48,13 @@ func Open(ctx context.Context, project, database string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &DB{c}, nil
+	return &DB{c: c}, nil
 }
 
 func (d *DB) Close() error { return d.c.Close() }
 
-// person is people/{id}. While Gone is set the account is being deleted, and nothing else is left in it.
+// person is people/{id}. While Gone is set the account is being deleted, and nothing is left in it but
+// what it holds in collections of its own and, with an Outside, Social.
 type person struct {
 	Email    string     `firestore:"email"`
 	Password string     `firestore:"password"`
@@ -146,15 +151,22 @@ func random(n int) string {
 // that it is gone goes last, so that FinishDeletes finds it after a failure.
 //
 // The person may hang up, and cannot ask again: the account is gone for them. So it goes on without them.
+//
+// With an Outside the identities stay in what is left until that has removed them: else errOutside.
 func (d *DB) remove(ctx context.Context, id int64) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
 	ref := d.person(id)
 	var there bool
+	var social map[string]link
 	if err := d.do(ctx, func(tx *fs.Transaction) error {
 		var p person
 		s, err := tx.Get(ref)
-		if there, err = read(s, err, &p); err != nil || !there || p.Gone {
+		there, err = read(s, err, &p)
+		if social = p.Social; d.outside == nil && !p.Gone {
+			social = nil // nothing is kept of a deletion nobody will finish
+		}
+		if err != nil || !there || p.Gone {
 			return err
 		}
 		if err := tx.Delete(d.email(p.Email)); err != nil {
@@ -165,7 +177,11 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 				return err
 			}
 		}
-		return tx.Set(ref, person{Gone: true})
+		left := person{Gone: true}
+		if d.outside != nil {
+			left.Social = p.Social
+		}
+		return tx.Set(ref, left)
 	}); err != nil || !there {
 		return err
 	}
@@ -179,9 +195,23 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 			return err
 		}
 	}
+	// Kept by a server with an Outside: a command of the program leaves them to it.
+	if d.outside == nil && len(social) > 0 {
+		return nil
+	}
+	var failed error
+	for provider, l := range social {
+		failed = errors.Join(failed, d.outside(ctx, accounts.Identity{Provider: provider, Subject: l.Subject}))
+	}
+	if failed != nil {
+		return fmt.Errorf("%w: %w", errOutside, failed)
+	}
 	_, err := ref.Delete(ctx)
 	return err
 }
+
+// errOutside means that the account is deleted here and accounts.Outside is not done with it.
+var errOutside = errors.New("identities left outside")
 
 // empty deletes everything a query finds.
 func (d *DB) empty(ctx context.Context, q fs.Query) error {

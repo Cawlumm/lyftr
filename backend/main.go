@@ -13,9 +13,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
 	"github.com/Cawlumm/lyftr-backend/db"
@@ -162,11 +164,30 @@ func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain time.Du
 }
 
 func newRouter(trustedProxies []string) (*gin.Engine, error) {
-	r := gin.Default()
+	// Not gin.Default: its log has every path with its query, and the query of the page for a new password
+	// holds the code that sets it.
+	r := gin.New()
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{SkipPaths: []string{controllers.AccountActionPath}}), gin.Recovery())
 	if err := r.SetTrustedProxies(trustedProxies); err != nil {
 		return nil, err
 	}
 	return r, nil
+}
+
+// finishDeletes does the rest of every deletion that stopped halfway, now and every hour, until ctx ends.
+func finishDeletes(ctx context.Context, st accounts.Store) {
+	again := time.NewTicker(time.Hour)
+	defer again.Stop()
+	for {
+		if err := st.FinishDeletes(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("finishing deletions: %v", err)
+		}
+		select {
+		case <-again.C:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // backend is the handler with its database behind it.
@@ -207,9 +228,21 @@ func startSQLite(ctx context.Context) backend {
 	s.Photos.SetDir(filepath.Join(filepath.Dir(config.C.DBPath), "exercise-photos"))
 
 	// The demo's exercises are primed first so the boot pass translates them too.
+	h := controllers.NewHandler(s)
+	if config.C.PhonesOnly {
+		h = controllers.NewPhones(s.Accounts, s.Sync)
+	}
+
+	// Only with Firebase is anything beside the database to remove. The handler has said how by now.
+	var finishing sync.WaitGroup
+	if config.C.UsesFirebase() {
+		finishing.Go(func() { finishDeletes(ctx, s.Accounts) })
+	}
+
 	syncDone := make(chan struct{})
 	go func() {
 		defer close(syncDone)
+		defer finishing.Wait()
 		if config.C.DemoMode {
 			seed.DemoData(db.DB, s.Exercise)
 		}
@@ -219,10 +252,6 @@ func startSQLite(ctx context.Context) backend {
 		s.Exercise.RunCatalogSync(ctx, stores.CatalogSyncInterval)
 	}()
 
-	h := controllers.NewHandler(s)
-	if config.C.PhonesOnly {
-		h = controllers.NewPhones(s.Accounts, s.Sync)
-	}
 	return backend{h, syncDone, db.DB.Close}
 }
 

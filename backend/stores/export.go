@@ -190,6 +190,7 @@ var ExportTableKeys = map[string]string{
 
 // ExportOmitted lists the tables the export leaves out, with why.
 var ExportOmitted = map[string]string{
+	"gone_identities":            "what is left to remove at Google of accounts that are gone",
 	"users":                      "the account itself: credentials and tokens stay on the server",
 	"sync_logs":                  "server bookkeeping: how far the account's phones are",
 	"reset_codes":                "credentials, not data the account holds",

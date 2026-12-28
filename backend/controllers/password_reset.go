@@ -23,9 +23,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Mailer sends one message. Sending is slow and may fail; only sendCode calls it.
+// Mailer sends one message. Sending is slow and may fail; only deliver calls it.
 type Mailer interface {
-	Send(to, subject, body string) error
+	Send(ctx context.Context, to, subject, body string) error
 }
 
 // resetFloor is how long a refused code takes to answer, more than the work behind any refusal, so
@@ -37,26 +37,61 @@ const resetFloor = 300 * time.Millisecond
 // server's processor as soon as it has answered.
 const forgotTime = 3 * time.Second
 
+// With ACCOUNT_LOGIN=firebase Google is asked before the mail goes, so a request takes linkTime, and both
+// together have linkWithin: the mail is out, or given up, before the answer.
+const (
+	linkTime   = 4 * time.Second
+	linkWithin = linkTime - 500*time.Millisecond
+)
+
 // passwordReset is what resetting by mail needs. No answer of it may tell whether an address has an
 // account, so the lookup, the code and the mail happen beside the answer and never change it.
 type passwordReset struct {
-	mailer  Mailer
-	daily   accounts.Limit
+	mailer Mailer
+	// page is the address of our page for a new password, "" where Google mails a link of its own.
+	page  string
+	daily accounts.Limit
+	// shared is what of the day's mail goes to places that the account is not known at, with
+	// ACCOUNT_LOGIN=firebase. The rest is kept for those it is known at.
+	shared accounts.Limit
+	// within is how long the whole of one mail may take, 0 for as long as each part allows.
+	within  time.Duration
 	wait    time.Duration
 	sending sync.WaitGroup
 }
 
 func newPasswordReset(c *config.Config) *passwordReset {
-	if c == nil || !c.Mail.Enabled() {
+	// With Firebase the mail is Google's (firebase_reset.go) and everything around it is the same.
+	if c == nil || (!c.Mail.Enabled() && !c.UsesFirebase()) {
 		return nil
 	}
-	// A limit gives its burst and then what flows in, so each gets a half of the day's.
-	later := max(1, c.MailDailyLimit/2)
-	return &passwordReset{
-		mailer: mail.NewSender(c.Mail),
-		daily:  accounts.Limit{Name: "mail-day", Burst: max(1, c.MailDailyLimit-later), Every: 24 * time.Hour / time.Duration(later)},
-		wait:   forgotTime,
+	wait, within := forgotTime, time.Duration(0)
+	if c.UsesFirebase() {
+		wait, within = linkTime, linkWithin
 	}
+	page := ""
+	if c.UsesFirebase() {
+		if c.Mail.Enabled() {
+			page = c.PublicURL + AccountActionPath
+			log.Print("password mail: this server mails the link, through SMTP_HOST")
+		} else {
+			log.Print("password mail: Google mails the link, to the action URL of the template in Firebase (no SMTP_HOST)")
+		}
+	}
+	return &passwordReset{
+		page:   page,
+		mailer: mail.NewSender(c.Mail),
+		daily:  dayLimit("mail-day", c.MailDailyLimit),
+		shared: dayLimit("mail-shared", max(1, c.MailDailyLimit-c.MailDailyLimit/4)),
+		within: within,
+		wait:   wait,
+	}
+}
+
+// dayLimit is n uses a day. A limit gives its burst and then what flows in, so each gets a half.
+func dayLimit(name string, n int) accounts.Limit {
+	later := max(1, n/2)
+	return accounts.Limit{Name: name, Burst: max(1, n-later), Every: 24 * time.Hour / time.Duration(later)}
 }
 
 // ForgotPassword answers POST /auth/password/forgot: the same whether or not the address has an
@@ -76,8 +111,20 @@ func (h *Handler) ForgotPassword(c *gin.Context) {
 		return
 	}
 	ctx, known := context.WithoutCancel(c.Request.Context()), h.known(c, req.Email)
+	from := c.ClientIP()
 	h.reset.sending.Go(func() {
-		if err := h.sendCode(ctx, req.Email, place, network, known); err != nil {
+		if h.reset.within > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, h.reset.within)
+			defer cancel()
+		}
+		send := h.sendCode
+		if h.google != nil {
+			send = func(ctx context.Context, email, place, network string, known bool) error {
+				return h.sendLink(ctx, email, req.Lang, from, place, network, known)
+			}
+		}
+		if err := send(ctx, req.Email, place, network, known); err != nil {
 			log.Printf("password reset mail: %v", err)
 		}
 	})
@@ -179,6 +226,78 @@ func readCode(typed string) string {
 	return strings.NewReplacer(" ", "", "-", "", "O", "0", "I", "1", "L", "1").Replace(strings.ToUpper(typed))
 }
 
+// mayMail spends what one mail to the account costs, or says why it is not sent. It gives what was spent,
+// to be given back if the mail surely did not go out: of the account and of the day. The place's stays spent.
+//
+// With ACCOUNT_LOGIN=firebase the limits are tighter, for a server that anybody may sign up to: a part of
+// the day's mail is only for a place the account is known at, an account made in the last newAccount is
+// not known anywhere yet and gets fewer, and all of an IPv6 /48 counts as one IPv4 address.
+func (h *Handler) mayMail(ctx context.Context, now time.Time, user models.User, place, network string, known bool) ([]accounts.Use, error) {
+	hosted := h.google != nil
+	account := strconv.FormatInt(user.ID, 10)
+	var byPlace, byUser []accounts.Use
+	if hosted {
+		fresh := now.Sub(user.CreatedAt) < newAccount
+		known = known && !fresh
+		byPlace = []accounts.Use{use(mailFromNetwork, network)}
+		if known {
+			byUser = []accounts.Use{use(mailByOwner, account)}
+		} else {
+			byUser = []accounts.Use{use(mailByUser, account)}
+		}
+		if fresh {
+			byUser = append(byUser, use(mailByNew, account))
+		}
+	} else {
+		byPlace = []accounts.Use{use(mailByPlace, place)}
+		if network != place {
+			byPlace = append(byPlace, use(mailByNetwork, network))
+		}
+		if !known {
+			byUser = []accounts.Use{use(mailByUser, account)}
+		}
+	}
+	if wait, err := h.accounts.Take(ctx, now, slices.Concat(byPlace, byUser)...); err != nil {
+		return nil, err
+	} else if wait > 0 {
+		return nil, fmt.Errorf("not sent to user %d: they, or the place that asked, had as many as one may", user.ID)
+	}
+	spent := byUser
+	if hosted && !known {
+		shared := accounts.Use{Limit: h.reset.shared}
+		wait, err := h.accounts.Take(ctx, now, shared)
+		if err != nil {
+			return nil, err
+		}
+		h.warnShared(ctx, now)
+		if wait > 0 {
+			h.giveBack(ctx, slices.Concat(byPlace, byUser)...)
+			return nil, fmt.Errorf("the shared part of MAIL_DAILY_LIMIT is used up. Not sent to user %d", user.ID)
+		}
+		spent = append(spent, shared)
+	}
+	daily := accounts.Use{Limit: h.reset.daily}
+	if wait, err := h.accounts.Take(ctx, now, daily); err != nil {
+		return nil, err
+	} else if wait > 0 {
+		h.giveBack(ctx, slices.Concat(byPlace, spent)...)
+		return nil, fmt.Errorf("WARNING: MAIL_DAILY_LIMIT is reached, NOBODY gets a code for the next %s. Not sent to user %d", wait.Round(time.Minute), user.ID)
+	}
+	return append(spent, daily), nil
+}
+
+// warnShared says once a day, among all servers, that a fifth or less of the shared part is left.
+func (h *Handler) warnShared(ctx context.Context, now time.Time) {
+	nearly := h.reset.shared
+	nearly.Burst -= max(1, nearly.Burst/5)
+	if used, err := h.accounts.Spent(ctx, now, accounts.Use{Limit: nearly}); err != nil || !used {
+		return
+	}
+	if wait, err := h.accounts.Take(ctx, now, accounts.Use{Limit: mailWarned}); err == nil && wait == 0 {
+		log.Print("WARNING: the shared part of MAIL_DAILY_LIMIT is nearly used; then only a place an account has signed in from gets a code")
+	}
+}
+
 // sendCode mails a code to the account with this address. known means that it has signed in from place, which is
 // a part of network.
 func (h *Handler) sendCode(ctx context.Context, email, place, network string, known bool) error {
@@ -190,25 +309,9 @@ func (h *Handler) sendCode(ctx context.Context, email, place, network string, kn
 		return err
 	}
 	now := h.now()
-	daily := accounts.Use{Limit: h.reset.daily}
-	byPlace := []accounts.Use{use(mailByPlace, place)}
-	if network != place {
-		byPlace = append(byPlace, use(mailByNetwork, network))
-	}
-	var byUser []accounts.Use
-	if !known {
-		byUser = []accounts.Use{use(mailByUser, strconv.FormatInt(user.ID, 10))}
-	}
-	if wait, err := h.accounts.Take(ctx, now, slices.Concat(byPlace, byUser)...); err != nil {
+	spent, err := h.mayMail(ctx, now, user, place, network, known)
+	if err != nil {
 		return err
-	} else if wait > 0 {
-		return fmt.Errorf("not sent to user %d: they, or the place that asked, had as many as one may", user.ID)
-	}
-	if wait, err := h.accounts.Take(ctx, now, daily); err != nil {
-		return err
-	} else if wait > 0 {
-		h.giveBack(ctx, slices.Concat(byPlace, byUser)...)
-		return fmt.Errorf("WARNING: MAIL_DAILY_LIMIT is reached, NOBODY gets a code for the next %s. Not sent to user %d", wait.Round(time.Minute), user.ID)
 	}
 	code := newCode()
 	if err := h.accounts.KeepCode(ctx, user.ID, resetHash(user, code), now); err != nil {
@@ -220,8 +323,13 @@ Enter it in the app together with a new password. Every device that is signed in
 
 If you did not ask for this, do nothing: your password is unchanged. Never give the code to anybody.
 `
+	return h.deliver(ctx, user, "Set a new Lyftr password", body, spent)
+}
+
+// deliver mails one message to the account. uses is what was spent on it.
+func (h *Handler) deliver(ctx context.Context, user models.User, subject, body string, uses []accounts.Use) error {
 	// To the address as stored, never as typed.
-	err = h.reset.mailer.Send(user.Email, "Set a new Lyftr password", body)
+	err := h.reset.mailer.Send(ctx, user.Email, subject, body)
 	if err == nil {
 		return nil
 	}
@@ -231,8 +339,10 @@ If you did not ask for this, do nothing: your password is unchanged. Never give 
 	var answer *textproto.Error
 	var dial *net.OpError
 	refused := errors.As(err, &answer)
-	if refused || (errors.As(err, &dial) && dial.Op == "dial") {
-		h.giveBack(ctx, append(byUser, daily)...)
+	// With linkWithin a slow mail server is cut off, so there every failure before it had the whole mail
+	// counts as not sent.
+	if refused || (errors.As(err, &dial) && dial.Op == "dial") || (h.google != nil && errors.Is(err, mail.ErrNotSent)) {
+		h.giveBack(ctx, uses...)
 	}
 	if refused {
 		// A mail server's sentence often repeats the address, which does not belong in the log.
