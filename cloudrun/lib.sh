@@ -74,13 +74,13 @@ reachable() {
 }
 
 # unfit prints why everybody may not reach a revision, and nothing when they may: it must be our server and
-# have an invite code or say REALLY_OPEN. What counts is what it was started with, not what the GitHub
+# have an invite code, say REALLY_OPEN, or let nobody register. What counts is what it was started with, not what the GitHub
 # environment says now.
 unfit() { # REVISION
   local settings
   settings=$(settings_of "$1") || return
   jq -r 'if .PHONES_ONLY != "true" then "is not our server: deploy first"
-    elif (.INVITE_CODE // "") != "" or .REALLY_OPEN == "1" or .REALLY_OPEN == "true" then empty
+    elif .REGISTRATION == "closed" or (.INVITE_CODE // "") != "" or .REALLY_OPEN == "1" or .REALLY_OPEN == "true" then empty
     else "has no invite code and no REALLY_OPEN" end' <<<"$settings"
 }
 

@@ -35,8 +35,19 @@ func (h *Handler) ExportData(c *gin.Context) {
 	}
 	defer done()
 	// An export reads the whole account, so a day has so many.
-	if n := config.C.ExportDailyLimit; n > 0 && !h.take(c, use(dayLimit("export", n), strconv.FormatInt(uid, 10))) {
-		return
+	// One that fails here before it has sent anything is given back; one that breaks off is not, or a
+	// caller who hangs up could read without end.
+	failed := func() {}
+	if n := config.C.ExportDailyLimit; n > 0 {
+		one := use(dayLimit("export", n), strconv.FormatInt(uid, 10))
+		if !h.take(c, one) {
+			return
+		}
+		failed = func() {
+			if c.Request.Context().Err() == nil {
+				h.giveBack(c.Request.Context(), one)
+			}
+		}
 	}
 	// A caller who stops reading would hold a place for good.
 	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(exportTime))
@@ -50,6 +61,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 	var err error
 	if format == "json" {
 		if meta.Identities, err = h.accounts.Identities(c.Request.Context(), uid); utils.DBError(c, err) {
+			failed()
 			return
 		}
 	}
@@ -75,6 +87,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 		for _, k := range []string{"Content-Disposition", "Content-Type"} {
 			c.Writer.Header().Del(k)
 		}
+		failed()
 		utils.DBError(c, err)
 		return
 	}

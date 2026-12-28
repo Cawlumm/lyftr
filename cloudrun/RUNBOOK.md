@@ -199,7 +199,7 @@ Run the workflow **Deploy the hosted server for phones** on `main` and agree to 
 PROJECT=… REGION=… ./cloudrun/setup.sh back phones-00001-abc
 ```
 
-**Not with `gcloud run services update-traffic`:** an earlier version may have no invite code and no daily limits, and on a public service everybody could then make accounts. `back` refuses that. `setup.sh check` says `WRONG` when a version that everybody can ask has neither an invite code nor `REALLY_OPEN`. The database has no versions of its own to go back to, so a version that stores something in a new way must be able to stand beside the old one.
+**Not with `gcloud run services update-traffic`:** an earlier version may have no invite code and no daily limits, and on a public service everybody could then make accounts. `back` refuses that. `setup.sh check` says `WRONG` when a version that everybody can ask has registration on and neither an invite code nor `REALLY_OPEN`. The database has no versions of its own to go back to, so a version that stores something in a new way must be able to stand beside the old one.
 
 ## Look after it
 

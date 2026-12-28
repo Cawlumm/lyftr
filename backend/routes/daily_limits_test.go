@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Cawlumm/lyftr-backend/config"
+	"github.com/Cawlumm/lyftr-backend/db"
 )
 
 // signUp makes an account from an address and gives the status.
@@ -101,6 +102,27 @@ func TestSoManyExportsADay(t *testing.T) {
 		if code, _ := a.do("GET", "/api/v1/export", token, nil); code != want {
 			t.Error(i, code)
 		}
+	}
+}
+
+// An export the server could not make does not cost the account one of its day.
+func TestAnExportThatFailsHereIsGivenBack(t *testing.T) {
+	a := newSyncAPI(t, func(c *config.Config) { c.ExportDailyLimit = 4 })
+	token, _ := a.register("a@example.com")
+	rename := func(from, to string) {
+		if _, err := db.DB.Exec("ALTER TABLE " + from + " RENAME TO " + to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("weight_logs", "gone")
+	for range 3 {
+		if code, _ := a.do("GET", "/api/v1/export", token, nil); code != 500 {
+			t.Fatal(code)
+		}
+	}
+	rename("gone", "weight_logs")
+	if code, _ := a.do("GET", "/api/v1/export", token, nil); code != 200 {
+		t.Error(code)
 	}
 }
 
