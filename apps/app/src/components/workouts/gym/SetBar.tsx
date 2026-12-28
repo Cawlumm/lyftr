@@ -174,7 +174,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
       onPress={onPress}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={label}
-      className={`h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}
+      className={`h-[44px] w-[44px] items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}
       style={style}
     >
       <Icon size={20} color={ink.quiet} strokeWidth={2.2} />

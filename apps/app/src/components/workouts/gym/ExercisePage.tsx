@@ -660,7 +660,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       accessibilityLabel={t('gym.plate.howTo')}
       accessibilityState={{ expanded: howTo }}
       {...(Platform.OS === 'web' ? { 'aria-expanded': howTo } : {})}
-      className={`h-11 w-11 items-center justify-center active:opacity-60 ${stage.guided && !howTo ? '' : 'rounded-full'} ${howTo ? 'bg-tx-primary' : ''} ${interactive('hover:opacity-70')}`}
+      className={`h-[44px] w-[44px] items-center justify-center active:opacity-60 ${stage.guided && !howTo ? '' : 'rounded-full'} ${howTo ? 'bg-tx-primary' : ''} ${interactive('hover:opacity-70')}`}
     >
       {stage.guided && !howTo
         ? <ExerciseImage sky url={faceRow.exercise.image_url} photo={{ exerciseId: faceRow.exercise_id, photoId: faceRow.exercise.photo_id }} fallback={<EquipmentTile exercise={faceRow.exercise} size={44} />} />
@@ -670,7 +670,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
 
   const title = (
       <View className="px-5">
-        <View className="min-h-11 flex-row items-center" style={{ marginRight: -10 }}>
+        <View className="min-h-[44px] flex-row items-center" style={{ marginRight: -10 }}>
           <Pressable
             ref={switcherRef}
             testID="gym-exercise-switcher"
@@ -680,7 +680,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
             accessibilityActions={moves}
             onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'next' ? 1 : -1)}
             accessibilityLabel={[t('gym.exercises.switcher', { current: readIdx + 1, total: rows.length, name: read.exercise.name }), ...(group && readIdx === exIdx ? [t('workouts.superset.position', { letter: group.letter, position: exIdx - group.start + 1, total: group.end - group.start + 1 })] : []), ...(upNext ? [t('workouts.howTo.next')] : []), muscleLabel(read.exercise.muscle_group), ...(readIdx === exIdx ? [setsDone] : [])].join(', ')}
-            className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 active:opacity-60"
+            className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 active:opacity-60"
           >
             <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="shrink font-display text-tx-primary" style={{ fontSize: shortExerciseName(read.exercise.name).length > 26 ? 21 : shortExerciseName(read.exercise.name).length > 18 || small ? 23 : 29 }}>{shortExerciseName(read.exercise.name)}</Text>
             {readTag || upNext ? (
@@ -694,7 +694,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
           {typing || plain ? null : menu}
         </View>
         {row.notes && !howTo && !typing && peek == null ? (
-          <Pressable onPress={onNote} accessibilityRole="button" accessibilityLabel={`${t('gym.plate.note')}: ${row.notes}`} className="min-h-11 justify-center">
+          <Pressable onPress={onNote} accessibilityRole="button" accessibilityLabel={`${t('gym.plate.note')}: ${row.notes}`} className="min-h-[44px] justify-center">
             <AppText variant="caption" color="secondary" numberOfLines={1}>{row.notes}</AppText>
           </Pressable>
         ) : null}
