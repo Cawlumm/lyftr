@@ -2,6 +2,7 @@ import type { Page, TestInfo } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { registerFreshUser, signInAs } from './onboardingHelpers'
+import { localDay } from './days'
 
 // The route walk behind the polish checklist in docs/TESTING.md. Every route, at the four
 // widths the layouts are designed for, in both themes: nothing scrolls sideways, nothing
@@ -103,7 +104,7 @@ test.describe('Route walk, signed in', () => {
       data: { name: `Polish walk custom ${Date.now()}`, muscle_group: 'calves', description: 'Heels on the edge.' },
     }))).id
     const now = new Date()
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const today = localDay(now)
     const sets = [{ set_number: 1, reps: 8, weight: 135 }]
     ids.workout = (await data(request.post(`${API}/workouts`, {
       headers,

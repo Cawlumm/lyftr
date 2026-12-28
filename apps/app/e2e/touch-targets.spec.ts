@@ -3,6 +3,7 @@ import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
 import { registerFreshUser, signInAs, startNewLifter } from './onboardingHelpers'
+import { localDay } from './days'
 
 // Touch targets: on a phone every control a thumb can land on has a hit box of at least
 // 44x44 (Apple HIG 44pt, WCAG 2.2 SC 2.5.5 AAA 44px; Material asks 48dp). The box is the
@@ -109,7 +110,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
     const exercises = (await (await request.get(`${API}/exercises?equipment=barbell&limit=2`, { headers })).json()).data as { id: number }[]
     expect(exercises.length).toBe(2)
     const now = new Date()
-    day = now.toISOString().slice(0, 10)
+    day = localDay(now)
     exerciseId = exercises[0].id
     const w = await request.post(`${API}/workouts`, {
       headers,

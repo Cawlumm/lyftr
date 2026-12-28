@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
+import { daysAgo, localDay } from './days'
 
 // The weight flows ported from web/e2e/weight.spec.ts (C28). The routes are unchanged
 // (/weight, /weight/:id). Where the old spec read a `.card` class or a Tailwind class for the
@@ -81,7 +82,7 @@ test.describe('Weight', () => {
   })
 
   test('a weigh-in for another day is saved with its note and its tenth', { tag: '@mobile' }, async ({ page }) => {
-    const testDate = new Date(Date.now() - 14 * 86400000).toISOString().split('T')[0]
+    const testDate = localDay(daysAgo(14))
     await again(page).click()
     const sheet = sheetOf(page)
     await sheet.getByRole('button', { name: /^Today/ }).click()
