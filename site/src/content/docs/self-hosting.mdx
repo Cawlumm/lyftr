@@ -54,7 +54,7 @@ The compose file starts two containers:
 
 | Service | Image | What it does |
 |---------|-------|--------------|
-| `backend` | `cwlumm/lyftr-backend` | The Go API. Keeps everything in `./data/lyftr.db`, a single SQLite file. Reachable only on the Docker network. |
+| `backend` | `cwlumm/lyftr-backend` | The Go API. Keeps your data in `./data`: a SQLite file and your photos. Reachable only on the Docker network. |
 | `frontend` | `cwlumm/lyftr-frontend` | nginx serving the Lyftr web app and proxying `/api` to the backend. The only published port (`PORT`, default 80). |
 
 The web app is the same app as the Android one. Everything you log is in `./data` next to your
