@@ -11,6 +11,11 @@ const sorted = (v: unknown): unknown =>
       : v
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 
+// Whether every button of one card does to the other what it says.
+const sameButtons = (a: ActivitySnapshot, b: NativeSnapshot) =>
+  a.session_id === b.session_id && a.finished === b.finished && a.current?.set_uid === b.current?.set_uid
+  && a.rest?.rest_id === b.rest?.rest_id && a.last_done?.log_id === b.last_done?.log_id
+
 // The native half of the Live Activity, written out in TypeScript: a log, a snapshot and the rule
 // for a press. apps/app/modules/workout-activity/ios/ActivityStore.swift is the same rule, and the
 // macOS runner puts it through the same cases. Here it stands in for native in the tests.
@@ -59,7 +64,10 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
       return true
     },
     publishNow(next: ActivitySnapshot, ackedSeq: number, at: number = Date.now()): void {
+      const before = log.length
       log = log.filter((a) => a.seq > ackedSeq)
+      // This picture is JavaScript's answer to presses.
+      const answers = log.length !== before
       const first = !hasPublished
       hasPublished = true
       // A snapshot that names no choice for the end of a rest keeps the one native has: a start
@@ -78,6 +86,12 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
           told = { ...told, rest: snapshot.rest, stale_at: snapshot.stale_at, stale_label: snapshot.stale_label, stale_since: snapshot.stale_since }
         }
         if (sameJson(told, snapshot)) return
+        // The answer to a press native has already drawn: the buttons still act on what they
+        // acted on, so the next press counts even when this answer came only with it.
+        if (answers && sameButtons(next, snapshot)) {
+          snapshot = { ...next, seq: snapshot.seq, ...(keptAlert && { rest_alert: keptAlert }) }
+          return
+        }
       }
       seq += 1
       snapshot = { ...next, seq, ...(keptAlert && { rest_alert: keptAlert }) }

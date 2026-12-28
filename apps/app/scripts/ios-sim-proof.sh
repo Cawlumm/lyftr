@@ -213,9 +213,12 @@ part() { [ -z "${PROOF_PART:-}" ] || [ "$PROOF_PART" = "$1" ]; }
 # 0. A sheet that has nothing to do with alerts, before anything else: "Finish" on the workout
 # the app started with asks in a sheet, and "Go on training" closes it and changes nothing.
 # The system asks "Open in Lyftr?" at the first link. In run 52088937001 the one tap on "Open"
-# was reported done and the question stood for minutes, so it is answered twice here.
+# was reported done and the question stood for minutes, so it is answered twice here. On a slow
+# runner the link reached the app 26 s after the answer, after "Finish" had been given up on
+# (run 52175861682): the workout screen is waited for before anything on it is pressed.
 if part presses; then
-flow sheet-finish-open '- openLink: "lyftr://workouts/active"' "$PAUSE" "$OPEN" "$WAIT3" "$OPEN" "$PAUSE" '- tapOn: "Finish"' "$WAIT3" "$(pic 00-sheet-finish)"
+flow sheet-finish-open '- openLink: "lyftr://workouts/active"' "$PAUSE" "$OPEN" "$WAIT3" "$OPEN" \
+  '- extendedWaitUntil:' '    visible: "Finish"' '    timeout: 120000' "$PAUSE" '- tapOn: "Finish"' "$WAIT3" "$(pic 00-sheet-finish)"
 sheet_tap sheet-finish 'Go on training' 00-sheet-finish-after-tap
 has_text "$SHEET_SEEN" 'Finish' || fail "sheet sheet-finish: the workout screen is not there after the sheet"
 state 00-after-sheet

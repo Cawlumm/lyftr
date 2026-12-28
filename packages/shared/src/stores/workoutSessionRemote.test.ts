@@ -568,6 +568,31 @@ describe('the app starts after the rest has run out', () => {
   })
 })
 
+// Simulator run 52175861682: the app was put to sleep between "+15 s" and its own answer to it,
+// told that answer when "Skip" woke it, and "Skip" did nothing.
+describe('the app answers a press only when the next one wakes it', () => {
+  it('keeps the card\'s number, so "Skip" after "+15 s" counts', async () => {
+    const storage = createMemoryStorage()
+    const native = createNativeActivityModel()
+    const useStore = createWorkoutSession(storage)
+    const glue = createActivitySync({ store: useStore, native, format: () => format })
+    await useStore.getState().hydrate()
+    useStore.getState().startSession('Push', [anExercise(1, 3, { rest_seconds: 120 })])
+    await glue.sync()
+    const sid = useStore.getState().session!.client_id!
+    const now = Date.now()
+    expect(native.press('set_done', sid, native.snapshot!.seq, now)).toBe(true)
+    await glue.sync()
+    expect(native.press('rest_add', sid, native.snapshot!.seq, now + 1000)).toBe(true)
+    const card = native.snapshot!
+    await glue.sync()
+    expect(native.log).toEqual([])
+    expect(native.snapshot!.seq).toBe(card.seq)
+    expect(native.press('rest_skip', sid, card.seq, now + 20_000)).toBe(true)
+    glue.stop()
+  })
+})
+
 describe('the choice for the end of a rest in the snapshot', () => {
   const formatWith = (restAlert?: string) => () => snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs, restAlert })
 

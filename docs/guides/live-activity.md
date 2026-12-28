@@ -38,6 +38,10 @@ workout, and the workout cannot be allowed to miss the press.
    gets its card without the rest. Then the held picture stands, rest included, until something
    else changes; opening the app after a rest ran out therefore leaves "Rest over" on the card
    until the next change.
+   A publish that answers presses (it acknowledges lines) also keeps the number while the buttons
+   act on what they acted on: the same set in front, the same rest, the same tick to undo. It is
+   never field for field what native drew (`rev`, the stale sentence), and iOS may suspend the
+   app before JavaScript has told it, so it arrives with the next press.
    Known gap: the first picture of a start can differ in more than the rest, when it is told
    before the unit, the person's default rest or the language are read (`can_log` of a set with
    a weight and no target, `rest_after_sec`, every text). The number then goes up and that one
