@@ -67,7 +67,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 	}
 	if !c.Writer.Written() {
 		// Nothing has left the buffer yet, so this can still be an ordinary error response.
-		for _, k := range []string{"Content-Disposition", "Content-Type", "Cache-Control"} {
+		for _, k := range []string{"Content-Disposition", "Content-Type"} {
 			c.Writer.Header().Del(k)
 		}
 		utils.DBError(c, err)
