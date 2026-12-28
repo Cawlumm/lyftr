@@ -263,7 +263,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
         return
       }
       onPhone.server().enterPhone()
-      set({ user, isAuthenticated: true, justRegistered: false, error: null, place: 'phone', phoneData: false, phoneFailed: false })
+      set({ user, isAuthenticated: true, justRegistered: false, error: null, place: 'phone', phoneData: false, phoneFailed: false, sessionUnread: false })
     },
 
     // No try/catch and no store.error: the screen's useAsyncAction reports the failure

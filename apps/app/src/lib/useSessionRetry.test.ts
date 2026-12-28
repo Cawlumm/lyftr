@@ -36,3 +36,38 @@ it('a sign-in made while the read is on its way stands', async () => {
   await reading
   expect(mockStore.getState()).toMatchObject({ isAuthenticated: true, user: { id: 9 } })
 })
+
+describe('the app was already in front when the first read failed', () => {
+  const now = AppState.currentState
+  const settle = () => new Promise((done) => setTimeout(done, 20))
+  let listen: jest.SpyInstance
+  beforeEach(async () => {
+    listen = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: () => {} } as never)
+    AppState.currentState = 'active'
+    mockKeys.locked = true
+    await mockKept.set('access_token', 't')
+    mockStore.setState({ isAuthenticated: false, user: null, sessionUnread: false })
+  })
+  afterEach(() => { listen.mockRestore(); AppState.currentState = now; mockKeys.locked = false })
+
+  it('it is read again at once', async () => {
+    const unlock = mockStore.subscribe((s) => { if (s.sessionUnread) mockKeys.locked = false })
+    const view = await renderHook(() => useSessionRetry())
+    await act(async () => { await mockStore.getState().hydrate(); await settle() })
+    expect(mockStore.getState()).toMatchObject({ isAuthenticated: true, sessionUnread: false })
+    unlock()
+    await view.unmount()
+  })
+
+  it('and only once, when that fails too', async () => {
+    const hydrate = mockStore.getState().hydrate
+    const counted = jest.fn(hydrate)
+    mockStore.setState({ hydrate: counted })
+    const view = await renderHook(() => useSessionRetry())
+    await act(async () => { await counted(); await settle() })
+    expect(counted).toHaveBeenCalledTimes(2)
+    expect(mockStore.getState()).toMatchObject({ isAuthenticated: false, sessionUnread: true })
+    mockStore.setState({ hydrate })
+    await view.unmount()
+  })
+})
