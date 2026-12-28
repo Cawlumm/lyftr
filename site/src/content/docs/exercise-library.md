@@ -8,54 +8,36 @@ nothing to import. Your server keeps its own copy and keeps it up to date.
 
 ## How it stays up to date
 
-- On startup, and then every 24 hours, the server downloads the whole catalog from
-  open-exercise-db, in every language it offers: static files published on GitHub Pages (about
-  2 MB per language, checked against a checksum, and refused if older than what it already
-  has). Nothing is imported twice: if the catalog hasn't changed since the last sync, the sync
-  just records that it ran. A restart within 24 hours of a successful sync skips the startup
-  download and keeps the 24-hour schedule.
-- If that fails, the server tries again by itself: after 1 minute, then 5, then every 30.
-- Searching and browsing use your server's own copy, so logging a workout never waits on the
-  network. Exercise pictures are shrunk to thumbnails once by your server and kept beside the
-  database.
-- The server needs outbound HTTPS to `cawlumm.github.io` (and `raw.githubusercontent.com` as a
-  fallback). To use a catalog you host yourself, serve open-exercise-db's `catalog` branch from
-  any static host and set `OEDB_CATALOG_URLS` in your `.env`; `off` imports nothing.
+- The server downloads the library from open-exercise-db when it starts and every 24 hours after. It
+  is a set of plain files, about 2 MB per language.
+- If a download fails, it tries again after 1 minute, then 5, then every 30.
+- Search and browsing use your server's own copy, so logging a workout never waits for the internet.
+- Your server makes the small list pictures once and keeps them next to the database. Full pictures
+  load straight from open-exercise-db.
+
+## Your own copy of the library
+
+The server needs outbound HTTPS to `cawlumm.github.io`, with `raw.githubusercontent.com` as a
+fallback. To use your own copy instead, serve open-exercise-db's `catalog` branch from any web server
+and set `OEDB_CATALOG_URLS` in `.env`. `off` downloads nothing.
 
 ## The library in Settings
 
-The admin account has an **Exercise library** section in **Settings**. It shows how many exercises your server holds, when it last synced, and whether the last
-sync failed (with the time of the next try). The status response also names where the last
-sync read from (`catalog_source`: `snapshot:<url>`) and when that copy was generated. **Refresh cached** syncs now.
+In the web app, the admin (the first account) has an **Exercise library** section in **Settings**. It
+shows how many exercises your server has, when it last updated, and whether that failed. **Refresh
+cached** updates now.
 
-## Empty list on a fresh install?
-
-If the picker says **The exercise library is still loading**, the server hasn't been able to reach
-the catalog yet. It keeps trying. Press **Refresh cached** to try now, or check the logs:
-
-```bash
-docker compose logs backend | grep -i exercises
-```
-
-See [Troubleshooting](../troubleshooting/) if your network blocks the catalog.
+If the list is empty on a new server, see [No exercises show up](../troubleshooting/#no-exercises-show-up).
 
 ## When an exercise is removed
 
-If the catalog stops listing an exercise, it disappears from the picker, but your workouts and
-programs keep it exactly as logged. If the catalog lists it again, it comes back. Nothing you
-logged is ever deleted.
+If the library drops an exercise, it leaves the picker. Your workouts and programs keep it as you
+logged it. Nothing you logged is deleted.
 
-## If the catalog suddenly shrinks
+If a download lists less than half of what your server has, Lyftr takes it to be broken and hides
+nothing. If the removal is real, press **Refresh cached** and confirm with **Sync and hide**.
 
-If the catalog lists less than half of what your server holds, Lyftr assumes the answer is broken,
-removes nothing, and **Refresh cached** says so. If the removal is real, confirm it once as the
-server operator:
+## Your own exercises
 
-```bash
-TOKEN=$(curl -s -X POST https://your-server/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"you@example.com","password":"..."}' | jq -r .data.token)
-
-curl -X POST "https://your-server/api/v1/admin/sync-exercises?confirm_removals=true" \
-  -H "Authorization: Bearer $TOKEN"
-```
+You can add exercises of your own, with a picture and steps. They sit beside the library ones, and
+their pictures are stored in your `data` folder.
