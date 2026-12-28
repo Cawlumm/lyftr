@@ -435,6 +435,7 @@ func TestGoingBack(t *testing.T) {
 	}{
 		{"public, to a version with a code", invited, public, true},
 		{"public, to one anybody may join", ownVersion, public, false},
+		{"public, to one nobody may join", ownVersion + `,{"name":"REGISTRATION","value":"closed"}`, public, true},
 		{"public, to the example page", `{"name":"OTHER","value":"x"}`, public, false},
 		{"private", ownVersion, private, true},
 	} {
