@@ -50,12 +50,11 @@ func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
 		now:        time.Now,
 		syncByUser: middleware.NewLimiter(30, 60, 10000),
 		sync:       phonesync.NewServer(log),
-		syncing:    make(chan struct{}, syncAtOnce),
-		exports:    exports{most: maxPhonesExports},
 		reset:      newPasswordReset(config.C),
 		social:     newSocial(config.C),
 		google:     newGoogle(config.C),
 	}
+	h.syncing, h.exports.most = make(chan struct{}, syncAtOnce), maxPhonesExports
 	h.sync.FromStart = h.readFromStart
 	if h.google != nil {
 		a.OnDelete(h.forgetUser)
