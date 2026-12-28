@@ -419,6 +419,20 @@ describe('the account page', () => {
     expect(mockErase).not.toHaveBeenCalled()
   })
 
+  it('promises nothing and warns while the sign-in could not be read', async () => {
+    account({ session: 'none', isHydrated: false, at: new Date().toISOString() })
+    await render(<Account />)
+    expect(screen.queryByText('Your account keeps everything')).toBeNull()
+    expect(screen.queryByText(/^Backed up/)).toBeNull()
+    await press(/^Sign out/)
+    expect(screen.queryByText(/^Everything is in your account/)).toBeNull()
+    expect(screen.getByText(/sign-in could not be read/)).toBeTruthy()
+    // The one is the row of the page: the sheet offers no plain sign-out.
+    expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Sign out anyway' })).toBeTruthy()
+    expect(mockErase).not.toHaveBeenCalled()
+  })
+
   it('leaves an account nobody else is let into when the phone cannot be cleared', async () => {
     const logout = jest.fn(async () => {})
     useAuthStore.setState({ logout })

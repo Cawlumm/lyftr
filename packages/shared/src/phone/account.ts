@@ -208,11 +208,18 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
 
     hydrate: async () => {
       const mine = turn
-      const [person, token] = await Promise.all([phone.sync.person().catch(() => null), own.get(STORAGE_KEYS.access)])
-      if (mine !== turn) return
-      note = person
-      useAccount.setState({ session: note ? (token ? 'in' : 'ended') : 'none', email: note?.email ?? null, deleting: !!note?.deleting, isHydrated: true })
-      if (note) await look().catch(() => {})
+      // What cannot be read stays unread (isHydrated false), and is asked again when the app comes to
+      // the front: it is not "nobody", and a locked iPhone's key store refuses.
+      try {
+        const person = await phone.sync.person()
+        if (mine !== turn) return
+        // From here an edit counts as waiting, whether or not the session can be read.
+        note = person
+        if (note) await look()
+        const token = await own.get(STORAGE_KEYS.access)
+        if (mine !== turn) return
+        useAccount.setState({ session: note ? (token ? 'in' : 'ended') : 'none', email: note?.email ?? null, deleting: !!note?.deleting, isHydrated: true })
+      } catch {}
     },
 
     signIn: (email, password, how) => enter(() => client.authAPI.login({ email, password }), how),

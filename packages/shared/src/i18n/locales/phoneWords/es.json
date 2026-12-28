@@ -251,6 +251,7 @@
       "toWorkout": "Ir al entrenamiento",
       "backUp": "Guardar copia y cerrar sesión",
       "waitingNow": "Esperando la copia. Se cierra la sesión en cuanto todo esté en tu cuenta.",
+      "unreadText": "No se pudo leer tu sesión, así que Lyftr no sabe si todo está en tu cuenta. Al cerrar sesión se borra este teléfono; guarda antes un archivo.",
       "stuckText": "Ahora no se puede guardar copia de esto. Al cerrar sesión se vacía este teléfono, así que guarda antes un archivo.",
       "lose": "Cerrar sesión igualmente"
     },
