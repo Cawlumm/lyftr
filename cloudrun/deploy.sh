@@ -41,7 +41,8 @@ case ${ACCOUNT_LOGIN:-} in
 esac
 # And it must be what the running version has, unless ACCOUNT_LOGIN_SWITCH says that the change is meant.
 # What runs is the revision that has the traffic: the service's own settings are those of the last try.
-if ! dry && [ "${ACCOUNT_LOGIN_SWITCH:-}" != 1 ] && [ "${ACCOUNT_LOGIN_SWITCH:-}" != true ]; then
+running=
+if ! dry; then
   serving=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json |
     jq -r '[.status.traffic[]? | select((.percent // 0) > 0) | .revisionName] | first // empty')
   if [ -n "$serving" ]; then
@@ -50,6 +51,7 @@ if ! dry && [ "${ACCOUNT_LOGIN_SWITCH:-}" != 1 ] && [ "${ACCOUNT_LOGIN_SWITCH:-}
       [.spec.containers[0].env[]? | {(.name): (.value // "")}] | add // {} |
       if .PHONES_ONLY == "true" then .ACCOUNT_LOGIN // "own" else "" end')
     [ -z "$running" ] || [ "$running" = "$ACCOUNT_LOGIN" ] ||
+      [ "${ACCOUNT_LOGIN_SWITCH:-}" = 1 ] || [ "${ACCOUNT_LOGIN_SWITCH:-}" = true ] ||
       die "the running server has ACCOUNT_LOGIN=$running and this deploy says $ACCOUNT_LOGIN. Passwords do not move from one to the other (RUNBOOK.md, 'Leaving Firebase'). If it is meant, run the workflow with switch_account_login ticked"
   fi
 fi
@@ -99,3 +101,6 @@ url=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -re 
 before=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | first // empty')
 run gcloud run services update-traffic "$SERVICE" "${at[@]}" --to-tags=next=100 --quiet
 echo "Running $version. To go back: gcloud run services update-traffic $SERVICE --region=… --project=… --to-revisions=${before:-?}=100"
+if [ -n "$running" ] && [ "$running" != "$ACCOUNT_LOGIN" ]; then
+  echo "That version has ACCOUNT_LOGIN=$running and this one $ACCOUNT_LOGIN: going back switches the login too. Passwords do not move (RUNBOOK.md, 'Leaving Firebase')."
+fi

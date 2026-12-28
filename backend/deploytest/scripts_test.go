@@ -140,6 +140,10 @@ func TestDeployDoesNotSwitchTheLogin(t *testing.T) {
   *auth/register*) printf '{}\n403' ;; *api/v1/workouts*) printf '{}\n404' ;; *api/v1/*) printf '{}\n401' ;; *) printf '{}\n200' ;; esac
 `
 		out, _ := script(t, fakes, with("DEPLOYED="+log, "ACCOUNT_LOGIN="+c.login, "ACCOUNT_LOGIN_SWITCH="+c.swap), deploy...)
+		// After a switch, the version to go back to has the other mode, which the command alone does not say.
+		if switched := c.deploys && c.running != "" && c.name == "on purpose"; switched != strings.Contains(out, "That version has ACCOUNT_LOGIN=own and this one firebase") {
+			t.Error(c.name, "going back:", out)
+		}
 		b, _ := os.ReadFile(log)
 		if did := strings.Contains(string(b), "gcloud run deploy"); did != c.deploys || !strings.Contains(out, c.says) {
 			t.Error(c.name, "deployed:", did, out)

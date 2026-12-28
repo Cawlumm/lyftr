@@ -160,7 +160,7 @@ The server speaks plain SMTP, so any of these works and changing is four setting
 
 Google's users are not part of the database's copy and stay as they are today. After *Put the database back*:
 
-- An account made after the copy is gone here. Its user at Google goes to the next sign-up with that address.
+- An account made after the copy is gone here. Its user at Google is removed by the next sign-up with that address.
 - A password changed after the copy stays the new one. An address changed after it goes back to the old one at the next sign-in with the old one.
 - A deleted account that came back is deleted again by step 4 and 5; its user at Google went when the person deleted it.
 
