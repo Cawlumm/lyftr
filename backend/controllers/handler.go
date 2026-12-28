@@ -24,7 +24,9 @@ type Handler struct {
 	// server and not an account, so it is counted in memory and not in the database.
 	syncByUser *middleware.Limiter
 	sync       *phonesync.Server
-	exports    exports
+	// syncing has a place for each visit that may be decoded and answered at once (Sync).
+	syncing chan struct{}
+	exports exports
 	// reset is nil on a server that sends no mail.
 	reset *passwordReset
 	// social is nil on a server without a provider to sign in with.
@@ -36,6 +38,7 @@ type Handler struct {
 func NewHandler(s *stores.Stores) *Handler {
 	h := NewPhones(s.Accounts, s.Sync)
 	h.s = s
+	h.exports.most = maxExports
 	return h
 }
 
@@ -47,6 +50,8 @@ func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
 		now:        time.Now,
 		syncByUser: middleware.NewLimiter(30, 60, 10000),
 		sync:       phonesync.NewServer(log),
+		syncing:    make(chan struct{}, syncAtOnce),
+		exports:    exports{most: maxPhonesExports},
 		reset:      newPasswordReset(config.C),
 		social:     newSocial(config.C),
 		google:     newGoogle(config.C),

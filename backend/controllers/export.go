@@ -99,11 +99,15 @@ const (
 	// maxExports is how many exports the server makes at once. Each holds an index of the account's
 	// documents for as long as the caller takes to read.
 	maxExports = 10
-	exportTime = 10 * time.Minute
+	// maxPhonesExports is maxExports of a server for phones only, which runs with little memory: ten
+	// indexes took 177 MB.
+	maxPhonesExports = 2
+	exportTime       = 10 * time.Minute
 )
 
-// exports counts the exports being made: one for an account, maxExports in all.
+// exports counts the exports being made: one for an account, most in all.
 type exports struct {
+	most int
 	mu   sync.Mutex
 	busy map[int64]bool
 }
@@ -111,7 +115,7 @@ type exports struct {
 func (e *exports) begin(uid int64) (done func(), ok bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.busy[uid] || len(e.busy) >= maxExports {
+	if e.busy[uid] || len(e.busy) >= e.most {
 		return nil, false
 	}
 	if e.busy == nil {

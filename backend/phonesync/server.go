@@ -132,13 +132,18 @@ func (s *Server) Visit(ctx context.Context, uid int64, v Visit) ([]byte, error) 
 const editedForm = "2006-01-02T15:04:05.000Z"
 
 func (s *Server) check(d json.RawMessage) error {
+	if len(d) > maxDocument {
+		// From its size, and only its head read: readHead would hold all of it several times over.
+		var h head
+		if json.Unmarshal(d, &h) != nil || len(h.UID) > maxUID {
+			return &DocumentError{Fault: Unreadable}
+		}
+		return &DocumentError{UID: h.UID, Fault: TooLarge}
+	}
 	h, ok := readHead(d)
 	bad := func(f Fault) error { return &DocumentError{UID: h.UID, Fault: f} }
 	if !ok || h.UID == "" || !utf8.Valid(d) {
 		return bad(Unreadable)
-	}
-	if len(d) > maxDocument {
-		return bad(TooLarge)
 	}
 	t, err := time.Parse(editedForm, h.Edited)
 	if err != nil || t.Format(editedForm) != h.Edited { // Parse also takes 9:04 and a decimal comma
