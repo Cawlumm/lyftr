@@ -1,9 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { apiErrorCode, inviteRequired, termsLinks, useTranslation, type SocialProof, type SocialProvider, type SocialSignInRequest } from '@lyftr/shared'
+import { apiErrorCode, termsLinks, useTranslation, type SocialProof, type SocialProvider, type SocialSignInRequest } from '@lyftr/shared'
 import { useHostedInfo } from '../../lib/hostedAccount'
 import { phoneAccount } from '../../lib/phoneAccount'
 import { askProvider } from '../../lib/socialSignIn'
 import { ConsentBox } from '../auth/ConsentBox'
+import { askHostedAgain as askAgain, useInviteAsked } from '../auth/useInviteAsked'
 import { useHardwareBack } from '../onboarding/useHardwareBack'
 import { AppText, FormField, PasswordField } from '../ui'
 import { AccountForm as Form } from './AccountForm'
@@ -14,7 +15,8 @@ type Extra = Pick<SocialSignInRequest, 'consent' | 'invite_code' | 'password'>
 
 /** What the server asks for before a provider's sign-in opens an account. */
 type Step = { proof: SocialProof; email: string } & (
-  | { ask: 'new' }
+  /** `invite`: refused for the invite code, which /info may not have said is asked for. */
+  | { ask: 'new'; invite?: boolean }
   | { ask: 'password' }
   /** The address has an account that only this other provider opens. */
   | { ask: 'other'; other: SocialProvider }
@@ -34,7 +36,7 @@ export function emailIn(idToken: string): string {
 export function stepAfter(error: unknown, proof: SocialProof, can: readonly SocialProvider[]): Step | null {
   const code = apiErrorCode(error)
   const about = { proof, email: emailIn(proof.id_token) }
-  if (code === 'CONSENT_REQUIRED' || code === 'INVITE_CODE_INVALID') return { ...about, ask: 'new' }
+  if (code === 'CONSENT_REQUIRED' || code === 'INVITE_CODE_INVALID') return { ...about, ask: 'new', ...(code === 'INVITE_CODE_INVALID' && { invite: true }) }
   if (code !== 'SOCIAL_ACCOUNT_EXISTS') return null
   const params = (error as { response?: { data?: { params?: { methods?: unknown } } } }).response?.data?.params
   const methods = Array.isArray(params?.methods) ? params.methods : []
@@ -121,7 +123,7 @@ function SocialStep({ step, given, busy, form, send, press, onBack, question }: 
   const ways = useAccountWays()
   const info = useHostedInfo()
   const terms = termsLinks(info)
-  const asksInvite = inviteRequired(info)
+  const { asked: asksInvite } = useInviteAsked(info, step.ask === 'new' && step.invite ? 'INVITE_CODE_INVALID' : form.code, askAgain)
   const [consent, setConsent] = useState(!!given.consent)
   const [invite, setInvite] = useState(given.invite_code ?? '')
   const [password, setPassword] = useState('')

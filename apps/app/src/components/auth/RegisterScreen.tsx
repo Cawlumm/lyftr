@@ -6,7 +6,7 @@ import { AuthField, AuthError, AuthLink, AuthPill, Footer } from '../authui'
 import { Button } from '../ui/Button'
 import { ArrowRight } from '../ui/icons'
 import {
-  apiErrorCode, inviteRequired, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
+  apiErrorCode, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
 import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
@@ -17,6 +17,7 @@ import { ServerDisclosure, useServerFirst } from './ServerDisclosure'
 import { preloadOnboarding } from '../../lib/preloadRoutes'
 import { preloadFirstStepArt } from '../onboarding/preloadSteps'
 import { useClearAuthErrorOnFocus } from '../../lib/useClearAuthErrorOnFocus'
+import { useInviteAsked } from './useInviteAsked'
 import { useTheme } from '../../theme/useTheme'
 
 export function RegisterScreen() {
@@ -26,10 +27,7 @@ export function RegisterScreen() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [inviteCode, setInviteCode] = useState('')
   const [consent, setConsent] = useState(false)
-  // /info is cached per server URL and can be older than the server's settings. Refused for an
-  // invite the form never asked for, the field is shown at once, without waiting on the re-probe
-  // that follows, which may fail.
-  const [inviteRefused, setInviteRefused] = useState(false)
+  const [refusedCode, setRefusedCode] = useState<string | null>(null)
   // Only the email check lands here now — the password rules render under their own
   // fields as the user types (see below), so this holds the one error that has nowhere
   // else to go, plus whatever the server says.
@@ -47,7 +45,7 @@ export function RegisterScreen() {
     preloadFirstStepArt()
   }, [])
 
-  const askInvite = inviteRequired(info) || inviteRefused
+  const { asked: askInvite, forget: forgetInvite } = useInviteAsked(info, refusedCode, refreshServerInfo)
   const terms = termsLinks(info)
 
   // A password, an invite code and an agreement belong to one server and to the documents it linked. When
@@ -65,7 +63,7 @@ export function RegisterScreen() {
     setPassword('')
     setPasswordConfirm('')
     setInviteCode('')
-    setInviteRefused(false)
+    forgetInvite()
   }, [serverUrl])
 
   const onChange = (setter: (t: string) => void) => (t: string) => {
@@ -89,6 +87,7 @@ export function RegisterScreen() {
     if (askInvite && inviteCode.trim() === '') { setLocalError({ key: 'auth.validation.inviteRequired' }); return }
     if (terms && !consent) { setLocalError({ key: 'errors.api.codes.CONSENT_REQUIRED' }); return }
     setLocalError(null)
+    setRefusedCode(null)
     try {
       await register(email.trim(), password, {
         inviteCode: askInvite ? inviteCode.trim() : undefined,
@@ -96,10 +95,10 @@ export function RegisterScreen() {
       })
     } catch (err) {
       const code = apiErrorCode(err)
-      if (code === 'INVITE_CODE_INVALID' && !inviteRequired(info)) setInviteRefused(true)
+      setRefusedCode(code ?? null)
       // The refusal is the truth and /info was out of date: ask again so the control, with its
       // real links, appears under the error. If the probe fails the sentence still stands.
-      if ((code === 'CONSENT_REQUIRED' && !terms) || (code === 'INVITE_CODE_INVALID' && !inviteRequired(info))) {
+      if (code === 'CONSENT_REQUIRED' && !terms) {
         void refreshServerInfo()
       }
     }

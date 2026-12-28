@@ -235,6 +235,37 @@ describe('create account', () => {
   })
 })
 
+describe.each([['no /info', null], ['an older /info', { registration_open: true }]])('a refused invite code with %s', (_name, held) => {
+  beforeEach(() => { mockInfoAsked = held !== null; mockInfo = held ?? {} })
+
+  it('shows the field with what the service said, and sends the code', async () => {
+    mockAccount.register.mockRejectedValueOnce(refusal(403, 'INVITE_CODE_INVALID'))
+    await render(<CreateAccount />)
+    await type('Email', 'a@lyftr.local')
+    await type('Password', 'word12345')
+    await press('Create account')
+    expect(screen.getByText("That invite code isn't valid.")).toBeTruthy()
+    expect(mockAskInfo).toHaveBeenCalledTimes(1)
+    await type('Invite code', 'welcome')
+    await press('Create account')
+    expect(mockAccount.register).toHaveBeenLastCalledWith('a@lyftr.local', 'word12345', { inviteCode: 'welcome', consent: undefined })
+  })
+
+  it('a provider\'s sign-up asks for the code', async () => {
+    mockAskable = ['google']
+    mockInfo = { ...mockInfo, social: ['google'] }
+    mockInfoAsked = true
+    mockAsk.mockResolvedValue({ provider: 'google', id_token: 'x.y.z' })
+    useAuthStore.setState({ isAuthenticated: false, place: null })
+    mockAccount.social.mockRejectedValueOnce(refusal(403, 'INVITE_CODE_INVALID'))
+    await render(<CreateAccount />)
+    await press(/Google/)
+    await type('Invite code', 'welcome')
+    await press('Create account')
+    expect(mockAccount.social).toHaveBeenLastCalledWith({ provider: 'google', id_token: 'x.y.z', consent: undefined, invite_code: 'welcome' })
+  })
+})
+
 describe('forgot password', () => {
   const toCode = async () => {
     mockParams = { email: 'a@lyftr.local' }

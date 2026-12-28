@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
 import {
-  inviteRequired, lengthRuleLabel, newPasswordRules, registrationOpen, resetCodeOf, termsLinks, useTranslation,
+  lengthRuleLabel, newPasswordRules, registrationOpen, resetCodeOf, termsLinks, useTranslation,
 } from '@lyftr/shared'
 import { looksLikeEmail } from '../../lib/emailShape'
 import { forgotPassword, resetPassword, useHostedInfo } from '../../lib/hostedAccount'
@@ -9,6 +9,7 @@ import { phoneAccount } from '../../lib/phoneAccount'
 import { useAuthStore } from '../../lib/lyftr'
 import { askable, askProvider } from '../../lib/socialSignIn'
 import { ConsentBox } from '../auth/ConsentBox'
+import { askHostedAgain as askAgain, useInviteAsked } from '../auth/useInviteAsked'
 import { useHardwareBack } from '../onboarding/useHardwareBack'
 import { AppText, FormField, PasswordField, PasswordRule } from '../ui'
 import { AccountForm as Form } from './AccountForm'
@@ -77,10 +78,10 @@ export function CreateAccount() {
   const [wrong, setWrong] = useState<'email' | 'invite' | 'consent' | null>(null)
   const terms = termsLinks(info)
   const adds = useAuthStore((s) => s.phoneData)
-  const asksInvite = inviteRequired(info)
   // Made once: when only what follows failed, the next try signs in to it.
   const made = useRef('')
   const { enter, form, busy: entering, question } = useEnter()
+  const { asked: asksInvite } = useInviteAsked(info, form.code, askAgain)
   const social = useSocial({ consent: terms ? consent : undefined, invite_code: asksInvite ? invite.trim() || undefined : undefined })
   const busy = entering || social.busy
   const create = async () => {
