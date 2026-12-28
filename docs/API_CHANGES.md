@@ -14,6 +14,12 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Exports and syncs one at a time, and daily limits
+
+`GET /export` and `POST /sync` take one request per account at a time, and a server only a few exports at once. Another one gets `429 RATE_LIMITED` with `Retry-After`; a `POST /sync` that waits too long for a busy server gets `503 DATABASE_BUSY` with `Retry-After`. Send the same request again after that time.
+
+Off unless set: `SIGNUP_DAILY_LIMIT`, `SIGNUP_NETWORK_DAILY_LIMIT`, `SYNC_READ_DAILY_LIMIT` and `EXPORT_DAILY_LIMIT`. Once the day's share is used, sign-up, sync or export answers the same `429`.
+
 ## Workouts: a short form of the list (additive)
 
 `GET /workouts?short=N` answers up to N workouts (1,000 at most; `offset` and `q` as before, `limit` is not read) with only what training is counted from: `{"workouts": [{"id", "name", "started_at", "tz_offset_minutes"?, "exercises"?: [{"exercise_id", "sets"?: [{"reps"?, "weight"?, "is_warmup"?}]}]}], "exercises": [{"id", "name", "catalog_name"?, "muscle_group", "equipment", "is_custom", "tracking_type"}]}`, each exercise once. A number left out is 0, and `is_warmup` left out is false. Without `short`, or with one that is not a number from 1, the list is as it was. An older server ignores `short` and answers `limit` whole workouts, so send both and look at the shape of the answer.
