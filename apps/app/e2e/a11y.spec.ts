@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { AxeBuilder } from '@axe-core/playwright'
 import { API_BASE } from './config'
@@ -40,6 +40,15 @@ async function violations(page: import('@playwright/test').Page, rules: { disabl
   if (rules.only) axe = axe.withRules(rules.only)
   const { violations } = await axe.analyze()
   return violations.map(v => `${v.id} (${v.impact}): ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+}
+
+/** Waits until nothing above the element is still fading it in. */
+async function opaque(element: Locator) {
+  await expect.poll(() => element.evaluate((el) => {
+    let opacity = 1
+    for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity)
+    return opacity
+  })).toBe(1)
 }
 
 test.describe('axe: no structural violations', () => {
@@ -243,7 +252,10 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           await page.getByRole('button', { name: /^Complete set 1, / }).click()
           await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
           await page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ }).getByRole('button', { name: 'Finish', exact: true }).click()
-          await expect(page.getByTestId('finish-next')).toBeVisible()
+          // Its words fade in, the title with the plate's landing, with reduced motion too: visible is not
+          // yet readable, and axe measures a half-faded word as low contrast.
+          await opaque(page.getByTestId('finish-scroll').getByRole('heading', { level: 1 }))
+          await opaque(page.getByTestId('finish-next'))
           expect(await violations(page), 'the first finish').toEqual([])
         })
       })
