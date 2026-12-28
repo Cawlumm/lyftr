@@ -71,7 +71,7 @@ after 14 days. Google can need [about 180 days](https://cloud.google.com/docs/se
 clear its own systems. Signing out deletes nothing.
 
 **Ask us:** you can ask what we have about you, get a copy, correct it or delete it, wherever you
-live. Write to **privacy@yellowstapler.com**. We check that it is you and answer within one month. If somebody
+live. Write to **hello@yellowstapler.com**. We check that it is you and answer within one month. If somebody
 gets at your data without permission, we tell you by email without needless delay.
 
 ## What the app sends to your own server
@@ -144,7 +144,7 @@ in it at any time. The steps are below and on [Delete your account](../delete-ac
 - **On your own server:** the operator can run `lyftr-api delete-account <email>` (see
   [Delete your account](../delete-account/)).
 - **If you cannot sign in,** ask the operator of your server. For an account on our server, write to
-  privacy@yellowstapler.com. For the public demo, see below.
+  hello@yellowstapler.com. For the public demo, see below.
 
 ## The public demo
 
@@ -161,6 +161,6 @@ Lyftr is not directed at children. It is meant for people 18 and over.
 
 If this policy changes, the new version goes on this page with a new effective date.
 
-Questions about your data: **privacy@yellowstapler.com**. Do not put personal things in a public issue.
+Questions about your data: **hello@yellowstapler.com**. Do not put personal things in a public issue.
 The code is public, so you can check any claim here at
 [github.com/Cawlumm/lyftr](https://github.com/Cawlumm/lyftr).
