@@ -197,6 +197,51 @@ func TestFirebaseLostAnswerToASignUp(t *testing.T) {
 	gets(t, "new@example.com", "password-1", 401)
 }
 
+// Whoever made a user that no account holds may still be signed in to it at Google, so a sign-up does not
+// take it over: it goes, and the account gets one of its own.
+func TestFirebaseSignUpKeepsNoStrangersUser(t *testing.T) {
+	setupFirebase(t)
+	strangers, err := th.google.Create(t.Context(), "new@example.com", "strangers password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, body := register(t, account("new@example.com", "password-1"))
+	if code != 201 {
+		t.Fatal(code, body)
+	}
+	_, _, uid := session(t, body)
+	if _, there, err := th.google.User(t.Context(), strangers); err != nil || there {
+		t.Fatal("the stranger's user is still there", err)
+	}
+	if id, err := th.passwordUser(t.Context(), uid); err != nil || id == "" || id == strangers {
+		t.Fatal("the account holds", id, err)
+	}
+	gets(t, "new@example.com", "password-1", 200)
+}
+
+// Cut off between removing what was left and making the new user, a sign-up works when it is sent again.
+func TestFirebaseSignUpCutOffAtALeftoverIsRepaired(t *testing.T) {
+	g := setupFirebase(t)
+	for _, lost := range []string{"accounts:delete", "accounts"} {
+		email := strings.TrimPrefix(lost, "accounts:") + "@example.com"
+		if _, err := th.google.Create(t.Context(), email, "strangers password"); err != nil {
+			t.Fatal(err)
+		}
+		if lost == "accounts" {
+			// The first call of this method is the one that finds the address taken.
+			g.Before("accounts:delete", func(*http.Request) { g.Lose("accounts") })
+		} else {
+			g.Lose(lost)
+		}
+		code, body := register(t, account(email, "password-1"))
+		wants(t, lost+" got no answer", code, body, 503, "SIGN_IN_UNAVAILABLE")
+		if code, body = register(t, account(email, "password-2")); code != 201 {
+			t.Fatal(lost, code, body)
+		}
+		gets(t, email, "password-2", 200)
+	}
+}
+
 // Two sign-ups for one address at once: the second must not take or remove what the first is making.
 func TestFirebaseSimultaneousSignUps(t *testing.T) {
 	g := setupFirebase(t)

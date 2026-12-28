@@ -185,6 +185,8 @@ func (f *Client) SetEmail(ctx context.Context, id, email string) error {
 
 // User is what Google holds about one of its users.
 type User struct {
+	// Email is "" for a user of Apple's or Google's where the project allows several accounts for one address:
+	// the address is then only the provider's, and nothing finds the user by it.
 	ID, Email string
 	// Password says that the user signs in with the address and a password. Otherwise Provider ("google.com",
 	// "apple.com") and Subject say who it is there.

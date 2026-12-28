@@ -104,7 +104,7 @@ Turn the mail service's open and click tracking off: click tracking passes the c
 - A refused sign-in takes 2 seconds: an address with an account asks Google twice, one without once.
 - Whoever asks for a reset mail has their IP address sent to Google, which asks for it with this. The mail service gets their email address and the mail.
 - Whoever decides about a user of Google's holds the claim on it first (`claim`): it is a row of the limits, so it holds across servers. A second request meanwhile gets 503.
-- A user without an account is nobody's: the next sign-up with its address takes it over and sets its password; a sign-in with Apple or Google removes it. One that any account holds, under any name, is never touched (`nobodys`).
+- A user without an account is nobody's: the next sign-up with its address removes it and makes a new one, never taking it over, since whoever made it may still be signed in to it; a sign-in with Apple or Google removes it too. One that any account holds, under any name, is never touched (`nobodys`).
 - After an answer of Google's that was lost, the address is moved back, at once or at the next sign-in (`restoreAddress`). A reset makes a missing password user again.
 - A deleted account is gone at once. Its users at Google are handed to `accounts.Outside` and kept until that works, at start and every hour.
 - The reset mail is asked for and sent before the answer: a host may stop the processor after it. A request for one takes 4 seconds here (`linkTime`), and Google and the mail server share one deadline half a second short of that. A mail that was cut off before the mail server had all of it gives back its use of the account and of the day.

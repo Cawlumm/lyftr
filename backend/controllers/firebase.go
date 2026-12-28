@@ -63,7 +63,7 @@ func (h *Handler) claimAddress(ctx context.Context, email string) (release func(
 }
 
 // forgetUser is accounts.Outside: it removes the user of Google's that an identity of a deleted or changed
-// account stood for. One that an account holds again, taken over at a new sign-up, stays.
+// account stood for. One that an account holds again, after a new sign-in with the same Apple or Google, stays.
 func (h *Handler) forgetUser(ctx context.Context, i accounts.Identity) error {
 	ctx, cancel := context.WithTimeout(ctx, googleTime)
 	defer cancel()
@@ -170,7 +170,7 @@ func (h *Handler) passwordWith(id, email string) accounts.Identity {
 }
 
 // nobodys tells whether no account holds the user of Google's, under any name: only such a one may be
-// removed or taken over.
+// removed.
 func (h *Handler) nobodys(ctx context.Context, id string) (bool, error) {
 	for _, provider := range []string{passwordIdentity, social.Apple, social.Google} {
 		if _, err := h.accounts.ByIdentity(ctx, provider, id); !errors.Is(err, accounts.ErrNone) {
@@ -203,24 +203,18 @@ func (h *Handler) freeAddress(ctx context.Context, email string) error {
 	return nil
 }
 
-// takeOver gives a user of Google's that no account holds the password of a new sign-up: what a lost
-// answer or a failure left behind stands in nobody's way. The caller holds the claim on the address.
-func (h *Handler) takeOver(ctx context.Context, email, password string) (string, error) {
-	ids, err := h.google.PasswordUsers(ctx, email)
-	if err != nil {
+// createAnew makes the user of a new sign-up where Google already has one for the address: what a lost
+// answer or a failure left behind stands in nobody's way. One that no account holds is removed and never
+// taken over, since whoever made it may still be signed in to it. The caller holds the claim on the address.
+func (h *Handler) createAnew(ctx context.Context, email, password string) (string, error) {
+	if err := h.freeAddress(ctx, email); err != nil {
 		return "", err
 	}
-	if len(ids) == 0 {
-		return "", fmt.Errorf("%w: the address is taken and has no user", firebaseauth.ErrUnreachable)
+	id, err := h.google.Create(ctx, email, password)
+	if errors.Is(err, firebaseauth.ErrEmailExists) {
+		err = fmt.Errorf("%w: the address is taken and has no user", firebaseauth.ErrUnreachable)
 	}
-	free, err := h.nobodys(ctx, ids[0])
-	if err == nil && !free {
-		err = accounts.ErrEmailTaken
-	}
-	if err != nil {
-		return "", err
-	}
-	return ids[0], h.google.SetPassword(ctx, ids[0], password)
+	return id, err
 }
 
 // restoreAddress moves the user of an account's password back to the account's address, and tells whether it
@@ -366,9 +360,8 @@ func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, c
 	}
 
 	id, err := h.google.Create(ctx, req.Email, req.Password)
-	made := err == nil
 	if errors.Is(err, firebaseauth.ErrEmailExists) {
-		id, err = h.takeOver(ctx, req.Email, req.Password)
+		id, err = h.createAnew(ctx, req.Email, req.Password)
 	}
 	if errors.Is(err, firebaseauth.ErrWeak) {
 		utils.Fail(c, utils.CodeValidationFailed, nil)
@@ -385,9 +378,7 @@ func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, c
 
 	user, err := h.accounts.Create(ctx, req.Email, accounts.NoPassword(), consentAt, h.passwordWith(id, req.Email))
 	if err != nil {
-		if made {
-			h.dropUser(ctx, id)
-		}
+		h.dropUser(ctx, id)
 		if errors.Is(err, accounts.ErrEmailTaken) || errors.Is(err, accounts.ErrIdentityTaken) {
 			utils.Fail(c, utils.CodeEmailTaken, nil)
 		} else {
@@ -399,7 +390,7 @@ func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, c
 }
 
 // dropUser removes a user of Google's that was made for an account that then was not. It stays where the
-// account is there after all, or may be: a later sign-up takes it over. The caller holds the claim.
+// account is there after all, or may be: a later sign-up removes it. The caller holds the claim.
 func (h *Handler) dropUser(ctx context.Context, id string) {
 	// Its own time: the request's may be what ran out.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), googleTime)

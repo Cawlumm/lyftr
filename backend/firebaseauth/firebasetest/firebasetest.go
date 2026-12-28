@@ -3,6 +3,7 @@
 package firebasetest
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/firebaseauth"
+	"github.com/Cawlumm/lyftr-backend/social/socialtest"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -30,6 +32,8 @@ type Google struct {
 	Config firebaseauth.Config
 	// Emulated says which.
 	Emulated bool
+	// Providers is the Apple and the Google whose tokens this one takes. A test signs with it.
+	Providers *socialtest.Providers
 
 	mu     sync.Mutex
 	calls  []string
@@ -46,7 +50,10 @@ type Google struct {
 
 type user struct {
 	email, password, provider, subject string
-	changed                            time.Time
+	// theirs is the address at Apple or Google. As the emulator with several accounts for one address,
+	// the user of such a sign-in has none of its own, and is not found by it.
+	theirs  string
+	changed time.Time
 }
 
 // New is an empty one.
@@ -56,6 +63,7 @@ func New(t *testing.T) *Google {
 		Config: firebaseauth.Config{Project: Project, Emulator: os.Getenv("FIREBASE_AUTH_EMULATOR_HOST")},
 		users:  map[string]*user{}, codes: map[string]string{}, failAt: map[string]string{},
 		before: map[string]func(*http.Request){}, lost: map[string]bool{},
+		Providers: socialtest.New(t),
 	}
 	g.Emulated = g.Config.Emulator != ""
 	if g.Emulated {
@@ -133,25 +141,33 @@ func (g *Google) Lose(method string) {
 	g.lost[method] = true
 }
 
-// Users are the addresses of all users, in order.
+// Users are the addresses of all users, in order. A user of Apple's or Google's may have none of its own,
+// and then it is the address at the provider.
 func (g *Google) Users(t *testing.T) []string {
 	t.Helper()
 	all := []string{}
 	if g.Emulated {
 		var got struct {
 			Users []struct {
-				Email string `json:"email"`
+				Email     string `json:"email"`
+				Providers []struct {
+					Email string `json:"email"`
+				} `json:"providerUserInfo"`
 			} `json:"users"`
 		}
 		g.direct(t, "GET", "/identitytoolkit.googleapis.com/v1/projects/"+Project+"/accounts:batchGet?maxResults=500", "", &got)
 		for _, u := range got.Users {
-			all = append(all, accounts.Key(u.Email))
+			email := u.Email
+			if email == "" && len(u.Providers) > 0 {
+				email = u.Providers[0].Email
+			}
+			all = append(all, accounts.Key(email))
 		}
 	} else {
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		for _, u := range g.users {
-			all = append(all, accounts.Key(u.email))
+			all = append(all, accounts.Key(cmp.Or(u.email, u.theirs)))
 		}
 	}
 	slices.Sort(all)
@@ -292,7 +308,10 @@ func (g *Google) stand(m, email, password, id, code, newPassword, postBody strin
 	case "accounts:signInWithIdp":
 		form, _ := url.ParseQuery(postBody)
 		var claims jwt.MapClaims
-		if _, _, err := jwt.NewParser().ParseUnverified(form.Get("id_token"), &claims); err != nil {
+		// Signed by the provider or refused, as Google does it. Its emulator takes any.
+		if _, err := jwt.ParseWithClaims(form.Get("id_token"), &claims, func(*jwt.Token) (any, error) {
+			return &g.Providers.Key.PublicKey, nil
+		}, jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()})); err != nil {
 			return 400, "INVALID_IDP_RESPONSE"
 		}
 		sub, _ := claims["sub"].(string)
@@ -303,7 +322,7 @@ func (g *Google) stand(m, email, password, id, code, newPassword, postBody strin
 				return 200, map[string]any{"localId": id}
 			}
 		}
-		return 200, map[string]any{"localId": add(&user{email: address, provider: provider, subject: sub}), "isNewUser": true}
+		return 200, map[string]any{"localId": add(&user{theirs: address, provider: provider, subject: sub}), "isNewUser": true}
 	case "accounts:sendOobCode":
 		_, u := withPassword(email)
 		if u != nil {
@@ -355,16 +374,19 @@ func (g *Google) stand(m, email, password, id, code, newPassword, postBody strin
 		emails, _ := asked.([]any)
 		wanted, _ := ids.([]any)
 		for id, u := range g.users {
-			named := slices.ContainsFunc(emails, func(a any) bool { s, _ := a.(string); return accounts.Key(u.email) == accounts.Key(s) })
+			named := u.email != "" && slices.ContainsFunc(emails, func(a any) bool { s, _ := a.(string); return accounts.Key(u.email) == accounts.Key(s) })
 			if !named && !slices.Contains(wanted, any(id)) {
 				continue
 			}
-			p := map[string]any{"providerId": u.provider, "rawId": u.subject}
+			p := map[string]any{"providerId": u.provider, "rawId": u.subject, "email": u.theirs}
 			if u.password != "" {
-				p = map[string]any{"providerId": "password", "rawId": u.email}
+				p = map[string]any{"providerId": "password", "rawId": u.email, "email": u.email}
 			}
-			found = append(found, map[string]any{"localId": id, "email": u.email, "providerUserInfo": []any{p},
-				"passwordUpdatedAt": u.changed.UnixMilli()})
+			one := map[string]any{"localId": id, "providerUserInfo": []any{p}, "passwordUpdatedAt": u.changed.UnixMilli()}
+			if u.email != "" {
+				one["email"] = u.email
+			}
+			found = append(found, one)
 		}
 		return 200, map[string]any{"users": found}
 	}

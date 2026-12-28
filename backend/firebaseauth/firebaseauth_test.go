@@ -1,18 +1,16 @@
 package firebaseauth_test
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Cawlumm/lyftr-backend/firebaseauth"
 	"github.com/Cawlumm/lyftr-backend/firebaseauth/firebasetest"
+	"github.com/Cawlumm/lyftr-backend/social/socialtest"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -21,19 +19,6 @@ func is(t *testing.T, what string, err, want error) {
 	if !errors.Is(err, want) {
 		t.Fatalf("%s = %v, want %v", what, err, want)
 	}
-}
-
-// token is what Google's emulator takes for one of Apple or Google: it does not check the signature.
-func token(subject, email, nonce string) string {
-	h := sha256.Sum256([]byte(nonce))
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"iss": "https://accounts.google.com", "aud": "1-web.apps.googleusercontent.com", "sub": subject, "email": email, "email_verified": true,
-		"nonce": hex.EncodeToString(h[:]), "iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(),
-	}).SignedString([]byte("any"))
-	if err != nil {
-		panic(err)
-	}
-	return s
 }
 
 // The same against the stand-in and, with FIREBASE_AUTH_EMULATOR_HOST, against Google's emulator.
@@ -96,9 +81,9 @@ func TestEachCallAndItsRefusals(t *testing.T) {
 	_, err = f.SignIn(ctx, "b@example.com", "password-4")
 	is(t, "the new password", err, nil)
 
-	idp, created, err := f.SignInIDP(ctx, "google", token("subject-1", "g@example.com", "nonce"), "nonce")
+	idp, created, err := f.SignInIDP(ctx, "google", g.Providers.Token("google", "subject-1", "g@example.com", "nonce", nil), "nonce")
 	is(t, "google", err, nil)
-	again, second, err := f.SignInIDP(ctx, "google", token("subject-1", "g@example.com", "nonce-2"), "nonce-2")
+	again, second, err := f.SignInIDP(ctx, "google", g.Providers.Token("google", "subject-1", "g@example.com", "nonce-2", nil), "nonce-2")
 	is(t, "google again", err, nil)
 	if !created || second || again != idp || idp == id {
 		t.Fatal(created, second, idp, again)
@@ -109,6 +94,31 @@ func TestEachCallAndItsRefusals(t *testing.T) {
 	is(t, "delete", f.Delete(ctx, id), nil)
 	is(t, "delete again", f.Delete(ctx, id), nil)
 	if all := g.Users(t); !slices.Equal(all, []string{"g@example.com"}) {
+		t.Fatal(all)
+	}
+}
+
+// As Google, and unlike its emulator, the stand-in takes no token that the provider did not sign.
+func TestABadlySignedTokenIsRefused(t *testing.T) {
+	g := firebasetest.New(t)
+	if g.Emulated {
+		t.Skip("the emulator takes any")
+	}
+	f := firebaseauth.New(g.Config, g)
+	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, jwt.MapClaims{"sub": "s"}).SignedString(jwt.UnsafeAllowNoneSignatureType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"sub": "s"}).SignedString([]byte("any"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := socialtest.New(t).Token("google", "s", "g@example.com", "nonce", nil)
+	for name, bad := range map[string]string{"another key": other, "no signature": unsigned, "a shared secret": shared} {
+		_, _, err := f.SignInIDP(t.Context(), "google", bad, "nonce")
+		is(t, name, err, firebaseauth.ErrToken)
+	}
+	if all := g.Users(t); len(all) != 0 {
 		t.Fatal(all)
 	}
 }

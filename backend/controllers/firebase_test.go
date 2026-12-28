@@ -423,8 +423,7 @@ func firebaseSignIns(t *testing.T) (*firebasetest.Google, *socialtest.Providers)
 // withProviders offers Apple and Google on a server of setupFirebase.
 func withProviders(t *testing.T, g *firebasetest.Google) *socialtest.Providers {
 	t.Helper()
-	p := socialtest.New(t)
-	p.Now = time.Now().Truncate(time.Second)
+	p := g.Providers
 	config.C.Social = p.Config
 	config.C.Social.GoogleClients = nil
 	config.C.FirebaseProviders = []string{"apple", "google"}
@@ -469,7 +468,7 @@ func TestFirebaseSocialTokenWorksOnceAndNonceIsHashed(t *testing.T) {
 	if code, body = call(t, uid, "delete", map[string]any{"social": proof(p, "apple", "s", "x@example.com")}); code != 200 {
 		t.Fatal(code, body)
 	}
-	if err := th.google.Delete(t.Context(), subjectAtGoogle(t, "x@example.com")); err != nil {
+	if err := th.google.Delete(t.Context(), subjectAtGoogle(t, p, "x@example.com")); err != nil {
 		t.Fatal(err)
 	}
 	code, body = socialSignIn(t, one)
@@ -545,9 +544,9 @@ func TestFirebaseSocialFirstPasswordAndItsRemoval(t *testing.T) {
 }
 
 // subjectAtGoogle is the id of the user that Apple's sign-in made for an address.
-func subjectAtGoogle(t *testing.T, email string) string {
+func subjectAtGoogle(t *testing.T, p *socialtest.Providers, email string) string {
 	t.Helper()
-	id, _, err := th.google.SignInIDP(t.Context(), "apple", socialtest.New(t).Token("apple", "s", email, rawNonce, nil), rawNonce)
+	id, _, err := th.google.SignInIDP(t.Context(), "apple", p.Token("apple", "s", email, rawNonce, nil), rawNonce)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -593,17 +592,20 @@ func TestFirebaseDeletedIsGoneOnBothSides(t *testing.T) {
 	}
 }
 
-// Whoever signs up again before Google's user is removed takes it over, and keeps it.
+// Signing up again before Google's user is removed removes it first, and the deletion that is finished later
+// leaves the new one. While Google cannot remove it, the sign-up waits: it is not taken over.
 func TestFirebaseSignUpAgainBeforeTheDeletionIsFinished(t *testing.T) {
 	g := setupFirebase(t)
 	g.Fail("accounts:delete", "INTERNAL_ERROR")
 	if code, body := call(t, 7, "delete", map[string]any{"current_password": "old password"}); code != 200 {
 		t.Fatal(code, body)
 	}
-	if code, body := register(t, account("person@example.com", "old password")); code != 201 {
+	code, body := register(t, account("person@example.com", "old password"))
+	wants(t, "while it cannot be removed", code, body, 503, "SIGN_IN_UNAVAILABLE")
+	g.Fail("accounts:delete", "")
+	if code, body = register(t, account("person@example.com", "old password")); code != 201 {
 		t.Fatal(code, body)
 	}
-	g.Fail("accounts:delete", "")
 	if err := th.accounts.FinishDeletes(t.Context()); err != nil {
 		t.Fatal(err)
 	}
