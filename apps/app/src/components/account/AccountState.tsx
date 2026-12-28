@@ -24,7 +24,7 @@ export function AccountState() {
   const maybeGone = ended && account.deleting
   const saving = useStillSaving()
   // Only then may the page say that signing out loses nothing.
-  const allThere = !ended && !waiting && !account.refused && !saving && !problem
+  const allThere = session === 'in' && !waiting && !account.refused && !saving && !problem
   const [clearing, setClearing] = useState(false)
   const clear = useRef(false)
   const [leaving, setLeaving] = useState(false)

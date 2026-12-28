@@ -12,6 +12,8 @@ const since = (t: Translate, at: string) => {
 /** One line on where the account stands, never an alarm: what is logged is on the phone either way. */
 export function backedUpText(t: Translate, { session, at, problem, deleting }: PhoneAccountState): string {
   if (session === 'ended') return t(deleting ? 'account.maybeGone.line' : 'settings.phone.signInAgain')
+  // Not read yet: when it was last all there says nothing about now.
+  if (session === 'none') return t('settings.phone.backingUp')
   const last = at && since(t, at)
   if (problem === null) return last || t('settings.phone.backingUp')
   const why = t(`settings.phone.backupWaits.${problem}`)

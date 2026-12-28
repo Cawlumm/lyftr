@@ -239,6 +239,7 @@
       "toWorkout": "Go to the workout",
       "backUp": "Back up, then sign out",
       "waitingNow": "Waiting for the backup. You are signed out as soon as everything is in your account.",
+      "unreadText": "Your sign-in could not be read, so Lyftr cannot tell whether everything is in your account. Signing out clears this phone, so save a file first.",
       "stuckText": "This cannot be backed up right now. Signing out clears this phone, so save a file first.",
       "lose": "Sign out anyway"
     },

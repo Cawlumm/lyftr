@@ -61,6 +61,18 @@ it('visits when the app is opened, comes back to the front and goes to the back,
   spy.mockRestore()
 })
 
+it('reads the session again in front while it could not be read, and then visits', async () => {
+  let tell: (state: string) => void = () => {}
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_, cb) => { tell = cb as never; return { remove: () => {} } as never })
+  await account({ isHydrated: false })
+  await renderHook(() => usePhoneSync())
+  mockCalls.length = 0
+  await act(async () => { tell('active') })
+  expect(mockCalls).toEqual(['hydrate', 'opened'])
+  await account({ isHydrated: true })
+  spy.mockRestore()
+})
+
 it('reads again what came from another phone, the settings only when they came', async () => {
   const reread = jest.spyOn(useSettingsStore.getState(), 'reread').mockResolvedValue()
   const bests = jest.spyOn(useBests.getState(), 'changed').mockImplementation(() => {})

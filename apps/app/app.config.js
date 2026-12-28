@@ -54,6 +54,12 @@ module.exports = ({ config }) => {
   if (process.env.EAS_BUILD_PROFILE === 'production' && !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error(`A production build needs LYFTR_VERSION as three plain numbers, for example 1.0.0 (got ${version}).`)
   }
+  // The app on the phone is the hosted one: without the service's address nobody can make an account
+  // and nothing is backed up. A build with no accounts on purpose says so.
+  if (process.env.EAS_BUILD_PROFILE === 'production' && on('EXPO_PUBLIC_PHONE') && !on('LYFTR_PHONE_WITHOUT_ACCOUNTS')
+    && !/^https:\/\/[^/\s]+/.test(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL ?? '')) {
+    throw new Error(`A production build with EXPO_PUBLIC_PHONE=1 needs EXPO_PUBLIC_CLOUD_SERVER_URL as an https address (got ${process.env.EXPO_PUBLIC_CLOUD_SERVER_URL || 'nothing'}). For a phone-only build without accounts, set LYFTR_PHONE_WITHOUT_ACCOUNTS=1.`)
+  }
   // What the app's own buttons go by (src/lib/socialSignIn.ios.ts). The entitlement and the button come
   // from one setting, so neither is ever there without the other.
   const google = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID

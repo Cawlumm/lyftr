@@ -11,9 +11,11 @@ export function usePhoneSync() {
     if (!phoneAccount || !onPhone) return
     const account = phoneAccount
     let gone = false
-    void account.hydrate().catch(() => {}).then(() => { if (!gone) account.opened() })
+    const read = () => { void account.hydrate().catch(() => {}).then(() => { if (!gone) account.opened() }) }
+    read()
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') account.opened()
+      // Not read yet (started while the phone was locked): read now, then visit.
+      if (state === 'active') { if (account.use.getState().isHydrated) account.opened(); else read() }
       else if (state === 'background') account.closing()
     })
     return () => { gone = true; sub.remove() }

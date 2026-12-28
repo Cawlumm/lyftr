@@ -20,12 +20,12 @@ afterAll(() => server.close())
 const PASSWORD = 'Made-up-pass-1234'
 const email = () => `p${++made}-${Date.now()}@lyftr.local`
 
-async function phoneAt(path = temp(`a${++made}.db`), kept = new Map<string, string>(), url = server.url) {
+async function phoneAt(path = temp(`a${++made}.db`), kept = new Map<string, string>(), url = server.url, keychain = { locked: false }) {
   const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1' })
   const world = { inUse: true, front: true }
   const onReceived = jest.fn()
   const deps: AccountDeps = {
-    storage: { get: async (k) => kept.get(k) ?? null, set: async (k, v) => { kept.set(k, v) }, remove: async (k) => { kept.delete(k) } },
+    storage: { get: async (k) => { if (keychain.locked) throw new Error('User interaction is not allowed'); return kept.get(k) ?? null }, set: async (k, v) => { kept.set(k, v) }, remove: async (k) => { kept.delete(k) } },
     url, inUse: () => world.inUse, isForeground: () => world.front, onReceived,
   }
   const account = phone.account(deps)
@@ -264,6 +264,27 @@ it('put back from the phone\'s own backup, which has no tokens: asks the same pe
   await a.account.register(me, PASSWORD)
   const back = await phoneAt(a.path, new Map())
   expect(back.state()).toMatchObject({ session: 'ended', email: me })
+})
+
+it('started while the key store is locked: says nothing of the account, counts what is logged, and sends it once read', async () => {
+  const me = email()
+  const a = await phoneAt()
+  await a.account.register(me, PASSWORD)
+  await logOn(a, 1, 80)
+  await a.account.now()
+
+  const keychain = { locked: true }
+  const woken = await phoneAt(a.path, a.kept, server.url, keychain)
+  expect(woken.state()).toMatchObject({ session: 'none', isHydrated: false })
+  await logOn(woken, 2, 81)
+  expect(woken.state().waiting).toBeGreaterThan(0)
+
+  keychain.locked = false
+  await woken.account.hydrate()
+  expect(woken.state()).toMatchObject({ session: 'in', email: me, isHydrated: true })
+  expect(woken.state().waiting).toBeGreaterThan(0)
+  expect(await woken.account.now()).toBe(true)
+  expect(woken.state().waiting).toBe(0)
 })
 
 it('a wrong password changes nothing here', async () => {

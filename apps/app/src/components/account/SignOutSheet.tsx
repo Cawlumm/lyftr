@@ -18,6 +18,8 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
   const saving = useStillSaving()
   const running = useWorkoutRunning()
   const unsent = waiting + refused + saving
+  // The session could not be read: whether all of it is in the account cannot be said.
+  const unread = session === 'none'
   // Also what this phone hears when the account was deleted on another one: nothing may come back then.
   const ended = session === 'ended'
   // Asking again changes nothing about these: a file is the only other copy.
@@ -32,10 +34,11 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
   // Kept up to date while it is asked: often there is nothing left to warn about.
   useEffect(() => {
     if (open && session === 'in') void phoneAccount!.now()
-  }, [open, session])
+    if (open && unread) void phoneAccount!.hydrate?.()
+  }, [open, session, unread])
   useEffect(() => {
     if (!open || !backingUp) return
-    if (!unsent) { leave(); return }
+    if (!unsent && session === 'in') { leave(); return }
     if (stuck || session !== 'in') { setBackingUp(false); return }
     const timer = setInterval(() => { void phoneAccount!.now() }, ASK_AGAIN_MS)
     return () => clearInterval(timer)
@@ -43,6 +46,7 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
   }, [open, backingUp, unsent, stuck, session])
 
   const message = running ? t('account.signOut.workoutText')
+    : unread ? t('account.signOut.unreadText')
     : backingUp ? t('account.signOut.waitingNow')
       : !unsent ? t(deleting || ended ? 'account.maybeGone.clearText' : 'account.signOut.text')
         : t(stuck ? 'account.signOut.stuckText' : 'account.signOut.waitingText')
@@ -51,7 +55,7 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
       open={open}
       onClose={() => close()}
       onClosed={() => { const next = then.current; then.current = null; next?.() }}
-      haptic={unsent || running ? 'warning' : 'selection'}
+      haptic={unsent || running || unread ? 'warning' : 'selection'}
       labelledBy={titleId}
       describedBy={messageId}
       width="sm"
@@ -66,13 +70,14 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
         {save.error ? <Alert variant="error" size="compact" className="mb-4">{save.error}</Alert> : null}
         <View className="gap-1.5">
           {running ? <SheetButton variant="primary" label={t('account.signOut.toWorkout')} onPress={() => close(() => router.navigate('/workouts/active'))} />
+            : unread ? <SheetButton variant="primary" label={t('settings.phone.save')} disabled={save.busy} onPress={() => { void save.run() }} />
             : !unsent ? <SheetButton variant="primary" label={t('account.signOut.title')} onPress={leave} />
               : session !== 'in' ? <SheetButton variant="primary" label={t('account.signIn.again')} onPress={() => close(() => router.push('/settings/account/sign-in'))} />
                 : stuck ? <SheetButton variant="primary" label={t('settings.phone.save')} disabled={save.busy} onPress={() => { void save.run() }} />
                   : backingUp ? null
                     : <SheetButton variant="primary" label={t('account.signOut.backUp')} onPress={() => { setBackingUp(true); void phoneAccount!.now() }} />}
           {ended && !running ? <SheetButton variant="neutral" label={t('settings.phone.save')} disabled={save.busy} onPress={() => { void save.run() }} /> : null}
-          {unsent || running ? <SheetButton variant="lose" label={t('account.signOut.lose')} onPress={leave} /> : null}
+          {unsent || running || unread ? <SheetButton variant="lose" label={t('account.signOut.lose')} onPress={leave} /> : null}
           <SheetButton variant="muted" label={t('common.cancel')} onPress={() => close()} />
         </View>
       </View>

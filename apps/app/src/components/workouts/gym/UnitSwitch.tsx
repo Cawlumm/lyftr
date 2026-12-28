@@ -26,7 +26,7 @@ export function UnitSwitch({ onSwitched }: { onSwitched: () => void }) {
       onPress={change}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={t('gym.unit.change', { unit: weightShort(unit), other: weightShort(other) })}
-      className={`h-11 flex-row items-center rounded-full border border-surface-border px-1 active:opacity-60 ${interactive('hover:opacity-80')}`}
+      className={`h-[44px] flex-row items-center rounded-full border border-surface-border px-1 active:opacity-60 ${interactive('hover:opacity-80')}`}
     >
       {UNITS.map((u) => (
         <Text key={u} maxFontSizeMultiplier={1.3} className={`overflow-hidden rounded-full px-3 py-1.5 font-sans-bold text-sm ${u === unit ? 'bg-tx-primary' : ''}`} style={{ color: u === unit ? colors.txInverse : colors.txSecondary }}>{weightShort(u)}</Text>

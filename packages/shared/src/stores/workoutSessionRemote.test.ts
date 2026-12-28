@@ -249,6 +249,54 @@ describe('absorbRemote: what was pressed outside the app', () => {
   })
 })
 
+describe('a press is only acknowledged once it is saved', () => {
+  const failing = () => {
+    const inner = createMemoryStorage()
+    const world = { fails: null as string | null }
+    const storage = { ...inner, set: async (key: string, value: string) => {
+      if (key === world.fails) throw new Error('disk full')
+      await inner.set(key, value)
+    } }
+    const useStore = createWorkoutSession(storage)
+    const native = createNativeActivityModel()
+    const sync = createActivitySync({ store: useStore, native, format: () => format })
+    return { inner, world, useStore, native, sync, store: () => useStore.getState() }
+  }
+
+  it.each([WORKOUT_SESSION_KEY, REST_KEY])('stays in the log while %s cannot be written, and is counted once', async (key) => {
+    const { inner, world, useStore, native, sync, store } = failing()
+    await store().hydrate()
+    store().startSession('Push', [anExercise(1)])
+    await sync.sync()
+    world.fails = key
+    native.press('set_done', store().session!.client_id!, native.snapshot!.seq, Date.now())
+    await sync.sync()
+    expect(native.log).toHaveLength(1)
+    await sync.sync()
+    expect(native.log).toHaveLength(1)
+
+    world.fails = null
+    await sync.sync()
+    expect(native.log).toHaveLength(0)
+    expect(JSON.parse((await inner.get(WORKOUT_SESSION_KEY))!).logged).toHaveLength(1)
+    expect(JSON.parse((await inner.get(REST_KEY))!).duration_sec).toBe(90)
+    expect(useStore.getState().session!.logged).toHaveLength(1)
+    sync.stop()
+  })
+
+  it('a press after the workout was let go does not write it back', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1)])
+    const session = store().session!
+    store().letGo()
+    const answer = await store().absorbRemote([{ id: remoteActionId(session.client_id!, 1, 'set_done'), seq: 1, kind: 'set_done', session_id: session.client_id!, set_uid: session.exercises[0].sets[0].uid!, base_rev: 1, at: Date.now() }], { restAfter })
+    await settled()
+    expect(await storage.get(WORKOUT_SESSION_KEY)).toBeNull()
+    expect(await storage.get(REST_KEY)).toBeNull()
+    expect(answer.ackedSeq).toBe(1)
+  })
+})
+
 function rng(seed: number) {
   let s = seed >>> 0
   const next = () => {

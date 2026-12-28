@@ -336,21 +336,23 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
   let holding = false
   let wroteAt = 0
   let unwritten = false
-  // The returned promise is for the one caller that must know the write landed (absorbRemote).
-  const saveLocal = (session: types.ActiveSession | null): Promise<void> => {
+  // The returned promise says whether the write landed, for the one caller that must know (absorbRemote).
+  const saveLocal = (session: types.ActiveSession | null): Promise<boolean> => {
     wroteAt = Date.now()
     unwritten = false
     const write = session ? storage.set(WORKOUT_SESSION_KEY, JSON.stringify(session)) : storage.remove(WORKOUT_SESSION_KEY)
-    return write.catch(() => {})
+    return write.then(() => true, () => false)
   }
-  let restWritten: string | null = null
-  let restWrite: Promise<void> = Promise.resolve()
+  // Undefined after a write that failed, so that the same rest is written again.
+  let restWritten: string | null | undefined = null
+  let restWrite: Promise<boolean> = Promise.resolve(true)
   // Resolves when what was last asked for is in storage, also when this call had nothing new to write.
-  const saveRest = (rest: RunningRest | null): Promise<void> => {
+  const saveRest = (rest: RunningRest | null): Promise<boolean> => {
     const raw = rest ? JSON.stringify(rest) : null
     if (raw !== restWritten) {
       restWritten = raw
-      restWrite = (raw ? storage.set(REST_KEY, raw) : storage.remove(REST_KEY)).catch(() => {})
+      restWrite = (raw ? storage.set(REST_KEY, raw) : storage.remove(REST_KEY))
+        .then(() => true, () => { if (restWritten === raw) restWritten = undefined; return false })
     }
     return restWrite
   }
@@ -358,6 +360,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
   const saveGymUi = (s: GymUiState) => {
     void storage.set(GYM_UI_KEY, JSON.stringify(s))
   }
+
+  // The highest press whose effect is in storage, and the workout that was let go after finishing.
+  let ackable = 0
+  let finished: string | undefined
 
   let ownerChain: Promise<void> = Promise.resolve()
 
@@ -397,6 +403,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       // with its end in the past: over, and not yet seen.
       const kept = parseRest(restRaw)
       restWritten = restRaw
+      ackable = session?.remote_seq ?? 0
       const timing = !!session?.exercises.some((ex) => ex.sets.some((s) => s.timer_started_at != null))
       // With the clock set back the end lies further off than the rest is long.
       const rest = !kept || timing ? null : kept.ends_at == null ? kept : { ...kept, ends_at: Math.min(kept.ends_at, Date.now() + kept.duration_sec * 1000) }
@@ -523,6 +530,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     // A snapshot another account made (an Undo toast left over from before a sign-out) is
     // refused: restoring it would hand that account's workout to whoever is signed in now.
     restoreSession: (snapshot) => {
+      finished = undefined
       const owner = deps.owner?.()
       if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
       const session = { ...snapshot, ...(owner && { owner }), exercises: ensureSetUids(snapshot.exercises) }
@@ -994,6 +1002,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     },
 
     letGo: () => {
+      finished = get().session?.client_id
       saveLocal(null)
       void storage.remove(GYM_UI_KEY)
       set(CLEARED_REST)
@@ -1010,15 +1019,21 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
 
     absorbRemote: async (actions, remoteDeps) => {
       const before = get()
-      const result = applyRemoteActions({ session: before.session, rest: runningRestOf(before) }, actions, remoteDeps)
+      // Finished, and only not yet cleared from the screen: a press now must not write it back.
+      const over = !!finished && before.session?.client_id === finished
+      const result = applyRemoteActions(over ? { session: null, rest: null } : { session: before.session, rest: runningRestOf(before) }, actions, remoteDeps)
       const { session, rest } = result.state
       const answer = { outcomes: result.outcomes, ackedSeq: result.ackedSeq }
-      if (session === before.session) return answer
+      if (!session) return answer
+      // Also when nothing changed: a press taken in before may still not be saved.
       const written = saveLocal(session)
       // A set ticked from outside moves the app's cursor no more than one ticked in the list does.
-      set({ session, ...restFields(session, rest), ...(rest?.rest_id !== before.restId && { restUnseen: false }) })
-      // The subscription below has started the rest's write by now; both have to land.
-      await Promise.all([written, saveRest(runningRestOf(get()))])
+      if (session !== before.session) set({ session, ...restFields(session, rest), ...(rest?.rest_id !== before.restId && { restUnseen: false }) })
+      // The subscription below has started the rest's write by now; both have to land. What did not
+      // is not acknowledged, so native keeps the press.
+      const saved = await Promise.all([written, saveRest(runningRestOf(get()))])
+      if (!saved.every(Boolean)) return { ...answer, ackedSeq: ackable }
+      ackable = answer.ackedSeq
       return answer
     },
   }))
