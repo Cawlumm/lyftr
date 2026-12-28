@@ -74,11 +74,17 @@ firebase() {
     --role="projects/$PROJECT/roles/$AUTH_ROLE" --condition=None --format=none
 }
 
+# left_out says whether Google's log already leaves that page out. "describe" takes no --filter.
+left_out() {
+  ! dry && gcloud logging sinks describe _Default --project="$PROJECT" --flatten='exclusions[]' --format='value(exclusions.name)' 2>/dev/null |
+    grep -x "$SERVICE-account-action" >/dev/null
+}
+
 # logs keeps the page for a new password out of Google's log of requests: its address holds the code that
 # sets the password. The server's own log leaves it out by itself.
 logs() {
   local filter="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND httpRequest.requestUrl:\"/account/action\""
-  says gcloud logging sinks describe _Default --project="$PROJECT" --flatten=exclusions --filter="exclusions.name=$SERVICE-account-action" --format='value(exclusions.name)' ||
+  left_out ||
     run gcloud logging sinks update _Default --project="$PROJECT" --add-exclusion="name=$SERVICE-account-action,filter=$filter"
 }
 
@@ -189,7 +195,7 @@ check() {
     ! says gcloud iam service-accounts keys list --iam-account="$who" --project="$PROJECT" --managed-by=user --format='value(name)' ||
       wrong "$who has a key file"
   done
-  says gcloud logging sinks describe _Default --project="$PROJECT" --flatten=exclusions --filter="exclusions.name=$SERVICE-account-action" --format='value(exclusions.name)' ||
+  left_out ||
     wrong "Google's request log would keep the address of the page for a new password: run setup.sh logs"
   [[ $bad == 0 ]] && echo "nothing wrong found"
 }
