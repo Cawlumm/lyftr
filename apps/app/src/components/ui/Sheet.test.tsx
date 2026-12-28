@@ -47,6 +47,20 @@ describe('Sheet native driver', () => {
 // Whatever a sheet's action opens next (the photo picker, the camera, another sheet) must wait
 // until the sheet has gone: on iOS one presented over a modal that is still dismissing is lost,
 // or takes the app down with it.
+describe('Sheet and a screen reader', () => {
+  it('no parent of its content is an accessibility element, so the buttons inside can be reached', async () => {
+    await render(
+      <Sheet open onClose={() => {}}>
+        <Text accessibilityRole="button">Inside</Text>
+      </Sheet>,
+    )
+    for (let node = screen.getByText('Inside').parent; node; node = node.parent) {
+      expect(node.props.accessible).not.toBe(true)
+      if (typeof node.type === 'string' && node.props.onClick) expect(node.props.accessible).toBe(false)
+    }
+  })
+})
+
 describe('Sheet onClosed', () => {
   const os = Platform.OS
   beforeEach(() => jest.useFakeTimers())

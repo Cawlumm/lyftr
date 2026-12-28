@@ -8,17 +8,14 @@ import { ServerChoice } from '../../src/components/auth/ServerChoice'
 import { ServerDisclosure, useServerFirst } from '../../src/components/auth/ServerDisclosure'
 import { DemoButton } from '../../src/components/auth/DemoButton'
 import { apiErrorCode, demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
+import { accountOffered, useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
+import { looksLikeEmail } from '../../src/lib/emailShape'
 import { useClearAuthErrorOnFocus } from '../../src/lib/useClearAuthErrorOnFocus'
 import { useTheme } from '../../src/theme/useTheme'
 import { preloadHome } from '../../src/lib/preloadRoutes'
 import { PRIVACY_URL } from '../../src/lib/siteLinks'
 import { linkProps } from '../../src/components/ui/link'
 import { PRESS, TOUCH_MIN } from '../../src/components/ui/interaction'
-
-// Same intent as the web's <input type=email required>: a lightweight shape check,
-// not RFC validation — the server has the final say.
-const EMAIL_RE = /^\S+@\S+\.\S+$/
 
 export default function Login() {
   const { t } = useTranslation()
@@ -51,12 +48,11 @@ export default function Login() {
   // Validate only on submit (not while typing): the browser's `required`/`type=email`
   // equivalent, surfaced as an error after the user presses Sign in.
   const submit = async () => {
-    if (!EMAIL_RE.test(email.trim())) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
+    if (!looksLikeEmail(email)) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
     if (!password) { setLocalError({ key: 'auth.validation.passwordRequired' }); return }
     setLocalError(null)
     try { await login(email.trim(), password) } catch {}
   }
-  const demoFailed = (err: unknown) => setLocalError({ key: 'auth.login.demoFailed', cause: err })
 
   const shownError = localError || error
   // What is wrong with one field is said under it; the rest above the button.
@@ -124,7 +120,7 @@ export default function Login() {
           </Fragment>
         ),
         <Fragment key="other">{otherScreen}</Fragment>,
-        urlStep ? null : <DemoButton key="demo" demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />,
+        urlStep || accountOffered ? null : <DemoButton key="demo" demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={setLocalError} />,
         serverFirst ? null : server,
       ]}
       <View style={{ marginTop: 16, paddingBottom: 16, alignItems: 'center' }}>

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
 import Body, { type Slug } from 'react-native-body-highlighter'
-import { exerciseSteps, howToSteps, isBodyOnly, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep } from '@lyftr/shared'
+import { exerciseSteps, howToLines, howToSteps, isBodyOnly, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep, type Translate } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil, X } from '../ui/icons'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
@@ -18,6 +18,8 @@ import { ExerciseMotion } from './ExerciseMotion'
 
 // Under this a phone gets the shorter picture.
 const SHORT_HEIGHT = 760
+// Under this our three lines are only all in sight beside a small one.
+const TINY_HEIGHT = 640
 // How far, or how fast, a pull on the picture has to go to put How to away.
 const PULL_DISTANCE = 110
 const PULL_FAST = 24
@@ -103,14 +105,24 @@ export function StepRow({ step, number, open, onToggle, onPlace }: {
   )
 }
 
+/** The steps every place shows for an exercise: the catalogue's, and our own three lines where it has
+ *  none, or in their place when `short` asks. */
+export function shownSteps(t: Translate, exercise: Exercise, short?: boolean): HowToStep[] {
+  const written = howToSteps(exerciseSteps(exercise), exercise.is_custom)
+  const lines = short || written.length === 0 ? howToLines(t, exercise) : []
+  return lines.length > 0 ? lines.map((first) => ({ first, more: [] })) : written
+}
+
 /**
  * How to do one exercise: the movement, the steps, the muscles. One piece in two sizes. `workout`
  * fills the box it is given and scrolls its own steps, folded to a sentence each, muscles last: the
  * workout and the pickers' sheet. `page` is for the top of a page that scrolls itself: steps unfolded,
  * muscles first.
  */
-export function HowTo({ exercise, size = 'workout', onClose, closeOnPicture, editable, framed }: {
+export function HowTo({ exercise, size = 'workout', short: threeLines, onClose, closeOnPicture, editable, framed }: {
   exercise: Exercise
+  /** Our own three lines, where there are any, in place of the catalogue's steps. */
+  short?: boolean
   size?: 'workout' | 'page'
   /** Pulling the picture down calls this. */
   onClose?: () => void
@@ -129,7 +141,7 @@ export function HowTo({ exercise, size = 'workout', onClose, closeOnPicture, edi
   const own = useExercisePhoto(exercise.id, 'full', exercise.photo_id)
   const uri = exercise.photo_id ? own.uri : exercise.image_url
   const noPicture = failed || own.failed || !(exercise.photo_id || exercise.image_url)
-  const steps = howToSteps(exerciseSteps(exercise), exercise.is_custom)
+  const steps = shownSteps(t, exercise, threeLines)
   const page = size === 'page'
 
   const scroll = useRef<ScrollViewInstance>(null)
@@ -166,16 +178,17 @@ export function HowTo({ exercise, size = 'workout', onClose, closeOnPicture, edi
   })
 
   const short = height < SHORT_HEIGHT
+  const tiny = !!threeLines && height < TINY_HEIGHT
   const object = OBJECT_IMAGES[exerciseObject(exercise)]
   const picture = (
     <View {...pan.panHandlers} testID="how-to-picture" className={framed ? 'mx-5 mb-1 overflow-hidden rounded-3xl' : undefined}>
       {noPicture ? (
-        <View className="items-center justify-center" style={{ height: short ? 116 : 176 }}>
-          {object ? <Image source={object} resizeMode="contain" style={{ width: short ? 116 : 176, height: short ? 116 : 176 }} /> : null}
+        <View className="items-center justify-center" style={{ height: tiny ? 96 : short ? 116 : 176 }}>
+          {object ? <Image source={object} resizeMode="contain" style={{ width: tiny ? 96 : short ? 116 : 176, height: tiny ? 96 : short ? 116 : 176 }} /> : null}
         </View>
       ) : uri ? (
-        <ExerciseMotion sky framed={framed} source={{ uri }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setFailed(true)} className={`w-full ${short ? 'h-[150px]' : 'h-[236px]'}`} />
-      ) : <View style={{ height: short ? 150 : 236 }} />}
+        <ExerciseMotion sky framed={framed} source={{ uri }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setFailed(true)} className={`w-full ${tiny ? 'h-[104px]' : short ? 'h-[150px]' : 'h-[236px]'}`} />
+      ) : <View style={{ height: tiny ? 104 : short ? 150 : 236 }} />}
       {closeOnPicture && onClose ? (
         <Pressable onPress={onClose} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('common.close')} className="absolute left-2 top-2 h-11 w-11 items-center justify-center rounded-full bg-surface-base/80">
           <X size={20} color={colors.txPrimary} />

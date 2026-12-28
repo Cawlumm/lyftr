@@ -6,8 +6,9 @@ import {
   workoutDay, type PlannedLift, type Program, type ProgramDay,
 } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton, interactive, linkProps, Screen, SearchField } from '../ui'
-import { edgeBleed, GUTTER } from '../ui/ContentColumn'
-import { BookOpen, Play, Plus } from '../ui/icons'
+import { edgeBleed } from '../ui/ContentColumn'
+import { BookOpen, ChevronDown, Play, Plus } from '../ui/icons'
+import { useTheme } from '../../theme/useTheme'
 import { ProgramCard } from '../programs/ProgramCard'
 import { ProgramsSkeleton } from '../programs/ProgramsSkeleton'
 import { TrainHeader } from '../shell/TabHeader'
@@ -15,14 +16,13 @@ import { useTabBarInset } from '../shell/barLayout'
 import { homeDay } from '../dashboard/week'
 import { lastTimesNow, useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { usePendingUploads, pendingAsWorkout } from '../../lib/pendingUploads'
-import { startProgramDay } from '../../lib/startProgramDay'
+import { usePickedDay } from '../../lib/pickedDay'
+import { startEmptyWorkout, startProgramDay } from '../../lib/startProgramDay'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { EditNotices } from './EditNotices'
-import { LastWorkout } from './LastWorkout'
 import { LiftThing } from './LiftThing'
-import { Round } from './Round'
 import { TextLink } from './TextLink'
 import { useOffer } from './useOffer'
 import { liftFigures, weightText } from './words'
@@ -35,6 +35,7 @@ const PLATE = require('../../../assets/lift/load-2.5.webp')
 // Train, Plan: everything for today stands ready, and one button starts it.
 export function Plan() {
   const { t } = useTranslation()
+  const { colors } = useTheme()
   const barInset = useTabBarInset()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
@@ -47,11 +48,13 @@ export function Plan() {
   useLastSets((s) => s.last)
   const bests = useBests((s) => s.bests)
   const pending = usePendingUploads()
-  const { programs, recent, replace, reload, error, recentError } = usePlan()
+  const { programs, recent, replace, reload, error } = usePlan()
+  const today = todayStr()
+  const trained = [...(recent ?? []).map((r) => r.day), ...pending.map((e) => workoutDay(pendingAsWorkout(e)))]
+  const { picked: chosen } = usePickedDay(trained, today)
   const offer = useOffer(replace)
-  const [picked, setPicked] = useState<{ program: number; day: number } | null>(null)
   const [search, setSearch] = useState('')
-  const [width, setWidth] = useState(() => window.width - GUTTER * 2)
+  const [picking, setPicking] = useState(false)
 
   if (!programs && !error) return <ProgramsSkeleton />
 
@@ -75,40 +78,70 @@ export function Plan() {
   const queued = pending.map((e) => e.payload)
   const next = nextPlannedDay(programs, queued)
   const program = next?.program
-  const day: ProgramDay | undefined = program && picked?.program === program.id
-    ? (program.days ?? []).find((d) => d.id === picked.day) ?? next!.day
-    : next?.day
+  const day: ProgramDay | undefined = next?.day
   const taken = offer.taken && offer.taken.dayId === day?.id ? offer.taken : null
   const shownDay = day && taken ? acceptOffer(day, taken.setIds) : day
   const fill = (d: ProgramDay) => fillFromLast(activeSessionExercisesForDay(d), lastTimesNow())
   const lifts = shownDay ? plannedLifts(fill(shownDay), taken ? plannedLifts(fill(day!)) : undefined) : []
   const waiting = day ? dayOffer(day) : null
 
-  const today = todayStr()
-  const trained = [...(recent ?? []).map((r) => r.day), ...pending.map((e) => workoutDay(pendingAsWorkout(e)))]
-  const state = homeDay({ trained, daysPerWeek: settings.days_per_week, today })
-  const off = day === next?.day && 'on' in state ? state : null
+  const state = homeDay({ trained, daysPerWeek: settings.days_per_week, today, picked: chosen })
+  const off = day && 'on' in state ? state : null
   const name = day ? dayLabel(day, day.order_index) : ''
 
-  const start = () => {
+  const start = (other?: ProgramDay) => {
     if (sessionName !== null) { router.navigate('/workouts/active'); return }
-    if (!program || !shownDay) return
+    const begun = other ?? shownDay
+    if (!program || !begun) return
     haptic.commit()
-    startProgramDay(program, shownDay)
+    setPicking(false)
+    startProgramDay(program, begun)
     // Saved behind the workout: nothing waits for it.
     offer.flush()
     router.navigate('/workouts/active')
   }
-  const button = sessionName !== null || day ? (
-    <Button
-      size="pill"
-      icon={sessionName !== null ? undefined : Play}
-      variant={off && sessionName === null ? 'secondary' : 'primary'}
-      title={sessionName !== null ? t('train.back') : off ? t('home.day.anyway') : t('home.day.start', { name })}
-      onPress={start}
-      className="min-h-[56px]"
-    />
-  ) : null
+  const startEmpty = () => {
+    haptic.commit()
+    startEmptyWorkout()
+    offer.flush()
+    router.navigate('/workouts/active')
+  }
+  const otherDays = (program?.days ?? []).filter((d) => !d.is_rest_day && d.id !== day?.id && d.exercises.length > 0)
+    .map((d) => ({ d, label: dayLabel(d, d.order_index) }))
+  const button = (
+    <View className="gap-1">
+      {sessionName !== null || day ? (
+        <Button
+          size="pill"
+          icon={sessionName !== null ? undefined : Play}
+          variant={off && sessionName === null ? 'secondary' : 'primary'}
+          title={sessionName !== null ? t('train.back') : off ? t('home.day.anyway') : t('home.day.start', { name })}
+          onPress={() => start()}
+          className="min-h-[56px]"
+        />
+      ) : null}
+      {sessionName === null && otherDays.length ? (
+        <>
+          <Pressable
+            onPress={() => setPicking(!picking)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: picking }}
+            {...(Platform.OS === 'web' ? { 'aria-expanded': picking } : {})}
+            className={`min-h-[44px] flex-row items-center justify-center gap-1 active:opacity-60 ${interactive('hover:opacity-70')}`}
+          >
+            <AppText variant="bodySemibold" color="secondary">{t('train.anotherDay')}</AppText>
+            <ChevronDown size={18} color={colors.txSecondary} style={picking ? { transform: [{ rotate: '180deg' }] } : undefined} />
+          </Pressable>
+          {picking ? otherDays.map(({ d, label }) => (
+            <Button key={d.id} size="pill" variant="secondary" title={t('home.day.start', { name: label })} onPress={() => start(d)} className="min-h-[44px]" />
+          )) : null}
+        </>
+      ) : null}
+      {sessionName === null ? (
+        <Button size="pill" variant={day ? 'ghost' : 'secondary'} icon={Plus} title={t('train.empty')} onPress={startEmpty} className="min-h-[44px]" />
+      ) : null}
+    </View>
+  )
 
   const liftRow = (l: PlannedLift, i: number) => {
     const [amount, weight] = liftFigures(l, wUnit, t as never)
@@ -186,7 +219,6 @@ export function Plan() {
       <View className={off && sessionName === null ? 'mt-3' : 'mt-1'}>{lifts.map(liftRow)}</View>
       {offerLine}
       {offer.error ? <AppText variant="body" color="error" role="alert" className="mt-2">{offer.error}</AppText> : null}
-      {wide ? <View className="mt-4 max-w-[380px]">{button}</View> : null}
     </View>
   ) : programs.length === 0 ? (
     <EmptyState
@@ -194,41 +226,18 @@ export function Plan() {
       pose="mascotBoard"
       title={t('programs.list.empty.titleNone')}
       subtitle={t('programs.list.empty.startHint')}
-      action={
-        <View className="gap-2">
-          <Button title={t('programs.newProgram')} link={linkProps('/programs/new', () => router.push('/programs/new'))} />
-          {/* A running workout has the page's own button. */}
-          {sessionName === null ? <Button variant="ghost" title={t('home.next.freeStart')} onPress={() => router.navigate('/workouts/start')} /> : null}
-        </View>
-      }
+      action={<Button title={t('programs.newProgram')} link={linkProps('/programs/new', () => router.push('/programs/new'))} />}
     />
   ) : null
 
-  const rest = (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {program && workoutDays.length > 0 && (program.days?.length ?? 0) > 1 ? (
-        <View className="mt-5 gap-2">
-          <AppText variant="heading">{t('train.round')}</AppText>
-          <Round
-            program={program} picked={day?.id} next={next?.day.id}
-            onPick={(d) => { haptic.select(); setPicked({ program: program.id, day: d.id! }) }}
-          />
-        </View>
-      ) : null}
-      <LastWorkout
-        row={recent ? recent[0] ?? null : undefined} unit={wUnit} width={width} bleed={!wide}
-        error={recentError} onRetry={() => { void reload() }} onDeleted={() => { void reload() }}
-      />
-      {others.length ? (
-        <View className="mt-6 gap-1">
-          {program ? <AppText variant="heading">{t('train.other')}</AppText> : null}
-          {programs.length >= SEARCH_FROM ? <SearchField value={search} onChangeText={setSearch} placeholder={t('programs.list.searchPlaceholder')} /> : null}
-          {found.map((p: Program) => <ProgramCard key={p.id} program={p} onPress={() => router.push(`/programs/${p.id}`)} onDeleted={() => { void reload() }} />)}
-          {!found.length ? <AppText variant="body" color="secondary">{t('programs.list.empty.title')}</AppText> : null}
-        </View>
-      ) : null}
+  const rest = others.length ? (
+    <View className="mt-6 gap-1">
+      {program ? <AppText variant="heading">{t('train.other')}</AppText> : null}
+      {programs.length >= SEARCH_FROM ? <SearchField value={search} onChangeText={setSearch} placeholder={t('programs.list.searchPlaceholder')} /> : null}
+      {found.map((p: Program) => <ProgramCard key={p.id} program={p} onPress={() => router.push(`/programs/${p.id}`)} onDeleted={() => { void reload() }} />)}
+      {!found.length ? <AppText variant="body" color="secondary">{t('programs.list.empty.title')}</AppText> : null}
     </View>
-  )
+  ) : null
 
   return (
     <Screen maxWidth={wide ? 'wide' : undefined}>
@@ -236,14 +245,17 @@ export function Plan() {
         style={edgeBleed.style}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: (button && !wide ? 16 : 32 + barInset) }}
+        contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: wide ? 32 + barInset : 16 }}
       >
         <View className="gap-3 pt-4">
           {header}
           <EditNotices />
           {wide ? (
             <View className="flex-row items-start gap-14">
-              <View className="min-w-0 flex-1">{todayPart}</View>
+              <View className="min-w-0 flex-1">
+                {todayPart}
+                <View className="mt-4 max-w-[380px]">{button}</View>
+              </View>
               <View className="min-w-0 flex-1">{rest}</View>
             </View>
           ) : (
@@ -251,7 +263,7 @@ export function Plan() {
           )}
         </View>
       </ScrollView>
-      {button && !wide ? <View style={{ paddingTop: 8, paddingBottom: 8 + barInset }}>{button}</View> : null}
+      {wide ? null : <View style={{ paddingTop: 8, paddingBottom: 8 + barInset }}>{button}</View>}
     </Screen>
   )
 }

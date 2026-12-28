@@ -45,9 +45,17 @@ export function dayAfter(program: Program, day: ProgramDay): ProgramDay | undefi
   return [...days.slice(at + 1), ...days.slice(0, at)].find(isDayStartable)
 }
 
+/** A day's place among the days there is something to do, from 1: what someone new is told instead of a split's name. */
+export const dayNumber = (program: Program, day: ProgramDay): number =>
+  (program.days ?? []).filter(isDayStartable).findIndex((d) => (day.id != null ? d.id === day.id : d === day)) + 1
+
 export function sessionPlan(program: Program, day: ProgramDay): SessionPlan {
   const next = dayAfter(program, day)
-  return { day_name: dayLabel(day, day.order_index), next_day_name: next ? dayLabel(next, next.order_index) : null }
+  return {
+    day_name: dayLabel(day, day.order_index),
+    next_day_name: next ? dayLabel(next, next.order_index) : null,
+    ...(next && { next_day_number: dayNumber(program, next) }),
+  }
 }
 
 // What a running workout is called on screen: the plan's own name for the day ("Full body A").

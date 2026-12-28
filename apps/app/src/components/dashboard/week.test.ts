@@ -32,7 +32,7 @@ describe('rackWeek', () => {
   })
 
   it('without days a week, plans today alone', () => {
-    expect(week({ daysPerWeek: 0 }).filter((d) => d.how !== 'none').map((d) => d.day)).toEqual([WEDNESDAY])
+    expect(week({ daysPerWeek: 0, listed: [workout(6, addDays(MONDAY, -14), [4])] }).filter((d) => d.how !== 'none').map((d) => d.day)).toEqual([WEDNESDAY])
     expect(week({ daysPerWeek: 0, listed: [workout(7, WEDNESDAY, [4])] }).filter((d) => d.how !== 'none')).toHaveLength(1)
   })
 
@@ -44,6 +44,12 @@ describe('rackWeek', () => {
     const days = week({ queued: [workout(0, MONDAY, [5])] })
     expect(days[0]).toMatchObject({ how: 'done', queued: true, groups: [5] })
     expect(days[0].workoutId).toBeUndefined()
+  })
+
+  it('the first workout is on no day until one is chosen, then on that one and its week', () => {
+    const at = (picked?: string) => week({ picked }).map((d) => d.how)
+    expect(at()).toEqual(Array(7).fill('none'))
+    expect(at(addDays(WEDNESDAY, 1))).toEqual(['none', 'none', 'none', 'later', 'none', 'later', 'none'])
   })
 
   it('draws the running workout on today, with its ticked sets', () => {
@@ -60,6 +66,13 @@ describe('homeDay', () => {
     expect(at([addDays(WEDNESDAY, -20)])).toEqual({ mode: 'ready' })
   })
 
+  it('a chosen day goes before the suggested one, until it is there', () => {
+    const friday = addDays(WEDNESDAY, 2)
+    const with_ = (picked: string) => homeDay({ trained: [addDays(WEDNESDAY, -1)], daysPerWeek: 3, today: WEDNESDAY, picked })
+    expect(with_(friday)).toEqual({ mode: 'dayOff', on: friday })
+    expect(with_(WEDNESDAY)).toEqual({ mode: 'ready' })
+  })
+
   it('a day off says when the next one is', () => {
     expect(at([addDays(WEDNESDAY, -1)], 3)).toMatchObject({ mode: 'dayOff', on: addDays(WEDNESDAY, 1) })
   })
@@ -71,6 +84,9 @@ describe('homeDay', () => {
 
   it('the week\'s number met', () => {
     expect(at([MONDAY, addDays(MONDAY, 1), WEDNESDAY], 3)).toMatchObject({ mode: 'weekDone', count: 3, on: addDays(MONDAY, 7) })
+    // The week under it shows a plate a day, so two on one day are one here too.
+    expect(at([MONDAY, MONDAY, addDays(MONDAY, 1), WEDNESDAY], 3)).toMatchObject({ mode: 'weekDone', count: 3 })
+    expect(at([MONDAY, WEDNESDAY, WEDNESDAY], 3)).toMatchObject({ mode: 'doneToday' })
   })
 })
 

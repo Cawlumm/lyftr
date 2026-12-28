@@ -19,6 +19,8 @@ type Handler struct {
 	s        *stores.Stores
 	accounts accounts.Store
 	now      func() time.Time
+	// restoreSlot lets one restore at a time hold its file in memory.
+	restoreSlot chan struct{}
 	// syncByUser holds one account's phones to 60 visits at once, then 30 a minute: a full restore of
 	// the largest account fits, a phone stuck in a loop does not. It guards the
 	// server and not an account, so it is counted in memory and not in the database.
@@ -43,13 +45,14 @@ func NewHandler(s *stores.Stores) *Handler {
 // sync. It goes with PHONES_ONLY, which leaves the other routes out.
 func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
 	h := &Handler{
-		accounts:   a,
-		now:        time.Now,
-		syncByUser: middleware.NewLimiter(30, 60, 10000),
-		sync:       phonesync.NewServer(log),
-		reset:      newPasswordReset(config.C),
-		social:     newSocial(config.C),
-		google:     newGoogle(config.C),
+		accounts:    a,
+		now:         time.Now,
+		syncByUser:  middleware.NewLimiter(30, 60, 10000),
+		sync:        phonesync.NewServer(log),
+		reset:       newPasswordReset(config.C),
+		social:      newSocial(config.C),
+		google:      newGoogle(config.C),
+		restoreSlot: make(chan struct{}, 1),
 	}
 	if h.google != nil {
 		a.OnDelete(h.forgetUser)

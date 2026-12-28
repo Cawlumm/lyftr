@@ -4,7 +4,7 @@
 // output, so re-running changes nothing.
 // Pictures never drawn above 90 px are scaled to 288 px (3x and a little over) with Pillow, which
 // needs `python3 -m pip install pillow` on the machine that runs this.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -64,15 +64,11 @@ export function sync({ srcDir = DEFAULT_SRC, appRoot = root } = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const src = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_SRC
-  if (!existsSync(src)) {
-    console.error(`source dir not found: ${src}`)
-    process.exit(1)
-  }
   try {
     const names = sync({ srcDir: src, appRoot: process.argv[3] ? resolve(process.argv[3]) : root })
     console.log(`synced ${names.length}: ${names.join(', ')}`)
   } catch (e) {
-    console.error(e.message)
+    console.error(e.code === 'ENOENT' && e.path === src ? `source dir not found: ${src}` : e.message)
     process.exit(1)
   }
 }

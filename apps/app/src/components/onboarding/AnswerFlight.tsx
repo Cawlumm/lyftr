@@ -9,7 +9,7 @@ import { PLATE_FACES } from './barArt'
 import { objectPose, platePose, type BarPose } from './barPath'
 import type { FlightValues } from './useBarMoves'
 
-const COLOR = [COLORS.bright, COLORS.dark, COLORS.pale] as const
+const COLOR = [COLORS.bright, COLORS.dark, COLORS.pale, COLORS.bright] as const
 // The object is drawn at the largest card's size and scaled, so a new answer changes no layout.
 const OBJECT = 144
 

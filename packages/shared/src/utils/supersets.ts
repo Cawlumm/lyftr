@@ -23,6 +23,17 @@ function runs(rows: SupersetRow[]): { start: number; end: number }[] {
   return out
 }
 
+/** Whether every label is one unbroken run of rows, as the server asks of a save. */
+export function supersetsContiguous(groups: readonly (number | null | undefined)[]): boolean {
+  const seen = new Set<number>()
+  return groups.every((g, i) => {
+    if (g == null || (i > 0 && groups[i - 1] === g)) return true
+    if (seen.has(g)) return false
+    seen.add(g)
+    return true
+  })
+}
+
 // Relabels groups 1..n in row order and dissolves single-member runs. It never reorders rows.
 // Returns the same array when nothing needed to change.
 export function normaliseSupersets<T extends SupersetRow>(rows: T[]): T[] {

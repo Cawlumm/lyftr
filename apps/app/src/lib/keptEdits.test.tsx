@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
-import { client, editQueues, refreshServerInfo, useAuthStore, useBests, useSettingsStore } from './lyftr'
+import { client, editQueues, refreshServerInfo, useAuthStore, useBests, useServerStore, useSettingsStore } from './lyftr'
 import { useUploadCounts } from './pendingUploads'
 import { ProgramPage } from '../components/program/ProgramPage'
 import { EditNotices } from '../components/train/EditNotices'
@@ -118,7 +118,7 @@ it('clears an account’s kept changes', async () => {
   jest.spyOn(client.programAPI, 'updateInfo').mockRejectedValue(new Error('Network Error'))
   await editQueues.hydrated
   await act(async () => { const q = open(); q.push(rename('A')); await q.settled() })
-  await act(async () => { await editQueues.removeForUser(1) })
+  await act(async () => { await editQueues.removeForUser({ user_id: 1, server_url: useServerStore.getState().serverUrl }) })
   expect(editQueues.pending()).toBe(0)
 })
 
@@ -149,7 +149,7 @@ const remove = async () => {
 }
 const freeDay = async () => {
   await press('Push, day options')
-  await act(async () => { fireEvent.press(screen.getByText('Make it a free day')) })
+  await act(async () => { fireEvent.press(screen.getByText('Make it a rest day')) })
   await act(async () => { await new Promise((r) => setTimeout(r, 900)) })
 }
 const moreSets = async () => {

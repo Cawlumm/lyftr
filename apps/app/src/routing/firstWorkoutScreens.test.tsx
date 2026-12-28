@@ -56,9 +56,10 @@ describe('Home', () => {
   it('opens for an account with nothing in it: the workout, the week, and no numbers nobody set', async () => {
     serve()
     await render(<Home />)
-    expect(await screen.findByRole('heading', { name: 'Full body A' })).toBeTruthy()
-    expect(screen.getAllByText('Start Full body A')).toHaveLength(1)
-    expect(screen.getByLabelText('Today, 3 sets planned')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Day 1 is ready when you are' })).toBeTruthy()
+    expect(screen.getAllByText('Start day 1')).toHaveLength(1)
+    // On no day yet: nobody said it was today.
+    expect(screen.queryByLabelText(/sets planned/)).toBeNull()
     expect(screen.getByText('Track food')).toBeTruthy()
     expect(screen.getByText('Track body weight')).toBeTruthy()
     expect(screen.queryByText('kcal')).toBeNull()

@@ -103,7 +103,7 @@ describe('an exercise done', () => {
     await finishBench()
     expect(screen.getByTestId('gym-bar-closed')).toHaveTextContent(/Bench Press done.*190 × 8/)
     expect(screen.getByTestId('gym-exercise-switcher')).toHaveTextContent('Overhead Press')
-    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Start set 1')
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Next: Overhead Press')
     expect(spoken()).toContain('Bench Press done')
     // Nothing moved yet: the next tap does.
     expect(state().gymExIdx).toBe(0)
@@ -223,6 +223,16 @@ describe('the list beside its board', () => {
     await act(async () => state().updateExerciseNotes(0, 'seat 4'))
     expect(screen.getByText('seat 4')).toBeTruthy()
     await view.unmount()
+  })
+
+  it('on a narrow phone says last time under the row, at its own size', async () => {
+    const screenAt = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 1 })
+    lastTimes([180, 175, 170])
+    const view = await show()
+    for (const words of screen.getAllByTestId('last-time')) expect(words.props.adjustsFontSizeToFit).toBeFalsy()
+    for (const line of screen.getAllByTestId('gym-row-about')) expect(line.props.className.split(' ')).toContain('w-full')
+    await view.unmount()
+    screenAt.mockRestore()
   })
 
   it('removes an exercise from its menu only, not beside Add set', async () => {

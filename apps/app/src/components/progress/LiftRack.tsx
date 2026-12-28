@@ -26,6 +26,7 @@ export interface RackRow {
 }
 
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
+const BREAK = 'simple' as const
 
 // One plate of one side. It stays mounted and slides off or on; only transform and opacity move.
 function SlidePlate({ plate, side, on, half, line, z, order }: {
@@ -131,7 +132,8 @@ export function LiftRack({ rows, label, short = false, hrefOf }: {
           >
             <View className="flex-row flex-wrap items-baseline justify-between gap-x-2" style={{ paddingHorizontal: pad }}>
               <AppText variant="subheading" className="min-w-0 shrink text-[15.5px] leading-[20px]">{row.name}</AppText>
-              <AppText variant="numeric" className="text-[19px] leading-[23px]">
+              {/* Takes what is left of its line: Android can draw a box cut to its words a hair too narrow, and drop the reps. */}
+              <AppText testID="lift-value" variant="numeric" className="shrink-0 grow text-right text-[19px] leading-[23px]" textBreakStrategy={BREAK}>
                 {row.value.split(' × ').map((part, i) => (i ? <Text key={i}><Text className="text-tx-secondary"> × </Text>{part}</Text> : part))}
               </AppText>
             </View>

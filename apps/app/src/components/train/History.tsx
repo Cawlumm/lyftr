@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, RefreshControl, useWindowDimensions, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
-import { Award, Calendar, CheckCircle2, Dumbbell, List, Plus, RotateCcw, Search, Smartphone, TrendingUp, X } from '../ui/icons'
+import { Award, Calendar, CheckCircle2, Dumbbell, List, Plus, Search, Smartphone, TrendingUp, X } from '../ui/icons'
 import {
   addDays, formatDay, formatNumber, historyWeeks, otherYear, todayStr, weekStartOf, weightShort, useTranslation,
   type HistoryRow, type HistoryWeek, type OutboxEntry,
@@ -16,16 +16,18 @@ import { WorkoutsSkeleton } from '../workouts/WorkoutsSkeleton'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { EditNotices } from './EditNotices'
-import { flushOutbox, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { flushOutbox, useSettingsStore } from '../../lib/lyftr'
 import { pendingAsWorkout, usePendingUploads } from '../../lib/pendingUploads'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { readHistory } from '../../lib/historyRows'
+import { useOnReceived } from '../../lib/received'
 import { storage } from '../../lib/storage'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { MonthView } from './MonthView'
-import { WallBar } from './WallBar'
+import { WorkoutRow } from './WorkoutRow'
+import { useQueuedWords } from '../../lib/onPhone'
 
 export const HISTORY_VIEW_KEY = 'lyftr_history_view'
 
@@ -42,21 +44,22 @@ type Item =
 
 const entryKey = (e: Entry) => (e.pending ? e.pending.client_id : String(e.row.id))
 
-const Bar = memo(function Bar({ row, when, unit, width, bleed, dim, onOpen, onDeleted }: {
-  row: HistoryRow; when: string; unit: string; width: number; bleed: number; dim: boolean
+const Row = memo(function Row({ row, when, unit, dim, onOpen, onDeleted }: {
+  row: HistoryRow; when: string; unit: string; dim: boolean
   onOpen: (id: number) => void; onDeleted: () => void
 }) {
   return (
     <View style={{ opacity: dim ? 0.5 : 1 }}>
-      <WallBar row={row} when={when} unit={unit} width={width} bleed={bleed} href={`/workouts/${row.id}`} onPress={() => onOpen(row.id)} onDeleted={onDeleted} />
+      <WorkoutRow row={row} when={when} unit={unit} href={`/workouts/${row.id}`} onPress={() => onOpen(row.id)} onDeleted={onDeleted} />
     </View>
   )
 })
 
-// Train, History: every workout as a bar on the wall, under the week of its own day.
+// Train, History: every workout, under the week of its own day.
 export function History() {
   const barInset = useTabBarInset()
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const { accent } = useTheme()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
@@ -70,11 +73,10 @@ export function History() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [calendar, setCalendar] = useState(false)
 
-  // Confirmation toast on arrival from a finished/discarded session (the courier is the
+  // Confirmation toast on arrival from a finished session (the courier is the
   // one-shot useWorkoutOutcome store, set during teardown before we navigate here).
   const outcome = useWorkoutOutcome((s) => s.outcome)
   const clearOutcome = useWorkoutOutcome((s) => s.clear)
-  const restoreSession = useWorkoutSession((s) => s.restoreSession)
 
   useEffect(() => { fetchSettings() }, [fetchSettings])
   // The view chosen last is the one the page opens in.
@@ -108,9 +110,9 @@ export function History() {
   }, [pendingCount, reload])
   useEffect(() => {
     if (outcome?.kind === 'queued' && Platform.OS !== 'web') {
-      AccessibilityInfo.announceForAccessibility(`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`)
+      AccessibilityInfo.announceForAccessibility(`${words.title}. ${words.description}`)
     }
-  }, [outcome, t])
+  }, [outcome, words.title, words.description])
   const openWorkout = useStableCallback((id: number) => router.push(`/workouts/${id}`))
   const onDeleted = useStableCallback(() => { reload() })
 
@@ -120,6 +122,7 @@ export function History() {
     if (!focusedOnce.current) { focusedOnce.current = true; return }
     reload()
   }, [reload]))
+  useOnReceived(reload)
 
   // Which query the rows on screen answer. Keeping the previous results while a new search runs is
   // right until that search fails: then they are a different query's answer, and the error takes
@@ -155,13 +158,13 @@ export function History() {
 
   const column = wide ? (width - 24) / 2 : width
   const draw = useCallback((entry: Entry) => entry.pending
-    ? <PendingWorkoutRow entry={entry.pending} unit={unit} width={column} />
-    : <Bar
-        row={entry.row} unit={unit} width={column} bleed={wide ? 0 : GUTTER} dim={refreshing} onOpen={openWorkout} onDeleted={onDeleted}
+    ? <PendingWorkoutRow entry={entry.pending} unit={unit} />
+    : <Row
+        row={entry.row} unit={unit} dim={refreshing} onOpen={openWorkout} onDeleted={onDeleted}
         // Under the week's heading the day's name says enough.
         when={entry.row.day === today ? t('common.day.today') : formatDay(entry.row.day, 'weekdayLong')}
       />,
-  [unit, column, wide, refreshing, openWorkout, onDeleted, today, t])
+  [unit, refreshing, openWorkout, onDeleted, today, t])
 
   const renderItem = useCallback(({ item }: { item: Item }) => {
     if (item.kind === 'entry') return draw(item.entry)
@@ -173,11 +176,13 @@ export function History() {
       )
     }
     const sunday = addDays(item.monday, 6)
-    const year = otherYear(item.monday)
+    // A week over New Year has two years, and each end says its own.
+    const across = sunday.slice(0, 4) !== item.monday.slice(0, 4)
+    const year = across ? '' : otherYear(item.monday)
     const number = (day: string) => formatNumber(Number(day.slice(8)), { decimals: 0 })
     const range = sunday.slice(5, 7) === item.monday.slice(5, 7)
       ? t('history.weekInMonth', { month: formatDay(sunday, 'monthLong'), from: number(item.monday), to: number(sunday) })
-      : t('history.week', { from: formatDay(item.monday, 'monthDayLong'), to: formatDay(sunday, 'monthDayLong') })
+      : t('history.week', { from: formatDay(item.monday, across ? 'monthDayYear' : 'monthDayLong'), to: formatDay(sunday, across ? 'monthDayYear' : 'monthDayLong') })
     return (
       <View className="mb-1 mt-4 flex-row items-baseline justify-between gap-3">
         <AppText variant="heading" className="min-w-0 shrink">{item.monday === weekStartOf(today) ? t('history.thisWeek') : [range, year].filter(Boolean).join(', ')}</AppText>
@@ -191,8 +196,8 @@ export function History() {
       <Toast
         variant="default"
         icon={Smartphone}
-        title={t('outbox.queuedTitle')}
-        description={t('outbox.queuedDescription')}
+        title={words.title}
+        description={words.description}
         onDismiss={clearOutcome}
       />
     ) : outcome.kind === 'saved' ? (
@@ -222,22 +227,8 @@ export function History() {
           onDismiss={clearOutcome}
         />
       )
-    ) : (
-      <Toast
-        variant="default"
-        icon={RotateCcw}
-        title={t('workouts.toast.discarded')}
-        description={t('workouts.toast.tapToUndo')}
-        onPress={() => {
-          restoreSession(outcome.session)
-          clearOutcome()
-          router.push('/workouts/active')
-        }}
-        onDismiss={clearOutcome}
-      />
-    )
+    ) : null
   ) : null
-
 
   const actions = (
     <View className="flex-row items-center gap-1">

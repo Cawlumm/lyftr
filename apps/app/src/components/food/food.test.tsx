@@ -199,6 +199,33 @@ it('a product nobody entered figures for comes last and says so', async () => {
   expect(screen.getAllByTestId('food-result').map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual(['Oats water', 'Oats blank'])
 })
 
+it('the plus takes the amount its row shows; the name reads the packet for its serving', async () => {
+  const hit = { name: 'Banana', calories: 89, protein: 1, carbs: 23, fat: 0, fiber: 3, serving_size: '100 g', serving_quantity: 100, serving_unit: 'g' as const, barcode: '40000002', source: 'off' as const }
+  jest.spyOn(client.foodAPI, 'search').mockResolvedValue([hit])
+  const barcode = jest.spyOn(client.foodAPI, 'barcode').mockResolvedValue({ ...hit, calories: 112, serving_size: '1 banana (126 g)', serving_quantity: 126 })
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'banana')
+  await waitFor(() => expect(screen.getByText('100\u00a0g, 89 kcal')).toBeTruthy())
+  await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Take Banana' })) })
+  await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledWith(expect.objectContaining({ calories: 89, servings: 1, serving_quantity: 100 })))
+  expect(barcode).not.toHaveBeenCalled()
+  await act(async () => { await fireEvent.press(screen.getByTestId('food-result')) })
+  expect(barcode).toHaveBeenCalledWith('40000002')
+})
+
+it('without targets the day has no bowl and no jars, only the figures', async () => {
+  useAuthStore.setState({ place: 'phone' })
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 0, protein_target: 0, carb_target: 0, fat_target: 0 } }))
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([written('Oats', 420)])
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByTestId('day-figure')).toBeTruthy())
+  expect(screen.queryByTestId('day-bowl', { includeHiddenElements: true })).toBeNull()
+  await fireEvent.press(screen.getByTestId('day-figure'))
+  expect(screen.getByLabelText('Protein, 1 g')).toBeTruthy()
+  expect(screen.getByText('1\u00a0g')).toBeTruthy()
+  useAuthStore.setState({ place: 'server' })
+})
+
 it('a product with no numbers: the plus opens "write it down" with its name, and nothing is added', async () => {
   jest.spyOn(client.foodAPI, 'search').mockResolvedValue([
     { name: 'Oats blank', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: '100 g', source: 'off', no_numbers: true },

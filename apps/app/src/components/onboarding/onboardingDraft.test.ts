@@ -61,6 +61,15 @@ describe('onboarding draft', () => {
     expect((await loadFlow(ME, saved(['other']))).flow.answers).toMatchObject({ place: null, equipment: [] })
   })
 
+  it('a draft from before steps had names starts at the first question with its answers, or shows its plan', async () => {
+    const { index: _index, ...rest } = state()
+    const old = (more: object) => storage.set('lyftr_onboarding_draft', JSON.stringify({ ...rest, index: 1, owner: ME, ...more }))
+    await old({})
+    expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: 0, clientId: 'cid', answers: { goal: 'lose_weight', days_per_week: 5 } })
+    await old({ index: 4, program: PROGRAM })
+    expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: STEPS.indexOf('plan'), program: PROGRAM })
+  })
+
   it.each(['{', '[]', '{"owner":{"user_id":1,"server_url":"https://a"}}'])('an unreadable draft (%s) starts clean', async (raw) => {
     await storage.set('lyftr_onboarding_draft', raw)
     expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: 0, program: null })

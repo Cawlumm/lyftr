@@ -63,7 +63,7 @@ const readCopies = (raw: string | null): Record<string, unknown> => {
   }
 }
 // Onboarding finished on this phone and not yet saved: one record per account, kept through sign-out.
-const pendingKey = (o: types.SessionOwner) => `lyftr_onboarding_pending:${slot(o)}`
+export const onboardingPendingKey = (o: types.SessionOwner) => `lyftr_onboarding_pending:${slot(o)}`
 
 type Unit = types.UserSettings['weight_unit']
 type Fields = Partial<types.UserSettings>
@@ -155,6 +155,8 @@ export interface SettingsStore {
   // The app was pointed at another server with the same account signed in: nothing held from the
   // last one carries over. Stands on the new one's stored copy if there is one, and reads.
   changeServer: () => Promise<void>
+  // They were changed on another phone: what is shown stays until the answer is there.
+  reread: () => Promise<void>
   // Device-only prefs, no network. Call before first render.
   hydratePrefs: () => Promise<void>
   // Resolves at once when the store already stands on the account's own values, from a read or
@@ -263,7 +265,7 @@ export function createSettingsStore(
   }
   const savePending = () => {
     const record = pending
-    return record ? write(() => storage.set(pendingKey(record.owner), JSON.stringify(record))) : Promise.resolve(false)
+    return record ? write(() => storage.set(onboardingPendingKey(record.owner), JSON.stringify(record))) : Promise.resolve(false)
   }
 
   return create<SettingsStore>((set, get) => {
@@ -286,7 +288,7 @@ export function createSettingsStore(
       const mine = account
       const run = async () => {
         await writing
-        const [prefs, copy, record] = await Promise.all([clientPrefs(storage), storage.get(COPY_KEY), storage.get(pendingKey(owner))])
+        const [prefs, copy, record] = await Promise.all([clientPrefs(storage), storage.get(COPY_KEY), storage.get(onboardingPendingKey(owner))])
         if (mine !== account) return
         const waiting = owned(parsed(record), owner)
         if (waiting) pending ??= { owner, answers: readFields(waiting.answers, ANSWERS) }
@@ -492,7 +494,7 @@ export function createSettingsStore(
           continue
         }
         // The copy saying "done" is on the phone before the record that said so is gone.
-        await write(() => storage.remove(pendingKey(owner)))
+        await write(() => storage.remove(onboardingPendingKey(owner)))
         if (mine !== account) return
         pending = null
         set({ onboardingPending: false })
@@ -624,7 +626,7 @@ export function createSettingsStore(
       const owner = ownerOf?.()
       pending = null
       set({ onboardingPending: false })
-      if (owner) await write(() => storage.remove(pendingKey(owner)))
+      if (owner) await write(() => storage.remove(onboardingPendingKey(owner)))
     },
 
     // Optimistic, then reconciled — but the optimism has to be undone when the write
@@ -679,6 +681,8 @@ export function createSettingsStore(
 
     // `loaded` stays up: taking it down would put the app behind its loader, and the server
     // field with it. Until the copy or the read answers, the defaults stand, flagged.
+    reread: () => read(),
+
     changeServer: async () => {
       // Before the first read has settled: that one is forgotten with the rest, so ask again.
       if (!get().loaded) {

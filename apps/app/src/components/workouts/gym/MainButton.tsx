@@ -11,14 +11,14 @@ export function MainButton({ label, say, small, onPress, hold }: {
   say?: string
   small: boolean
   onPress: () => void
-  /** A running hold: the words are "Stop at" its time now. */
-  hold?: { since: number; base?: number }
+  /** A running hold: the words are "Stop at" its time now, and say so once the target is reached. */
+  hold?: { since: number; base?: number; target?: number }
 }) {
   const { t } = useTranslation()
   const { isDark, colors, brand } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const seconds = useRunningSeconds(hold?.since, hold?.base)
-  const words = hold ? t('gym.plate.stopAt', { time: formatDuration(seconds) }) : label
+  const words = hold ? t(hold.target && seconds >= hold.target ? 'gym.plate.held' : 'gym.plate.stopAt', { time: formatDuration(seconds) }) : label
   const height = fontScale > 1.3 ? 78 : small ? 58 : 62
   return (
     <Pressable

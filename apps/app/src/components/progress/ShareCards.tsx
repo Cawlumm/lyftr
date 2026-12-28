@@ -8,12 +8,11 @@ import { POLE, POLE_STOPS, SKY } from '../ui/objects/hues'
 import { PLANK } from '../dashboard/rackArt'
 import { SHARE_FONT } from '../share/fonts'
 import { ART, BAR, SHELF_INK } from './liftArt'
-import { ROW, barScale, barShapes, stillShapes, type Shape, type TowerLayout } from './liftLayout'
+import { ROW, barScale, barShapes, stillShapes, type Shape } from './liftLayout'
 import type { RackRow } from './LiftRack'
 import { POST } from './LiftRack'
-import { BEFORE_OPACITY, GROUND, MASCOT } from './Tower'
 
-// The two pictures to send: the rack and the tower, drawn as SVG from the same shapes as the screen.
+// The picture to send: the rack, drawn as SVG from the same shapes as the screen.
 
 export const CARD_W = 360
 const RACK_X = 8
@@ -34,7 +33,6 @@ const WHOLE = 'xMidYMid meet'
 const noteOf = (row: RackRow) => (row.note?.trim() ? NOTE : 0)
 const rackHeight = (rows: RackRow[]) => rows.reduce((h, r) => h + ROW_H + noteOf(r), 14)
 export const barsCardHeight = (rows: RackRow[]) => HEAD + rackHeight(rows) + FOOT
-export const towerCardHeight = (layout: TowerLayout) => HEAD + layout.height + FOOT
 
 // The browser needs the picture's address; native takes the module.
 const href = (image: number) => (Platform.OS === 'web' ? Asset.fromModule(image).uri : image)
@@ -107,22 +105,6 @@ export function BarsCard({ title, rows }: { title: string; rows: RackRow[] }) {
           </G>
         ))}
         <Rect x={0} y={rack - 12} width={RACK_W} height={12} rx={6} fill="url(#tr-plank)" />
-      </G>
-    </Card>
-  )
-}
-
-export function TowerCard({ title, layout }: { title: string; layout: TowerLayout }) {
-  const { isDark } = useTheme()
-  return (
-    <Card height={towerCardHeight(layout)} title={title}>
-      <G transform={`translate(0 ${HEAD})`}>
-        <G opacity={BEFORE_OPACITY[isDark ? 'dark' : 'light']}>
-          {[...layout.before].reverse().map((p, i) => <Picture key={i} {...p} />)}
-        </G>
-        {[...layout.plates].reverse().map((p, i) => <Picture key={i} {...p} />)}
-        <Rect x={0} y={layout.height - GROUND} width={CARD_W} height={GROUND} fill="url(#tr-plank)" />
-        <Picture image={BRAND_IMAGES.mascotLookup as number} x={CARD_W - MASCOT} y={layout.height - MASCOT + 8} w={MASCOT} h={MASCOT} fit={WHOLE} />
       </G>
     </Card>
   )

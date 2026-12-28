@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
-import { Image, ScrollView, View } from 'react-native'
+import { Image, ScrollView, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { MASCOT_MOTION, STEP_MOTION } from '../theme/lyftrMotion'
 import { AuthFrame } from './auth/AuthFrame'
@@ -66,9 +66,11 @@ const FROM: Record<'hero' | 'corner', Layer> = {
 // under the touch, so the ScrollView insets itself through automaticallyAdjustKeyboardInsets. That
 // prop does nothing on Android, where the edge-to-edge window does not resize, hence KeyboardAvoid
 // (androidOnly).
-export function AuthStack({ heading, subtitle, children }: { heading: string; subtitle: string; children: ReactNode }) {
+export function AuthStack({ heading, subtitle, onBack, children }: { heading: string; subtitle: string; /** Where Back is not the page before. */ onBack?: () => void; children: ReactNode }) {
   const { t } = useTranslation()
   const stage = useMascotStage()
+  // Beside the buddy a phone this narrow has no room for a long word at full size: "Contraseña" broke in two.
+  const narrow = useWindowDimensions().width < 360
   const [from] = useState(() => stage?.from() ?? null)
   return (
     <LayerContext.Provider value={from ? FROM[from] : null}>
@@ -89,13 +91,13 @@ export function AuthStack({ heading, subtitle, children }: { heading: string; su
                   label={t('common.goBack')}
                   variant="ghost"
                   size="md"
-                  onPress={() => (router.canGoBack() ? router.back() : router.navigate('/welcome'))}
+                  onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.navigate('/welcome')))}
                 />
               </View>
               <Arrive at={0}>
                 {/* Room for the buddy beside the title. */}
                 <View className="mt-4 gap-2 pr-[104px]">
-                  <AppText variant="title" headingLevel={1} className="text-[36px] leading-[43px]">{heading}</AppText>
+                  <AppText variant="title" headingLevel={1} className={narrow ? 'text-[30px] leading-[36px]' : 'text-[36px] leading-[43px]'}>{heading}</AppText>
                   <AppText variant="body" color="secondary">{subtitle}</AppText>
                 </View>
               </Arrive>

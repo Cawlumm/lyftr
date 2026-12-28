@@ -7,8 +7,6 @@ import { useArriving } from '../ui/Arrive'
 import { OptionObject } from './OptionObject'
 import { useStage, type ViewNode } from './stage'
 
-export const DAYS_ORIGIN = 'days'
-
 // Known before the stage looks for it, which is as soon as the step has mounted.
 function useOrigin(id: string, objectKey: ObjectKey, size: number) {
   const origins = useStage()?.origins
@@ -41,8 +39,8 @@ export function FlyingObject({ id, part, objectKey, size }: { id: string; part: 
   )
 }
 
-// The days have no object of their own: with only days picked, a calendar rises from their row.
-export function DaysOrigin() {
-  const node = useOrigin(DAYS_ORIGIN, 'calendar-check', 60)
-  return <View ref={node} collapsable={false} pointerEvents="none" style={{ position: 'absolute', left: '30%', top: 40, width: 60, height: 60 }} />
+// A number of days has no object of its own: a calendar rises from its row.
+export function DaysOrigin({ days }: { days: number }) {
+  const node = useOrigin(`days:${days}`, 'calendar-check', 60)
+  return <View ref={node} collapsable={false} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 60, height: 60 }} />
 }

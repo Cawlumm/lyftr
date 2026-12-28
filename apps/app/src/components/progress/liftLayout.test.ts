@@ -1,7 +1,7 @@
 import { isFigure, type LiftPicture } from '@lyftr/shared'
 import { PICTURES } from './liftArt'
 import {
-  BOX, ROW, WORDS_ROOM, barPlates, barScale, barShapes, pictureShapes, slabsUp, sleeveShapes, stillShapes, towerLayout, type Pictured,
+  BOX, ROW, barPlates, barScale, barShapes, pictureShapes, slabsUp, sleeveShapes, stillShapes, towerLayout, type Pictured,
 } from './liftLayout'
 
 it('lays plates from the middle out, smaller on larger, both sides alike', () => {
@@ -83,24 +83,13 @@ it('leaves the rod alone where nothing was done', () => {
   expect(stillShapes({ picture: 'doll-dip', lbs: 0, rod: true }, 300, ROW.tall)).toEqual([expect.objectContaining({ fill: 'bar', x: 0, w: 300 })])
 })
 
-it('draws a tower plate wider for more moved and never lets one hide', () => {
+it('draws a tower plate wider for more lifted and never grows without end', () => {
   const plates = Array.from({ length: 80 }, (_, i) => ({ lbs: i === 0 ? 0 : 1000 * i, colour: 0 }))
-  const t = towerLayout(plates, [], 390, 't', false)
+  const t = towerLayout(plates, 390)
   expect(t.plates[0].w).toBe(109)
   expect(t.plates[79].w).toBe(116)
   expect(t.height).toBeLessThanOrEqual(486)
-})
-
-// Under a few plates there is nowhere beside them for the picked one's words.
-it.each([[1, true], [2, true], [4, true], [40, false]])('keeps room for the words over a tower of %i', (n, short) => {
-  const plates = Array.from({ length: n }, () => ({ lbs: 1000, colour: 0 }))
-  for (const width of [390, 360]) {
-    const t = towerLayout(plates, plates.map((p) => p.lbs), width, 't', false)
-    expect(t.short).toBe(short)
-    const top = Math.min(...[...t.plates, ...t.before].map((p) => p.y))
-    if (short) expect(top).toBeGreaterThanOrEqual(WORDS_ROOM - 10)
-    expect(Math.min(...t.plates.map((p) => p.x))).toBeGreaterThanOrEqual(0)
-  }
+  expect(Math.min(...t.plates.map((p) => p.x))).toBeGreaterThanOrEqual(0)
 })
 
 it('draws a plate for each set and never wider than the page', () => {

@@ -1,14 +1,13 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Image, Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import * as Haptics from 'expo-haptics'
-import { fmtClock, platesFor, plateArt, useTranslation, type ThemeChoice, type UserSettings } from '@lyftr/shared'
+import { fmtClock, useTranslation, type ThemeChoice } from '@lyftr/shared'
 import { AppText, interactive } from '../ui'
 import { NumberLine } from '../ui/NumberLine'
 import { orAway, PadFoot, usePad, useFoot } from '../ui/Pad'
 import { numberRule } from '../ui/numberLine'
 import { Sheet, SheetHead } from '../ui/Sheet'
-import { LOAD } from '../progress/liftArt'
 import { palettes } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 
@@ -97,7 +96,7 @@ export function RestChips({ value, onChange }: { value: number; onChange: (secon
       {...(Platform.OS === 'web' ? { 'aria-pressed': on } : {})}
       accessibilityLabel={name}
       onPress={() => { Haptics.selectionAsync().catch(() => {}); press() }}
-      className={`min-h-11 min-w-[60px] flex-grow items-center justify-center rounded-full border px-3 active:opacity-70 ${on ? 'border-transparent bg-cta' : 'border-surface-border'} ${interactive(on ? '' : 'hover:bg-surface-muted')}`}
+      className={`min-h-[44px] min-w-[60px] flex-grow items-center justify-center rounded-full border px-3 active:opacity-70 ${on ? 'border-transparent bg-cta' : 'border-surface-border'} ${interactive(on ? '' : 'hover:bg-surface-muted')}`}
     >
       <AppText variant="bodySemibold" style={on ? { color: colors.ctaInk } : undefined}>{label}</AppText>
     </Pressable>
@@ -119,19 +118,6 @@ export function RestChips({ value, onChange }: { value: number; onChange: (secon
         />
         <PadFoot pad={pad} onPress={close} onlyTyping />
       </Sheet>
-    </View>
-  )
-}
-
-/** The plates owned, drawn small beside their name. */
-export function PlatePictures({ unit, settings }: { unit: 'lbs' | 'kg'; settings: UserSettings }) {
-  const sizes = [...platesFor(unit, settings).sizes].sort((a, b) => b - a).slice(0, 7)
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden className="flex-row items-center">
-      {sizes.map((size) => {
-        const p = LOAD[plateArt(size, unit)]
-        return <Image key={size} source={p.image} resizeMode="stretch" style={{ width: p.w * 0.34, height: (p.d + 4) * 0.34 }} />
-      })}
     </View>
   )
 }

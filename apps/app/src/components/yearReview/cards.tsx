@@ -260,10 +260,7 @@ const TOWER_WIDE = 300
 const MOST_SCALE = 1.3
 // From one plate to the next: as far apart as they can be and still be a stack.
 const MOST_STEP = 18
-// A year's tower: a plate for a week.
-const PITCHED = 'y'
-
-// The year stacked as Progress stacks it: a plate for each week trained, January at the bottom, a
+// The year stacked: a plate for each week trained, January at the bottom, a
 // colour for each quarter, wider the more workouts the week had. As high as the page allows.
 export function TotalCard({ review, weightUnit, active = true }: CardProps) {
   const { t } = useTranslation()
@@ -290,11 +287,11 @@ export function TotalCard({ review, weightUnit, active = true }: CardProps) {
           {(width, height) => {
             const scale = Math.min(MOST_SCALE, width / TOWER_WIDE)
             const step = Math.max(4, Math.min(MOST_STEP, (height / scale - 80) / Math.max(1, trained.length)))
-            const layout = towerLayout(trained, [], width / scale, PITCHED, isDark, step)
+            const layout = towerLayout(trained, width / scale, step)
             return (
               <View {...HIDDEN} style={{ height: layout.height * scale, marginBottom: 10 }}>
                 <View style={{ width: width / scale, height: layout.height, transform: [{ scale }], transformOrigin: 'top left' }}>
-                  <Tower layout={layout} width={width / scale} picked={0} onPick={() => {}} fall={active} />
+                  <Tower layout={layout} width={width / scale} fall={active} />
                 </View>
               </View>
             )

@@ -26,7 +26,6 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 
 import { AuthStack } from '../../AuthStack'
 import { HomeHero } from '../../dashboard/HomeHero'
-import { TowerCard } from '../../progress/ShareCards'
 import { FirstWeighIn } from '../../weight/WeightParts'
 import { walkFrame, WeightHill } from '../../weight/WeightHill'
 import { LittleDataCard } from '../../yearReview/LittleDataCard'
@@ -76,7 +75,6 @@ describe('the pose in each place', () => {
     ['the first weigh-in', <FirstWeighIn key="w" />, ['scale']],
     ['a year too early', <LittleDataCard key="y" review={{ year: 2026, workouts: 0, min_workouts: 10 } as never} />, ['party']],
     ['a day off', <HomeHero key="h" title="t" rack={null} main={{ title: 'go', onPress: () => {} }} buddy />, ['rest']],
-    ["the tower's picture to send", <TowerCard key="t" title="t" layout={{ plates: [], before: [], height: 300 } as never} />, ['lookup']],
   ])('%s', async (_, element, pose) => {
     await render(element)
     expect(drawn()).toEqual(pose)

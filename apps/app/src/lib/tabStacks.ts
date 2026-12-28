@@ -31,7 +31,7 @@ export const showPart = (name: string, screen?: string) => ({ type: SHOW_PART, p
 // The screens above a folder's root that are parts of a tab, not tasks in it.
 const PART_SCREENS = new Set([ROOT, 'exercises'])
 
-// A tab stack the root layout's redirect opened: the first workout started from onboarding. The
+// A tab stack the root layout's redirect opened: the first workout started from onboarding, or the empty plan it made. The
 // redirect mounts the tabs on it, which looks like a cold deep link, but nobody typed an address: it
 // is a link into the tab and follows the same rule. The layout says so here, and the screen it opens
 // marks its tab once that is mounted.

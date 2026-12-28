@@ -1,5 +1,5 @@
 import { plateArt, type LiftPicture } from '@lyftr/shared'
-import { ART, LOAD, PICTURES, SLEEVE_PLATES, WIDE, WIDE_BEFORE } from './liftArt'
+import { ART, LOAD, PICTURES, SLEEVE_PLATES, WIDE } from './liftArt'
 
 // Where everything on the rack and the tower stands, in points of the board. The screen draws these
 // shapes with views and the shared pictures draw the same ones as SVG, so the two cannot differ.
@@ -237,57 +237,35 @@ export function sleeveShapes(groups: number[], width: number, tail: number, from
 /* ---- the tower ---- */
 
 export interface TowerLayout {
-  /** From one plate to the next, and the pale stack's. */
+  /** From one plate to the next. */
   pitch: number
   height: number
   plates: { image: number; x: number; y: number; w: number; h: number }[]
-  before: { image: number; x: number; y: number; w: number; h: number }[]
-  /** Too few plates to hold the words beside them. */
-  short: boolean
-  /** The top of the pale stack, for its words. */
-  beforeTop: number
-  centre: number
 }
 
 const FOOT = 15
-const BEFORE_AT = 0.62
 const MAIN_X = 0.44
-const BEFORE_X = 0.17
 const MOST_HIGH = 420
-const SHORT = 120
-export const WORDS_ROOM = 80
 
-/** Where the plates of a tower stand, newest first. Width goes with the pounds moved. */
+/** Where the plates of a tower stand, newest first: a plate for a week, wider the more it held. */
 export function towerLayout(
-  plates: { lbs: number; colour: number }[], before: number[], width: number, pitched: 'm' | 't' | 'y', dark: boolean,
+  plates: { lbs: number; colour: number }[], width: number,
   /** From one plate to the next, for a page that gives the tower its own height. */
   step?: number,
 ): TowerLayout {
-  const base = pitched === 'm' ? 17 : pitched === 't' ? 10.2 : 8.6
-  const [lo, hi] = pitched === 'm' ? [104, 134] : [109, 116]
-  const pitch = step ?? Math.min(base, MOST_HIGH / Math.max(1, plates.length))
-  const all = [...plates.map((p) => p.lbs), ...before]
-  const least = Math.min(...all)
-  const most = Math.max(...all)
+  const [lo, hi] = [109, 116]
+  const pitch = step ?? Math.min(8.6, MOST_HIGH / Math.max(1, plates.length))
+  const least = Math.min(...plates.map((p) => p.lbs))
+  const most = Math.max(...plates.map((p) => p.lbs))
   const wide = (lbs: number) => (most > least ? lo + ((lbs - least) / (most - least)) * (hi - lo) : (lo + hi) / 2)
-  const beforePitch = Math.min(base * BEFORE_AT, MOST_HIGH / Math.max(1, before.length))
-  const stacked = Math.max(plates.length * pitch, before.length * beforePitch)
-  // Under a few plates there is no room beside them for the words: they stand over the stack.
-  const short = stacked < SHORT
-  const height = Math.max(150, stacked + 66) + (short ? WORDS_ROOM : 0)
-  const place = (cx: number, step: number, count: number) => (image: number, w: number, i: number) => {
-    const h = (w * 58) / 132
-    return { image, x: cx * width - w / 2, y: height - FOOT - (count - 1 - i) * step - h, w, h }
-  }
-  const main = place(MAIN_X, pitch, plates.length)
-  const pale = place(BEFORE_X, beforePitch, before.length)
+  const height = Math.max(150, plates.length * pitch + 66)
   return {
     pitch,
     height,
-    short,
-    centre: MAIN_X * width,
-    plates: plates.map((p, i) => main(WIDE[p.colour], wide(p.lbs), i)),
-    before: before.map((lbs, i) => pale(WIDE_BEFORE[dark ? 'dark' : 'light'], wide(lbs) * BEFORE_AT, i)),
-    beforeTop: before.length ? FOOT + (before.length - 1) * beforePitch + 40 : 0,
+    plates: plates.map((p, i) => {
+      const w = wide(p.lbs)
+      const h = (w * 58) / 132
+      return { image: WIDE[p.colour], x: MAIN_X * width - w / 2, y: height - FOOT - (plates.length - 1 - i) * pitch - h, w, h }
+    }),
   }
 }

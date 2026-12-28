@@ -7,7 +7,9 @@ import { StorageAdapter, STORAGE_KEYS } from '@lyftr/shared'
 // Keychain via SecureStore, non-secret prefs in AsyncStorage. On the web target
 // (used to drive/verify the app in a browser) SecureStore has no implementation, so
 // everything falls back to AsyncStorage (localStorage-backed).
-const SECURE = new Set<string>([STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user])
+const SECRET = [STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user]
+// `phone_`: the account the phone's data is kept in step with (packages/shared/src/phone/account.ts).
+const SECURE = new Set<string>([...SECRET, ...SECRET.map((key) => `phone_${key}`)])
 const isSecure = (key: string) => Platform.OS !== 'web' && SECURE.has(key)
 
 export const storage: StorageAdapter = {

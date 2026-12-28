@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"math"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -332,7 +331,7 @@ func exerciseIDParam(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
-var clientIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var clientIDPattern = models.ClientIDPattern
 
 func (h *Handler) CreateExercise(c *gin.Context) {
 	req, ok := bindCustomExercise(c)

@@ -38,6 +38,7 @@ interface Props {
   textContentType: 'password' | 'newPassword'
   /** DOM id on web (native ignores it); the e2e specs and password managers key off it. */
   id?: string
+  error?: string | null
   /** Rule rows rendered under the field. */
   children?: ReactNode
 }
@@ -57,7 +58,7 @@ const AUTOCOMPLETE = {
 //
 // No Caps Lock warning here, unlike web: a soft keyboard shows its own shift state, and
 // React Native surfaces no modifier state to read anyway.
-export function PasswordField({ id, label, value, onChangeText, textContentType, children }: Props) {
+export function PasswordField({ id, label, value, onChangeText, textContentType, error, children }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [visible, setVisible] = useState(false)
@@ -69,6 +70,7 @@ export function PasswordField({ id, label, value, onChangeText, textContentType,
         label={label}
         value={value}
         onChangeText={onChangeText}
+        error={error}
         secureTextEntry={!visible}
         // A password is never optional where one is asked for.
         required

@@ -9,16 +9,16 @@ const GAP = 12
 const clamp = (low: number, n: number, high: number) => Math.round(Math.max(low, Math.min(n, high)))
 
 // The words of a tile take this much at least, so names line up across a row.
-const WORDS = { regular: 80, compact: 56 } as const
+const WORDS = { regular: 80, compact: 78 } as const
 
 /** The size of four tiles, two by two, in `room` px: as tall as fits, never less than the first number. */
 export function tileSize(room: number, compact: boolean): { height: number; art: number } {
   const height = clamp(compact ? 140 : 176, (room - GAP) / 2, 276)
-  return { height, art: clamp(64, height - (compact ? 72 : 108), 144) }
+  return { height, art: clamp(56, height - (compact ? 90 : 108), 144) }
 }
 
-// An option as a picture with its name under it. `height` is a minimum: large text grows the tile. On a
-// small phone the second line is only read out.
+// An option as a picture with its name under it. `height` is a minimum: large text grows the tile. What moves on
+// at a tap shows no empty circle to fill in first.
 export function ChoiceTile({ height, art, compact = false, object, ...choice }: ChoiceProps & { height: number; /** Its picture's size. */ art: number; compact?: boolean; object: ReactNode }) {
   const { colors } = useTheme()
   const words = WORDS[compact ? 'compact' : 'regular']
@@ -29,9 +29,9 @@ export function ChoiceTile({ height, art, compact = false, object, ...choice }: 
       </View>
       <View style={{ minHeight: words, paddingTop: compact ? 4 : 6, paddingHorizontal: compact ? 12 : 14, paddingBottom: compact ? 12 : 14 }}>
         <AppText variant="heading" style={{ fontSize: compact ? 17 : 19, lineHeight: compact ? 20 : 23, letterSpacing: -0.3 }}>{choice.label}</AppText>
-        {choice.detail && !compact ? <AppText variant="caption" className="mt-[3px] text-[13px] leading-[17px]" style={choice.selected ? { color: colors.txPrimary } : undefined}>{choice.detail}</AppText> : null}
+        {choice.detail ? <AppText variant="caption" className={`mt-[3px] text-[13px] ${compact ? 'leading-[16px]' : 'leading-[17px]'}`} style={choice.selected ? { color: colors.txPrimary } : undefined}>{choice.detail}</AppText> : null}
       </View>
-      <ChoiceMark inset={compact ? 8 : 12} />
+      <ChoiceMark inset={compact ? 8 : 12} quiet />
     </Choice>
   )
 }

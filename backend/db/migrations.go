@@ -272,12 +272,14 @@ func alterMigrations() {
 	setClientIDMigration()
 	devicePreferencesMigration()
 	programRemovalMigration()
+	uidMigration()
 	phoneSyncMigration()
 	passwordResetMigration()
 	limitsMigration()
 	sessionMigration()
 	identityMigration()
 	workoutExercisesIndexMigration()
+	firstWeightMigration()
 	goneIdentityMigration()
 }
 
@@ -1680,6 +1682,27 @@ func identityMigration() {
 // starts from an exercise, and the foreign key check on deleting one, scan every account's rows.
 func workoutExercisesIndexMigration() {
 	ensureIndex("idx_workout_exercises_exercise", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_exercise ON workout_exercises(exercise_id)`)
+}
+
+// firstWeightMigration holds who says what a set's weight is where the plan gave none
+// (stores/first_weight.go): what the workouts wrote, the workouts that lifted the set, and whether a
+// person took the weight away.
+func firstWeightMigration() {
+	ensureColumn("program_sets", "first_weight", `ALTER TABLE program_sets ADD COLUMN first_weight REAL`)
+	ensureColumn("program_sets", "first_reps", `ALTER TABLE program_sets ADD COLUMN first_reps INTEGER`)
+	ensureColumn("program_sets", "weight_cleared", `ALTER TABLE program_sets ADD COLUMN weight_cleared INTEGER NOT NULL DEFAULT 0`)
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS first_weight_links (
+		  program_set_id INTEGER NOT NULL REFERENCES program_sets(id) ON DELETE CASCADE,
+		  workout_id     INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+		  exercise_id    INTEGER NOT NULL,
+		  nth            INTEGER NOT NULL,
+		  pos            INTEGER NOT NULL,
+		  PRIMARY KEY (program_set_id, workout_id)
+		) WITHOUT ROWID;
+		CREATE INDEX IF NOT EXISTS idx_first_weight_links_workout ON first_weight_links(workout_id)`); err != nil {
+		log.Fatalf("create first_weight_links: %v", err)
+	}
 }
 
 // goneIdentityMigration holds the identities of deleted accounts that are still to be removed where they

@@ -60,7 +60,7 @@ test.describe('axe: no structural violations', () => {
     test('/onboarding', async ({ page, request }) => {
       await signInAs(page, await registerFreshUser(request, 'a11y'))
       await page.goto('/onboarding')
-      await expect(page.getByRole('heading', { level: 1, name: "What's your main goal?" })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'What do you want most?' })).toBeVisible()
       expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
     })
   })
@@ -168,11 +168,11 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     '/': {
       path: () => '/',
       ready: async page => {
-        await expect(page.getByTestId('home-rack')).toBeVisible()
+        await expect(page.getByTestId('week-row')).toBeVisible()
         await expect(page.getByText(/in 7 days/).first()).toBeVisible()
       },
     },
-    '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText('And all of it, stacked', { exact: true })).toBeVisible() } },
+    '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText(/ lifted, /)).toBeVisible() } },
     '/workouts': { path: () => '/workouts', ready: async page => { await expect(page.getByText(SEED_WORKOUT).first()).toBeVisible() } },
     '/programs': { path: () => '/programs', ready: async page => { await expect(page.getByText(SEED_PROGRAM).first()).toBeVisible() } },
     '/nutrition': {
@@ -231,7 +231,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           await startNewLifter(request, user.token)
           await signInAs(page, user)
           await page.goto('/')
-          await expect(page.getByTestId('home-next').getByText(/^Your first workout\./)).toBeVisible()
+          await expect(page.getByTestId('home-next').getByRole('heading', { name: 'Day 1 is ready when you are' })).toBeVisible()
           await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
           expect(await violations(page), 'Home').toEqual([])
 

@@ -38,18 +38,21 @@ export interface WeekOfRack {
   plan: { program: Program; day: ProgramDay } | null
   /** 0 or unset when never said. */
   daysPerWeek?: number
+  /** The day chosen for the next workout. */
+  picked?: string
   /** The running workout: sets per exercise, and how many of them are ticked. */
   live?: { groups: number[]; filled: number[] } | null
 }
 
-export function rackWeek({ today, listed, queued, plan, daysPerWeek, live }: WeekOfRack): RackDay[] {
+export function rackWeek({ today, listed, queued, plan, daysPerWeek, picked, live }: WeekOfRack): RackDay[] {
   const monday = weekStartOf(today)
   const all = [...listed, ...queued]
   const trained = all.map(workoutDay)
 
   // The days still to train this week, each with its turn of the program.
-  const ahead = !plan ? [] : daysPerWeek
-    ? plannedDaysThisWeek({ daysPerWeek, trained, today })
+  // The first ever is on no day until one is chosen: a rested evening is not a missed workout.
+  const ahead = !plan || (trained.length === 0 && !picked) ? [] : daysPerWeek || picked
+    ? plannedDaysThisWeek({ daysPerWeek: daysPerWeek ?? 0, trained, today, picked })
     // Without a number of days there is only today to speak of.
     : trained.includes(today) ? [] : [today]
   const turns = new Map<string, number[]>()
@@ -89,11 +92,13 @@ export type HomeDay =
   | { mode: 'dayOff' | 'doneToday'; on: string }
   | { mode: 'weekDone'; on: string; count: number }
 
-export function homeDay({ trained, daysPerWeek, today }: { trained: string[]; daysPerWeek?: number; today: string }): HomeDay {
+export function homeDay({ trained, daysPerWeek, today, picked }: { trained: string[]; daysPerWeek?: number; today: string; picked?: string }): HomeDay {
   if (trained.length === 0) return { mode: 'first' }
-  const on = daysPerWeek ? nextWorkoutDay({ daysPerWeek, trained, today }) : ''
+  const on = daysPerWeek || picked ? nextWorkoutDay({ daysPerWeek: daysPerWeek ?? 0, trained, today, picked }) : ''
+  if (picked === today && !trained.includes(today)) return { mode: 'ready' }
   const monday = weekStartOf(today)
-  const count = trained.filter((d) => d >= monday && d <= addDays(monday, 6)).length
+  // Days, like the plates of the week under it: two workouts on one day are one.
+  const count = new Set(trained.filter((d) => d >= monday && d <= addDays(monday, 6))).size
   if (daysPerWeek && count >= daysPerWeek) return { mode: 'weekDone', on, count }
   if (trained.includes(today)) return { mode: 'doneToday', on }
   if (on && on !== today) return { mode: 'dayOff', on }

@@ -6,7 +6,7 @@ import { shortExerciseName,
   displayWeight, exerciseDone, formatDuration, formatRpe, groupColorIndex, groupOf, lastSetFor, lastTimeWords, metersToDisplay, needsWeight,
   currentRound, totalRounds, paceLabel, removableSet, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
 } from '@lyftr/shared'
-import { AppText, Menu, type MenuItem } from '../../ui'
+import { Menu, type MenuItem } from '../../ui'
 import { ChevronDown, Info, Minus, Plus, ChevronUp, Ellipsis } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { linkProps } from '../../ui/link'
@@ -53,6 +53,8 @@ type Register = (key: string, handle: SetFieldsHandle | null) => void
 type ViewRef = ComponentRef<typeof View>
 
 const PINNED = 44
+/** Narrower than this, a set's row has not the room for last time's words beside its fields. */
+const NARROW = 375
 const PLATE_LOOK = 'plate' as const
 const NAME_ROLE = 'button' as const
 const exerciseHref = (id: number) => `/workouts/exercise/${id}`
@@ -81,7 +83,10 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const { t } = useTranslation()
   const { isDark, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
-  const large = useWindowDimensions().fontScale >= 1.3
+  const { fontScale, width } = useWindowDimensions()
+  const large = fontScale >= 1.3
+  // On a narrow phone the row has no room beside the number for last time: it goes under, full size.
+  const under = large || width < NARROW
   const set = useWorkoutSession((s) => s.session?.exercises[exIdx]?.sets[setIdx])
   const ord = useWorkoutSession(useShallow((s) => setOrdinals(s.session?.exercises[exIdx]?.sets ?? [])[setIdx]))
   const current = useWorkoutSession((s) => s.gymExIdx === exIdx && shownSet(s.session?.exercises[exIdx]?.sets ?? [], s.gymSetIdx, null).setIdx === setIdx)
@@ -103,9 +108,9 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const running = set.timer_started_at != null
 
   const about = (
-    <View className={large ? 'w-full flex-row flex-wrap gap-x-3 pl-9' : 'min-w-0 flex-1 pr-1'}>
+    <View testID="gym-row-about" className={under ? 'w-full flex-row flex-wrap gap-x-3 pl-9' : 'min-w-0 flex-1 pr-1'}>
       {best ? <Text testID="gym-list-best" numberOfLines={2} className="font-sans-bold text-[12px] leading-4" style={{ color: accent }}>{t('gym.best.title')}</Text> : null}
-      {last && !best ? <Text testID="last-time" numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={t('gym.list.lastTime', { value: last })} className="font-sans text-[12px] leading-4" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last}</Text> : null}
+      {last && !best ? <Text testID="last-time" numberOfLines={1} accessibilityLabel={t('gym.list.lastTime', { value: last })} className="font-sans text-[12px] leading-4" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last}</Text> : null}
       {caption ? <Text numberOfLines={1} className="font-sans text-[12px] leading-4" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{caption}</Text> : null}
     </View>
   )
@@ -128,7 +133,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
           <Text maxFontSizeMultiplier={1.4} className="font-sans-bold text-base" style={{ color: current ? ink.text : ink.quiet, fontVariant: ['tabular-nums'] }}>{ord.ordinal}</Text>
         )}
       </Pressable>
-      {large ? <View className="flex-1" /> : about}
+      {under ? <View className="flex-1" /> : about}
       <View className="flex-row items-center gap-1" style={large ? { flex: 6 } : { width: type === 'weight_reps' || type === 'time_weight' || type === 'distance_time' ? 184 : 110 }}>
         {running ? <RunningClock since={set.timer_started_at!} base={set.duration ?? 0} label={t('gym.labels.time')} /> : (
           <SetFields
@@ -173,7 +178,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
           ? <Image testID={`gym-disc-${best ? 'cream' : colour}`} source={DISC[best ? 'cream' : colour]} style={{ width: 34, height: 34 }} />
           : <View className="h-[30px] w-[30px] rounded-full border-2" style={{ borderColor: current ? ink.on : ink.quiet, borderStyle: current ? 'solid' : 'dashed' }} />}
       </Pressable>
-      {large ? about : null}
+      {under ? about : null}
     </View>
   )
 })

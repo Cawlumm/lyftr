@@ -3,7 +3,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 )
 import type { Program, StarterPlanRequest } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
-import { buildStarterPlan, starterRequest } from './starterPlan'
+import { buildStarterPlan } from './starterPlan'
+import { starterRequest } from './starterRequest'
 import { EMPTY_ANSWERS } from './useOnboardingFlow'
 
 const plan = (id: number) => ({ id, current_day_index: 0, days: [{ order_index: 0, is_rest_day: false, exercises: [{}] }] }) as unknown as Program

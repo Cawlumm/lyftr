@@ -1,5 +1,5 @@
 import { workoutTitle } from './programUtils'
-import type { Workout, WorkoutSummary } from '../types'
+import type { SummaryLift, Workout, WorkoutSummary } from '../types'
 import type { LastTimes } from './lastSets'
 import { addDays, workoutDay } from './dateUtils'
 import { setInputs, trackingTypeOf } from './trackingType'
@@ -11,6 +11,8 @@ import { weekStartOf } from './weekPlan'
 export interface HistoryRow extends WorkoutSummary {
   /** Exercises that are held for a time: their sets are not plates. */
   holds: { exercise_id: number; sets: number }[]
+  /** Each exercise with its best set, in the order done. None from a server that does not send them. */
+  lifts: SummaryLift[]
 }
 
 /** The exercises whose last time was held for a time and counted no reps. */
@@ -24,6 +26,7 @@ export function historyRow(summary: WorkoutSummary, holds: ReadonlySet<number>):
     exercises: (summary.exercises ?? []).filter((e) => !holds.has(e.exercise_id)),
     holds: (summary.exercises ?? []).filter((e) => holds.has(e.exercise_id)),
     bests: summary.bests ?? [],
+    lifts: summary.lifts ?? [],
   }
 }
 
@@ -31,7 +34,7 @@ export function historyRow(summary: WorkoutSummary, holds: ReadonlySet<number>):
 export function rowOfWorkout(w: Workout): HistoryRow {
   const row: HistoryRow = {
     id: w.id, name: workoutTitle(w), day: workoutDay(w), duration: w.duration ?? 0,
-    exercises: [], holds: [], volume_lbs: 0, cardio_seconds: 0, cardio_meters: 0, bests: [],
+    exercises: [], holds: [], volume_lbs: 0, cardio_seconds: 0, cardio_meters: 0, bests: [], lifts: [],
   }
   for (const ex of w.exercises ?? []) {
     const sets = (ex.sets ?? []).filter((s) => !s.is_warmup)
@@ -41,6 +44,7 @@ export function rowOfWorkout(w: Workout): HistoryRow {
     let plates = 0
     let holds = 0
     for (const s of sets) {
+      addLift(row.lifts, ex, s)
       row.volume_lbs += (s.weight || 0) * (s.reps || 0)
       if ((s.distance ?? 0) > 0 || (type.distance && !(s.reps >= 1))) {
         row.cardio_seconds! += s.duration || 0
@@ -52,6 +56,24 @@ export function rowOfWorkout(w: Workout): HistoryRow {
     if (holds) row.holds.push({ exercise_id: ex.exercise_id, sets: holds })
   }
   return row
+}
+
+// Which of two sets says more: the longer way, then the heavier, the more reps, the longer held. Of
+// two over the same way the quicker one.
+function better(a: SummaryLift['best'], b: SummaryLift['best']): boolean {
+  if (a.distance !== b.distance) return a.distance > b.distance
+  if (a.distance > 0) return a.duration > 0 && (!b.duration || a.duration < b.duration)
+  if (a.weight !== b.weight) return a.weight > b.weight
+  return a.reps !== b.reps ? a.reps > b.reps : a.duration > b.duration
+}
+
+// An exercise done twice in one workout is one line. A set that holds nothing to say is none.
+export function addLift(lifts: SummaryLift[], ex: NonNullable<Workout['exercises']>[number], s: { reps?: number; weight?: number; duration?: number; distance?: number }) {
+  const best = { reps: s.reps || 0, weight: s.weight || 0, duration: s.duration || 0, distance: s.distance || 0 }
+  if (!(best.reps >= 1) && !best.duration && !best.distance) return
+  const held = lifts.find((l) => l.exercise_id === ex.exercise_id)
+  if (!held) lifts.push({ exercise_id: ex.exercise_id, name: ex.exercise?.name ?? '', best })
+  else if (better(best, held.best)) held.best = best
 }
 
 export interface HistoryWeek<T> {

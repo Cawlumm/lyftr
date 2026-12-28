@@ -34,13 +34,54 @@ const BUILD_ARCHS = {
   preview: ['armeabi-v7a', 'arm64-v8a', 'x86_64'],
 }
 
+// Switches of the Live Activity, read by the native module from the app's Info.plist. All off
+// unless the build's environment sets them to 1 (docs/guides/live-activity.md):
+//   LYFTR_ACTIVITY_HAPTIC         a vibration for each press on the card that was taken (an experiment)
+//   LYFTR_ACTIVITY_MOVING_FIGURE  the figure on the card moves between two poses (a demo)
+//   LYFTR_TIME_SENSITIVE          the entitlement that lets the alert at the end of a rest through a
+//                                 Focus. Left out, the alert is an ordinary one and the build needs
+//                                 nothing from the provisioning profile.
+//   LYFTR_ACTIVITY_REST_LINE=0    takes the line that drains with the rest off the card. It moves
+//                                 without a stop, and a test driver that waits for a still screen
+//                                 then waits out its limit at every step (the simulator job).
+const on = (name) => process.env[name] === '1'
+
 module.exports = ({ config }) => {
   const archs = BUILD_ARCHS[process.env.EAS_BUILD_PROFILE]
+  const version = process.env.LYFTR_VERSION || config.version
+  // The App Store takes three plain numbers and nothing else, and a store build must not go out
+  // as the placeholder.
+  if (process.env.EAS_BUILD_PROFILE === 'production' && !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`A production build needs LYFTR_VERSION as three plain numbers, for example 1.0.0 (got ${version}).`)
+  }
+  // What the app's own buttons go by (src/lib/socialSignIn.ios.ts). The entitlement and the button come
+  // from one setting, so neither is ever there without the other.
+  const google = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+  if (google && !google.endsWith('.apps.googleusercontent.com')) {
+    throw new Error(`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID must end in .apps.googleusercontent.com (got ${google}).`)
+  }
+  const apple = process.env.EXPO_PUBLIC_APPLE_SIGN_IN === '1'
   return {
     ...config,
-    version: process.env.LYFTR_VERSION || config.version,
-    plugins: archs
-      ? [...(config.plugins ?? []), ['expo-build-properties', { android: { buildArchs: archs } }]]
-      : config.plugins,
+    ios: {
+      ...config.ios,
+      ...(apple && { usesAppleSignIn: true }),
+      infoPlist: {
+        ...config.ios?.infoPlist,
+        LyftrActivityPressHaptic: on('LYFTR_ACTIVITY_HAPTIC'),
+        LyftrActivityMovingFigure: on('LYFTR_ACTIVITY_MOVING_FIGURE'),
+        LyftrActivityRestLine: process.env.LYFTR_ACTIVITY_REST_LINE !== '0',
+      },
+      entitlements: {
+        ...config.ios?.entitlements,
+        ...(on('LYFTR_TIME_SENSITIVE') && { 'com.apple.developer.usernotifications.time-sensitive': true }),
+      },
+    },
+    version,
+    plugins: [
+      ...(config.plugins ?? []),
+      ...(apple ? [] : ['./plugins/withoutAppleSignIn']),
+      ...(archs ? [['expo-build-properties', { android: { buildArchs: archs } }]] : []),
+    ],
   }
 }

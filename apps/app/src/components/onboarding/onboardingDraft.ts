@@ -2,15 +2,17 @@ import { uuidV4, type Program, type SessionOwner, type StarterPlanRequest, type 
 import { storage } from '../../lib/storage'
 import { DAYS_OPTIONS, EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS } from './options'
 import { PLACE_OPTIONS, placeOf } from './places'
-import { initialFlow, STEPS, type Answers, type FlowState } from './useOnboardingFlow'
+import { initialFlow, STEPS, type Answers, type FlowState, type StepKey } from './useOnboardingFlow'
 
 // Where someone is in onboarding, kept on the device so a reload (or the app being closed in the
 // background) carries on from the same step with the same answers and the same plan request. It
 // names its account and server: another person signing in on this device starts clean.
 const KEY = 'lyftr_onboarding_draft'
 
-interface Draft extends FlowState {
+// The step is kept by name: a number means another page once the steps have changed.
+interface Draft extends Omit<FlowState, 'index'> {
   owner: SessionOwner
+  step: StepKey
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -41,7 +43,12 @@ function parseDraft(raw: string | null, owner: SessionOwner): FlowState | null {
   if (!isRecord(v) || !isRecord(v.owner) || !isRecord(v.answers) || typeof v.clientId !== 'string') return null
   if (v.owner.user_id !== owner.user_id || v.owner.server_url !== owner.server_url) return null
   const program = isRecord(v.program) && Array.isArray(v.program.days) ? (v.program as unknown as Program) : null
-  const index = Number.isInteger(v.index) ? Math.min(Math.max(v.index as number, 0), STEPS.length - 1) : 0
+  // A step this version does not have (or a draft from before steps had names) starts at the first
+  // question, with the answers it holds still picked. A plan already made is shown.
+  const known = STEPS.indexOf(v.step as StepKey)
+  const changing = program && isRecord(v.changing) ? readAnswers(v.changing) : null
+  // With a plan there is, a question is only up while its answer is being changed.
+  const index = program && !changing ? STEPS.indexOf('plan') : Math.max(known, 0)
   return {
     // The last step only exists with its plan; without one it is asked for again, under the same id.
     index: STEPS[index] === 'plan' && !program ? STEPS.indexOf('building') : index,
@@ -51,6 +58,7 @@ function parseDraft(raw: string | null, owner: SessionOwner): FlowState | null {
     clientId: v.clientId,
     unsettled: isRecord(v.unsettled) ? (v.unsettled as unknown as StarterPlanRequest) : null,
     program,
+    changing,
   }
 }
 
@@ -70,7 +78,8 @@ export async function loadFlow(owner: SessionOwner | null, settings: UserSetting
 // A device that cannot store the draft still finishes onboarding; it only starts over on a reload.
 export function saveFlow(owner: SessionOwner | null, state: FlowState): void {
   if (!owner) return
-  const draft: Draft = { ...state, owner }
+  const { index, ...rest } = state
+  const draft: Draft = { ...rest, step: STEPS[index], owner }
   storage.set(KEY, JSON.stringify(draft)).catch(() => {})
 }
 

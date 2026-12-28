@@ -48,7 +48,7 @@ export const LYFTR_BAR = {
   },
   unload: { lift: 3, upMs: 70, backMs: 200, kick: 45, whip: -6 },
   // How far the bar sags with 0 to 3 pairs on. 1 is the app icon.
-  bend: { rest: [0, 0.35, 0.65, 1], spring: spring(260, 9), /** Plates ride the bar's ends as it whips, icon units per unit of bend. */ ride: -4.5 },
+  bend: { rest: [0, 0.3, 0.55, 0.8, 1], spring: spring(260, 9), /** Plates ride the bar's ends as it whips, icon units per unit of bend. */ ride: -4.5 },
   // Header to full size, and between steps.
   drop: { delay: 30, y: spring(120, 16), scale: spring(120, 15) },
   travel: { x: spring(200, 26), y: spring(220, 25), scale: spring(220, 27) },
@@ -188,3 +188,24 @@ export const RACK_MOTION = { stepMs: 35, ms: 180 } as const
 // Progress: a plate sliding off a bar or back on, and the tower's last three coming down once.
 export const PLATE_SLIDE = { distance: 90, offMs: 170, offStepMs: 50, onDelayMs: 120, onStepMs: 70, spring: spring(300, 25) } as const
 export const TOWER_DROP = { plates: 3, from: 210, delayMs: 60, stepMs: 170, spring: spring(240, 23) } as const
+
+// A finished workout: he looks up, jumps, and its plate drops behind him onto the stack and is there
+// to land on. Times are from the page opening; distances px, his jump a share of his picture.
+export const STACK_MOTION = {
+  /** He crouches, hops, and the plate slides in under him while he is up. */
+  waitMs: 420, crouchMs: 110, crouch: 0.1,
+  over: 0.5, upMs: 240, hangMs: 60, downMs: 230, stretch: 0.09,
+  /** After he has left the old plate; the new one comes in a little higher and settles as it stops. */
+  slideAfterMs: 70, slideMs: 400, lift: 7,
+  squash: 0.13, squashMs: 60, spring: spring(300, 13),
+  /** The stack gives under the plate, then a little under him. */
+  dip: 4, dipHim: 3, dipMs: 45, dipSpring: spring(420, 15),
+  poseMs: 90,
+  /** The words that come with the landing are there by now, whatever became of the plate. */
+  latestMs: 2600,
+  /** He has passed something: the view pulls back until the next thing is in it. */
+  pull: { waitMs: 750, ms: 900 },
+  /** On Home the new number is there after this, and he hops once with it. */
+  home: { waitMs: 380, over: 0.13, upMs: 190, downMs: 160 },
+  fadeMs: 260,
+} as const

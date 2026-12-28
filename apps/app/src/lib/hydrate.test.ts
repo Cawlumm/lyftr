@@ -76,4 +76,17 @@ describe('store hydration from the mobile storage adapter', () => {
     expect(useSettingsStore.getState().settings.workout_layout).toBe('gym')
     expect(useSettingsStore.getState().settings.rest_seconds_default).toBe(120)
   })
+
+  // The sign-in could be the demo's: leaving the demo on a guess would send its token elsewhere next start.
+  it('keeps the demo when the sign-in cannot be read', async () => {
+    const leaveDemo = jest.fn(async () => {})
+    useServerStore.setState({ leaveDemo, isHydrated: true })
+    const read = jest.spyOn(storage, 'get').mockRejectedValue(new Error('refused'))
+
+    await useAuthStore.getState().hydrate()
+    read.mockRestore()
+
+    expect(useAuthStore.getState()).toMatchObject({ isHydrated: true, isAuthenticated: false, sessionUnread: true })
+    expect(leaveDemo).not.toHaveBeenCalled()
+  })
 })

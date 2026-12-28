@@ -6,8 +6,8 @@ import { AppText } from './Typography'
 
 // Row height, its picture, and how far the words keep clear of the picture and the control.
 const SIZE = {
-  regular: { height: 94, art: 90, clear: 128, mark: 12 },
-  compact: { height: 80, art: 72, clear: 116, mark: 8 },
+  regular: { height: 94, art: 90, clear: 144, mark: 12 },
+  compact: { height: 80, art: 72, clear: 126, mark: 8 },
 } as const
 export const rowArt = (compact: boolean) => SIZE[compact ? 'compact' : 'regular'].art
 const ART_RIGHT = 46
@@ -26,7 +26,7 @@ export function ChoiceRow({ compact = false, object, ...choice }: ChoiceProps & 
         <AppText variant="heading" style={{ fontSize: 19, lineHeight: 23, letterSpacing: -0.3 }}>{choice.label}</AppText>
         {choice.detail ? <AppText variant="caption" className="mt-0.5 text-[13px] leading-[17px]" style={choice.selected ? { color: colors.txPrimary } : undefined}>{choice.detail}</AppText> : null}
       </View>
-      <ChoiceMark inset={dim.mark} />
+      <ChoiceMark inset={dim.mark} quiet />
     </Choice>
   )
 }

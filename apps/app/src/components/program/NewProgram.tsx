@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { Image, Pressable, ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import {
-  dayOfWorkout, editableProgram, formatDay, programRequest, useAsyncAction, useTranslation, workoutDay,
+  dayOfWorkout, editableProgram, formatDay, emptyProgram, programRequest, useAsyncAction, useTranslation, workoutDay,
   type EditDay, type Program,
 } from '@lyftr/shared'
 import { Alert, AppText, Button, PageHeader, Screen, Sheet, SheetHead, interactive } from '../ui'
@@ -16,7 +16,8 @@ import { OBJECT_IMAGES } from '../ui/objects/images'
 import type { ObjectKey } from '../ui/objects'
 import { useTabBarInset } from '../shell/barLayout'
 import { DAYS_OPTIONS, EXPERIENCE_OPTIONS, GOAL_OPTIONS } from '../onboarding/options'
-import { ASSUMED } from '../onboarding/starterPlan'
+import { PLACE_EQUIPMENT, placeOf, type Place } from '../onboarding/places'
+import { ASSUMED } from '../onboarding/starterRequest'
 import { client, useAuthStore, useSettingsStore } from '../../lib/lyftr'
 import { useCurrentServerUrl } from '../../lib/pendingUploads'
 import { useTheme } from '../../theme/useTheme'
@@ -50,7 +51,8 @@ export function NewProgram() {
   }, t('programs.form.createFailed'))
 
   const empty = () => {
-    void create.run(t('programs.new.numbered', { n: (programs?.length ?? 0) + 1 }), [{ key: 'first', order_index: 0, is_rest_day: false, name: '', exercises: [] }], '')
+    const { name, days } = emptyProgram(t('programs.new.numbered', { n: (programs?.length ?? 0) + 1 }))
+    void create.run(name, days, '')
   }
   const copy = (program: Program) => {
     const from = editableProgram(program)
@@ -115,7 +117,7 @@ export function NewProgram() {
   )
 }
 
-// The three questions of the start, with what was answered then already picked.
+// The four questions of the start, with what was answered then already picked.
 function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: number) => void }) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -124,11 +126,24 @@ function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: numb
   const [goal, setGoal] = useState(() => GOAL_OPTIONS.find((o) => o.value === settings.goal)?.value ?? ASSUMED.goal)
   const [experience, setExperience] = useState(() => EXPERIENCE_OPTIONS.find((o) => o.value === settings.experience)?.value ?? ASSUMED.experience)
   const [days, setDays] = useState(() => String(settings.days_per_week || ASSUMED.days_per_week))
+  const [place, setPlace] = useState<Place>(() => placeOf(settings.equipment) ?? 'none')
+  // An own list is offered as it stands; a preset replaces it.
+  const places: Place[] = ['gym', 'dumbbells', 'none', ...(placeOf(settings.equipment) === 'custom' ? ['custom' as const] : [])]
+  const save = useSettingsStore((s) => s.update)
   const pad = usePad(['days'])
 
   const make = useAsyncAction(async () => {
     const perWeek = Math.min(DAYS_RULE.max, Math.max(DAYS_RULE.min, Math.round(Number(days) || ASSUMED.days_per_week)))
-    const program = await makeStarter(owner, { goal, experience, days_per_week: perWeek, equipment: settings.equipment ?? [] })
+    const equipment = place === 'custom' ? settings.equipment ?? [] : [...PLACE_EQUIPMENT[place]]
+    const program = await makeStarter(owner, { goal, experience, days_per_week: perWeek, equipment })
+    // Kept, as an answer at the start is: the workout asks who is new. The plan is made either way.
+    const kept = {
+      ...(goal !== settings.goal && { goal }),
+      ...(experience !== settings.experience && { experience }),
+      ...(perWeek !== settings.days_per_week && { days_per_week: perWeek }),
+      ...(place !== placeOf(settings.equipment) && { equipment }),
+    }
+    if (Object.keys(kept).length) save(kept).catch(() => {})
     onClose()
     onMade(program.id)
   }, t('programs.form.createFailed'))
@@ -143,13 +158,17 @@ function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: numb
           <View className="flex-row flex-wrap gap-2" role="group" aria-label={t('onboarding.goal.title')}>
             {GOAL_OPTIONS.map((o) => <SheetPill key={o.value} label={t(o.labelKey) as string} selected={goal === o.value} onPress={() => setGoal(o.value)} />)}
           </View>
-          <AppText variant="bodySemibold" className="mt-2">{t('onboarding.training.title')}</AppText>
+          <AppText variant="bodySemibold" className="mt-2">{t('onboarding.days.title')}</AppText>
         </View>
-        <NumberLine rule={DAYS_RULE} value={days} onChange={setDays} name={t('onboarding.training.title')} unit={t('programs.new.daysUnit')} pad={pad} id="days" size={32} />
+        <NumberLine rule={DAYS_RULE} value={days} onChange={setDays} name={t('onboarding.days.title')} unit={t('programs.new.daysUnit')} pad={pad} id="days" size={32} />
         <View className="gap-2 px-[22px] pt-2">
-          <AppText variant="bodySemibold">{t('onboarding.training.experience.label')}</AppText>
-          <View className="flex-row flex-wrap gap-2" role="group" aria-label={t('onboarding.training.experience.label')}>
+          <AppText variant="bodySemibold">{t('onboarding.experience.title')}</AppText>
+          <View className="flex-row flex-wrap gap-2" role="group" aria-label={t('onboarding.experience.title')}>
             {EXPERIENCE_OPTIONS.map((o) => <SheetPill key={o.value} label={t(o.labelKey) as string} selected={experience === o.value} onPress={() => setExperience(o.value)} />)}
+          </View>
+          <AppText variant="bodySemibold" className="mt-2">{t('onboarding.where.title')}</AppText>
+          <View className="flex-row flex-wrap gap-2" role="group" aria-label={t('onboarding.where.title')}>
+            {places.map((p) => <SheetPill key={p} label={t(`onboarding.answers.gear.${p}`) as string} selected={place === p} onPress={() => setPlace(p)} />)}
           </View>
           {make.error ? <Alert variant="error" size="compact" className="mt-1">{make.error}</Alert> : null}
         </View>

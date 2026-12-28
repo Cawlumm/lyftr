@@ -72,6 +72,8 @@ jobs:
               - 'backend/**'
               # utils/codes_test.go pins the registry to the client catalog.
               - 'packages/shared/src/i18n/locales/en.json'
+              # The answers the server and the phone must both give (backend/sharedcases).
+              - 'packages/shared/src/phone/cases/**'
               # deploytest runs the scripts of cloudrun/ and reads the deploy workflow.
               - 'cloudrun/**'
               - '.github/workflows/deploy-phones.yml'
@@ -84,6 +86,13 @@ jobs:
             mobile:
               - 'apps/app/**'
               - 'packages/shared/**'
+              # phone/cases/cases.test.ts reads the Go tests.
+              - 'backend/stores/**_test.go'
+              # starterPlan.test.ts holds the phone's copy of the tables to this one.
+              - 'backend/stores/starter_plans.json'
+              - 'backend/controllers/**_test.go'
+              - 'backend/phonesync/**_test.go'
+              - 'backend/sharedcases/**'
               # accountActionPage.test.ts runs the script of the server's page.
               - 'backend/controllers/account_action.html'
               - 'package.json'
@@ -148,7 +157,8 @@ jobs:
       # outbound hosts); -timeout is per package. The slowest takes 16 to 23s on a
       # runner and once passed 30s on a slow one, so the limit is the guide's 180s:
       # it is there to end a hang, not to time a runner.
-      - run: cd backend && go test ./... -timeout 180s
+      # -count=1: the cases in packages/shared lie outside the Go module, and the test cache misses them.
+      - run: cd backend && go test ./... -count=1 -timeout 180s
 
   # The contract tests of accounts and sync, against SQLite and against Google's own Firestore
   # emulator in one run. No published image has the Firestore side, so this is not run on main or on
@@ -278,6 +288,10 @@ jobs:
           # Match that package's own error strings, not 'PluralRules', which i18next contains legitimately.
           if grep -rlE --include='*.js' 'Not a valid plural type|select\(\) called on incompatible' apps/app/dist; then
             echo "intl-pluralrules shipped to web"; exit 1
+          fi
+          # The phone's own data is native only; every module of it carries this (phoneBundle.guard.test.ts).
+          if grep -rl --include='*.js' 'lyftr-phone-only' apps/app/dist; then
+            echo "phone code shipped to web"; exit 1
           fi
           # Pins the zustand CJS override in apps/app/metro.config.js: its ESM build uses
           # import.meta, which throws when the bundle runs as a classic script.

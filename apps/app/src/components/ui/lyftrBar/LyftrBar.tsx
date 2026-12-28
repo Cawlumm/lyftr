@@ -3,7 +3,7 @@ import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reani
 import { useTheme } from '../../../theme/useTheme'
 import { HIDDEN } from '../hidden'
 import { LYFTR_BAR } from '../../../theme/lyftrMotion'
-import { BAR_LEFT, BAR_LENGTH, BAR_PARTS, BAR_THICKNESS, COLORS, sag, UNIT, type PartIndex, type Side } from './shape'
+import { BAR_LEFT, BAR_LENGTH, BAR_PARTS, BAR_THICKNESS, COLORS, EXTRA_PART, PARTS, sag, UNIT, type PartIndex, type Side } from './shape'
 import type { BarValues } from './useLyftrBar'
 
 const SIZE = 100 * UNIT
@@ -14,15 +14,15 @@ const STEP = BAR_LENGTH / PIECES
 const LAP = 0.3
 const SPARKS = 12
 const SIDES: readonly Side[] = [-1, 1]
-const DRAW_ORDER: readonly PartIndex[] = [1, 0, 2]
-const PART_COLOR = [COLORS.bright, COLORS.dark, COLORS.pale] as const
+const DRAW_ORDER: readonly PartIndex[] = [3, 1, 0, 2]
+const PART_COLOR = [COLORS.bright, COLORS.dark, COLORS.pale, COLORS.bright] as const
 // The pale strip is the highlight on the bright plate: 40% white in the icon.
 const SHINE = 0.45
 // How far each part drifts out when they float, icon units.
-const DRIFT = [2, 4.5, 2] as const
+const DRIFT = [2, 4.5, 2, 6] as const
 // The bar in the mascot's hands (ui/brand/liftFrames), measured from its first picture: how far out each
 // part sits, icon units, and how much smaller it is.
-const HELD_OUT = [8.5, 4.9, 8.5] as const
+const HELD_OUT = [8.5, 4.9, 8.5, 4.9] as const
 const HELD_SIZE = 0.56
 
 function partBox(part: PartIndex, side: Side) {
@@ -91,7 +91,8 @@ function Part({ part, side, bar, isDark }: { part: PartIndex; side: Side; bar: B
     let y = (bar.bend.value - bar.bendRest.value) * LYFTR_BAR.bend.ride - bar.apart.value * 2
     let turn = 0
     const t = bar.shed.value
-    if (t < 1 && o === 0) {
+    if (part === EXTRA_PART) o *= 1 - bar.tile.value
+    else if (t < 1 && o === 0) {
       x += side * 16 * t
       y += 95 * t * t
       turn = side * 40 * t
@@ -152,7 +153,7 @@ export function LyftrBar({ bar, outlineScale, small = false }: { bar: BarValues;
     <Animated.View testID="lyftr-bar" pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: SIZE, height: SIZE }, style]} {...HIDDEN}>
       {small ? null : <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 22 * UNIT, backgroundColor: COLORS.navy, borderWidth: 1.5, borderColor: 'rgba(148,190,235,0.16)' }, tile]} />}
       {small ? null : Array.from({ length: SPARKS }, (_, i) => <Spark key={i} index={i} bar={bar} isDark={isDark} />)}
-      {([0, 1, 2] as const).map((part) => SIDES.map((side) => <Outline key={`${part}${side}`} part={part} side={side} bar={bar} width={line} color={colors.txMuted} />))}
+      {PARTS.map((part) => SIDES.map((side) => <Outline key={`${part}${side}`} part={part} side={side} bar={bar} width={line} color={colors.txMuted} />))}
       {Array.from({ length: PIECES }, (_, i) => <Piece key={i} index={i} bar={bar} muted={colors.txMuted} />)}
       {DRAW_ORDER.map((part) => SIDES.map((side) => <Part key={`${part}${side}`} part={part} side={side} bar={bar} isDark={isDark} />))}
     </Animated.View>

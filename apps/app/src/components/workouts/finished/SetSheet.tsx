@@ -121,7 +121,7 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
                 <View className="flex-row flex-wrap items-center gap-2">
                   <SheetPill label={t('workouts.page.addSet')} onPress={add} />
                   <SheetPill label={t('workouts.page.warmup')} selected={warmup} onPress={() => setWarmup((w) => !w)} />
-                  <SheetPill label={rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : t('workouts.page.effort')} onPress={() => setEffort((e) => !e)} />
+                  <SheetPill label={rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : t('workouts.set.rpe')} onPress={() => setEffort((e) => !e)} />
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('workouts.page.removeSet', { number: target.number })}

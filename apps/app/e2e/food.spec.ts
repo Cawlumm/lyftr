@@ -109,7 +109,7 @@ test.describe('Food', () => {
   test('the targets are changed from the number too', async ({ page }) => {
     await page.getByTestId('day-figure').click()
     await page.getByRole('dialog').getByText('Change targets').click()
-    await expect(page.getByRole('dialog').getByText('Targets for a day')).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('Daily targets')).toBeVisible()
   })
 
   test('Add food opens the adding page', async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe('Food', () => {
     await stubSearch(page)
     await page.goto(`/nutrition/log?meal=breakfast&date=${today}`)
     await searchBox(page).fill(name)
-    await button(page, new RegExp(`Write down .${name}`)).click()
+    await button(page, new RegExp(`Create .${name}`)).click()
     await page.getByLabel('Calories').fill('410')
     await button(page, 'Add 410 kcal').click()
     await page.waitForURL(isDiary)
@@ -192,7 +192,7 @@ test.describe('Food', () => {
     await page.goto('/nutrition/log')
     await searchBox(page).fill('pizza')
     await expect(page.getByText('Too many searches just now')).toBeVisible()
-    await button(page, 'Write').click()
+    await button(page, 'Create').click()
     await expect(page.getByText('Your own food')).toBeVisible()
   })
 

@@ -529,10 +529,13 @@ type ProgressInput struct {
 	Weight       float64
 	Reps         int
 	IsPR         bool
+	// At is where the logged set lies, for a first weight its workout owns. Zero: nobody owns it.
+	At liftedAt
 }
 
 // SuggestTargets stages (does NOT apply) a per-set target suggestion for each set the
-// user beat this workout (issue #40). The user later approves them on the routine via
+// user beat this workout (issue #40). A set whose plan has no weight yet is the exception:
+// the weight lifted becomes its target at once, and is not counted. The user later approves them on the routine via
 // ResolveSuggestions. Upward only, per progressedTarget. Returns the routine name, how
 // many suggestions were staged, and whether any was an all-time PR (drives the 🏆
 // toast). If the program isn't the caller's, nothing is touched (name "", count 0, no
@@ -573,20 +576,42 @@ func suggestTargetsTx(tx *sql.Tx, uid, programID int64, sets []ProgressInput) (s
 		var curReps int
 		var curWeight float64
 		var sugReps sql.NullInt64
-		var sugWeight sql.NullFloat64
+		var sugWeight, first sql.NullFloat64
+		var cleared bool
 		// Re-assert the set belongs to THIS (already-owned) program before touching it.
-		err := tx.QueryRow(
-			`SELECT ps.target_reps, ps.target_weight, ps.suggested_reps, ps.suggested_weight
-			 FROM program_sets ps
-			 JOIN program_exercises pe ON pe.id = ps.program_exercise_id
-			 WHERE ps.id = ? AND pe.program_id = ? AND `+liveProgramExercise,
-			in.ProgramSetID, programID,
-		).Scan(&curReps, &curWeight, &sugReps, &sugWeight)
+		read := func() error {
+			return tx.QueryRow(
+				`SELECT ps.target_reps, ps.target_weight, ps.suggested_reps, ps.suggested_weight, ps.first_weight, ps.weight_cleared
+				 FROM program_sets ps
+				 JOIN program_exercises pe ON pe.id = ps.program_exercise_id
+				 WHERE ps.id = ? AND pe.program_id = ? AND `+liveProgramExercise,
+				in.ProgramSetID, programID,
+			).Scan(&curReps, &curWeight, &sugReps, &sugWeight, &first, &cleared)
+		}
+		err := read()
 		if err == sql.ErrNoRows {
 			continue // set isn't in this routine anymore (edited/deleted) — skip
 		}
 		if err != nil {
 			return "", 0, false, err
+		}
+		// A first weight: the plan has none, so the one lifted is written in without asking and is
+		// not counted. Its workout owns it (first_weight.go).
+		empty := curWeight <= 0
+		// One taken away by hand is left alone: there is no weight to go up from.
+		if cleared && empty {
+			continue
+		}
+		if !cleared && in.At.Workout != 0 && (empty || (first.Valid && sameWeight(first.Float64, curWeight))) {
+			if err := ownFirstWeightTx(tx, in.ProgramSetID, in.At); err != nil {
+				return "", 0, false, err
+			}
+			if err := read(); err != nil {
+				return "", 0, false, err
+			}
+			if empty && curWeight > 0 {
+				continue
+			}
 		}
 		// Compare against the best of (current target, any pending suggestion) so a
 		// smaller-but-still-over-target set can't downgrade an un-approved PR (#40 edge).
@@ -632,10 +657,16 @@ func (s *ProgramStore) ResolveSuggestions(uid, programID int64, accept, dismiss 
 				`UPDATE program_sets
 				 SET target_weight = COALESCE(suggested_weight, target_weight),
 				     target_reps   = COALESCE(suggested_reps, target_reps),
+				     first_weight = NULL, first_reps = NULL,
 				     suggested_weight = NULL, suggested_reps = NULL, suggested_is_pr = 0
 				 WHERE id = ? `+owned,
 				id, programID,
 			); err != nil {
+				return err
+			}
+			// An increase taken is the person's: no workout speaks for the set any more.
+			if _, err := tx.Exec(`DELETE FROM first_weight_links WHERE program_set_id IN (SELECT id FROM program_sets WHERE id = ? `+owned+`)`,
+				id, programID); err != nil {
 				return err
 			}
 		}
@@ -831,7 +862,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
-		        `+localizedName+`, `+catalogName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+catalogName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''), `+exerciseUID+`,
 		        `+trackCols+`, COALESCE(pe.client_id, '')
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
@@ -849,7 +880,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 		if err := rows.Scan(
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
 			&pe.Exercise.Name, &pe.Exercise.CatalogName, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
-			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
+			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID, &pe.Exercise.UID,
 			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden, &pe.ClientID,
 		); err != nil {
 			rows.Close()

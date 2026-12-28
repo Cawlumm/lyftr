@@ -3,7 +3,7 @@ import * as finishModule from '../../../lib/finishWorkout'
 import { StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type ActiveSessionExercise, type ActiveSessionSet } from '@lyftr/shared'
-import { useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import { useAuthStore, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { haptic } from '../../../lib/haptics'
 import { typeOnPad } from '../../../testing/pad'
 import { GymModeWorkout } from '../GymModeWorkout'
@@ -90,7 +90,7 @@ describe('the main button', () => {
     }
     expect(heights.size).toBe(1)
     expect(words[0]).toBe('Set 1 done, 185 lb × 8')
-    expect(words.slice(4)).toEqual(['Start set 1, Overhead Press'])
+    expect(words.slice(4)).toEqual(['Next: Overhead Press'])
   })
 
   it('counts eight presses in one frame as seven sets and one move on', async () => {
@@ -148,12 +148,14 @@ describe('rest', () => {
     buzz.mockRestore()
   })
 
-  it("after an exercise's last set says what comes next, running and over", async () => {
+  it("after an exercise's last set says what comes next once, running and over", async () => {
     await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
     await press()
-    expect(screen.getByTestId('gym-rest-next').props.children).toBe('Next: Overhead Press')
+    expect(main()).toHaveTextContent('Next: Overhead Press')
+    expect(screen.getAllByText('Next: Overhead Press')).toHaveLength(1)
     await wait(120_500)
-    expect(within(screen.getByTestId('gym-rest-over')).getByText('Next: Overhead Press')).toBeTruthy()
+    expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
+    expect(screen.getAllByText('Next: Overhead Press')).toHaveLength(1)
   })
 
   it('starts none after the last open set of the workout, and ends the one running', async () => {
@@ -172,12 +174,12 @@ describe('rest', () => {
 })
 
 describe('on the phone', () => {
-  it('Start set takes the rest notice with it', async () => {
+  it('the next exercise takes the rest notice with it', async () => {
     await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
     await press()
     await wait(120_500)
     expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
-    expect(main().props.accessibilityLabel).toBe('Start set 1, Overhead Press')
+    expect(main().props.accessibilityLabel).toBe('Next: Overhead Press')
     await press()
     expect(screen.queryByTestId('gym-rest-over')).toBeNull()
     expect(screen.queryByText('Next: Overhead Press')).toBeNull()
@@ -293,7 +295,7 @@ describe('the row under it', () => {
     await fireEvent.press(screen.getByLabelText(/^Set 2, done/))
     await fireEvent.press(screen.getByLabelText('Increase reps'))
     expect(screen.getByText('Back to set 4')).toBeTruthy()
-    for (const name of ['Not done', 'Warm-up', 'Effort', 'Remove']) expect(screen.getByLabelText(name)).toBeTruthy()
+    for (const name of ['Not done', 'Warm-up', 'RPE', 'Remove']) expect(screen.getByLabelText(name)).toBeTruthy()
     await press()
     expect(store().session!.exercises[0].sets.map((s) => [s.actual_reps, s.completed])).toEqual([[8, true], [9, true], [8, true], [8, false]])
     expect(screen.getByText('Set 4 done')).toBeTruthy()
@@ -396,6 +398,18 @@ describe('the plate and the bar', () => {
     await wait(1000)
     await press()
     expect(done()).toEqual([true, false])
+  })
+
+  it('in phone mode, asked for a weight and given none, logs on the next press', async () => {
+    useAuthStore.setState({ place: 'phone' })
+    await open(exercise(1, 'Leg Press', sets(2, { actual_weight: 0, target_weight: 0 })))
+    await press()
+    expect(main().props.accessibilityLabel).toContain('Log without weight')
+    await wait(1000)
+    await press()
+    expect(done()).toEqual([true, false])
+    expect(store().session!.exercises[0].sets[0]).toMatchObject({ actual_weight: 0, actual_reps: 8 })
+    useAuthStore.setState({ place: null })
   })
 
   it('steps a held grip from the set as it is now', async () => {

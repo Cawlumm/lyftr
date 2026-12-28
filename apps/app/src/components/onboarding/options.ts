@@ -26,9 +26,9 @@ export const GOAL_OPTIONS: readonly ChoiceOption<Goal>[] = [
 
 // One bar getting heavier.
 export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
-  { value: 'new', objectKey: 'barbell-empty', labelKey: 'onboarding.training.experience.new.label', detailKey: 'onboarding.training.experience.new.detail' },
-  { value: 'some', objectKey: 'barbell-light', labelKey: 'onboarding.training.experience.some.label', detailKey: 'onboarding.training.experience.some.detail' },
-  { value: 'experienced', objectKey: 'barbell', labelKey: 'onboarding.training.experience.experienced.label', detailKey: 'onboarding.training.experience.experienced.detail' },
+  { value: 'new', objectKey: 'barbell-empty', labelKey: 'onboarding.experience.options.new.label', detailKey: 'onboarding.experience.options.new.detail' },
+  { value: 'some', objectKey: 'barbell-light', labelKey: 'onboarding.experience.options.some.label', detailKey: 'onboarding.experience.options.some.detail' },
+  { value: 'experienced', objectKey: 'barbell', labelKey: 'onboarding.experience.options.experienced.label', detailKey: 'onboarding.experience.options.experienced.detail' },
 ]
 
 // Days per week offered. The server takes 1 to 7; the question offers the usual range.

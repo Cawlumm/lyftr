@@ -571,6 +571,10 @@ func TestCreateStarterOnTheFullCatalog(t *testing.T) {
 	}
 }
 
+func machine(slug, name string) starterPick {
+	return starterPick{Slug: slug, Name: name, Equipment: "machine"}
+}
+
 // A renamed slug is still found by its name; a custom, hidden or merged row never is.
 func TestCatalogMatchFallsBackToTheName(t *testing.T) {
 	conn := testDB(t)

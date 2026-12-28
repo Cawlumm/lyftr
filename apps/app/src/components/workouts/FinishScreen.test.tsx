@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
@@ -6,7 +6,7 @@ import { i18n, type ActiveSession, type OutboxEntry } from '@lyftr/shared'
 import { finishedOf, useFinished } from '../../lib/finished'
 import { weekOnPhone } from '../../lib/weekOnPhone'
 import { haptic } from '../../lib/haptics'
-import { client, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { client, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { LIFT_FRAMES } from '../ui/brand/liftFrames'
 import { FinishScreen } from './FinishScreen'
@@ -23,10 +23,10 @@ jest.mock('react-native-safe-area-context', () => ({
 
 // 23:30 on Monday 2026-12-21 in New York; the UTC instant is already Tuesday.
 const STARTED = '2026-12-22T04:30:00.000Z'
-const set = (completed: boolean) => ({ set_number: 1, target_reps: 10, target_weight: 0, actual_reps: 10, actual_weight: 0, completed })
+const set = (completed: boolean) => ({ set_number: 1, target_reps: 10, target_weight: 0, actual_reps: 10, actual_weight: 90, completed })
 const session = (sets: boolean[], over: Partial<ActiveSession> = {}) => ({
   name: 'Starter plan', started_at: STARTED, tz_offset_minutes: -300, client_id: 'cid',
-  plan: { day_name: 'Full body A', next_day_name: 'Full body B' },
+  plan: { day_name: 'Full body A', next_day_name: 'Full body B', next_day_number: 2 },
   exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Leg Press' }, notes: '', sets: sets.map(set) }],
   ...over,
 }) as unknown as ActiveSession
@@ -58,9 +58,9 @@ describe('FinishScreen', () => {
     expect(screen.getByLabelText('1 exercise')).toBeTruthy()
     expect(screen.getByLabelText('3 sets')).toBeTruthy()
     expect(screen.getByLabelText('38 minutes')).toBeTruthy()
-    expect(screen.getByText('Full body B')).toBeTruthy()
+    expect(screen.getByText('Day 2: Full body B')).toBeTruthy()
     expect(screen.getByText('Wednesday')).toBeTruthy()
-    expect(screen.getByText('A rest day in between helps you recover.')).toBeTruthy()
+    expect(screen.getByText('Your weights are filled in next time.')).toBeTruthy()
     expect(screen.queryByTestId('finish-queued')).toBeNull()
     await fireEvent.press(screen.getByText('Done'))
     expect(router.dismissTo).toHaveBeenCalledWith('/')
@@ -73,11 +73,41 @@ describe('FinishScreen', () => {
     expect(screen.getByLabelText('<1 minute')).toBeTruthy()
   })
 
-  it('claims no rest day when the next one is tomorrow', async () => {
-    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, days_per_week: 5 } }))
+  it('names the day for someone who knows what a split is', async () => {
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, experience: 'experienced' } }))
     await show(session([true]))
-    expect(screen.getByText('Tomorrow')).toBeTruthy()
-    expect(screen.queryByText('A rest day in between helps you recover.')).toBeNull()
+    expect(screen.getByText('Full body B')).toBeTruthy()
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, experience: 'new' } }))
+  })
+
+  it('the next day can be another one', async () => {
+    await show(session([true]))
+    await fireEvent.press(screen.getByRole('button', { name: 'Wednesday. Change the day' }))
+    await act(async () => { jest.advanceTimersByTime(500) })
+    await fireEvent.press(screen.getByRole('button', { name: 'Friday' }))
+    // And back, so the choice does not outlive this test.
+    await fireEvent.press(screen.getByRole('button', { name: 'Friday. Change the day' }))
+    await act(async () => { jest.advanceTimersByTime(500) })
+    await fireEvent.press(screen.getByRole('button', { name: 'Wednesday' }))
+    expect(screen.getByRole('button', { name: 'Wednesday. Change the day' })).toBeTruthy()
+  })
+
+  it('what stands after a first workout comes one by one after Done, then Home', async () => {
+    const step = (key: string) => ({ key, Page: ({ onDone }: { onDone: () => void }) => <Text onPress={onDone}>{key}</Text> })
+    useFinished.getState().set(finished(session([true])))
+    await render(<FinishScreen after={[step('one'), step('two')]} />)
+    await fireEvent.press(screen.getByText('Done'))
+    await fireEvent.press(screen.getByText('one'))
+    expect(router.dismissTo).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByText('two'))
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
+  })
+
+  it('and not after a later one', async () => {
+    useFinished.getState().set(finished(session([true]), { first: false, bests: 0 }))
+    await render(<FinishScreen after={[{ key: 'x', Page: () => null }]} />)
+    await fireEvent.press(screen.getByText('Done'))
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
   })
 
   it('a workout that was not from a plan still says when to come back', async () => {
@@ -93,17 +123,20 @@ describe('FinishScreen', () => {
     expect(screen.queryByTestId('finish-queued')).toBeNull()
   })
 
-  it('leads to the plan\'s review when there is something to review, over Home', async () => {
-    useFinished.getState().set(finished(session([true]), { progression: { program_id: 5, program_name: 'P', count: 3 } }))
+  it('leads to the plan\'s review when there is something to review, over Home; a first workout has none', async () => {
+    useFinished.getState().set(finished(session([true]), { first: false, progression: { program_id: 5, program_name: 'P', count: 3 } }))
     await render(<FinishScreen />)
     expect(screen.getByText('3 sets to check in your plan')).toBeTruthy()
     await fireEvent.press(screen.getByText("Use today's numbers next time"))
     expect(router.dismissTo).toHaveBeenCalledWith('/')
     expect(router.navigate).toHaveBeenCalledWith('/programs/5')
+    await act(async () => { useFinished.setState((s) => ({ finish: { ...s.finish!, first: true } })) })
+    expect(screen.queryByTestId('finish-review')).toBeNull()
   })
 
   it('has no such line when nothing was suggested, and shows it when a late upload brings one', async () => {
-    await show(session([true]))
+    useFinished.getState().set(finished(session([true]), { first: false }))
+    await render(<FinishScreen />)
     expect(screen.queryByTestId('finish-review')).toBeNull()
     await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 1, clientId: 'cid', progression: { program_id: 5, program_name: 'P', count: 1 } }))
     expect(screen.getByText('1 set to check in your plan')).toBeTruthy()
@@ -117,10 +150,37 @@ describe('FinishScreen', () => {
   }
   const everyFrame = LIFT_FRAMES.map((_, i) => i)
 
+  it('the plate lands with one haptic, and the count goes up with it, not before', async () => {
+    const landed = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+    useFinished.getState().set(finished(session([true]), { first: false, trained: ['2026-12-14', '2026-12-16', '2026-12-18'] }))
+    await render(<FinishScreen />)
+    // For a screen reader the headline is there from the start and the old number never is.
+    expect(screen.getByRole('heading', { name: 'As high as a stair' })).toBeTruthy()
+    expect(screen.queryByTestId('stack-count')).toBeNull()
+    expect(screen.getByTestId('stack-count', { includeHiddenElements: true })).toHaveTextContent('3 training days')
+    expect(landed).not.toHaveBeenCalled()
+    await wait(3000)
+    expect(landed).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('stack-count')).toHaveTextContent('4 training days')
+  })
+
+  it('a second workout on one day is done, with no plate', async () => {
+    useFinished.getState().set(finished(session([true]), { first: false, trained: ['2026-12-21'] }))
+    await render(<FinishScreen />)
+    expect(screen.getByText('Full body A is done')).toBeTruthy()
+    expect(screen.getByTestId('stack-count')).toHaveTextContent('1 training day')
+  })
+
+  // Without a history on the phone there is no stack to put a plate on.
+  const unknown = async () => {
+    useFinished.getState().set(finished(session([true]), { first: false }))
+    await render(<FinishScreen />)
+  }
+
   it('the bar lands, then he lifts it once his pictures are there, and again for a tap', async () => {
     const landed = jest.spyOn(haptic, 'tap').mockImplementation(() => {})
     const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
-    await show(session([true]))
+    await unknown()
     await wait(400)
     expect(landed).toHaveBeenCalledTimes(1)
     await wait(1000)
@@ -137,7 +197,7 @@ describe('FinishScreen', () => {
   it('does not lift while a picture is missing, and does when the last one comes, however late', async () => {
     jest.spyOn(haptic, 'tap').mockImplementation(() => {})
     const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
-    await show(session([true]))
+    await unknown()
     await arrive(...everyFrame.slice(0, -1))
     await wait(10_000)
     expect(lockedOut).not.toHaveBeenCalled()
@@ -194,6 +254,17 @@ describe('FinishScreen', () => {
     expect((await weekOnPhone(owner, '2026-12-23'))[0].groups).toEqual([3])
     expect((await weekOnPhone({ ...owner, user_id: 2 }, '2026-12-23'))[0].groups).toEqual([])
     expect((await weekOnPhone(owner, '2026-12-29'))[0]).toMatchObject({ day: '2026-12-28', groups: [] })
+  })
+
+  it('puts away the workout it is about, and no other', async () => {
+    useWorkoutSession.setState({ session: session([true]) })
+    await show(session([true]))
+    expect(useWorkoutSession.getState().session).toBeNull()
+    await act(async () => useFinished.getState().clear())
+    useWorkoutSession.setState({ session: session([true], { client_id: 'next' }) })
+    await show(session([true]))
+    expect(useWorkoutSession.getState().session?.client_id).toBe('next')
+    useWorkoutSession.setState({ session: null })
   })
 
   it('goes Home when opened by its address', async () => {

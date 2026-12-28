@@ -17,11 +17,16 @@ import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sa
 import { useNeedsOnboarding } from '../src/lib/useNeedsOnboarding'
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
+import { usePhoneSync } from '../src/lib/usePhoneSync'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
+import { afterOnboarding } from '../src/lib/afterOnboarding'
 import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
-import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
+import { startWorkoutActivity } from '../src/lib/workoutActivity'
+import { useRestAlert } from '../src/lib/restAlert'
+import { startActivitySample } from '../src/lib/workoutActivitySample'
+import { phoneOffered, useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { LaunchScreen } from '../src/components/auth/LaunchScreen'
 import { KeyboardRoot } from '../src/components/ui/KeyboardAvoid'
@@ -60,7 +65,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // only the app. Finishing flips the store and the stack redirects, so the flow never
 // navigates out of itself. Sibling groups, not nested ones: each carries its own redirectTo.
 // Its last screen can start the first workout; the session is then already in the store when the
-// guard flips, and the redirect opens it instead of Home.
+// guard flips, and the redirect opens it instead of Home. An own plan opens the same way.
 
 // Onboarding and the finish page open with a move of their own out of the screen before them, so
 // nothing slides under it.
@@ -78,12 +83,16 @@ function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: bo
         <Stack.Screen name="year-review" />
         <Stack.Screen name="workout-done" options={{ animation: SWAP }} />
       </Stack.Protected>
-      <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : '/'}>
+      <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : afterOnboarding()}>
         <Stack.Screen name="onboarding" options={{ animation: SWAP }} />
       </Stack.Protected>
       {/* Straight to onboarding: by way of "/" it would load and mount the tabs only to leave them. */}
       <Stack.Protected guard={!isAuthed} redirectTo={needsOnboarding ? '/onboarding' : '/'}>
         <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      {/* Opened over onboarding, so it stands outside both pairs. Last, so it is never where a redirect lands. */}
+      <Stack.Protected guard={phoneOffered && isAuthed} redirectTo="/">
+        <Stack.Screen name="how-it-works" />
       </Stack.Protected>
     </Stack>
   )
@@ -123,6 +132,7 @@ export default function RootLayout() {
   useServerInfo()
   useDocumentChrome(mode)
   useOutboxTriggers()
+  usePhoneSync()
   const [fontsLoaded, fontError] = useFonts({
     Outfit_700Bold,
     Outfit_800ExtraBold,
@@ -164,6 +174,14 @@ export default function RootLayout() {
     // gym-mode user can land on the workout screen in the list layout — the same gap
     // web closes in its own hydrate step.
     hydratePrefs()
+    // What the phone does at the end of a rest, and whether that was offered: device-level.
+    void useRestAlert.getState().hydrate()
+    const stopActivity = startWorkoutActivity()
+    const stopSample = startActivitySample()
+    return () => {
+      stopActivity?.()
+      stopSample?.()
+    }
   }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydrateLogOutbox, hydratePrefs])
 
   // Whether to show the app or onboarding is decided by the account's settings, so they are

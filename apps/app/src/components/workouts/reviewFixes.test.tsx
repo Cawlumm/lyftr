@@ -182,7 +182,7 @@ it('a sheet\'s field stands inside the view that gives way to the keyboard', asy
 
 it('the finish page takes its own upload\'s answer, not another workout\'s', async () => {
   const ask = jest.spyOn(client.workoutAPI, 'summary').mockResolvedValue({ bests: [] } as never)
-  useFinished.getState().set({ first: false, name: 'Push A', recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, day: '2026-12-21', nextDayName: null, clientId: 'wednesday', bests: 1, week: [] } as Finished)
+  useFinished.getState().set({ first: false, name: 'Push A', recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, day: '2026-12-21', nextDayName: null, weighted: false, clientId: 'wednesday', bests: 1, week: [], trained: null, weeksHeld: null } as Finished)
   await render(<FinishScreen />)
   await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 7, clientId: 'monday' }))
   expect(ask).not.toHaveBeenCalled()

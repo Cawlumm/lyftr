@@ -3,7 +3,10 @@ import * as types from './types'
 import { StorageAdapter, STORAGE_KEYS } from './storage'
 import { normalizeServerUrl } from './utils/serverUrl'
 import { networkFailureMessage, type MessageDetail } from './utils/networkError'
-import { withLoggedOn, utcOffsetMinutes } from './utils/dateUtils'
+import {
+  exercisePage, stampFood, stampWeight, stampWorkout, stampWorkoutInfo,
+  EXERCISE_HISTORY_LIMIT, FOOD_HISTORY_DAYS, FOOD_SEARCH_LIMIT,
+} from './utils/stamp'
 import { i18n } from './i18n'
 import type { ParseKeys } from 'i18next'
 
@@ -30,11 +33,19 @@ export interface ServerInfo {
   // Optional: both present or both absent, read through termsLinks().
   terms_url?: string
   privacy_url?: string
+  // Optional: absent on a server that sends no mail, which has no way to reset a password. 'link': the
+  // mail holds a link to a page where the password is set, so no code is typed in the app.
+  password_reset?: boolean | 'link'
+  // Optional: the providers the server takes a sign-in from. Whether to offer one is the app's to say:
+  // only the service a build was made for may ever get a token (docs/guides/sync.md).
+  social?: string[]
   // Optional: a backend older than custom exercises omits it and has no create endpoint.
   // Read it through customExercises().
   custom_exercises?: boolean
   // Optional: read through customExercisePhotos(); only an explicit true offers photo upload.
   custom_exercise_photos?: boolean
+  // Optional: read through customExerciseMerge(); only an explicit false takes merging away.
+  custom_exercise_merge?: boolean
   // Optional: a backend older than exercise history v2 omits it and has no summary/progress
   // endpoints. Read it through exerciseHistory().
   exercise_history?: boolean
@@ -144,6 +155,8 @@ export const apiErrorMessage = (err: any, fallback: string, detail: MessageDetai
   if (err?.response) {
     const waited = rateLimitWait(err)
     if (waited) return waited
+    // The server's word for "it did not work" speaks of a server; on the phone there is none.
+    if (err.response.phone && err.response.data?.code === 'INTERNAL_ERROR') return i18n.t('errors.phone.failed')
     const coded = codedMessage(err.response.data)
     if (coded) return coded
     const serverError = err.response.data?.error
@@ -306,6 +319,8 @@ export function createClient(
     // same value the server store was given, or the store and the client would name
     // different backends.
     defaultServerUrl?: string
+    // The public demo, used while the server store says the app is on it. Same value as the store's.
+    demoUrl?: string
     // Called after a request the server answered with success, at most once per
     // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
     onReachable?: () => void
@@ -323,7 +338,12 @@ export function createClient(
   // Resolved per-request so a "Server settings" change takes effect immediately.
   const resolveAPIBase = async (): Promise<string> => {
     if (opts.baseUrlOverride) return opts.baseUrlOverride
-    const stored = await storage.get(STORAGE_KEYS.serverUrl)
+    // Both reads are asked for at once, so a call made just before the demo is left still goes to it.
+    const [demo, stored] = await Promise.all([
+      opts.demoUrl ? storage.get(STORAGE_KEYS.demo) : null,
+      storage.get(STORAGE_KEYS.serverUrl),
+    ])
+    if (demo) return apiUrl(opts.demoUrl)
     const base = (stored ? normalizeServerUrl(stored) : '') || opts.defaultServerUrl || ''
     return apiUrl(base)
   }
@@ -418,7 +438,10 @@ export function createClient(
       const url = original?.url || ''
       // DELETE /me is the same kind of call: it answers 401 for a wrong password.
       const isAccountDelete = String(original?.method).toLowerCase() === 'delete' && /\/me$/.test(url.split('?')[0])
-      const isCredentialCheck = url.includes('/auth/') || url.includes('/me/password') || url.includes('/me/email') || isAccountDelete
+      // Unless the server says that the session is what it refused: it had not looked at the password then,
+      // and without a new token no try would ever get further.
+      const sessionRefused = !url.includes('/auth/') && ['SESSION_INVALID', 'SESSION_EXPIRED'].includes(error.response?.data?.code)
+      const isCredentialCheck = !sessionRefused && (url.includes('/auth/') || url.includes('/me/password') || url.includes('/me/email') || isAccountDelete)
       if (error.response?.status === 401 && !original._retry && !isCredentialCheck) {
         original._retry = true
         const sent = original.headers?.Authorization
@@ -463,6 +486,12 @@ export function createClient(
   const authAPI = {
     login:    (data: types.LoginRequest)    => api.post<{ data: types.AuthResponse }>('/auth/login', data).then(unwrap),
     register: (data: types.RegisterRequest) => api.post<{ data: types.AuthResponse }>('/auth/register', data).then(unwrap),
+    social: (data: types.SocialSignInRequest) => api.post<{ data: types.AuthResponse }>('/auth/social', data).then(unwrap),
+    // Only on a server whose /info says password_reset. The answer never tells whether the address has
+    // an account, and a reset signs nobody in.
+    // lang: the language of the mail, where the server can choose it.
+    forgotPassword: (email: string, lang?: string) => api.post('/auth/password/forgot', { email, lang }).then(() => {}),
+    resetPassword: (data: { email: string; code: string; new_password: string }) => api.post('/auth/password/reset', data).then(() => {}),
     // Tells the server to retire this device's refresh token. Its own short timeout: it is
     // best-effort, and the caller must not wait on a dead network to finish signing out.
     // It sits under /auth/, so a failure here never goes through the refresh interceptor.
@@ -523,7 +552,9 @@ export function createClient(
     updateSettings: (data: types.UserSettingsPatch) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
     // The password rides in the body (axios sends `data` on DELETE) because the server
     // re-checks it before destroying the account, as it does for a password or email change.
-    deleteAccount:  (currentPassword: string) => api.delete('/me', { data: { current_password: currentPassword } }),
+    deleteAccount: (proof: string | types.AccountProof) =>
+      api.delete<{ data?: { deleted?: boolean; apple_revoked?: boolean } }>('/me', { data: typeof proof === 'string' ? { current_password: proof } : proof }).then((r) => r.data?.data ?? {}),
+    signInMethods: () => api.get<{ data: types.SignInMethods }>('/me/sign-in').then(unwrap),
     // Persisting the returned pair is not optional, for either of these. The change bumps
     // the account's token version, which invalidates every token minted before it, this
     // device's included, so skipping this would sign the user out of the very session that
@@ -553,10 +584,7 @@ export function createClient(
     // One part of a finished workout at a time; two changes to one field leave the later one.
     // Moving it (`started_at`) records this device's offset unless the offset is named.
     updateInfo: (id: number, data: types.UpdateWorkoutInfoRequest) =>
-      api.patch<{ data: Omit<types.Workout, 'exercises'> }>(
-        `/workouts/${id}`,
-        data.started_at && !('tz_offset_minutes' in data) ? { ...data, tz_offset_minutes: utcOffsetMinutes(data.started_at) } : data,
-      ).then(unwrap),
+      api.patch<{ data: Omit<types.Workout, 'exercises'> }>(`/workouts/${id}`, stampWorkoutInfo(data)).then(unwrap),
     addSet: (id: number, workoutExerciseId: number, data: types.AddWorkoutSetRequest) =>
       api.post<{ data: types.WorkoutSets }>(`/workouts/${id}/exercises/${workoutExerciseId}/sets`, data).then(unwrap),
     updateSet: (id: number, setId: number, data: types.UpdateWorkoutSetRequest) =>
@@ -571,13 +599,7 @@ export function createClient(
     // flattening to a day like the diary does — duration and ordering need the moment.
     // Same rule as update: a caller that names the offset (a queued workout replaying the
     // one captured at the gym) is taken at its word.
-    create: (data: any) =>
-      api.post<{ data: types.Workout }>(
-        '/workouts',
-        'tz_offset_minutes' in (data ?? {})
-          ? data
-          : { ...data, tz_offset_minutes: utcOffsetMinutes(data?.started_at) },
-      ).then(unwrap),
+    create: (data: any) => api.post<{ data: types.Workout }>('/workouts', stampWorkout(data)).then(unwrap),
     // The offset must describe the instant being sent, so it is stamped only when the
     // caller derived that instant here and now. Keyed on whether the caller mentioned the
     // field at all, not on its value: the mobile edit screen re-picks the date through
@@ -587,14 +609,8 @@ export function createClient(
     // there would claim the workout happened where the editing happened; leaving it unset
     // lets the server fall back to the account zone, which is at least a stored answer
     // rather than wherever someone opened the form.
-    update: (id: number, data: any) =>
-      api.put<{ data: types.Workout }>(
-        `/workouts/${id}`,
-        'tz_offset_minutes' in (data ?? {})
-          ? data
-          : { ...data, tz_offset_minutes: utcOffsetMinutes(data?.started_at) },
-      ).then(unwrap),
-    delete: (id: number) => api.delete(`/workouts/${id}`),
+    update: (id: number, data: any) => api.put<{ data: types.Workout }>(`/workouts/${id}`, stampWorkout(data)).then(unwrap),
+    delete: (id: number): Promise<unknown> => api.delete(`/workouts/${id}`),
   }
 
   // axios maps `timeout` to xhr.timeout, which bounds the WHOLE request, not just the
@@ -626,11 +642,6 @@ export function createClient(
   // a dropped request.
   const listTimeout = (limit?: number) => ((limit ?? 0) > 50 ? { timeout: BULK_TIMEOUT } : undefined)
 
-  // One screenful and change. Small enough that the first page of the picker arrives
-  // in one round trip, large enough that scrolling does not fetch constantly. The
-  // server caps a page at 100.
-  const DEFAULT_EXERCISE_PAGE_SIZE = 50
-
   const exerciseAPI = {
     // "Last time" for every exercise the user has logged.
     lastSets: () => api.get<{ data: types.LastSetsAnswer }>('/exercises/last-sets').then(unwrap),
@@ -657,7 +668,9 @@ export function createClient(
     }) => {
       const { mine, yours, ...rest } = params ?? {}
       return api.get<{ data: types.Exercise[] }>('/exercises', {
-        params: { limit: DEFAULT_EXERCISE_PAGE_SIZE, ...rest, ...(mine ? { mine: 'true' } : {}), ...(yours ? { yours: 'true' } : {}) },
+        // One screenful and change (EXERCISE_PAGE_SIZE): the first page of the picker arrives in
+        // one round trip, and scrolling does not fetch constantly. The server caps a page at 100.
+        params: exercisePage({ ...rest, ...(mine ? { mine: 'true' } : {}), ...(yours ? { yours: 'true' } : {}) }),
         ...listTimeout(params?.limit),
       }).then(unwrap)
     },
@@ -700,7 +713,7 @@ export function createClient(
     photo: (id: number, size: 'thumb' | 'full', photoId: string) =>
       api.get<Blob>(`/exercises/${id}/photo`, { params: { size, v: photoId }, responseType: 'blob' }).then((r) => r.data),
     getPRs: (id: number) => api.get<{ data: types.PersonalRecord }>(`/exercises/${id}/prs`).then(unwrap),
-    getHistory: (id: number, limit = 20) => api.get<{ data: types.ExerciseHistoryPoint[] }>(`/exercises/${id}/history`, { params: { limit } }).then(unwrap),
+    getHistory: (id: number, limit = EXERCISE_HISTORY_LIMIT) => api.get<{ data: types.ExerciseHistoryPoint[] }>(`/exercises/${id}/history`, { params: { limit } }).then(unwrap),
     // The server imports the whole open-exercise-db catalog in a daily background pass;
     // these two report its size and run that pass now.
     cacheStatus: () => api.get<{ data: types.ExerciseCacheStatus }>('/admin/seed-status').then(unwrap),
@@ -726,7 +739,7 @@ export function createClient(
     get:    (id: number) => api.get<{ data: types.Program }>(`/programs/${id}`).then(unwrap),
     create: (data: any) => api.post<{ data: types.Program }>('/programs', data).then(unwrap),
     update: (id: number, data: any) => api.put<{ data: types.Program }>(`/programs/${id}`, data).then(unwrap),
-    delete: (id: number) => api.delete(`/programs/${id}`),
+    delete: (id: number): Promise<unknown> => api.delete(`/programs/${id}`),
     // Onboarding's starter plan, built server-side from the answers. Idempotent per client_id:
     // 201 the first time, 200 with the same program on a replay; both resolve to the Program.
     createStarter: (data: types.StarterPlanRequest) => api.post<{ data: types.Program }>('/programs/starter', data).then(unwrap),
@@ -765,10 +778,10 @@ export function createClient(
       api.get<{ data: types.WeightLog[] }>('/weight', { params, ...listTimeout(params?.limit) }).then(unwrap),
     get:    (id: number) => api.get<{ data: types.WeightLog }>(`/weight/${id}`).then(unwrap),
     log:    (data: { weight: number; notes?: string; logged_at?: string; logged_on?: string; client_id?: string }) =>
-      api.post<{ data: types.WeightLog }>('/weight', withLoggedOn(data)).then(unwrap),
+      api.post<{ data: types.WeightLog }>('/weight', stampWeight(data)).then(unwrap),
     update: (id: number, data: { weight: number; notes?: string; logged_at?: string }) =>
-      api.patch<{ data: types.WeightLog }>(`/weight/${id}`, withLoggedOn(data)).then(unwrap),
-    delete: (id: number) => api.delete(`/weight/${id}`),
+      api.patch<{ data: types.WeightLog }>(`/weight/${id}`, stampWeight(data)).then(unwrap),
+    delete: (id: number): Promise<unknown> => api.delete(`/weight/${id}`),
     stats:  () => api.get<{ data: types.WeightStats }>('/weight/stats').then(unwrap),
   }
 
@@ -782,28 +795,25 @@ export function createClient(
       api.get<{ data: types.YearReview }>('/stats/year', { params: year === undefined ? undefined : { year } }).then(unwrap),
   }
 
-  // A food entry carries the day it is filed under and the offset that gives its local hour.
-  const withLocalTime = (data: any) => ({ ...withLoggedOn(data), tz_offset_minutes: data.tz_offset_minutes ?? utcOffsetMinutes(data.logged_at) })
-
   const foodAPI = {
     // What is usually eaten at this hour, yesterday's entries and own foods, in one answer to keep.
     usual:     (date?: string, hour?: number) => api.get<{ data: types.UsualFoodAnswer }>('/food/usual', { params: { date, hour } }).then(unwrap),
-    deleteOwn: (id: number) => api.delete(`/food/own/${id}`),
+    deleteOwn: (id: number): Promise<unknown> => api.delete(`/food/own/${id}`),
     list:    (date?: string) => api.get<{ data: types.FoodLog[] }>('/food', { params: { date } }).then(unwrap),
-    log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLocalTime(data)).then(unwrap),
+    log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', stampFood(data)).then(unwrap),
     get:     (id: number) => api.get<{ data: types.FoodLog }>(`/food/${id}`).then(unwrap),
-    update:  (id: number, data: any) => api.patch<{ data: types.FoodLog }>(`/food/${id}`, withLocalTime(data)).then(unwrap),
-    delete:  (id: number) => api.delete(`/food/${id}`),
+    update:  (id: number, data: any) => api.patch<{ data: types.FoodLog }>(`/food/${id}`, stampFood(data)).then(unwrap),
+    delete:  (id: number): Promise<unknown> => api.delete(`/food/${id}`),
     stats:   (date?: string) => api.get<{ data: types.DailyStats }>('/food/stats', { params: { date } }).then(unwrap),
-    history: (days = 30) => api.get<{ data: types.FoodHistoryPoint[] }>('/food/history', { params: { days } }).then(unwrap),
-    search:  (q: string, limit = 20) => api.get<{ data: types.FoodSearchResult[] }>('/food/search', { params: { q, limit } }).then(unwrap),
+    history: (days = FOOD_HISTORY_DAYS) => api.get<{ data: types.FoodHistoryPoint[] }>('/food/history', { params: { days } }).then(unwrap),
+    search:  (q: string, limit = FOOD_SEARCH_LIMIT) => api.get<{ data: types.FoodSearchResult[] }>('/food/search', { params: { q, limit } }).then(unwrap),
     barcode: (code: string) => api.get<{ data: types.FoodSearchResult }>(`/food/barcode/${code}`).then(unwrap),
   }
 
   const savedFoodsAPI = {
     list:   () => api.get<{ data: types.SavedFood[] }>('/food/saved').then(unwrap),
     create: (data: any) => api.post<{ data: types.SavedFood }>('/food/saved', data).then(unwrap),
-    delete: (id: number) => api.delete(`/food/saved/${id}`),
+    delete: (id: number): Promise<unknown> => api.delete(`/food/saved/${id}`),
   }
 
   return {

@@ -28,7 +28,9 @@ export function actionFor(rows: ActiveSessionExercise[], exIdx: number, shown: S
   if (!set) return nextOpenExercise(rows, exIdx) >= 0 ? 'next' : 'finish'
   const inputs = setInputs(trackingTypeOf(row.exercise))
   if (set.timer_started_at != null) return 'stop'
-  if (!weightAsked && needsWeight(row.exercise) && !(set.actual_weight > 0) && !(set.target_weight > 0)) return 'weight'
+  // Who logged a set without a weight is not asked at every set after it.
+  const without = row.sets.some((s) => s.completed && !s.is_warmup && !(s.actual_weight > 0) && !(s.target_weight > 0))
+  if (!weightAsked && !without && needsWeight(row.exercise) && !(set.actual_weight > 0) && !(set.target_weight > 0)) return 'weight'
   // A set of no reps is not a set: there is nothing to save.
   if (inputs.reps && !(set.actual_reps > 0) && !(set.target_reps > 0)) return 'reps'
   // A hold is timed by pressing; one already typed or stepped is only logged.

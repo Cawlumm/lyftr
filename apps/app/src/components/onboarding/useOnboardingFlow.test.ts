@@ -14,22 +14,25 @@ const PROGRAM = { id: 9, name: 'Starter plan', created_at: '', days: [], current
 const REQUEST = { client_id: 'cid-1', goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: [] } as StarterPlanRequest
 
 describe('flowReducer', () => {
-  it('steps run goal, training, where, building, plan', () => {
-    expect(STEPS).toEqual(['goal', 'training', 'where', 'building', 'plan'])
+  it('one page per question, then building and the plan', () => {
+    expect(STEPS).toEqual(['goal', 'experience', 'days', 'where', 'building', 'plan'])
     expect(initialFlow().index).toBe(0)
   })
 
-  it('next is refused until the goal and the place are picked; training can be left alone', () => {
-    expect(stepOf(flowReducer(at('goal'), { type: 'next' }))).toBe('goal')
-    expect(stepOf(flowReducer(at('goal', { goal: 'build_muscle' }), { type: 'next' }))).toBe('training')
-    expect(stepOf(flowReducer(at('training'), { type: 'next' }))).toBe('where')
-    expect(stepOf(flowReducer(at('where'), { type: 'next' }))).toBe('where')
-    expect(stepOf(flowReducer(at('where', { place: 'none', equipment: ['body-only'] }), { type: 'next' }))).toBe('building')
+  it('an answer is kept and moves on; without one only Skip does', () => {
+    const goal = flowReducer(at('goal'), { type: 'answer', patch: { goal: 'build_muscle' } })
+    expect(goal).toMatchObject({ index: STEPS.indexOf('experience'), answers: { goal: 'build_muscle' } })
+    expect(stepOf(flowReducer(at('days'), { type: 'answer', patch: { days_per_week: 4 } }))).toBe('where')
+    for (const step of ['goal', 'experience', 'days', 'where'] as const) {
+      expect(stepOf(flowReducer(at(step, { goal: 'build_muscle', place: 'gym', equipment: ['cable'] }), { type: 'next' }))).toBe(step)
+      expect(flowReducer(at(step), { type: 'skip' }).index).toBe(STEPS.indexOf(step) + 1)
+    }
+    expect(stepOf(flowReducer(at('building'), { type: 'next' }))).toBe('plan')
     expect(stepOf(flowReducer(at('plan'), { type: 'next' }))).toBe('plan')
   })
 
   it('back goes one step, stops at the first, and is refused once a plan exists', () => {
-    expect(stepOf(flowReducer(at('where'), { type: 'back' }))).toBe('training')
+    expect(stepOf(flowReducer(at('where'), { type: 'back' }))).toBe('days')
     expect(stepOf(flowReducer(at('goal'), { type: 'back' }))).toBe('goal')
     expect(stepOf(flowReducer(at('building'), { type: 'back' }))).toBe('where')
     expect(stepOf(flowReducer(at('building', {}, { program: PROGRAM }), { type: 'back' }))).toBe('building')
@@ -45,15 +48,16 @@ describe('flowReducer', () => {
     expect(skipped.answers).toEqual({ ...full.answers, place: null, equipment: [] })
   })
 
-  it('a preset sets its equipment, and switching replaces it', () => {
-    const gym = flowReducer(at('where'), { type: 'setPlace', place: 'gym' })
-    expect(gym.answers).toMatchObject({ place: 'gym', equipment: PLACE_EQUIPMENT.gym })
-    expect(flowReducer(gym, { type: 'setPlace', place: 'none' }).answers.equipment).toEqual(['body-only'])
+  it('a preset sets its equipment and moves on, and another replaces it', () => {
+    const gym = flowReducer(at('where'), { type: 'answerPlace', place: 'gym' })
+    expect(gym).toMatchObject({ index: STEPS.indexOf('building'), answers: { place: 'gym', equipment: PLACE_EQUIPMENT.gym } })
+    const back = flowReducer(gym, { type: 'back' })
+    expect(flowReducer(back, { type: 'answerPlace', place: 'none' }).answers.equipment).toEqual(['body-only'])
   })
 
   it('"Let me choose" opens the list on what was picked before, inside the same step', () => {
-    let s = flowReducer(at('where'), { type: 'setPlace', place: 'dumbbells' })
-    s = flowReducer(flowReducer(s, { type: 'setPlace', place: 'custom' }), { type: 'openList' })
+    let s = at('where', { place: 'dumbbells', equipment: [...PLACE_EQUIPMENT.dumbbells] })
+    s = flowReducer(s, { type: 'answerPlace', place: 'custom' })
     expect(s).toMatchObject({ listOpen: true, index: STEPS.indexOf('where') })
     s = flowReducer(s, { type: 'toggleEquipment', value: 'kettlebells' })
     expect(s.answers.equipment).toEqual(['body-only', 'dumbbell', 'kettlebells'])
@@ -76,6 +80,20 @@ describe('flowReducer', () => {
     expect(flowReducer(built, { type: 'built', program: { ...PROGRAM, id: 10 } }).program).toBe(PROGRAM)
   })
 
+  it('an answer changed from the plan: the same one keeps it, another replaces it, Back forgets it', () => {
+    const plan = at('plan', { goal: 'build_muscle', days_per_week: 3 }, { program: PROGRAM })
+    const days = flowReducer(plan, { type: 'change', step: 'days' })
+    expect(days).toMatchObject({ index: STEPS.indexOf('days'), changing: plan.answers })
+    expect(flowReducer(days, { type: 'answer', patch: { days_per_week: 3 } })).toEqual(plan)
+    const other = flowReducer(days, { type: 'answer', patch: { days_per_week: 5 } })
+    expect(other).toMatchObject({ index: STEPS.indexOf('building'), program: null, changing: null, answers: { days_per_week: 5 }, unsettled: { client_id: 'cid-1', days_per_week: 3 } })
+    let list = flowReducer(flowReducer(plan, { type: 'change', step: 'where' }), { type: 'answerPlace', place: 'custom' })
+    list = flowReducer(list, { type: 'toggleEquipment', value: 'bands' })
+    expect(flowReducer(flowReducer(list, { type: 'back' }), { type: 'back' })).toEqual(plan)
+    // Only from the plan.
+    expect(flowReducer(at('days'), { type: 'change', step: 'goal' })).toEqual(at('days'))
+  })
+
   it('initialFlow makes a client id per flow, and keeps the one it is given', () => {
     expect(initialFlow().clientId).toMatch(/^[0-9a-f-]{36}$/)
     expect(initialFlow().clientId).not.toBe(initialFlow().clientId)
@@ -87,7 +105,8 @@ describe('stepPayload', () => {
   const answers = { goal: 'build_muscle', days_per_week: 3, experience: null, place: 'none', equipment: ['body-only'] } as FlowState['answers']
   it('sends the answered fields of its own step only, and never the place', () => {
     expect(stepPayload('goal', answers)).toEqual({ goal: 'build_muscle' })
-    expect(stepPayload('training', answers)).toEqual({ days_per_week: 3 })
+    expect(stepPayload('experience', answers)).toEqual({})
+    expect(stepPayload('days', answers)).toEqual({ days_per_week: 3 })
     expect(stepPayload('where', answers)).toEqual({ equipment: ['body-only'] })
     expect(stepPayload('plan', answers)).toEqual({})
     expect(stepPayload('where', EMPTY_ANSWERS)).toEqual({})
@@ -98,12 +117,11 @@ describe('useOnboardingFlow', () => {
   it('drives the flow through the hook and keeps one client id', async () => {
     const { result } = await renderHook(() => useOnboardingFlow(initialFlow({}, 'cid-1')))
     expect(result.current.canContinue).toBe(false)
-    await act(async () => result.current.setAnswer('goal', 'get_stronger'))
-    await act(async () => result.current.next())
-    expect(result.current.step).toBe('training')
+    await act(async () => result.current.answer('goal', 'get_stronger'))
+    expect(result.current.step).toBe('experience')
     await act(async () => result.current.skip())
-    await act(async () => result.current.setPlace('gym'))
-    await act(async () => result.current.next())
+    await act(async () => result.current.answer('days_per_week', 4))
+    await act(async () => result.current.answerPlace('gym'))
     expect(result.current.step).toBe('building')
     await act(async () => result.current.built(PROGRAM))
     await act(async () => result.current.next())

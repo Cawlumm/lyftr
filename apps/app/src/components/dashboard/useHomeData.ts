@@ -4,8 +4,10 @@ import {
   entryDay, hasOwnTargets, isDailyStats,
   type DailyStats, type Program, type UiMessage, type WeightLog, type WeightStats, type Workout,
   todayStr,
+  type UserSettings, type WeeksHeld,
 } from '@lyftr/shared'
-import { client, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
+import { client, phoneData, useAuthStore, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
+import { useOnReceived } from '../../lib/received'
 import { WEEK_WORKOUTS } from './week'
 
 const DEFAULT_FOOD: DailyStats = {
@@ -13,6 +15,9 @@ const DEFAULT_FOOD: DailyStats = {
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
+/** hasOwnTargets, where a phone starts with four zeros, which are none. A server account's 0 stays its own. */
+export const hasChosenTargets = (s: UserSettings, onPhone: boolean) =>
+  hasOwnTargets(s) && (!onPhone || !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target))
 
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
@@ -32,6 +37,8 @@ export function useHomeData() {
   const [ateLately, setAteLately] = useState(false)
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([])
   const [weightStats, setWeightStats] = useState<WeightStats | null>(null)
+  // What the weeks in a row are counted from; null where the phone's data is not in use.
+  const [weeksHeld, setWeeksHeld] = useState<WeeksHeld | null>(null)
   const [loading, setLoading] = useState(true)
   // Failures are kept as a UiMessage (a key and the failure that caused it), not as a sentence,
   // so a banner already on screen follows a language switch.
@@ -53,7 +60,7 @@ export function useHomeData() {
     const note = (what: HomePart, err: unknown) => {
       absent[what] = { key: 'errors.unknown', cause: err }
     }
-    const [ws, ps, [fs, lately], wl, wst] = await Promise.all([
+    const [ws, ps, [fs, lately], wl, wst, held] = await Promise.all([
       // Uncaught on purpose, mirroring web: this is the primary request, and it is
       // what lets a total outage reject load() and reach the ErrorState below. With
       // all five caught, load() could never fail, so the error screen was
@@ -66,13 +73,15 @@ export function useHomeData() {
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))
         .catch((err) => { note('food', err); return DEFAULT_FOOD })
         .then(async (fs): Promise<[DailyStats, boolean]> => {
-          if (hasFood(fs) || hasOwnTargets(useSettingsStore.getState().settings)) return [fs, true]
+          if (hasFood(fs) || hasChosenTargets(useSettingsStore.getState().settings, useAuthStore.getState().place === 'phone')) return [fs, true]
           // A failed read is not "never logs food".
           return [fs, await client.foodAPI.history(90).then((h) => rows(h).length > 0).catch(() => true)]
         }),
       client.weightAPI.list({ limit: 14 }).then(rows).catch((err) => { note('weight', err); return [] as WeightLog[] }),
       client.weightAPI.stats().catch((err) => { note('weight', err); return null }),
+      phoneData && useAuthStore.getState().place === 'phone' ? phoneData.weeks.held().catch(() => null) : null,
     ])
+    setWeeksHeld(held)
     setWorkouts(ws)
     setPrograms(ps)
     setFood(fs || DEFAULT_FOOD)
@@ -103,6 +112,7 @@ export function useHomeData() {
       load().catch(() => {})
     }, [load])
   )
+  useOnReceived(useCallback(() => { load().catch(() => {}) }, [load]))
 
   const retry = useCallback(() => {
     setError(null)
@@ -130,7 +140,7 @@ export function useHomeData() {
   }, [])
 
   return {
-    now, addWeight, workouts, programs, food, ateLately, weightLogs, weightStats, loading, error, missing,
+    now, addWeight, workouts, programs, food, ateLately, weightLogs, weightStats, weeksHeld, loading, error, missing,
     refreshing, onRefresh, retry, load,
     /** A plan just built belongs on the page at once. */
     addProgram: useCallback((program: Program) => setPrograms((ps) => [program, ...ps]), []),

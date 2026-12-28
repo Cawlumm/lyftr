@@ -11,7 +11,12 @@ import {
 // Intl.PluralRules here knows every locale; the Hermes path is pinned separately by
 // apps/app/src/lib/pluralRules.test.ts.
 
-const catalogs: Record<string, unknown> = { en, es }
+// Read from disk: init merges the phone's words into the imported objects.
+const read = (file: string) => JSON.parse(readFileSync(join(__dirname, 'locales', file), 'utf8'))
+const SETS = ['', 'phoneWords/'].map((dir) => ({
+  dir: dir || 'main',
+  catalogs: Object.fromEntries(SUPPORTED_LANGUAGES.map((l) => [l, read(`${dir}${l}.json`)])) as Record<string, unknown>,
+}))
 
 const flatten = (obj: unknown, prefix = ''): Record<string, string> => {
   const out: Record<string, string> = {}
@@ -29,21 +34,23 @@ const placeholders = (s: string) =>
 const tags = (s: string) => [...s.matchAll(/<\/?([a-zA-Z0-9]+)/g)].map((m) => m[1])
 const sorted = (s: Iterable<string>) => [...s].sort()
 
-const flat: Record<string, Record<string, string>> = {}
-for (const [code, cat] of Object.entries(catalogs)) flat[code] = flatten(cat)
+const flatOf = (catalogs: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(catalogs).map(([code, cat]) => [code, flatten(cat)])) as Record<string, Record<string, string>>
 
-const pluralBases = [...new Set(Object.keys(flat.en).map((k) => PLURAL.exec(k)?.[1]).filter((b): b is string => !!b))]
 const categoriesOf = (locale: string) => new Intl.PluralRules(locale).resolvedOptions().pluralCategories
 
-// A key's expected shape in a locale: en's non-plural keys, plus base_<cat> for each of the
-// locale's own categories.
-const expectedKeys = (locale: string) => {
-  const keys = Object.keys(flat.en).filter((k) => !PLURAL.test(k))
-  for (const base of pluralBases) for (const c of categoriesOf(locale)) keys.push(`${base}_${c}`)
-  return keys.sort()
-}
+describe.each(SETS)('$dir catalogs', ({ catalogs }) => {
+  const flat = flatOf(catalogs)
+  const pluralBases = [...new Set(Object.keys(flat.en).map((k) => PLURAL.exec(k)?.[1]).filter((b): b is string => !!b))]
 
-describe('catalogs', () => {
+  // A key's expected shape in a locale: en's non-plural keys, plus base_<cat> for each of the
+  // locale's own categories.
+  const expectedKeys = (locale: string) => {
+    const keys = Object.keys(flat.en).filter((k) => !PLURAL.test(k))
+    for (const base of pluralBases) for (const c of categoriesOf(locale)) keys.push(`${base}_${c}`)
+    return keys.sort()
+  }
+
   it('has no empty values', () => {
     for (const [code, cat] of Object.entries(flat)) {
       const empty = Object.entries(cat).filter(([, v]) => typeof v !== 'string' || v.trim() === '').map(([k]) => k)
@@ -98,6 +105,11 @@ describe('catalogs', () => {
     }
     expect(dropped).toEqual([])
   })
+})
+
+it('no key lies in both the main catalog and the phone\'s', () => {
+  const [main, phone] = SETS.map((set) => Object.keys(flatOf(set.catalogs).en))
+  expect(phone.filter((k) => main.includes(k))).toEqual([])
 })
 
 describe('plural selection', () => {

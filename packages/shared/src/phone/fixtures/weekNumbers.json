@@ -1,0 +1,45 @@
+{
+  "rule": "keepPlannedNumbers",
+  "cases": [
+    {
+      "name": "5 to 2 with three done this week, nothing held",
+      "input": { "today": "2026-01-14", "trained": ["2026-01-05", "2026-01-12", "2026-01-13", "2026-01-14"], "before": 5, "days": 2, "held": [] },
+      "answer": [["2026-01-05", 5, "derived"], ["2026-01-12", 3, "chosen"], ["2026-01-19", 2, "chosen"]]
+    },
+    {
+      "name": "5 to 2 with three done this week, this week held",
+      "input": { "today": "2026-01-14", "trained": ["2026-01-05", "2026-01-12", "2026-01-13", "2026-01-14"], "before": 5, "days": 2, "held": [["2026-01-12", 5]] },
+      "answer": [["2026-01-05", 5, "derived"], ["2026-01-12", 3, "chosen"], ["2026-01-19", 2, "chosen"]]
+    },
+    {
+      "name": "the first row ever, lowered",
+      "input": { "today": "2026-01-14", "trained": ["2026-01-05", "2026-01-12"], "before": 5, "days": 2, "held": [] },
+      "answer": [["2026-01-05", 5, "derived"], ["2026-01-12", 2, "chosen"]]
+    },
+    {
+      "name": "raised: this week keeps its number",
+      "input": { "today": "2026-01-14", "trained": ["2026-01-05", "2026-01-12"], "before": 3, "days": 5, "held": [] },
+      "answer": [["2026-01-12", 3, "derived"], ["2026-01-19", 5, "chosen"]]
+    },
+    {
+      "name": "lowered after a raise in the same week: the weeks before keep the old number",
+      "input": { "today": "2026-01-15", "trained": ["2026-01-05", "2026-01-12"], "before": 6, "days": 2, "held": [["2026-01-12", 5], ["2026-01-19", 6]] },
+      "answer": [["2026-01-05", 5, "derived"], ["2026-01-12", 2, "chosen"], ["2026-01-19", 2, "chosen"]]
+    },
+    {
+      "name": "the same number again",
+      "input": { "today": "2026-01-14", "trained": ["2026-01-12"], "before": 3, "days": 3, "held": [] },
+      "answer": [["2026-01-12", 3, "derived"]]
+    },
+    {
+      "name": "two workouts on one day are one: 5 to 2 with two days done",
+      "input": { "today": "2026-01-14", "trained": ["2026-01-12", "2026-01-12", "2026-01-13"], "before": 5, "days": 2, "held": [] },
+      "answer": [["2026-01-05", 5, "derived"], ["2026-01-12", 2, "chosen"]]
+    },
+    {
+      "name": "no workout and no row: the setting alone speaks",
+      "input": { "today": "2026-01-14", "trained": [], "before": 3, "days": 5, "held": [] },
+      "answer": []
+    }
+  ]
+}

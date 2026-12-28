@@ -1,0 +1,1379 @@
+{
+  "rule": "trainingWeeks",
+  "cases": [
+    {
+      "name": "nobody has trained yet: a spare, and no week",
+      "input": {
+        "trained": [],
+        "today": "2026-01-07",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 0,
+        "inARow": 0,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": []
+      }
+    },
+    {
+      "name": "the first workout on a Monday: the week asks for all three and is open",
+      "input": {
+        "trained": [
+          "2026-01-05"
+        ],
+        "today": "2026-01-05",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 1,
+        "inARow": 0,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 1,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the third workout of the week: it counts at once",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09"
+        ],
+        "today": "2026-01-09",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a first week begun on Thursday asks for the two that fit",
+      "input": {
+        "trained": [
+          "2026-01-08",
+          "2026-01-10",
+          "2026-01-12"
+        ],
+        "today": "2026-01-12",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 2,
+            "done": 2,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 1,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a first week begun on Sunday asks for that one",
+      "input": {
+        "trained": [
+          "2026-01-11"
+        ],
+        "today": "2026-01-11",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 1,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 1,
+            "done": 1,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "other days than the planned ones are as good: only the number at the end of the week is looked at",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-10",
+          "2026-01-11"
+        ],
+        "today": "2026-01-15",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two workouts on one day are one for the week, and one plate",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-05",
+          "2026-01-09"
+        ],
+        "today": "2026-01-09",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 2,
+        "inARow": 0,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 2,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "more than planned: a plate for each, and the weeks do not move",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-06",
+          "2026-01-07",
+          "2026-01-08",
+          "2026-01-09"
+        ],
+        "today": "2026-01-09",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 5,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 5,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a week under its number: the spare stands in, and the row goes on",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19"
+        ],
+        "today": "2026-01-26",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 7,
+        "inARow": 2,
+        "spare": false,
+        "toSpare": 4,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 1,
+            "state": "spared"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "three weeks after the spare it is not back yet",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-01-26",
+          "2026-01-28",
+          "2026-01-30",
+          "2026-02-02",
+          "2026-02-04",
+          "2026-02-06"
+        ],
+        "today": "2026-02-06",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 12,
+        "inARow": 4,
+        "spare": false,
+        "toSpare": 1,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "after the fourth full week it is",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-01-26",
+          "2026-01-28",
+          "2026-01-30",
+          "2026-02-02",
+          "2026-02-04",
+          "2026-02-06",
+          "2026-02-09",
+          "2026-02-11",
+          "2026-02-13"
+        ],
+        "today": "2026-02-13",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 15,
+        "inARow": 5,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "there is never more than one spare",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-01-26",
+          "2026-01-28",
+          "2026-01-30",
+          "2026-02-02",
+          "2026-02-04",
+          "2026-02-06",
+          "2026-02-09",
+          "2026-02-11",
+          "2026-02-13",
+          "2026-02-16",
+          "2026-02-18",
+          "2026-02-20",
+          "2026-02-23",
+          "2026-02-25",
+          "2026-02-27",
+          "2026-03-02",
+          "2026-03-04",
+          "2026-03-06",
+          "2026-03-09",
+          "2026-03-11",
+          "2026-03-13"
+        ],
+        "today": "2026-03-30",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 30,
+        "inARow": 0,
+        "spare": false,
+        "toSpare": 4,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-16",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-23",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-03-02",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-03-09",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-03-16",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-03-23",
+            "asked": 3,
+            "done": 0,
+            "state": "ended"
+          },
+          {
+            "week": "2026-03-30",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two weeks under with one spare: the row is over, every plate is still there",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-02-09"
+        ],
+        "today": "2026-02-09",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 10,
+        "inARow": 0,
+        "spare": false,
+        "toSpare": 4,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 0,
+            "state": "ended"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 1,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "after a row that is over the next kept week is the first again, and brings the spare nearer",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-26",
+          "2026-01-28",
+          "2026-01-30"
+        ],
+        "today": "2026-01-30",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 6,
+        "inARow": 1,
+        "spare": false,
+        "toSpare": 3,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 0,
+            "state": "ended"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ill for two weeks, said afterwards: the row stands and the spare is untouched",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-02-09"
+        ],
+        "today": "2026-02-09",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ],
+        "pauses": [
+          {
+            "from": "2026-01-26",
+            "to": "2026-02-08"
+          }
+        ]
+      },
+      "answer": {
+        "plates": 10,
+        "inARow": 3,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 1,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pause over one day of a week covers that week",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19",
+          "2026-01-21"
+        ],
+        "today": "2026-01-26",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ],
+        "pauses": [
+          {
+            "from": "2026-01-23",
+            "to": "2026-01-23"
+          }
+        ]
+      },
+      "answer": {
+        "plates": 8,
+        "inARow": 2,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 2,
+            "state": "paused"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a week whose number was met counts, pause or not",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23"
+        ],
+        "today": "2026-01-25",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ],
+        "pauses": [
+          {
+            "from": "2026-01-24",
+            "to": "2026-01-25"
+          }
+        ]
+      },
+      "answer": {
+        "plates": 9,
+        "inARow": 3,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pause with no end lasts until the next workout; then weeks are asked for again",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-02-04"
+        ],
+        "today": "2026-02-16",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ],
+        "pauses": [
+          {
+            "from": "2026-01-19"
+          }
+        ]
+      },
+      "answer": {
+        "plates": 7,
+        "inARow": 2,
+        "spare": false,
+        "toSpare": 4,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 1,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-02-16",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pause is over after 90 days, whatever it says",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09"
+        ],
+        "today": "2026-04-20",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ],
+        "pauses": [
+          {
+            "from": "2026-01-12",
+            "to": "2026-05-18"
+          }
+        ]
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": false,
+        "toSpare": 4,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-16",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-23",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-03-02",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-03-09",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-03-16",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-03-23",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-03-30",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-04-06",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-04-13",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-04-20",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "paused weeks neither bring the spare back nor take it further away",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-01-26",
+          "2026-01-28",
+          "2026-01-30",
+          "2026-02-09",
+          "2026-02-11",
+          "2026-02-13",
+          "2026-02-16",
+          "2026-02-18",
+          "2026-02-20"
+        ],
+        "today": "2026-02-20",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ],
+        "pauses": [
+          {
+            "from": "2026-02-02",
+            "to": "2026-02-08"
+          }
+        ]
+      },
+      "answer": {
+        "plates": 15,
+        "inARow": 5,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "spared"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-02",
+            "asked": 3,
+            "done": 0,
+            "state": "paused"
+          },
+          {
+            "week": "2026-02-09",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-02-16",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "each week is asked for its own number: a new one does not rewrite the old",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-08",
+          "2026-01-12",
+          "2026-01-15",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23",
+          "2026-01-26",
+          "2026-01-27",
+          "2026-01-28",
+          "2026-01-29"
+        ],
+        "today": "2026-01-29",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 2
+          },
+          {
+            "week": "2026-01-19",
+            "days": 3
+          },
+          {
+            "week": "2026-01-26",
+            "days": 4
+          }
+        ]
+      },
+      "answer": {
+        "plates": 11,
+        "inARow": 4,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 2,
+            "done": 2,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 2,
+            "done": 2,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-26",
+            "asked": 4,
+            "done": 4,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the earliest number also speaks for the weeks before it was kept",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-12",
+          "2026-01-14",
+          "2026-01-16",
+          "2026-01-19",
+          "2026-01-21",
+          "2026-01-23"
+        ],
+        "today": "2026-01-25",
+        "numbers": [
+          {
+            "week": "2026-01-19",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 9,
+        "inARow": 3,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-19",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no number kept: the profile says, and with nothing there it is three",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09"
+        ],
+        "today": "2026-01-11",
+        "numbers": [],
+        "daysPerWeek": 0
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a workout dated next week by a wrong clock is not counted yet",
+      "input": {
+        "trained": [
+          "2026-01-05",
+          "2026-01-07",
+          "2026-01-09",
+          "2026-01-19"
+        ],
+        "today": "2026-01-12",
+        "numbers": [
+          {
+            "week": "2026-01-05",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2026-01-05",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          },
+          {
+            "week": "2026-01-12",
+            "asked": 3,
+            "done": 0,
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a new year in the middle of a week changes nothing",
+      "input": {
+        "trained": [
+          "2025-12-29",
+          "2025-12-31",
+          "2026-01-02"
+        ],
+        "today": "2026-01-04",
+        "numbers": [
+          {
+            "week": "2025-12-29",
+            "days": 3
+          }
+        ]
+      },
+      "answer": {
+        "plates": 3,
+        "inARow": 1,
+        "spare": true,
+        "toSpare": 0,
+        "weeks": [
+          {
+            "week": "2025-12-29",
+            "asked": 3,
+            "done": 3,
+            "state": "kept"
+          }
+        ]
+      }
+    }
+  ]
+}

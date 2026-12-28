@@ -13,7 +13,7 @@ export function usePhotoPicker() {
       const r = await pickExercisePhoto(source)
       if (r.status === 'picked') return { photo: r.photo }
       if (r.status === 'denied') {
-        return { error: t(r.source === 'camera' ? 'exercises.custom.photo.deniedCamera' : 'exercises.custom.photo.deniedLibrary'), denied: true }
+        return { error: t('exercises.custom.photo.deniedCamera'), denied: true }
       }
       return null
     } catch {

@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { API_BASE as API } from './config'
 import { blackholeUntilSignal } from './faults'
-import { finishOnboarding, isHome, isOnboarding, registerFreshUser, signInAs, submitRegister } from './onboardingHelpers'
+import { finishOnboarding, isHome, isOnboarding, registerFreshUser, signInAs, startNewLifter, submitRegister } from './onboardingHelpers'
 import { recordCreatedUser } from './userRegistry'
 import { sweepWidths } from './widths'
 
@@ -29,21 +29,21 @@ const list = async <T,>(request: APIRequestContext, token: string, path: string)
 
 // From the first question to the running workout, for a new lifter with nothing but a floor.
 async function answerAndStart(page: Page) {
-  await expect(title(page, "What's your main goal?")).toBeVisible(SLOW)
-  await page.getByRole('radio', { name: /^Build muscle/ }).click()
-  await press(page, 'Continue')
-  await expect(title(page, 'How many days a week?')).toBeVisible()
-  await page.getByRole('radio', { name: /^3 days$/ }).click()
-  await page.getByRole('radio', { name: /^New to lifting/ }).click()
-  await press(page, 'Continue')
-  await expect(title(page, 'Where do you train?')).toBeVisible()
-  await page.getByRole('radio', { name: /^No equipment/ }).click()
-  await press(page, 'Build my plan')
+  for (const [question, label] of [
+    ['What do you want most?', /^Build muscle/], ['Have you lifted before?', /^New to it/],
+    ['How many days a week?', /^3 days/], ['What can you train with?', /^Nothing/],
+  ] as const) {
+    await expect(title(page, question)).toBeVisible(SLOW)
+    // A page that has just arrived ignores taps for a moment.
+    await page.waitForTimeout(600)
+    await page.getByRole('radio', { name: label }).click()
+  }
 
-  await expect(title(page, 'Your first workout')).toBeVisible(SLOW)
+  await expect(title(page, 'Your plan is ready')).toBeVisible(SLOW)
   const exercises = await page.getByTestId('plan-exercise').count()
   expect(exercises).toBeGreaterThanOrEqual(3)
-  await press(page, 'Start workout')
+  await page.waitForTimeout(600)
+  await press(page, 'Start now')
   await expect.poll(() => new URL(page.url()).pathname, SLOW).toBe('/workouts/active')
   await expect(page.getByText(`Exercise 1 of ${exercises}`)).toBeVisible()
   return exercises
@@ -112,7 +112,7 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
   await expect(page.getByLabel(`${exercises} exercises`, { exact: true })).toBeVisible()
   await expect(page.getByLabel(`${sets} sets`, { exact: true })).toBeVisible()
   const upNext = page.getByTestId('finish-next')
-  await expect(upNext).toContainText(nextDay)
+  await expect(upNext).toContainText('Day 2')
   const when = (await upNext.innerText()).match(WEEKDAY)?.[0]
   expect(when, 'the finish screen names a day for the next workout').toBeTruthy()
   await expect(page.getByTestId('finish-queued')).toHaveCount(0)
@@ -166,7 +166,7 @@ test('the first finish with no answer from the server says the same, and uploads
   await expect(page.getByLabel('1 exercise', { exact: true })).toBeVisible()
   await expect(page.getByLabel('1 set', { exact: true })).toBeVisible()
   expect(exercises).toBeGreaterThan(1)
-  await expect(page.getByTestId('finish-next')).toContainText(nextDay)
+  await expect(page.getByTestId('finish-next')).toContainText('Day 2')
   await expect(page.getByTestId('finish-queued')).toContainText('Saved on this phone')
   expect(await list(request, user.token, '/workouts?limit=10')).toHaveLength(0)
 
@@ -196,9 +196,24 @@ test('Home builds the plan that onboarding did not', async ({ page, request }) =
   await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
 
   await press(page, 'Build my plan')
-  await expect(next(page)).toContainText('Your first workout.', SLOW)
+  await expect(next(page)).toContainText('Day 1 is ready when you are', SLOW)
   const programs = await list<{ days: { name: string }[] }>(request, user.token, '/programs')
   expect(programs).toHaveLength(1)
-  await page.getByRole('button', { name: `Start ${programs[0].days[0].name}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Start day 1', exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/workouts/active')
+})
+
+// One set at a time, as a new account gets it: look at the exercise, then the set with one hint.
+test('the first exercise is looked at before the clock starts', { tag: '@mobile' }, async ({ page, request }) => {
+  const user = await registerFreshUser(request, 'look')
+  await startNewLifter(request, user.token)
+  await signInAs(page, user)
+  await page.addInitScript(() => localStorage.setItem('lyftr_workout_layout', 'gym'))
+  await page.goto('/')
+  await press(page, 'Start day 1')
+  await expect(page.getByTestId('look-count')).toContainText('Exercise 1 of', SLOW)
+  await expect(page.getByRole('timer')).toHaveCount(0)
+  await press(page, "I'm set up")
+  await expect(page.getByTestId('gym-first-set')).toBeVisible()
+  await expect(page.getByTestId('look-first')).toHaveCount(0)
 })

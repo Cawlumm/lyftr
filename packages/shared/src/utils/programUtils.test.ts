@@ -176,7 +176,7 @@ describe('the day after', () => {
   it('is none for a plan of one day, and a session from it says so', () => {
     expect(dayAfter(program([a]), a)).toBeUndefined()
     expect(sessionPlan(program([a]), a)).toEqual({ day_name: 'Full body A', next_day_name: null })
-    expect(sessionPlan(p, a)).toEqual({ day_name: 'Full body A', next_day_name: 'Full body B' })
+    expect(sessionPlan(p, a)).toEqual({ day_name: 'Full body A', next_day_name: 'Full body B', next_day_number: 2 })
   })
 })
 

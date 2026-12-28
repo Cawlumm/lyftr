@@ -27,12 +27,13 @@ const APART = 6
 const TARGET = 44
 // Plates of a finished exercise stand this far apart, share of a full-size one.
 const PACKED = 13.4 / 44
-// Where the first plate stands, past the stop; and the room the bar's end and "+" take after the last.
-const LEAD = 26
-const END_ROOM = 64
-// With the minus before the "+": two targets and a little between them.
-const PAIR_STEP = TARGET + 4
-const PAIR_ROOM = END_ROOM + PAIR_STEP - 6
+// Where the bar begins, in line with the words; where the first plate stands, past the stop; and the
+// room the bar's end and "+" take after the last.
+const START = 20
+const LEAD = 36
+const END_ROOM = 58
+// With the minus before the "+": two targets side by side.
+const PAIR_ROOM = END_ROOM + TARGET
 const MOST_PITCH = 60
 
 // The bar and what stands on it, at a set's picture of 44 x 70, smaller on a short phone. `hole` is the
@@ -105,7 +106,7 @@ function Oval({ small, clear }: { small: boolean; clear: boolean }) {
 // The stop at the bar's left end and the cap at its right.
 function Stop({ small }: { small: boolean }) {
   const { k, mid } = sizes(small)
-  return <Rod stops={[0, 0.14, 0.34, 0.6, 1]} style={{ left: 6 * k, top: mid - 15.5 * k, width: 11 * k, height: 31 * k, borderRadius: 5 * k }} />
+  return <Rod stops={[0, 0.14, 0.34, 0.6, 1]} style={{ left: START, top: mid - 15.5 * k, width: 11 * k, height: 31 * k, borderRadius: 5 * k }} />
 }
 function Cap({ small, left }: { small: boolean; left: number }) {
   const { k, mid } = sizes(small)
@@ -223,7 +224,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   if (closed) {
     const gap = Math.min(w * PACKED, (width * 0.4 - w) / Math.max(1, steps.length - 1))
     const apartPitch = Math.min(MOST_PITCH, (width - LEAD - END_ROOM) / Math.max(1, steps.length))
-    const first = 20 * k
+    const first = START + 12 * k
     const end = first + (steps.length - 1) * gap + w + 8 * k
     return (
       <View testID="gym-set-bar" className="flex-row items-center" style={{ minHeight: height, marginHorizontal: -20, marginTop: 8, paddingRight: 8 }}>
@@ -236,7 +237,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
           style={{ minHeight: height }}
         >
           <View style={{ width: end + 12 * k, height }}>
-            <Rod style={{ left: 0, width: end, top, height: thick }} />
+            <Rod style={{ left: START, width: end - START, top, height: thick }} />
             <Stop small={small} />
             {steps.map((s, i) => (
               <Closing key={stepKey(s)} from={LEAD + i * apartPitch} to={first + i * gap} small={small} still={closed.still} delay={closed.delay}>
@@ -326,13 +327,18 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
       style={{ height, marginHorizontal: -20, marginTop: 8 }}
     >
       <Animated.View pointerEvents="box-none" style={[{ height }, dipped]}>
-        <Rod style={{ left: 0, width: end, top, height: thick }} />
+        <Rod style={{ left: START, width: end - START, top, height: thick }} />
         <Stop small={small} />
         {pictures}
         <Cap small={small} left={end - 4 * k} />
         {targets}
-        {spare >= 0 ? round('gym-remove-set', t('gym.set.removeLast', { set: setOrdinalLabel(t, setOrdinals(sets)[spare]) }), Minus, () => onRemove(spare), { position: 'absolute', left: Math.min(end + 6, width - TARGET - PAIR_STEP), top: size.mid - TARGET / 2 }) : null}
-        {add({ position: 'absolute', left: Math.min(end + 6 + (spare >= 0 ? PAIR_STEP : 0), width - TARGET), top: size.mid - TARGET / 2 })}
+        {/* The number of sets, by one less or one more. */}
+        <View className="flex-row" style={{ position: 'absolute', left: Math.min(end + 6, width - TARGET * (spare >= 0 ? 2 : 1) - 4), top: size.mid - TARGET / 2 }}>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 2, right: 2, top: 5, bottom: 5, borderRadius: 17, backgroundColor: STEEL[isDark ? 'dark' : 'light'].spot }} />
+          {spare >= 0 ? round('gym-remove-set', t('gym.set.removeLast', { set: setOrdinalLabel(t, setOrdinals(sets)[spare]) }), Minus, () => onRemove(spare), {}) : null}
+          {add({})}
+          <Text aria-hidden accessible={false} pointerEvents="none" maxFontSizeMultiplier={1.2} className="absolute -left-2 -right-2 text-center font-sans-semibold text-[12px] leading-[14px]" style={{ top: 41, color: ink.quiet }}>{t('gym.labels.sets')}</Text>
+        </View>
       </Animated.View>
     </View>
   )

@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { addDays, i18n, todayStr, type ExerciseBests, type Workout } from '@lyftr/shared'
-import { router } from 'expo-router'
 import { Platform } from 'react-native'
 import { client, useBests, useSettingsStore } from '../../lib/lyftr'
 import { Training } from './Training'
@@ -48,16 +47,16 @@ it('says what went up and reads out the weight really lifted, then and now', asy
   await page([trained(1, 190), trained(84, 175), trained(85, 45)])
   await waitFor(() => expect(screen.getByText('It went up.')).toBeTruthy())
   expect(screen.getByLabelText('Bench Press, 190 lb, 8 reps')).toBeTruthy()
-  await fireEvent.press(screen.getByRole('button', { name: '12 weeks' }))
+  await fireEvent.press(screen.getByRole('button', { name: '12 weeks ago' }))
   expect(screen.getByText('Twelve weeks ago')).toBeTruthy()
   expect(screen.getByLabelText('Bench Press, 175 lb, 8 reps')).toBeTruthy()
   // Only the looks with something in them are offered.
-  expect(screen.queryByRole('button', { name: 'A year' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'A year ago' })).toBeNull()
 })
 
 it('claims nothing about a lift that got lighter', async () => {
   await page([trained(1, 165), trained(84, 175)])
-  await waitFor(() => expect(screen.getByText('Your bars now.')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Your best lifts.')).toBeTruthy())
   expect(screen.queryByText(/went up/)).toBeNull()
 })
 
@@ -65,7 +64,7 @@ it('has no control before there are two times to compare', async () => {
   await page([trained(1, 95)])
   await waitFor(() => expect(screen.getByText('Your first bars.')).toBeTruthy())
   expect(screen.queryByRole('button', { name: 'Now' })).toBeNull()
-  expect(screen.getByText('lb, your first workout')).toBeTruthy()
+  expect(screen.getByText(/ lb lifted, your first workout$/)).toBeTruthy()
 })
 
 it('writes kilos, and keeps the server\'s bests over what the workouts say', async () => {
@@ -109,83 +108,32 @@ it('on an iPhone sends the picture once its sheet has gone', async () => {
   }
 })
 
-it('picks the plate under the finger, and opens it on the second tap', async () => {
-  const older = trained(3, 100)
-  await page([trained(1, 190), older])
-  const tower = await waitFor(() => screen.getByTestId('tower-scroll'))
-  await fireEvent(tower, 'layout', { nativeEvent: { layout: { width: 390, height: 0, x: 0, y: 0 } } })
-  const column = screen.getByTestId('tower-column', { includeHiddenElements: true })
-  // The bottom of the column is the oldest plate.
-  const tap = async () => {
-    await fireEvent(column, 'pressIn', { nativeEvent: { locationY: 500 } })
-    await fireEvent.press(column, { nativeEvent: {} })
-  }
-  await tap()
-  expect(router.navigate).not.toHaveBeenCalled()
-  await tap()
-  expect(router.navigate).toHaveBeenCalledWith(`/workouts/${older.id}`)
-})
-
-// iOS runs 'transparent', which is clear black, through grey: a shade behind the tab bar.
-it('fades into the sky from the sky\'s own colour', async () => {
-  await page([trained(1, 100)])
-  const colors: unknown[] = []
-  const walk = (node: any) => {
-    if (!node || typeof node !== 'object') return
-    if (Array.isArray(node)) return node.forEach(walk)
-    colors.push(...(node.props?.colors ?? []))
-    walk(node.children)
-  }
-  walk(screen.toJSON())
-  expect(colors.length).toBeGreaterThan(0)
-  // By name or as the number it is processed to.
-  expect(colors.filter((c) => c === 'transparent' || c === 0)).toEqual([])
+it('says what was lifted as one line with its span', async () => {
+  await page([trained(1, 100), trained(3, 100)])
+  await waitFor(() => expect(screen.getByText(/ lb lifted, .*2 workouts$/)).toBeTruthy())
 })
 
 it('says when the last workout was, once the last four weeks hold none', async () => {
   await page([trained(180, 95)])
   await waitFor(() => expect(screen.getByText('Nothing in the last 4 weeks.')).toBeTruthy())
   expect(screen.getByText(/^Your last workout was /)).toBeTruthy()
-  // No tower of nothing: no "first 0 workouts", and nothing said twice.
+  // No total of nothing: no "first 0 workouts", and nothing said twice.
   expect(screen.queryByText(/first 0|No workouts/)).toBeNull()
-  expect(screen.queryByText('And all of it, stacked')).toBeNull()
+  expect(screen.queryByText(/ lifted, /)).toBeNull()
 })
 
-it('calls nothing the first when there are older workouts than the ones stacked', async () => {
+it('calls nothing the first when there are older workouts than the ones counted', async () => {
   await page([trained(1, 95), trained(200, 95, 8)])
-  await waitFor(() => expect(screen.getByText('And all of it, stacked')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText(/ lifted, /)).toBeTruthy())
   expect(screen.queryByText(/your first/)).toBeNull()
   expect(screen.queryByText('Your first bars.')).toBeNull()
 })
 
-const hidden = { includeHiddenElements: true }
-// Every picture drawn, by its file.
-const buddy = () => {
-  const files: string[] = []
-  const walk = (node: any) => {
-    if (!node || typeof node !== 'object') return
-    if (Array.isArray(node)) return node.forEach(walk)
-    const source = node.props?.source
-    if (source) files.push(String(source.testUri ?? source.uri ?? source))
-    walk(node.children)
-  }
-  walk(screen.toJSON())
-  return files.some((f) => f.includes('mascot-lookup'))
-}
-const towerShown = async (workouts: Workout[]) => {
-  await page(workouts)
-  await fireEvent(await waitFor(() => screen.getByTestId('tower-scroll')), 'layout', { nativeEvent: { layout: { width: 390, height: 0, x: 0, y: 0 } } })
-}
 
-it('has no line pointing from words that stand over a short tower', async () => {
-  await towerShown([trained(1, 190)])
-  expect(screen.queryByTestId('tower-pointer', hidden)).toBeNull()
-})
-
-it.each([['barbell', true], ['body-only', false]] as const)('stands the mascot by the tower of a %s lift: %s', async (equipment, shown) => {
-  const done = trained(1, 0, 8, equipment)
-  done.exercises![0].exercise!.name = 'Pullups'
-  if (equipment === 'barbell') done.exercises![0].sets![0].weight = 100
-  await towerShown([done])
-  expect(buddy()).toBe(shown)
+it('gives the numbers on the rack room: the name gives way, never the reps', async () => {
+  await page([trained(1, 95)])
+  await waitFor(() => expect(screen.getByText('Your first bars.')).toBeTruthy())
+  const value = screen.getByTestId('lift-value')
+  expect(value.props.className.split(' ')).toEqual(expect.arrayContaining(['shrink-0', 'grow', 'text-right']))
+  expect(value.props.textBreakStrategy).toBe('simple')
 })

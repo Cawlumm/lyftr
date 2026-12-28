@@ -3,13 +3,13 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-
 import { router } from 'expo-router'
 import { BookOpen, ChevronRight, Play, Timer, Trash2, Zap } from '../../../src/components/ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
-import { defaultWorkoutName, sessionTitle, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { sessionTitle, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, ConfirmSheet, ErrorState, PageHeader, ResponsiveGrid, Screen, scrollBleed } from '../../../src/components/ui'
 import { PRESS, WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { DayPickerSheet, pickProgramDay } from '../../../src/components/programs/DayPickerSheet'
 import { client, useWorkoutSession } from '../../../src/lib/lyftr'
-import { startProgramDay } from '../../../src/lib/startProgramDay'
+import { startEmptyWorkout, startProgramDay } from '../../../src/lib/startProgramDay'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useTabBarInset } from '../../../src/components/shell/barLayout'
@@ -27,7 +27,6 @@ export default function StartWorkout() {
   const barInset = useTabBarInset()
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
-  const startSession = useWorkoutSession((s) => s.startSession)
   const cancelSession = useWorkoutSession((s) => s.cancelSession)
   const { colors, accent } = useTheme()
   const { lg } = useBreakpoint()
@@ -56,7 +55,7 @@ export default function StartWorkout() {
 
   // With one running, both lead to it: nothing starts over a workout.
   const startQuick = () => {
-    if (!session) startSession(defaultWorkoutName(), [])
+    startEmptyWorkout()
     router.push('/workouts/active')
   }
 

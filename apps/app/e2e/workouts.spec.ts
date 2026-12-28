@@ -369,18 +369,17 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(logButton(page)).toBeVisible()
   }
 
-  test('the plate is the default, and Settings remembers a list', async ({ page }) => {
-    await page.goto('/settings')
-    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
-
-    await page.getByRole('button', { name: 'A list', exact: true }).click()
+  test('the plate is the default, and the workout remembers a list', async ({ page }) => {
+    await seedGym(page, 'E2E Layout Test', [ex('Bench Press', 'Chest', [set(1)])])
+    await openGym(page)
+    await page.getByRole('button', { name: 'Show as a list' }).click()
     expect(await page.evaluate(k => localStorage.getItem(k), LAYOUT_KEY)).toBe('list')
 
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show one set at a time' })).toBeVisible()
     expect(await page.evaluate(k => localStorage.getItem(k), LAYOUT_KEY)).toBe('list')
 
-    await page.getByRole('button', { name: 'One set', exact: true }).click()
+    await page.getByRole('button', { name: 'Show one set at a time' }).click()
     expect(await page.evaluate(k => localStorage.getItem(k), LAYOUT_KEY)).toBe('gym')
   })
 

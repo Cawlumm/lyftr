@@ -112,3 +112,85 @@ describe('server store', () => {
     expect(storage.dump()).toEqual({})
   })
 })
+
+describe('server store on the demo', () => {
+  const DEMO = 'https://demo.example.com'
+
+  it('uses the demo without storing its address or showing it, and goes back on leaving', async () => {
+    const storage = createMemoryStorage({ [STORAGE_KEYS.serverUrl]: OWN })
+    const store = createServerStore(storage, { demoUrl: DEMO })
+    await store.getState().hydrate()
+    await store.getState().enterDemo()
+    expect(store.getState().serverUrl).toBe(DEMO)
+    expect(ownServerUrl(store.getState())).toBe(OWN)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl]).toBe(OWN)
+
+    const restarted = createServerStore(storage, { demoUrl: DEMO })
+    await restarted.getState().hydrate()
+    expect(restarted.getState()).toMatchObject({ demo: true, serverUrl: DEMO, homeUrl: OWN })
+
+    await restarted.getState().leaveDemo()
+    expect(restarted.getState()).toMatchObject({ demo: false, serverUrl: OWN })
+    expect(storage.dump()[STORAGE_KEYS.demo]).toBeUndefined()
+  })
+
+  it('choosing a server ends the demo', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD, demoUrl: DEMO })
+    await store.getState().enterDemo()
+    expect(needsOwnServerUrl(store.getState())).toBe(false)
+    await store.getState().setServerUrl(OWN)
+    expect(store.getState()).toMatchObject({ demo: false, serverUrl: OWN })
+    expect(storage.dump()[STORAGE_KEYS.demo]).toBeUndefined()
+  })
+
+  it('has no demo without an address for one', async () => {
+    const store = createServerStore(createMemoryStorage({ [STORAGE_KEYS.demo]: '1' }))
+    await store.getState().hydrate()
+    await store.getState().enterDemo()
+    expect(store.getState()).toMatchObject({ demo: false, serverUrl: '' })
+  })
+})
+
+// Each waits on storage, so one can be called before another is through.
+describe('server store: the demo and the phone called over one another', () => {
+  const DEMO = 'https://demo.example.com'
+  const calls = ['enterDemo', 'leaveDemo', 'enterPhone', 'chooseSelfHosted'] as const
+  const starts = ['server', 'demo', 'phone'] as const
+  const cases = starts.flatMap((start) => [OWN, ''].flatMap((own) => calls.flatMap((first) => calls.map((second) => ({ start, own, first, second })))))
+
+  it.each(cases)('from the $start (own "$own"): $first, then $second', async ({ start, own, first, second }) => {
+    const storage = createMemoryStorage(own ? { [STORAGE_KEYS.serverUrl]: own } : {})
+    const store = createServerStore(storage, { demoUrl: DEMO })
+    await store.getState().hydrate()
+    if (start === 'demo') await store.getState().enterDemo()
+    if (start === 'phone') store.getState().enterPhone()
+    const before = store.getState().serverUrl
+    const seen: { serverUrl: string; homeUrl: string }[] = []
+    store.subscribe((s) => seen.push(s))
+
+    await Promise.all([store.getState()[first](), store.getState()[second]()])
+    await new Promise((r) => setTimeout(r, 0))
+
+    const s = store.getState()
+    expect(!!storage.dump()[STORAGE_KEYS.demo]).toBe(s.demo)
+    expect(s.demo && s.phone).toBe(false)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl] ?? '').toBe(own)
+    expect(s.serverUrl).toBe(s.demo ? DEMO : s.phone ? 'phone' : own)
+    expect(s.homeUrl).toBe(s.demo || s.phone ? own : '')
+    for (const at of seen) {
+      expect(at.homeUrl).not.toBe(DEMO)
+      if (before !== '' && own !== '') expect(at.serverUrl).not.toBe('')
+    }
+  })
+
+  it('leaving or choosing a server while the demo is being entered wins', async () => {
+    for (const away of [(s: ReturnType<ReturnType<typeof createServerStore>['getState']>) => s.leaveDemo(), (s: ReturnType<ReturnType<typeof createServerStore>['getState']>) => s.setServerUrl(OWN)]) {
+      const storage = createMemoryStorage()
+      const store = createServerStore(storage, { demoUrl: DEMO })
+      await Promise.all([store.getState().enterDemo(), away(store.getState())])
+      expect(store.getState().demo).toBe(false)
+      expect(storage.dump()[STORAGE_KEYS.demo]).toBeUndefined()
+    }
+  })
+})

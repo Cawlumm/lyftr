@@ -1,8 +1,8 @@
 import type { ActiveSession, AttemptResult, OutboxEntry } from '@lyftr/shared'
 import { newBestSets, todayStr, workoutDay } from '@lyftr/shared'
 import { finishedOf, useFinished } from './finished'
-import { weekOnPhone } from './weekOnPhone'
-import { useAuthStore, useBests, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { daysTrained, keepDaysTrained, weekOnPhone } from './weekOnPhone'
+import { phoneData, useAuthStore, useBests, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
 import { runQueuedSave, SAVE_WAIT_MS } from './queuedSave'
 import { useWorkoutOutcome, type WorkoutOutcome } from './workoutOutcome'
 
@@ -81,11 +81,15 @@ export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
   const before = Math.max(session?.finished_before ?? -1, useTrainingHistory.getState().finished ?? -1)
   const userId = useAuthStore.getState().user?.id ?? null
   // Read before the workout is let go: the finish page opens with no wait after it.
-  const week = await weekOnPhone(userId == null ? null : { user_id: userId, server_url: useServerStore.getState().serverUrl }, session ? workoutDay(session) : todayStr())
+  const owner = userId == null ? null : { user_id: userId, server_url: useServerStore.getState().serverUrl }
+  const trained = await daysTrained(owner)
+  const weeksHeld = phoneData && useAuthStore.getState().place === 'phone' ? await phoneData.weeks.held().catch(() => null) : null
+  const week = await weekOnPhone(owner, session ? workoutDay(session) : todayStr())
   const held = useBests.getState().bests
   const bests = session && held ? newBestSets(session, (id) => held.find((b) => b.exercise_id === id)).size : null
   const result = await runFinish({
-    session: () => useWorkoutSession.getState(),
+    // It stays in sight, under "Saving…", until its finish page is there and puts it away.
+    session: () => { const { session: now, buildPayload, letGo } = useWorkoutSession.getState(); return { session: now, buildPayload, cancelSession: letGo } },
     outbox: useWorkoutOutbox.getState(),
     identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
     setOutcome: useWorkoutOutcome.getState().setOutcome,
@@ -96,7 +100,8 @@ export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
     const { outcome } = useWorkoutOutcome.getState()
     const saved = outcome?.kind === 'saved' ? outcome : undefined
     // Only a count known to be zero is a first workout; an unknown one makes no claim.
-    useFinished.getState().set(finishedOf(session, finishedAt, { week, first: before === 0, bests, workoutId: saved?.workoutId, progression: saved?.progression }))
+    useFinished.getState().set(finishedOf(session, finishedAt, { week, trained, weeksHeld, first: before === 0, bests, workoutId: saved?.workoutId, progression: saved?.progression }))
+    if (owner && trained) void keepDaysTrained(owner, [...new Set([...trained, workoutDay(session)])])
     // The page says all the toast would: that it was saved, and that there are targets to review.
     useWorkoutOutcome.getState().clear()
   }

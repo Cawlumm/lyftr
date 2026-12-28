@@ -56,6 +56,29 @@ it('asks for the made plan again under the same id after a lost answer, so there
   expect(mockRouter.replace).toHaveBeenCalledWith('/programs/41')
 })
 
+it('the gear can be another one than at the start, and is kept', async () => {
+  const starter = jest.spyOn(client.programAPI, 'createStarter').mockResolvedValue({ id: 43 } as never)
+  const save = jest.spyOn(client.userAPI, 'updateSettings').mockResolvedValue({} as never)
+  await render(<NewProgram />)
+  await press(/^Make one for me/)
+  await fireEvent.press(screen.getByText('Dumbbells'))
+  await press('Make my program')
+  expect(starter.mock.calls[0][0]).toMatchObject({ equipment: ['body-only', 'dumbbell'] })
+  expect(save).toHaveBeenCalledWith({ equipment: ['body-only', 'dumbbell'] })
+})
+
+it('keeps what was answered, so a new lifter is shown each exercise first', async () => {
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, goal: '', days_per_week: 0, experience: '' } }) as never)
+  jest.spyOn(client.programAPI, 'createStarter').mockResolvedValue({ id: 9 } as never)
+  const save = jest.spyOn(client.userAPI, 'updateSettings').mockResolvedValue({} as never)
+  await render(<NewProgram />)
+  await press(/^Make one for me/)
+  await fireEvent.press(screen.getByText('New to it'))
+  await press('Make my program')
+  expect(save).toHaveBeenCalledWith({ goal: 'stay_consistent', experience: 'new', days_per_week: 3 })
+  expect(useSettingsStore.getState().settings.experience).toBe('new')
+})
+
 it('copies one of mine, without the ids of the old days', async () => {
   const create = jest.spyOn(client.programAPI, 'create').mockResolvedValue({ id: 42 } as never)
   await render(<NewProgram />)

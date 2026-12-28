@@ -45,15 +45,23 @@
         "changeFailed": "No se pudo cambiar tu contraseña. Inténtalo de nuevo."
       },
       "backToSettings": "Volver a Ajustes",
-      "since": "Con Lyftr desde {{when}}"
+      "since": "Con Lyftr desde {{when}}",
+      "title": "Cuenta"
     },
     "workout": {
       "layout": {
         "list": "Una lista",
         "gym": "Una serie"
       },
-      "defaultView": {
-        "label": "El entrenamiento muestra"
+      "restAlert": {
+        "label": "Al terminar un descanso",
+        "description": "Con Lyftr en segundo plano o el teléfono bloqueado.",
+        "vibrate": "Vibrar",
+        "sound": "Con sonido",
+        "off": "Nada",
+        "needsOk": "Lyftr necesita tu permiso para esto.",
+        "blockedTitle": "Las notificaciones de Lyftr están desactivadas",
+        "blockedText": "Actívalas en los Ajustes del iPhone para notar el final de un descanso."
       },
       "restTimer": {
         "label": "Temporizador de descanso",
@@ -64,8 +72,8 @@
         "other": "Otro"
       },
       "lessMotion": {
-        "label": "Menos movimiento al entrenar",
-        "description": "Sin vuelos ni discos que ruedan, solo la pequeña caída"
+        "label": "Reducir movimiento",
+        "description": "Calma los grandes movimientos al entrenar"
       }
     },
     "targets": {
@@ -374,30 +382,32 @@
     "saveFailedHint": "El ajuste sigue como estaba.",
     "training": {
       "title": "Entreno",
-      "weightsIn": "Pesos en",
+      "weightsIn": "Unidades",
       "unitChanged": "Los pesos se ven en {{unit}} en todas partes"
     },
     "food": {
       "title": "Comida",
-      "track": "Registrar comida",
+      "track": "Mostrar comida",
       "hidden": "Oculta en todas partes. No se borra nada.",
-      "targets": "Metas del día"
+      "targets": "Metas diarias"
     },
     "look": {
-      "title": "Aspecto",
+      "title": "Apariencia",
       "colours": "Colores",
-      "system": "Como el teléfono",
+      "system": "Sistema",
       "light": "Claro",
       "dark": "Oscuro"
     },
-    "yourData": {
-      "title": "Tus datos"
+    "demo": {
+      "title": "Cuenta de demostración",
+      "note": "Esta es la demostración pública. Todo lo que contiene se borra cada hora. Cierra sesión para salir."
     },
     "about": {
-      "title": "Acerca de"
+      "title": "Acerca de",
+      "devVersion": "En desarrollo"
     },
     "plates": {
-      "title": "Mis discos",
+      "title": "Discos y barra",
       "subtitle": "Los botones avanzan según lo que de verdad puedes poner en la barra, y las barras se dibujan con estos.",
       "bar": "La barra",
       "hint": "Desmarca lo que tu gimnasio no tiene. Los pesos están en {{unit}}.",
@@ -428,7 +438,7 @@
       },
       "health": {
         "title": "Para saber",
-        "text": "Lyftr es un registro de entrenos y comida, no un consejo médico. Consulta a un médico antes de empezar un plan nuevo de entrenamiento o comida."
+        "text": "Lyftr es un registro de entrenos y comida, no es un producto sanitario y no da consejo médico. Consulta a un médico antes de empezar un plan nuevo de entrenamiento o comida, y para cualquier diagnóstico o tratamiento."
       }
     }
   },
@@ -638,6 +648,10 @@
         "IMPORT_UNIT_REQUIRED": "Indica si los pesos de ese archivo están en kg o en lb.",
         "IMPORT_OPTIONS_INVALID": "Las opciones de importación no son válidas.",
         "IMPORT_EXERCISES_UNMAPPED": "Algunos ejercicios de ese archivo aún necesitan una elección.",
+        "RESTORE_DUPLICATE_ID": "Dos entradas distintas de ese archivo tienen el mismo identificador, así que una se ha omitido.",
+        "RESTORE_NOT_EXPORT": "Ese archivo no es una exportación de Lyftr.",
+        "RESTORE_TOO_LARGE": "Esa copia de seguridad es demasiado grande para restaurarla. El límite es de 20 MB.",
+        "RESTORE_CATALOG_NOT_READY": "El servidor aún está cargando su lista de ejercicios. Vuelve a intentarlo en un momento.",
         "EXERCISE_NAME_TAKEN": "Ya tienes un ejercicio llamado {{name}}.",
         "EXERCISE_NOT_CUSTOM": "Solo se pueden modificar los ejercicios que creaste.",
         "PHOTO_INVALID": "Ese archivo no es una foto que Lyftr pueda leer. Usa un JPEG, PNG o WebP.",
@@ -806,6 +820,7 @@
       "full": {
         "cleartextBlocked": "Este dispositivo bloqueó la conexión porque la URL usa http:// sin cifrar. Cambia el servidor a https:// — un proxy inverso puede emitir un certificado para un nombre de host de red local sin abrir puertos.",
         "certificateUntrusted": "Este dispositivo no confía en el certificado del servidor. La mejor solución: dale al servidor un certificado real — un proxy inverso puede emitir uno para un nombre de host de red local sin abrir puertos. O instala tu propia CA en Configuración → Seguridad → Encriptación y credenciales, con lo que todas las apps del dispositivo confiarán en ella, no solo Lyftr.",
+        "certificateUntrustedIos": "Este dispositivo no confía en el certificado del servidor. La mejor solución: dale al servidor un certificado real — un proxy inverso puede emitir uno para un nombre de host de red local sin abrir puertos. O instala tu propia CA como perfil y actívala en Ajustes → General → Información → Ajustes de confianza de los certificados, con lo que todas las apps del dispositivo confiarán en ella, no solo Lyftr.",
         "hostnameMismatch": "El certificado del servidor no cubre esta dirección. Vuelve a emitirlo con este nombre de host o esta IP en el Nombre alternativo del sujeto (SAN) del certificado.",
         "timeout": "El servidor no respondió a tiempo. Revisa que esté en marcha y accesible desde este dispositivo.",
         "unreachable": "No se pudo conectar con el servidor. Revisa la URL y que el backend esté en marcha.",
@@ -882,8 +897,10 @@
       "submit": "Iniciar sesión",
       "failed": "Correo o contraseña incorrectos.",
       "demoFailed": "No se pudo iniciar sesión en la cuenta de demostración.",
+      "demoUnreachable": "No se pudo conectar con el servidor de demostración. Revisa tu conexión e inténtalo de nuevo.",
       "demo": "Probar cuenta demo",
       "demoHint": "sin registro",
+      "demoHintApp": "sin registro · se borra cada hora",
       "newHere": "¿Primera vez por aquí?",
       "privacyLink": "Política de privacidad",
       "createAccountLink": "Crear cuenta"
@@ -1033,29 +1050,29 @@
       "copyName": "{{name}} copia",
       "copyFailed": "No se hizo la copia. Inténtalo de nuevo con conexión.",
       "delete": "Eliminar programa",
-      "since": "Vuelta {{round}}. {{workouts}} desde el {{date}}.",
-      "daysThen_one": "{{count}} día y vuelta a empezar. Hechos en esta vuelta: {{done}}.",
-      "daysThen_other": "{{count}} días y vuelta a empezar. Hechos en esta vuelta: {{done}}.",
-      "wall": "Vueltas, la más reciente primero",
-      "roundOf": "Vuelta del {{date}}: {{days}}",
-      "roundOfNone": "Vuelta del {{date}}: sin entrenos",
-      "dayDone": "hecho en esta vuelta",
+      "since": "Ciclo {{round}}. {{workouts}} desde el {{date}}.",
+      "daysThen_one": "{{count}} día y vuelta a empezar. Hechos en este ciclo: {{done}}.",
+      "daysThen_other": "{{count}} días y vuelta a empezar. Hechos en este ciclo: {{done}}.",
+      "wall": "Ciclos, el más reciente primero",
+      "roundOf": "Ciclo del {{date}}: {{days}}",
+      "roundOfNone": "Ciclo del {{date}}: sin entrenos",
+      "dayDone": "hecho en este ciclo",
       "dayNext": "el siguiente",
       "dayLater": "aún no",
-      "dayFree": "día libre",
-      "earlier": "Ver vueltas anteriores",
+      "dayFree": "día de descanso",
+      "earlier": "Ver ciclos anteriores",
       "dayOptions": "{{name}}, opciones del día",
       "dayName": "Nombre del día",
-      "makeRest": "Convertir en día libre",
+      "makeRest": "Convertir en día de descanso",
       "makeWorkout": "Convertir en día de entreno",
       "takeOut": "Quitarlo",
       "copyDay": "Copiar este día",
       "removeDay": "Quitar este día",
-      "free": "Un día libre en la vuelta. Después viene {{name}}.",
-      "freeOnly": "Un día libre en la vuelta.",
-      "noDays": "Aún no hay días. Un programa es una vuelta de días que se repite.",
+      "free": "Un día de descanso en el ciclo. Después viene {{name}}.",
+      "freeOnly": "Un día de descanso en el ciclo.",
+      "noDays": "Aún no hay días. Un programa es un ciclo de días que se repite.",
       "workoutDay": "Día de entreno",
-      "restDay": "Día libre",
+      "restDay": "Día de descanso",
       "copyOf": "Copia de {{name}}",
       "fromOther": "Un día de otro programa",
       "noOther": "Ningún otro programa tiene un día para copiar.",
@@ -1106,16 +1123,16 @@
       },
       "workouts_one": "{{count}} entreno",
       "workouts_other": "{{count}} entrenos",
-      "daysThen_many": "{{count}} días y vuelta a empezar. Hechos en esta vuelta: {{done}}.",
+      "daysThen_many": "{{count}} días y vuelta a empezar. Hechos en este ciclo: {{done}}.",
       "ready_many": "Listo para más en {{count}} ejercicios",
       "workouts_many": "{{count}} entrenos",
-      "restShort": "Libre",
+      "restShort": "Descanso",
       "best": "Una nueva marca"
     },
     "new": {
       "numbered": "Programa {{n}}",
       "make": "Hazme uno",
-      "makeHint": "Tres preguntas, un plan con tu equipo",
+      "makeHint": "Cuatro preguntas, un plan con tu equipo",
       "copy": "Copiar uno mío",
       "fromWorkout": "De un entreno que hice",
       "fromWorkoutHint": "Cualquier entreno terminado se vuelve un día",
@@ -1207,7 +1224,7 @@
       "eaten": "kcal consumidas",
       "left": "kcal por comer",
       "over": "kcal de más",
-      "targets": "Metas del día",
+      "targets": "Metas diarias",
       "setTargets": "Fija tus metas",
       "emptyTitle": "¿Qué comiste hoy?",
       "emptyHint": "Toca una comida. En unos días tu comida habitual te espera aquí.",
@@ -1265,17 +1282,17 @@
         "yesterday": "Ayer no anotaste nada.",
         "mine": "La comida que anotes se guarda aquí."
       },
-      "writeOne": "Anotar una comida",
+      "writeOne": "Crear una comida",
       "writeHint": "Nombre, proteína, carbos, grasa",
-      "write": "Anotar",
-      "writeProperly": "Anotarlo completo",
-      "writeDown": "Anotar «{{name}}»",
+      "write": "Crear",
+      "writeProperly": "Crearla como comida",
+      "writeDown": "Crear «{{name}}»",
       "nothingFound": "No hay nada con este nombre",
       "quick": "Añadir {{kcal}} kcal",
       "lookUp": "Buscar el código {{code}}",
       "scanPacket": "Escanear el envase",
       "busy": "Demasiadas búsquedas ahora",
-      "busyHint": "Inténtalo en un minuto o anótalo.",
+      "busyHint": "Inténtalo en un minuto o créala.",
       "noSearch": "La búsqueda necesita internet",
       "noSearchHint": "Tu comida habitual sigue funcionando.",
       "unknownTitle": "No conocemos este envase",
@@ -1310,7 +1327,7 @@
       "done": "Listo, {{kcal}} kcal añadidas",
       "all": "Toda tu comida",
       "allHint": "Favoritos, ayer, anotada a mano",
-      "notHere": "¿No está? Anótala",
+      "notHere": "¿No está? Créala",
       "figures": "{{kcal}} kcal, {{protein}} de proteína",
       "allFigures": "Todas las cifras",
       "when": "{{meal}}, {{day}}",
@@ -1539,6 +1556,12 @@
       }
     },
     "rest": {
+      "buzz": {
+        "title": "Nota una vibración cuando acabe tu descanso",
+        "subtitle": "Tu teléfono vibra cuando toca la siguiente serie, aunque esté bloqueado. Sin sonido.",
+        "turnOn": "Activar",
+        "notNow": "Ahora no"
+      },
       "off": "No",
       "label": {
         "paused": "En pausa",
@@ -1549,6 +1572,33 @@
       "shorten": "Acortar el descanso 15 segundos",
       "extend": "Alargar el descanso 15 segundos",
       "skip": "Saltar"
+    },
+    "activity": {
+      "setOf": "Serie {{n}} de {{total}}",
+      "warmupOf": "Calentamiento {{n}} de {{total}}",
+      "done": "Hecha",
+      "addRest": "+{{seconds}} s",
+      "rest": "Descanso",
+      "next": "Siguiente",
+      "openToContinue": "Abre Lyftr para continuar",
+      "allDone": "Todas las series hechas",
+      "setDone": "Serie {{n}} hecha",
+      "warmupDone": "Calentamiento {{n}} hecho",
+      "lastSet": "Última serie · {{n}} de {{total}}",
+      "then": "Luego: {{name}}",
+      "nextLine": "Sigue: {{what}}",
+      "restUntil": "Descanso hasta {{time}}",
+      "hold": "aguanta",
+      "holdSeconds": "{{n}} s",
+      "holdMinutes": "{{m}}m{{s}}",
+      "reps": "reps",
+      "sets": "series",
+      "noSetSince": "Sin series desde {{time}}",
+      "openApp": "Abrir Lyftr",
+      "finishInApp": "Termina el entrenamiento en Lyftr",
+      "offTitle": "El temporizador en pantalla bloqueada está apagado",
+      "offText": "Activa las Actividades en Directo de Lyftr en Ajustes del iPhone para ver tu descanso en la pantalla bloqueada.",
+      "openSettings": "Abrir Ajustes"
     },
     "lastTime": {
       "line": "Última vez {{value}}",
@@ -1571,11 +1621,8 @@
       "mascot": "La mascota de Lyftr levantando una barra",
       "title": "¡Primer entrenamiento hecho!",
       "titleStart": "Ya has empezado",
-      "all": "El primero es el más difícil. Y viniste.",
       "underOne": "<1",
-      "nextUp": "A continuación",
       "nextWorkout": "Tu próximo entrenamiento",
-      "restHint": "Un día de descanso entre medias te ayuda a recuperarte.",
       "partial_one": "{{done}} de {{n}} serie hecha. Eso cuenta.",
       "partial_other": "{{done}} de {{n}} series hechas. Eso cuenta.",
       "partial_many": "{{done}} de {{n}} de series hechas. Eso cuenta.",
@@ -1596,7 +1643,12 @@
       "onPhone": "Guardado en este teléfono. Se sube cuando haya señal.",
       "bests_one": "nueva marca",
       "bests_other": "nuevas marcas",
-      "bests_many": "nuevas marcas"
+      "bests_many": "nuevas marcas",
+      "next": "Lo siguiente",
+      "change": "Cambiar",
+      "changeDay": "{{day}}. Cambiar el día",
+      "filledIn": "La próxima vez, tus pesos ya estarán puestos.",
+      "dayNamed": "{{day}}: {{name}}"
     },
     "swap": {
       "action": "Cambiar ejercicio",
@@ -1634,7 +1686,6 @@
       "timeName": "tiempo",
       "distanceName": "distancia",
       "addSet": "Agregar serie",
-      "effort": "Esfuerzo",
       "removeSet": "Quitar la serie {{number}}",
       "when": "Día y duración",
       "rename": "Cambiar nombre",
@@ -1644,7 +1695,6 @@
       "quoted": "«{{note}}»",
       "minutes_one": "{{n}} minuto",
       "minutes_other": "{{n}} minutos",
-      "rest": "Descanso {{rest}}",
       "again": "Repetir",
       "backToRunning": "Volver a tu entreno",
       "more": "Más de este entreno",
@@ -1703,7 +1753,8 @@
     "menu": {
       "more": "Más opciones",
       "addExercise": "Agregar ejercicio",
-      "subtitle": "{{name}} · {{sets}}"
+      "subtitle": "{{name}} · {{sets}}",
+      "warmupOff": "Pasar a serie normal"
     },
     "exercises": {
       "title": "Ejercicios",
@@ -1740,13 +1791,12 @@
       "start": "Iniciar temporizador",
       "stop": "Detener temporizador",
       "started": "Cronómetro iniciado",
-      "stopped": "Cronómetro detenido en {{time}}"
+      "stopped": "Cronómetro detenido en {{time}}",
+      "reached": "Has llegado al tiempo."
     },
     "plate": {
-      "add": "Peso",
+      "addExercise": "Añadir",
       "setOf": "Serie {{n}} de {{total}}",
-      "startSet": "Empezar serie {{n}}",
-      "startWarmup": "Empezar calentamiento",
       "added": "{{unit}} extra",
       "setDone": "Serie {{n}} hecha",
       "warmupDone": "Calentamiento hecho",
@@ -1764,7 +1814,6 @@
       "howTo": "Técnica",
       "notDone": "Sin hacer",
       "warmup": "Calent.",
-      "effort": "Esfuerzo",
       "remove": "Quitar",
       "note": "Nota",
       "restNext": "Descanso {{time}}",
@@ -1782,7 +1831,8 @@
       "enterReps": "Escribe las repeticiones",
       "logged": "{{set}} registrada: {{values}}",
       "restored": "{{set}} de {{name}} recuperada",
-      "restOver": "Terminó el descanso"
+      "restOver": "Terminó el descanso",
+      "held": "¡Hecho! Parar en {{time}}"
     },
     "view": {
       "list": "Ver como lista",
@@ -1815,6 +1865,25 @@
       "removed": "{{name}} quitado",
       "more": "Más, {{name}}",
       "removeSet": "Quitar serie, {{name}}"
+    },
+    "look": {
+      "ready": "Todo listo",
+      "swap": "Cambiar este ejercicio"
+    },
+    "first": {
+      "heavy": "¿Cuánto peso?",
+      "light_one": "Empieza con poco. Tras {{count}} deberías sentir que podrías hacer 2 o 3 más.",
+      "light_other": "Empieza con poco. Tras {{count}} deberías sentir que podrías hacer 2 o 3 más.",
+      "light_many": "Empieza con poco. Tras {{count}} deberías sentir que podrías hacer 2 o 3 más.",
+      "do_one": "Haz {{count}} y toca aquí.",
+      "do_other": "Haz {{count}} y toca aquí.",
+      "do_many": "Haz {{count}} y toca aquí.",
+      "hold": "Colócate y toca para empezar. Aguanta {{time}}.",
+      "stop": "Aguanta {{time}} y toca para parar.",
+      "rest": "Descansa. Después, la serie {{n}} de {{total}}."
+    },
+    "unit": {
+      "change": "Peso en {{unit}}. Cambiar a {{other}}"
     }
   },
   "exercises": {
@@ -2080,7 +2149,6 @@
         "uploadFailed": "No se pudo subir la foto.",
         "removeFailed": "No se pudo quitar la foto.",
         "pickFailed": "No se pudo leer esa imagen. Prueba con otra.",
-        "deniedLibrary": "Lyftr no puede abrir tus fotos. Permite el acceso en los ajustes del dispositivo e inténtalo de nuevo.",
         "deniedCamera": "Lyftr no puede usar la cámara. Permite el acceso en los ajustes del dispositivo e inténtalo de nuevo.",
         "savedNoPhoto": "El ejercicio se guardó, pero su foto no se subió.",
         "tryAgain": "Reintentar",
@@ -2213,7 +2281,53 @@
       "core": "Abdomen"
     }
   },
+  "stack": {
+    "first": "¡Primer entreno hecho!",
+    "higher": "Un disco más arriba",
+    "count_one": "{{count}} día de entreno",
+    "count_many": "{{count}} días de entreno",
+    "count_other": "{{count}} días de entreno",
+    "figure_one": "La mascota de Lyftr sobre una pila de {{count}} disco, uno por entrenamiento",
+    "figure_many": "La mascota de Lyftr sobre una pila de {{count}} discos, uno por entrenamiento",
+    "figure_other": "La mascota de Lyftr sobre una pila de {{count}} discos, uno por entrenamiento",
+    "passed": "A la altura {{thing}}",
+    "next_one": "A {{count}} día {{thing}}.",
+    "next_many": "A {{count}} días {{thing}}.",
+    "next_other": "A {{count}} días {{thing}}.",
+    "things": {
+      "step": "de un escalón",
+      "bench": "de un banco de pesas",
+      "table": "de una mesa",
+      "counter": "de una encimera de cocina",
+      "car": "de un coche",
+      "door": "de una puerta",
+      "pullup": "de una barra de dominadas",
+      "hoop": "de una canasta de baloncesto",
+      "elephant": "del elefante más grande",
+      "bus": "de un autobús de dos pisos",
+      "board5": "de un trampolín de 5 metros",
+      "giraffe": "de la jirafa más alta",
+      "stone": "de la piedra más alta de Stonehenge",
+      "moon": "del módulo lunar",
+      "sign": "del cartel de bienvenida de Las Vegas",
+      "house": "de una casa de dos pisos",
+      "lamp": "de una farola",
+      "board10": "de un trampolín de 10 metros",
+      "pole": "de un poste de luz",
+      "monster": "del Green Monster de Fenway Park",
+      "jet": "de la cola de un avión de pasajeros",
+      "dinosaur": "del esqueleto de dinosaurio más alto",
+      "goalpost": "de un poste de fútbol americano",
+      "wall": "de un muro de escalada de velocidad",
+      "building": "de un edificio de cinco pisos",
+      "duck": "del pato de goma gigante de Hong Kong",
+      "shuttle": "del transbordador espacial",
+      "board20": "de una plataforma de salto de 20 metros",
+      "board27": "de una plataforma de salto de 27 metros"
+    }
+  },
   "home": {
+    "demo": "Cuenta de demostración. Se borra cada hora.",
     "greeting": {
       "morning": "Buenos días, {{name}}",
       "morning_anonymous": "Buenos días",
@@ -2252,7 +2366,7 @@
     },
     "build": {
       "title": "Un plan hecho para ti",
-      "hint": "A partir de las respuestas que diste al registrarte.",
+      "hint": "Hecho a partir de tus respuestas.",
       "hintAssumed": "Tres días por semana para alguien que empieza, sin equipo. Puedes editarlo después.",
       "start": "Crear mi plan",
       "busy": "Creando tu plan",
@@ -2268,8 +2382,7 @@
       "back": "Volver a {{name}}, {{time}}",
       "counts": "{{exercises}}, {{sets}}.",
       "summary": "{{exercises}}, {{sets}}. Primero, {{first}}.",
-      "first": "Tu primer entrenamiento. {{exercises}}, {{sets}}.",
-      "off": "Día libre",
+      "off": "Día de descanso",
       "done": "Hecho por hoy",
       "weekDone_one": "Semana hecha",
       "weekDone_many": "Los {{count}} hechos",
@@ -2303,6 +2416,18 @@
     "lifts": {
       "title": "Tus levantamientos",
       "gain": "{{amount}} más en 4 semanas"
+    },
+    "first": {
+      "title": "El día {{number}} te espera",
+      "size": "{{size}}. Primero, {{first}}.",
+      "on": "{{day}}: {{size}}. Primero, {{first}}.",
+      "start": "Empezar el día {{number}}",
+      "pick": "Elegir un día",
+      "pickOther": "Elegir otro día",
+      "plan": "Ver todo el plan"
+    },
+    "pickDay": {
+      "title": "¿Cuándo quieres entrenar?"
     }
   },
   "yearReview": {
@@ -2502,69 +2627,69 @@
   "onboarding": {
     "skip": "Omitir",
     "back": "Atrás",
-    "continue": "Continuar",
     "progress": "Paso {{current}} de {{total}}",
     "saveError": "No pudimos guardar tus respuestas. Revisa tu conexión e inténtalo de nuevo.",
     "goal": {
-      "title": "¿Cuál es tu objetivo principal?",
-      "subtitle": "Adaptaremos tu plan a él.",
-      "cta": {
-        "choose": "Elige un objetivo"
-      },
+      "title": "¿Qué es lo que más quieres?",
+      "subtitle": "Define tus series, repeticiones y descansos.",
+      "ownPlan": "Tengo mi propio plan",
       "options": {
         "build_muscle": {
           "label": "Ganar músculo",
-          "detail": "Más volumen, semana a semana"
+          "detail": "Más series de unas 10"
         },
         "get_stronger": {
           "label": "Ser más fuerte",
-          "detail": "Más peso, mejores marcas"
+          "detail": "Menos repeticiones, más descanso"
         },
         "lose_weight": {
           "label": "Perder peso",
-          "detail": "A un ritmo que puedas mantener"
+          "detail": "Menos carga, menos descanso"
         },
         "stay_consistent": {
-          "label": "Ser constante",
-          "detail": "Aparece y mantén el hábito"
+          "label": "Estar en forma",
+          "detail": "Las mínimas series"
         }
       }
     },
-    "training": {
-      "title": "¿Cuántos días por semana?",
-      "subtitle": "Elige un número que puedas mantener.",
-      "days": {
-        "option_one": "{{count}} día",
-        "option_many": "{{count}} días",
-        "option_other": "{{count}} días"
-      },
-      "experience": {
-        "label": "¿Has entrenado antes?",
+    "experience": {
+      "title": "¿Has entrenado con pesas?",
+      "subtitle": "Si empiezas, tendrás ejercicios sencillos y más ayuda.",
+      "options": {
         "new": {
-          "label": "Nunca o casi nada",
-          "detail": "Menos de 6 meses"
+          "label": "Empiezo ahora",
+          "detail": "Nunca, o menos de 6 meses"
         },
         "some": {
-          "label": "Algo de experiencia",
-          "detail": "De 6 meses a 2 años"
+          "label": "Un poco",
+          "detail": "De 6 meses a 2 años, o tras una pausa larga"
         },
         "experienced": {
-          "label": "Con experiencia",
+          "label": "Mucho",
           "detail": "2 años o más"
         }
       }
     },
+    "days": {
+      "title": "¿Cuántos días por semana?",
+      "subtitle": "Elige lo que puedas mantener. Podrás cambiarlo.",
+      "option_one": "{{count}} día",
+      "option_many": "{{count}} días",
+      "option_other": "{{count}} días",
+      "options": {
+        "2": "Un comienzo fácil",
+        "3": "Bien para la mayoría",
+        "4": "Tren superior e inferior, por turnos",
+        "5": "Entre semana, con el fin de semana libre",
+        "6": "Para quien lo disfruta mucho"
+      }
+    },
     "where": {
-      "title": "¿Dónde entrenas?",
-      "subtitle": "Tu plan solo usa lo que tienes allí.",
-      "cta": {
-        "choose": "Elige un lugar",
-        "custom": "Elegir equipo",
-        "build": "Crear mi plan"
-      },
+      "title": "¿Con qué puedes entrenar?",
+      "subtitle": "Tu plan solo usa lo que tienes.",
       "options": {
         "gym": {
-          "label": "Gimnasio",
+          "label": "Gimnasio completo",
           "detail": "Máquinas, poleas y peso libre"
         },
         "dumbbells": {
@@ -2572,43 +2697,49 @@
           "detail": "En casa, con o sin banco"
         },
         "none": {
-          "label": "Sin equipo",
-          "detail": "Solo tú y algo de espacio"
+          "label": "Nada",
+          "detail": "Tú y algo de suelo"
         },
         "custom": {
           "label": "Quiero elegir",
-          "detail": "Elige de la lista"
+          "detail": "Marca lo que tienes"
         }
       }
     },
     "equipment": {
       "title": "¿Qué equipo tienes?",
       "subtitle": "Elige todo lo que puedas usar.",
-      "choose": "Elige al menos uno"
+      "choose": "Elige al menos uno",
+      "build": "Crear mi plan"
+    },
+    "answers": {
+      "experience": {
+        "new": "Empezando",
+        "some": "Algo de experiencia",
+        "experienced": "Con experiencia"
+      },
+      "gear": {
+        "gym": "Gimnasio completo",
+        "dumbbells": "Mancuernas",
+        "none": "Sin equipo",
+        "custom": "Tu equipo"
+      }
     },
     "plan": {
-      "title": "Tu primer entrenamiento",
-      "day": "Día 1 de {{total}}.",
-      "madeFor": {
-        "new": {
-          "gym": "Hecho para alguien que empieza, en un gimnasio completo.",
-          "dumbbells": "Hecho para alguien que empieza, con mancuernas en casa.",
-          "none": "Hecho para alguien que empieza, sin equipo.",
-          "custom": "Hecho para alguien que empieza, con el equipo que elegiste."
-        },
-        "some": {
-          "gym": "Hecho para alguien con algo de experiencia, en un gimnasio completo.",
-          "dumbbells": "Hecho para alguien con algo de experiencia, con mancuernas en casa.",
-          "none": "Hecho para alguien con algo de experiencia, sin equipo.",
-          "custom": "Hecho para alguien con algo de experiencia, con el equipo que elegiste."
-        },
-        "experienced": {
-          "gym": "Hecho para alguien con experiencia, en un gimnasio completo.",
-          "dumbbells": "Hecho para alguien con experiencia, con mancuernas en casa.",
-          "none": "Hecho para alguien con experiencia, sin equipo.",
-          "custom": "Hecho para alguien con experiencia, con el equipo que elegiste."
-        }
+      "title": "Tu plan está listo",
+      "subtitle": "Toca una respuesta para cambiarla.",
+      "changeAnswer": "{{answer}}. Cambiar esta respuesta",
+      "dayNumber": "Día {{number}}",
+      "size": "{{exercises}}, unos {{minutes}} min",
+      "then": {
+        "one": "Después, el día 2",
+        "two": "Después, los días 2 y 3",
+        "more": "Después, los días 2 a {{last}}",
+        "dayOff": "Con un día de descanso entre ellos",
+        "anyDays": "Los días que mejor te vengan"
       },
+      "start": "Empezar ahora",
+      "save": "Guardar para después",
       "exercises_one": "{{count}} ejercicio",
       "exercises_many": "{{count}} ejercicios",
       "exercises_other": "{{count}} ejercicios",
@@ -2627,16 +2758,10 @@
         "seconds_many": "{{count}} segundos",
         "seconds_other": "{{count}} segundos"
       },
-      "then": "Después: {{days}}",
-      "restTitle": "El resto de tu plan",
-      "weights": "Pesos en {{unit}}",
-      "change": "Cambiar",
-      "changeTo": "Cambiar los pesos a {{unit}}",
-      "start": "Empezar entrenamiento",
-      "notNow": "Ahora no"
+      "restTitle": "El resto de tu plan"
     },
     "building": {
-      "title": "Creando tu plan",
+      "title": "Preparando tu semana",
       "subtitle": "Elegimos ejercicios según tu equipo.",
       "captions": {
         "split": "Eligiendo tu división semanal",
@@ -2650,8 +2775,7 @@
       "withoutPlan": "Continuar sin un plan",
       "days_one": "{{count}} día por semana",
       "days_many": "{{count}} días por semana",
-      "days_other": "{{count}} días por semana",
-      "ownEquipment": "Tu equipo"
+      "days_other": "{{count}} días por semana"
     }
   },
   "training": {
@@ -2662,7 +2786,7 @@
       "upSome_many": "{{up}} de {{total}} han subido.",
       "upSome_other": "{{up}} de {{total}} han subido.",
       "reps": "Más reps, mismo peso.",
-      "plain": "Tus barras ahora.",
+      "plain": "Tus mejores levantamientos.",
       "moreReps_one": "Y más reps en {{number}}, {{since}}.",
       "moreReps_many": "Y más reps en {{number}}, {{since}}.",
       "moreReps_other": "Y más reps en {{number}}, {{since}}.",
@@ -2720,17 +2844,6 @@
       "t": "12 semanas",
       "y": "año"
     },
-    "tower": {
-      "title": "Y todo, apilado",
-      "total": "{{weight}} {{unit}} levantados, {{span}}",
-      "before": "las {{span}} anteriores",
-      "thisWeek": "Esta semana",
-      "like": "Más o menos lo que pesa {{object}}",
-      "eachWorkout": "Un disco es un entreno. Cuanto más ancho, más peso movido.",
-      "eachWeek_one": "Un disco es una semana con entreno, {{count}} de 52.",
-      "eachWeek_many": "Un disco es una semana con entreno, {{count}} de 52.",
-      "eachWeek_other": "Un disco es una semana con entreno, {{count}} de 52."
-    },
     "bests": {
       "title": "Nuevas marcas",
       "label": "Nueva marca: {{name}}, {{set}}, {{day}}"
@@ -2741,8 +2854,10 @@
       "least": "Menos: {{muscle}}, {{sets}}."
     },
     "week": {
-      "title": "{{n}} entrenos por semana",
-      "sub": "Cada semana, en el historial"
+      "title_one": "{{n}} entreno por semana",
+      "title_other": "{{n}} entrenos por semana",
+      "sub": "Cada semana, en el historial",
+      "title_many": "{{n}} entrenos por semana"
     },
     "all": {
       "title": "Todos tus ejercicios",
@@ -2752,19 +2867,22 @@
     },
     "share": {
       "bars": "Compartir tus barras",
-      "tower": "Compartir la torre",
       "sheet": "Compartir",
       "send": "Compartir imagen",
       "barsTitle": "Mis barras, {{month}}",
-      "towerTitle": "{{weight}} en {{span}}",
-      "towerHidden": "{{workouts}} en {{span}}",
       "hide": "Ocultar las cifras"
     },
     "empty": {
       "title": "Aquí colgarán tus barras",
       "sub": "Termina un entreno y esta página empezará a llenarse.",
       "go": "Empezar un entreno"
-    }
+    },
+    "lookAgo": {
+      "m": "Hace 4 sem",
+      "t": "Hace 12 sem",
+      "y": "Hace 1 año"
+    },
+    "total": "{{weight}} {{unit}} levantados, {{span}}"
   },
   "train": {
     "program": "Programa",
@@ -2772,7 +2890,7 @@
     "lift": "{{sets}} × {{reps}}",
     "running": "{{name}} está en curso",
     "back": "Volver al entreno",
-    "dayOff": "Día libre.",
+    "dayOff": "Día de descanso.",
     "doneToday": "Hecho por hoy.",
     "weekDone": "La semana está hecha.",
     "ready_one": "Listo para {{more}} más en {{count}} ejercicio",
@@ -2785,17 +2903,14 @@
     "putDone": "Nuevos objetivos puestos",
     "undo": "Deshacer",
     "putFailed": "No se pudieron guardar los nuevos objetivos",
-    "round": "Esta vuelta",
+    "anotherDay": "Otro día",
+    "empty": "Entreno vacío",
     "other": "Otros programas",
     "last": "Último entreno",
     "all": "Todos",
     "days_one": "{{count}} día",
     "days_other": "{{count}} días",
     "days_many": "{{count}} días",
-    "roundDone": "hecho en esta vuelta",
-    "roundNext": "siguiente",
-    "roundLater": "más adelante",
-    "free": "día de descanso",
     "was": "antes {{weight}}"
   },
   "history": {
@@ -2805,9 +2920,9 @@
     "bests_other": "{{count}} marcas",
     "bests_many": "{{count}} marcas",
     "min": "{{n}} min",
-    "holds_one": "{{count}} isométrico",
-    "holds_other": "{{count}} isométricos",
-    "holds_many": "{{count}} isométricos",
+    "more_one": "+{{count}} más",
+    "more_other": "+{{count}} más",
+    "more_many": "+{{count}} más",
     "search": "Buscar",
     "closeSearch": "Cerrar la búsqueda",
     "calendar": "Calendario",
@@ -2822,5 +2937,94 @@
   "pad": {
     "next": "Siguiente: {{name}}",
     "away": "Guardar el teclado"
+  },
+  "howToLines": {
+    "plank": "Apóyate en los antebrazos y las puntas de los pies, con los codos bajo los hombros.\nMantén una línea recta de la cabeza a los talones.\nRespira. Para cuando empiece a bajar la cadera.",
+    "superman": "Túmbate boca abajo con los brazos estirados hacia delante.\nLevanta un poco del suelo los brazos, el pecho y las piernas.\nAguanta mirando al suelo y sin dejar de respirar.",
+    "dumbbellDeadlift": "Ponte de pie con una mancuerna en cada mano y las rodillas algo flexionadas.\nLleva la cadera hacia atrás y baja las mancuernas pegadas a las piernas.\nMantén la espalda recta. Sube cuando notes tirantez detrás de los muslos.",
+    "barbellDeadlift": "Ponte de pie con la barra delante de los muslos y las rodillas algo flexionadas.\nLleva la cadera hacia atrás y baja la barra pegada a las piernas.\nMantén la espalda recta. Sube cuando notes tirantez detrás de los muslos.",
+    "cableDeadlift": "Pon los agarres abajo. Colócate entre ellos y coge uno con cada mano.\nFlexiona cadera y rodillas, y luego empuja el suelo hasta ponerte de pie.\nMantén la espalda recta y los brazos estirados.",
+    "pullThrough": "Pon la cuerda abajo. Colócate de espaldas y cógela entre las piernas.\nLleva la cadera hacia atrás y sube apretando los glúteos.\nLos brazos solo sujetan. El trabajo lo hace la cadera.",
+    "bandGoodMorning": "Pisa la banda y pasa el otro extremo por detrás del cuello, sobre los hombros.\nLleva la cadera hacia atrás hasta que el pecho mire al suelo y vuelve a subir.\nMantén la espalda recta y las rodillas algo flexionadas.",
+    "legPress": "Apoya bien la espalda y pon los pies en el centro de la plataforma, a la anchura de los hombros.\nQuita el seguro, flexiona las rodillas despacio y empuja la plataforma.\nNo despegues la zona lumbar ni bloquees las rodillas.",
+    "hackSquat": "Apoya la espalda, con los hombros bajo las almohadillas y los pies en el centro.\nQuita el seguro, flexiona las rodillas despacio y vuelve a subir.\nNo despegues la espalda ni los talones.",
+    "gobletSquat": "Sujeta la pesa rusa contra el pecho con las dos manos.\nBaja como si te sentaras entre las rodillas y empuja el suelo para subir.\nMantén el pecho alto y los talones apoyados.",
+    "dumbbellSquat": "Sujeta una mancuerna en cada mano a los lados, con los pies a la anchura de los hombros.\nBaja como si te sentaras en una silla y vuelve a subir.\nMantén el pecho alto y los talones apoyados.",
+    "plieSquat": "Separa bien los pies con las puntas hacia fuera. Sujeta una mancuerna entre las piernas.\nFlexiona las rodillas en la dirección de los pies y vuelve a subir.\nMantén la espalda recta y los talones apoyados.",
+    "barbellSquat": "Pon la barra en el soporte a la altura del pecho. Apóyala en la parte alta de la espalda y sal.\nBaja como si te sentaras y empuja el suelo para subir.\nPon las barras de seguridad justo por debajo de tu punto más bajo.",
+    "bodyweightSquat": "Separa los pies a la anchura de los hombros, con los brazos hacia delante.\nBaja como si te sentaras en una silla y vuelve a subir.\nMantén el pecho alto y los talones apoyados.",
+    "bandSquat": "Pisa la banda y sujeta los extremos a la altura de los hombros.\nBaja como si te sentaras y sube contra la banda.\nMantén el pecho alto y los talones apoyados.",
+    "kettlebellFrontSquat": "Sujeta dos pesas rusas a la altura de los hombros, con los codos pegados al cuerpo.\nBaja como si te sentaras entre las rodillas y empuja el suelo para subir.\nMantén el pecho alto y los talones apoyados.",
+    "walkingLunge": "Ponte de pie con espacio para caminar.\nDa un paso largo y baja la rodilla de atrás casi hasta el suelo. Sigue con la otra pierna.\nMantén el pecho alto. Cada paso cuenta como una.",
+    "rearLunge": "Ponte de pie con una mancuerna en cada mano.\nDa un paso atrás, baja esa rodilla casi hasta el suelo y vuelve.\nEmpuja con el talón de delante. Haz las dos piernas.",
+    "dumbbellLunge": "Ponte de pie con una mancuerna en cada mano.\nDa un paso largo adelante, baja la rodilla de atrás casi hasta el suelo y vuelve.\nMantén el pecho alto. Haz las dos piernas.",
+    "legExtension": "Siéntate con las rodillas en el borde del asiento y el rodillo sobre las espinillas.\nEstira las piernas, para un momento y baja despacio.\nAgárrate y no te levantes del asiento.",
+    "legCurl": "Siéntate con el rodillo de abajo tras los tobillos y el de arriba sobre los muslos.\nLleva los talones hacia abajo y atrás, y deja que suban despacio.\nNo despegues la espalda del respaldo.",
+    "ballLegCurl": "Túmbate boca arriba con los talones sobre la pelota y levanta la cadera.\nAcerca la pelota con los talones y vuelve a alejarla.\nMantén la cadera arriba todo el tiempo.",
+    "bridge": "Túmbate boca arriba con las rodillas flexionadas y los pies apoyados.\nEmpuja con los talones y levanta la cadera. Aprieta arriba.\nBaja despacio sin arquear la espalda.",
+    "bridgeOneLeg": "Túmbate boca arriba con un pie apoyado y la otra pierna en el aire.\nEmpuja con el talón, levanta la cadera y baja despacio.\nMantén la cadera nivelada. Haz los dos lados.",
+    "ballBridge": "Apoya la parte alta de la espalda en la pelota, con los pies en el suelo y las rodillas flexionadas.\nDeja bajar la cadera y levántala hasta la altura de las rodillas.\nEmpuja con los talones y aprieta arriba.",
+    "cableKickback": "Sujeta el cable de abajo a un tobillo y agárrate a la máquina.\nLleva esa pierna hacia atrás y vuelve despacio.\nNo muevas la espalda. Haz las dos piernas.",
+    "gluteKickback": "Ponte a cuatro patas.\nEmpuja un talón hacia el techo con la rodilla flexionada y baja.\nNo muevas la espalda. Haz las dos piernas.",
+    "calfDumbbell": "Ponte de pie con una mancuerna en cada mano y la parte delantera de los pies en un escalón.\nSube de puntillas, para un momento y baja despacio.\nDeja que los talones bajen por debajo del escalón.",
+    "calfBand": "Pisa la banda y sujeta los extremos a la altura de los hombros.\nSube de puntillas, para un momento y baja despacio.\nMantén las rodillas rectas.",
+    "highRow": "Ajusta el asiento para llegar justo a los agarres de arriba.\nLleva los codos hacia abajo y atrás, y deja subir los agarres despacio.\nNo despegues el pecho del apoyo.",
+    "machineRow": "Ajusta el asiento para que los agarres queden a la altura del pecho.\nLleva los codos hacia atrás y deja volver los agarres despacio.\nNo despegues el pecho del apoyo.",
+    "cableRow": "Siéntate con los pies en la plataforma y las rodillas algo flexionadas. Coge el agarre.\nLlévalo hacia el abdomen y deja que vuelva despacio.\nMantén la espalda recta y no te balancees.",
+    "cableRowOneArm": "Siéntate con los pies en la plataforma y coge el agarre con una mano.\nLlévalo hacia el costado y deja que vuelva despacio.\nMantén la espalda recta y no gires. Haz los dos brazos.",
+    "pulldown": "Ajusta el apoyo sobre los muslos. Agarra la barra más ancho que los hombros.\nBájala hasta la parte alta del pecho y deja que suba despacio.\nTira con los codos y no te eches muy atrás.",
+    "pulldownClose": "Ajusta el apoyo sobre los muslos y coge el agarre en V con las dos manos.\nBájalo hasta la parte alta del pecho y deja que suba despacio.\nTira con los codos y no te eches muy atrás.",
+    "pulldownUnder": "Ajusta el apoyo sobre los muslos. Agarra la barra con las palmas hacia ti.\nBájala hasta la parte alta del pecho y deja que suba despacio.\nMantén los codos cerca del cuerpo.",
+    "dumbbellRowOneArm": "Apoya una rodilla y una mano en un banco. Sujeta la mancuerna con la otra mano.\nLlévala hacia la cadera y baja despacio.\nMantén la espalda recta. Haz los dos lados.",
+    "dumbbellRow": "Coge dos mancuernas e inclínate desde la cadera, con las rodillas algo flexionadas.\nLleva las mancuernas a los costados y baja despacio.\nMantén la espalda recta y la cabeza en línea.",
+    "barbellRow": "Sujeta la barra con las palmas hacia abajo e inclínate desde la cadera.\nLleva la barra al abdomen y baja despacio.\nMantén la espalda recta y no te balancees.",
+    "barbellRowUnder": "Sujeta la barra con las palmas hacia arriba e inclínate desde la cadera.\nLleva la barra al abdomen y baja despacio.\nMantén la espalda recta y no te balancees.",
+    "kettlebellRowOneArm": "Inclínate desde la cadera con una pesa rusa en una mano.\nLlévala hacia la cadera y baja despacio.\nMantén la espalda recta. Haz los dos lados.",
+    "kettlebellRow": "Inclínate desde la cadera con una pesa rusa en cada mano.\nLleva las dos a los costados y baja despacio.\nMantén la espalda recta y las rodillas algo flexionadas.",
+    "kettlebellRowTurns": "Inclínate desde la cadera con una pesa rusa en cada mano.\nLleva una al costado, bájala y sigue con la otra.\nMantén la espalda recta y no gires.",
+    "machineChestPress": "Ajusta el asiento para que los agarres queden a la altura del centro del pecho.\nEmpuja los agarres y deja que vuelvan despacio.\nNo despegues la espalda ni los hombros.",
+    "machineInclinePress": "Ajusta el asiento para que los agarres queden a la altura de la parte alta del pecho.\nEmpuja hacia arriba y deja que vuelvan despacio.\nNo despegues la espalda ni los hombros.",
+    "cableChestPress": "Siéntate entre los cables con un agarre en cada mano, a la altura del pecho.\nEmpuja los dos hasta estirar los brazos y vuelve despacio.\nMantén los hombros abajo y atrás.",
+    "cableChestPressStanding": "Colócate de espaldas a los cables, con un pie delante y un agarre en cada mano.\nEmpuja los dos desde el pecho y vuelve despacio.\nMantén el abdomen firme y no te inclines.",
+    "dumbbellPress": "Túmbate en un banco plano con una mancuerna en cada mano junto al pecho.\nEmpújalas hacia arriba y baja despacio.\nMantén los pies en el suelo y los hombros en el banco.",
+    "dumbbellInclinePress": "Inclina un poco el banco. Sujeta las mancuernas a la altura de la parte alta del pecho.\nEmpújalas hacia arriba y baja despacio.\nNo despegues los hombros del banco.",
+    "dumbbellFloorPress": "Túmbate en el suelo con las rodillas flexionadas y una mancuerna en cada mano.\nEmpújalas hacia arriba y baja hasta tocar el suelo con los brazos.\nToca con suavidad, sin dejar caer los codos.",
+    "kettlebellFloorPress": "Túmbate en el suelo con una pesa rusa en una mano, apoyada por fuera de la muñeca.\nEmpújala hacia arriba y baja hasta tocar el suelo con el brazo.\nMantén la muñeca recta. Haz los dos brazos.",
+    "barbellPress": "Túmbate con los ojos bajo la barra. Agárrala algo más ancho que los hombros.\nBájala hasta el centro del pecho y empújala hacia arriba.\nPide a alguien que te vigile o usa las barras de seguridad.",
+    "barbellPressClose": "Túmbate con los ojos bajo la barra. Agárrala a la anchura de los hombros.\nBájala a la parte baja del pecho con los codos cerca y empújala.\nPide a alguien que te vigile o usa las barras de seguridad.",
+    "pushUp": "Pon las manos en un banco o una mesa, algo más anchas que los hombros.\nBaja el pecho hasta el borde y empuja.\nMantén una línea recta de la cabeza a los talones.",
+    "pushUpWide": "Pon las manos en un banco o una mesa, bastante más anchas que los hombros.\nBaja el pecho hasta el borde y empuja.\nMantén una línea recta de la cabeza a los talones.",
+    "pushUpClose": "Pon las manos en un banco o una mesa, más juntas que los hombros.\nBaja el pecho hasta el borde con los codos cerca y empuja.\nMantén una línea recta de la cabeza a los talones.",
+    "dumbbellShoulderPress": "Siéntate con la espalda apoyada y las mancuernas a la altura de los hombros.\nEmpújalas por encima de la cabeza y baja despacio.\nNo despegues la espalda del respaldo.",
+    "dumbbellShoulderPressStanding": "Ponte de pie con las mancuernas a la altura de los hombros.\nEmpújalas por encima de la cabeza y baja despacio.\nMantén el abdomen firme y no te eches atrás.",
+    "machineShoulderPress": "Ajusta el asiento para que los agarres queden a la altura de los hombros.\nEmpújalos hacia arriba y baja despacio.\nNo despegues la espalda del respaldo.",
+    "cableShoulderPress": "Pon los cables abajo. Colócate entre ellos y lleva los agarres a los hombros.\nEmpújalos por encima de la cabeza y baja despacio.\nMantén el abdomen firme y no te eches atrás.",
+    "cableShoulderPressTurns": "Pon los cables abajo. Colócate entre ellos y lleva los agarres a los hombros.\nEmpuja uno hacia arriba, bájalo y sigue con el otro.\nMantén el abdomen firme y no te inclines a un lado.",
+    "bandShoulderPress": "Pisa la banda y sujeta los extremos a la altura de los hombros.\nEmpuja por encima de la cabeza y baja despacio.\nMantén el abdomen firme y no te eches atrás.",
+    "kettlebellTurnPress": "Sujeta una pesa rusa a la altura del hombro con la palma hacia ti.\nEmpújala hacia arriba girando la palma al frente y vuelve igual.\nMantén el abdomen firme. Haz los dos brazos.",
+    "kettlebellSeatedPress": "Siéntate en el suelo con las piernas separadas y una pesa rusa a la altura del hombro.\nEmpújala por encima de la cabeza y baja despacio.\nMantén la espalda recta. Haz los dos brazos.",
+    "sideRaise": "Ponte de pie con una mancuerna ligera en cada mano.\nSube los brazos a los lados hasta la altura de los hombros y baja despacio.\nMantén los codos algo flexionados y no te balancees.",
+    "sideRaiseCable": "Pon los cables abajo y siéntate entre ellos. Coge cada agarre con la mano contraria.\nSube los brazos a los lados hasta la altura de los hombros y baja despacio.\nMantén los codos algo flexionados y usa poco peso.",
+    "sideRaiseBand": "Pisa la banda y sujeta un extremo con cada mano.\nSube los brazos a los lados hasta la altura de los hombros y baja despacio.\nMantén los codos algo flexionados y no te balancees.",
+    "rearFlyMachine": "Siéntate con el pecho en el apoyo y coge los agarres de delante.\nAbre los brazos hacia los lados y vuelve despacio.\nMantén los codos algo flexionados.",
+    "rearRaise": "Siéntate en el borde de un banco e inclínate, con una mancuerna ligera en cada mano.\nSube los brazos hacia los lados y baja despacio.\nMantén la espalda recta y los codos algo flexionados.",
+    "bandFly": "Sujeta la banda a algo firme a la altura de los hombros y coge los dos extremos.\nAbre los brazos hacia los lados y vuelve despacio.\nMantén los brazos casi rectos.",
+    "bandPullApart": "Sujeta la banda delante de ti a la altura de los hombros, con los brazos rectos.\nSepárala hasta que toque el pecho y vuelve despacio.\nMantén los hombros abajo.",
+    "facePull": "Pon la cuerda a la altura de la cara, coge los dos extremos y da un paso atrás.\nLlévala hacia la cara con los codos altos y vuelve despacio.\nNo te muevas ni te eches atrás.",
+    "curl": "Ponte de pie y sujeta la barra con las palmas hacia arriba.\nFlexiona los codos, sube la barra hasta el pecho y baja despacio.\nMantén los codos a los lados y no te balancees.",
+    "tricepsPushdown": "Colócate cerca del cable alto y coge la barra, con los codos a los lados.\nEmpuja la barra hacia abajo hasta estirar los brazos y deja que suba despacio.\nSolo se mueven los antebrazos.",
+    "tricepsMachine": "Ajusta el asiento para apoyar bien los brazos en la almohadilla.\nEstira los brazos y deja que vuelvan despacio.\nNo levantes los codos del apoyo.",
+    "tricepsOverhead": "Ponte de pie y sujeta una mancuerna sobre la cabeza con las dos manos.\nFlexiona los codos, bájala por detrás de la cabeza y vuelve a subir.\nMantén los codos cerca de las orejas.",
+    "tricepsBand": "Sujeta la banda abajo, detrás de ti, y coge el extremo por detrás de la cabeza.\nEstira los brazos hacia arriba y vuelve despacio.\nMantén los codos cerca de las orejas.",
+    "tricepsKickback": "Inclínate desde la cadera con una mancuerna en cada mano y los codos a los lados.\nEstira los brazos hacia atrás y flexiónalos despacio.\nSolo se mueven los antebrazos.",
+    "deadBug": "Túmbate boca arriba con los brazos arriba y las rodillas flexionadas sobre la cadera.\nBaja un brazo y la pierna contraria, vuelve y cambia de lado.\nNo despegues la zona lumbar del suelo.",
+    "crunch": "Túmbate boca arriba con las rodillas flexionadas y las manos junto a las orejas.\nDespega los hombros del suelo y baja despacio.\nNo tires de la cabeza.",
+    "crunchBall": "Apoya la zona lumbar en la pelota, con los pies en el suelo.\nSube los hombros y baja despacio sobre la pelota.\nNo tires de la cabeza.",
+    "crunchWeighted": "Túmbate boca arriba con las rodillas flexionadas y sujeta el balón sobre el pecho.\nDespega los hombros del suelo y baja despacio.\nMira al techo, no a las rodillas.",
+    "crunchMachine": "Siéntate, pon los pies tras los rodillos y coge los agarres.\nAcerca el pecho a las rodillas y vuelve despacio.\nTira con el abdomen, no con los brazos.",
+    "crunchReverse": "Túmbate boca arriba con las rodillas flexionadas sobre la cadera.\nAcerca las rodillas al pecho hasta despegar la cadera y baja despacio.\nNo balancees las piernas.",
+    "sitUp": "Túmbate boca arriba con las rodillas flexionadas y los pies sujetos.\nIncorpórate y baja solo tres cuartas partes.\nNo tires de la cabeza.",
+    "mountainClimber": "Empieza en la posición alta de una flexión, con las manos bajo los hombros.\nLleva una rodilla hacia el pecho y cambia de pierna con rapidez.\nMantén la cadera baja. Cada rodilla cuenta como una.",
+    "slam": "Separa los pies a la anchura de los hombros y sujeta el balón sobre la cabeza.\nLánzalo con fuerza al suelo delante de ti y recógelo.\nFlexiona las rodillas para recogerlo. Usa un balón que no rebote."
   }
 }

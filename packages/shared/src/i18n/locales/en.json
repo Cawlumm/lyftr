@@ -45,15 +45,23 @@
         "changeFailed": "Couldn't change your password. Please try again."
       },
       "backToSettings": "Back to settings",
-      "since": "With Lyftr since {{when}}"
+      "since": "With Lyftr since {{when}}",
+      "title": "Account"
     },
     "workout": {
       "layout": {
         "list": "A list",
         "gym": "One set"
       },
-      "defaultView": {
-        "label": "Workout shows"
+      "restAlert": {
+        "label": "When a rest ends",
+        "description": "With Lyftr in the background or the phone locked.",
+        "vibrate": "Vibrate",
+        "sound": "With sound",
+        "off": "Off",
+        "needsOk": "Lyftr needs your permission for this.",
+        "blockedTitle": "Notifications are off for Lyftr",
+        "blockedText": "Turn them on in iPhone Settings to feel the end of a rest."
       },
       "restTimer": {
         "label": "Rest timer",
@@ -64,8 +72,8 @@
         "other": "Other"
       },
       "lessMotion": {
-        "label": "Less movement in workouts",
-        "description": "No flights or rolling plates, only the small drop"
+        "label": "Reduce motion",
+        "description": "Calms the big moves in workouts"
       }
     },
     "targets": {
@@ -349,30 +357,32 @@
     "saveFailedHint": "The setting is as it was.",
     "training": {
       "title": "Training",
-      "weightsIn": "Weights in",
+      "weightsIn": "Units",
       "unitChanged": "Weights show in {{unit}} everywhere"
     },
     "food": {
       "title": "Food",
-      "track": "Track food",
+      "track": "Show food",
       "hidden": "Hidden everywhere. Nothing is deleted.",
-      "targets": "Targets for a day"
+      "targets": "Daily targets"
     },
     "look": {
-      "title": "Look",
+      "title": "Appearance",
       "colours": "Colours",
-      "system": "As the phone",
+      "system": "System",
       "light": "Light",
       "dark": "Dark"
     },
-    "yourData": {
-      "title": "Your data"
+    "demo": {
+      "title": "Demo account",
+      "note": "This is the public demo. Everything in it is reset every hour. Sign out to leave it."
     },
     "about": {
-      "title": "About"
+      "title": "About",
+      "devVersion": "Development version"
     },
     "plates": {
-      "title": "Plates I own",
+      "title": "Plates and bar",
       "subtitle": "The buttons step by what you can really put on the bar, and the bars are drawn with these.",
       "bar": "The bar",
       "hint": "Untick what your gym does not have. Weights are in {{unit}}.",
@@ -403,7 +413,7 @@
       },
       "health": {
         "title": "Good to know",
-        "text": "Lyftr is a training and food log, not medical advice. Ask a doctor before you start a new training or eating plan."
+        "text": "Lyftr is a training and food log, not a medical device, and gives no medical advice. Ask a doctor before you start a new training or eating plan, and for any diagnosis or treatment."
       }
     }
   },
@@ -608,6 +618,10 @@
         "IMPORT_UNIT_REQUIRED": "Say whether the weights in that file are in kg or lb.",
         "IMPORT_OPTIONS_INVALID": "The import choices weren't valid.",
         "IMPORT_EXERCISES_UNMAPPED": "Some exercises in that file still need a choice.",
+        "RESTORE_DUPLICATE_ID": "Two different entries in that file have the same id, so one was left out.",
+        "RESTORE_NOT_EXPORT": "That file isn't a Lyftr export.",
+        "RESTORE_TOO_LARGE": "That backup is too large to restore. The limit is 20 MB.",
+        "RESTORE_CATALOG_NOT_READY": "The server is still loading its exercise list. Try again shortly.",
         "EXERCISE_NAME_TAKEN": "You already have an exercise called {{name}}.",
         "EXERCISE_NOT_CUSTOM": "Only exercises you created can be changed.",
         "PHOTO_INVALID": "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.",
@@ -776,6 +790,7 @@
       "full": {
         "cleartextBlocked": "This device blocked the connection because the URL uses plain http://. Switch the server to https:// — a reverse proxy can issue a certificate for a LAN-only hostname with no ports open.",
         "certificateUntrusted": "The server's certificate isn't trusted by this device. Best fix: give the server a real certificate — a reverse proxy can issue one for a LAN-only hostname with no ports open. Or install your own CA under Settings → Security → Encryption & credentials, which trusts it for every app on the device, not just Lyftr.",
+        "certificateUntrustedIos": "The server's certificate isn't trusted by this device. Best fix: give the server a real certificate — a reverse proxy can issue one for a LAN-only hostname with no ports open. Or install your own CA as a profile, then turn it on under Settings → General → About → Certificate Trust Settings, which trusts it for every app on the device, not just Lyftr.",
         "hostnameMismatch": "The server's certificate doesn't cover this address. Reissue it with this hostname or IP listed in the certificate's Subject Alternative Name (SAN).",
         "timeout": "The server didn't respond in time. Check that it's running and reachable from this device.",
         "unreachable": "Couldn't connect to the server. Check the URL and that the backend is running.",
@@ -850,8 +865,10 @@
       "submit": "Sign in",
       "failed": "Invalid email or password.",
       "demoFailed": "Couldn't sign in to the demo account.",
+      "demoUnreachable": "Couldn't reach the demo server. Check your connection and try again.",
       "demo": "Try demo account",
       "demoHint": "no sign-up",
+      "demoHintApp": "no sign-up · resets every hour",
       "newHere": "New here?",
       "privacyLink": "Privacy policy",
       "createAccountLink": "Create account"
@@ -1001,29 +1018,29 @@
       "copyName": "{{name}} copy",
       "copyFailed": "The copy was not made. Try again with a connection.",
       "delete": "Delete program",
-      "since": "Round {{round}}. {{workouts}} since {{date}}.",
-      "daysThen_one": "{{count}} day, then again. {{done}} done this round.",
-      "daysThen_other": "{{count}} days, then again. {{done}} done this round.",
-      "wall": "Rounds, newest first",
-      "roundOf": "Round of {{date}}: {{days}}",
-      "roundOfNone": "Round of {{date}}: nothing trained",
-      "dayDone": "done this round",
+      "since": "Cycle {{round}}. {{workouts}} since {{date}}.",
+      "daysThen_one": "{{count}} day, then again. {{done}} done this cycle.",
+      "daysThen_other": "{{count}} days, then again. {{done}} done this cycle.",
+      "wall": "Cycles, newest first",
+      "roundOf": "Cycle of {{date}}: {{days}}",
+      "roundOfNone": "Cycle of {{date}}: nothing trained",
+      "dayDone": "done this cycle",
       "dayNext": "next",
       "dayLater": "not yet",
-      "dayFree": "free day",
-      "earlier": "Show earlier rounds",
+      "dayFree": "rest day",
+      "earlier": "Show earlier cycles",
       "dayOptions": "{{name}}, day options",
       "dayName": "Day name",
-      "makeRest": "Make it a free day",
+      "makeRest": "Make it a rest day",
       "makeWorkout": "Make it a workout day",
       "takeOut": "Take it out",
       "copyDay": "Copy this day",
       "removeDay": "Remove this day",
-      "free": "A free day in the round. After it comes {{name}}.",
-      "freeOnly": "A free day in the round.",
-      "noDays": "No days yet. A program is a round of days that repeats.",
+      "free": "A rest day in the cycle. After it comes {{name}}.",
+      "freeOnly": "A rest day in the cycle.",
+      "noDays": "No days yet. A program is a cycle of days that repeats.",
       "workoutDay": "Workout day",
-      "restDay": "Free day",
+      "restDay": "Rest day",
       "copyOf": "Copy of {{name}}",
       "fromOther": "A day from another program",
       "noOther": "No other program has a day to copy.",
@@ -1080,7 +1097,7 @@
     "new": {
       "numbered": "Program {{n}}",
       "make": "Make one for me",
-      "makeHint": "Three questions, a plan with your equipment",
+      "makeHint": "Four questions, a plan with your equipment",
       "copy": "Copy one of mine",
       "fromWorkout": "From a workout I did",
       "fromWorkoutHint": "Any finished workout becomes a day",
@@ -1170,7 +1187,7 @@
       "eaten": "kcal eaten",
       "left": "kcal left",
       "over": "kcal over",
-      "targets": "Targets for a day",
+      "targets": "Daily targets",
       "setTargets": "Set your targets",
       "emptyTitle": "What did you eat today?",
       "emptyHint": "Tap a meal. After a few days your usual food waits here.",
@@ -1228,17 +1245,17 @@
         "yesterday": "Nothing written down yesterday.",
         "mine": "Food you write down is kept here."
       },
-      "writeOne": "Write down a food",
+      "writeOne": "Create a food",
       "writeHint": "Name, protein, carbs, fat",
-      "write": "Write",
-      "writeProperly": "Write it down properly",
-      "writeDown": "Write down “{{name}}”",
+      "write": "Create",
+      "writeProperly": "Create it as a food",
+      "writeDown": "Create “{{name}}”",
       "nothingFound": "Nothing found with this name",
       "quick": "Add {{kcal}} kcal",
       "lookUp": "Look up barcode {{code}}",
       "scanPacket": "Scan the packet",
       "busy": "Too many searches just now",
-      "busyHint": "Try again in a minute, or write it down.",
+      "busyHint": "Try again in a minute, or create it.",
       "noSearch": "Search needs the internet",
       "noSearchHint": "Your usual food still works.",
       "unknownTitle": "We do not know this packet",
@@ -1270,7 +1287,7 @@
       "done": "Done, {{kcal}} kcal added",
       "all": "All your food",
       "allHint": "Starred, yesterday, written down",
-      "notHere": "Not here? Write it down",
+      "notHere": "Not here? Create it",
       "figures": "{{kcal}} kcal, {{protein}} protein",
       "allFigures": "All the figures",
       "when": "{{meal}}, {{day}}",
@@ -1492,6 +1509,12 @@
       }
     },
     "rest": {
+      "buzz": {
+        "title": "Feel a buzz when your rest is over",
+        "subtitle": "Your phone vibrates when it is time for the next set, even when it is locked. No sound.",
+        "turnOn": "Turn on",
+        "notNow": "Not now"
+      },
       "off": "Off",
       "label": {
         "paused": "Paused",
@@ -1502,6 +1525,33 @@
       "shorten": "Shorten rest by 15 seconds",
       "extend": "Extend rest by 15 seconds",
       "skip": "Skip"
+    },
+    "activity": {
+      "setOf": "Set {{n}} of {{total}}",
+      "warmupOf": "Warm-up {{n}} of {{total}}",
+      "done": "Done",
+      "addRest": "+{{seconds}} s",
+      "rest": "Rest",
+      "next": "Next",
+      "openToContinue": "Open Lyftr to continue",
+      "allDone": "All sets done",
+      "setDone": "Set {{n}} done",
+      "warmupDone": "Warm-up {{n}} done",
+      "lastSet": "Last set · {{n}} of {{total}}",
+      "then": "Then: {{name}}",
+      "nextLine": "Next: {{what}}",
+      "restUntil": "Rest until {{time}}",
+      "hold": "hold",
+      "holdSeconds": "{{n}} s",
+      "holdMinutes": "{{m}}m{{s}}",
+      "reps": "reps",
+      "sets": "sets",
+      "noSetSince": "No set since {{time}}",
+      "openApp": "Open Lyftr",
+      "finishInApp": "Finish the workout in Lyftr",
+      "offTitle": "Lock screen timer is off",
+      "offText": "Turn on Live Activities for Lyftr in iPhone Settings to see your rest on the lock screen.",
+      "openSettings": "Open Settings"
     },
     "lastTime": {
       "line": "Last time {{value}}",
@@ -1524,11 +1574,8 @@
       "mascot": "The Lyftr mascot lifting a barbell",
       "title": "First workout done!",
       "titleStart": "You made a start",
-      "all": "The first one is the hardest. You showed up.",
       "underOne": "<1",
-      "nextUp": "Next up",
       "nextWorkout": "Your next workout",
-      "restHint": "A rest day in between helps you recover.",
       "partial_one": "{{done}} of {{n}} set done. That counts.",
       "partial_other": "{{done}} of {{n}} sets done. That counts.",
       "exercises_one": "exercise",
@@ -1543,7 +1590,12 @@
       "named": "{{name}} is done",
       "onPhone": "Saved on this phone. It uploads when there is signal.",
       "bests_one": "new best",
-      "bests_other": "new bests"
+      "bests_other": "new bests",
+      "next": "Next",
+      "change": "Change",
+      "changeDay": "{{day}}. Change the day",
+      "filledIn": "Your weights are filled in next time.",
+      "dayNamed": "{{day}}: {{name}}"
     },
     "swap": {
       "action": "Swap exercise",
@@ -1581,7 +1633,6 @@
       "timeName": "time",
       "distanceName": "distance",
       "addSet": "Add set",
-      "effort": "Effort",
       "removeSet": "Remove set {{number}}",
       "when": "Day and length",
       "rename": "Rename",
@@ -1591,7 +1642,6 @@
       "quoted": "“{{note}}”",
       "minutes_one": "{{n}} minute",
       "minutes_other": "{{n}} minutes",
-      "rest": "Rest {{rest}}",
       "again": "Do it again",
       "backToRunning": "Back to your workout",
       "more": "More for this workout",
@@ -1647,7 +1697,8 @@
     "menu": {
       "more": "More options",
       "addExercise": "Add exercise",
-      "subtitle": "{{name}} · {{sets}}"
+      "subtitle": "{{name}} · {{sets}}",
+      "warmupOff": "Make it a working set"
     },
     "exercises": {
       "title": "Exercises",
@@ -1684,13 +1735,12 @@
       "start": "Start timer",
       "stop": "Stop timer",
       "started": "Timer started",
-      "stopped": "Timer stopped at {{time}}"
+      "stopped": "Timer stopped at {{time}}",
+      "reached": "You reached the time."
     },
     "plate": {
-      "add": "Add",
+      "addExercise": "Add",
       "setOf": "Set {{n}} of {{total}}",
-      "startSet": "Start set {{n}}",
-      "startWarmup": "Start warm-up",
       "added": "added {{unit}}",
       "setDone": "Set {{n}} done",
       "warmupDone": "Warm-up done",
@@ -1708,7 +1758,6 @@
       "howTo": "How to",
       "notDone": "Not done",
       "warmup": "Warm-up",
-      "effort": "Effort",
       "remove": "Remove",
       "note": "Note",
       "restNext": "Rest {{time}}",
@@ -1724,7 +1773,8 @@
       "enterReps": "Enter the reps",
       "logged": "{{set}} logged: {{values}}",
       "restored": "{{set}} of {{name}} put back",
-      "restOver": "Rest is over"
+      "restOver": "Rest is over",
+      "held": "Done! Stop at {{time}}"
     },
     "view": {
       "list": "Show as a list",
@@ -1755,6 +1805,23 @@
       "removed": "{{name}} removed",
       "more": "More, {{name}}",
       "removeSet": "Remove set, {{name}}"
+    },
+    "look": {
+      "ready": "I'm set up",
+      "swap": "Swap this exercise"
+    },
+    "first": {
+      "heavy": "How heavy?",
+      "light_one": "Start light. After {{count}} you should feel you could do 2 or 3 more.",
+      "light_other": "Start light. After {{count}} you should feel you could do 2 or 3 more.",
+      "do_one": "Do {{count}}, then tap here.",
+      "do_other": "Do {{count}}, then tap here.",
+      "hold": "Get into position, then tap to start. Hold for {{time}}.",
+      "stop": "Hold for {{time}}, then tap to stop.",
+      "rest": "Rest. Then set {{n}} of {{total}}."
+    },
+    "unit": {
+      "change": "Weight in {{unit}}. Change to {{other}}"
     }
   },
   "exercises": {
@@ -2010,7 +2077,6 @@
         "uploadFailed": "Couldn't upload the photo.",
         "removeFailed": "Couldn't remove the photo.",
         "pickFailed": "Couldn't read that picture. Try another one.",
-        "deniedLibrary": "Lyftr can't open your photos. Allow access in your device settings, then try again.",
         "deniedCamera": "Lyftr can't use the camera. Allow access in your device settings, then try again.",
         "savedNoPhoto": "The exercise was saved, but its photo didn't upload.",
         "tryAgain": "Try again",
@@ -2140,7 +2206,50 @@
       "core": "Core"
     }
   },
+  "stack": {
+    "first": "First workout done!",
+    "higher": "One plate higher",
+    "count_one": "{{count}} training day",
+    "count_other": "{{count}} training days",
+    "figure_one": "The Lyftr mascot on a stack of {{count}} plate, one for each workout",
+    "figure_other": "The Lyftr mascot on a stack of {{count}} plates, one for each workout",
+    "passed": "As high as {{thing}}",
+    "next_one": "{{count}} more to reach {{thing}}.",
+    "next_other": "{{count}} more to reach {{thing}}.",
+    "things": {
+      "step": "a stair",
+      "bench": "a weight bench",
+      "table": "a table",
+      "counter": "a kitchen counter",
+      "car": "a car",
+      "door": "a door",
+      "pullup": "a pull-up bar",
+      "hoop": "a basketball hoop",
+      "elephant": "the biggest elephant",
+      "bus": "a double-decker bus",
+      "board5": "a 5-meter diving board",
+      "giraffe": "the tallest giraffe",
+      "stone": "the tallest stone of Stonehenge",
+      "moon": "the Moon lander",
+      "sign": "the Las Vegas welcome sign",
+      "house": "a two-story house",
+      "lamp": "a street light",
+      "board10": "a 10-meter diving board",
+      "pole": "a power pole",
+      "monster": "the Green Monster at Fenway Park",
+      "jet": "the tail of a passenger jet",
+      "dinosaur": "the tallest dinosaur skeleton",
+      "goalpost": "a football goalpost",
+      "wall": "a speed climbing wall",
+      "building": "a five-story building",
+      "duck": "the giant rubber duck of Hong Kong",
+      "shuttle": "the Space Shuttle",
+      "board20": "a 20-meter high dive",
+      "board27": "a 27-meter high dive"
+    }
+  },
   "home": {
+    "demo": "Demo account. It resets every hour.",
     "greeting": {
       "morning": "Good morning, {{name}}",
       "morning_anonymous": "Good morning",
@@ -2178,7 +2287,7 @@
     },
     "build": {
       "title": "Get a plan made for you",
-      "hint": "Built from the answers you gave when you signed up.",
+      "hint": "Built from your answers.",
       "hintAssumed": "Three days a week for a new lifter, with no equipment. You can edit it later.",
       "start": "Build my plan",
       "busy": "Building your plan",
@@ -2194,8 +2303,7 @@
       "back": "Back to {{name}}, {{time}}",
       "counts": "{{exercises}}, {{sets}}.",
       "summary": "{{exercises}}, {{sets}}. {{first}} first.",
-      "first": "Your first workout. {{exercises}}, {{sets}}.",
-      "off": "Day off",
+      "off": "Rest day",
       "done": "Done for today",
       "weekDone_one": "Week done",
       "weekDone_other": "All {{count}} done",
@@ -2228,6 +2336,18 @@
     "lifts": {
       "title": "Your lifts",
       "gain": "up {{amount}} in 4 weeks"
+    },
+    "first": {
+      "title": "Day {{number}} is ready when you are",
+      "size": "{{size}}. {{first}} first.",
+      "on": "{{day}}: {{size}}. {{first}} first.",
+      "start": "Start day {{number}}",
+      "pick": "Pick a day for it",
+      "pickOther": "Pick another day",
+      "plan": "See the whole plan"
+    },
+    "pickDay": {
+      "title": "When do you want to train?"
     }
   },
   "yearReview": {
@@ -2409,112 +2529,118 @@
   "onboarding": {
     "skip": "Skip",
     "back": "Back",
-    "continue": "Continue",
     "progress": "Step {{current}} of {{total}}",
     "saveError": "Couldn't save your answers. Check your connection and try again.",
     "goal": {
-      "title": "What's your main goal?",
-      "subtitle": "We'll shape your plan around it.",
-      "cta": {
-        "choose": "Choose a goal"
-      },
+      "title": "What do you want most?",
+      "subtitle": "It sets your sets, reps and rests.",
+      "ownPlan": "I have my own plan",
       "options": {
         "build_muscle": {
           "label": "Build muscle",
-          "detail": "More size, week by week"
+          "detail": "More sets of about 10"
         },
         "get_stronger": {
           "label": "Get stronger",
-          "detail": "Heavier lifts, better numbers"
+          "detail": "Fewer reps, longer rests"
         },
         "lose_weight": {
           "label": "Lose weight",
-          "detail": "A steady pace you can keep"
+          "detail": "Lighter, shorter rests"
         },
         "stay_consistent": {
-          "label": "Stay consistent",
-          "detail": "Show up and keep the habit"
+          "label": "Just stay fit",
+          "detail": "Fewest sets to do"
         }
       }
     },
-    "training": {
-      "title": "How many days a week?",
-      "subtitle": "Pick a number you can keep up.",
-      "days": {
-        "option_one": "{{count}} day",
-        "option_other": "{{count}} days"
-      },
-      "experience": {
-        "label": "Have you lifted before?",
+    "experience": {
+      "title": "Have you lifted before?",
+      "subtitle": "New lifters get simple exercises and more help.",
+      "options": {
         "new": {
-          "label": "New to lifting",
-          "detail": "Under 6 months"
+          "label": "New to it",
+          "detail": "Never, or under 6 months"
         },
         "some": {
-          "label": "Some experience",
-          "detail": "6 months to 2 years"
+          "label": "Some",
+          "detail": "6 months to 2 years, or a long break"
         },
         "experienced": {
-          "label": "Experienced",
+          "label": "A lot",
           "detail": "2 years or more"
         }
       }
     },
+    "days": {
+      "title": "How many days a week?",
+      "subtitle": "Pick what you can keep. You can change it later.",
+      "option_one": "{{count}} day",
+      "option_other": "{{count}} days",
+      "options": {
+        "2": "An easy start",
+        "3": "Good for most people",
+        "4": "Upper and lower body in turn",
+        "5": "Weekdays on, weekend off",
+        "6": "For people who love it"
+      }
+    },
     "where": {
-      "title": "Where do you train?",
-      "subtitle": "Your plan only uses what you have there.",
-      "cta": {
-        "choose": "Choose a place",
-        "custom": "Choose equipment",
-        "build": "Build my plan"
-      },
+      "title": "What can you train with?",
+      "subtitle": "Your plan only uses what you have.",
       "options": {
         "gym": {
-          "label": "Full gym",
-          "detail": "Machines, cables and free weights"
+          "label": "A full gym",
+          "detail": "Machines, cables, free weights"
         },
         "dumbbells": {
           "label": "Dumbbells",
-          "detail": "At home, with or without a bench"
+          "detail": "At home, bench or not"
         },
         "none": {
-          "label": "No equipment",
-          "detail": "Just you and some floor space"
+          "label": "Nothing",
+          "detail": "You and some floor"
         },
         "custom": {
           "label": "Let me choose",
-          "detail": "Pick from the full list"
+          "detail": "Tick what you have"
         }
       }
     },
     "equipment": {
       "title": "What can you use?",
       "subtitle": "Pick everything you have.",
-      "choose": "Choose at least one"
+      "choose": "Choose at least one",
+      "build": "Build my plan"
+    },
+    "answers": {
+      "experience": {
+        "new": "New to lifting",
+        "some": "Some experience",
+        "experienced": "Experienced"
+      },
+      "gear": {
+        "gym": "Full gym",
+        "dumbbells": "Dumbbells",
+        "none": "No equipment",
+        "custom": "Your equipment"
+      }
     },
     "plan": {
-      "title": "Your first workout",
-      "day": "Day 1 of {{total}}.",
-      "madeFor": {
-        "new": {
-          "gym": "Made for a new lifter in a full gym.",
-          "dumbbells": "Made for a new lifter with dumbbells at home.",
-          "none": "Made for a new lifter with no equipment.",
-          "custom": "Made for a new lifter with the equipment you picked."
-        },
-        "some": {
-          "gym": "Made for a lifter with some experience, in a full gym.",
-          "dumbbells": "Made for a lifter with some experience, with dumbbells at home.",
-          "none": "Made for a lifter with some experience and no equipment.",
-          "custom": "Made for a lifter with some experience and the equipment you picked."
-        },
-        "experienced": {
-          "gym": "Made for an experienced lifter in a full gym.",
-          "dumbbells": "Made for an experienced lifter with dumbbells at home.",
-          "none": "Made for an experienced lifter with no equipment.",
-          "custom": "Made for an experienced lifter with the equipment you picked."
-        }
+      "title": "Your plan is ready",
+      "subtitle": "Tap an answer to change it.",
+      "changeAnswer": "{{answer}}. Change this answer",
+      "dayNumber": "Day {{number}}",
+      "size": "{{exercises}}, about {{minutes}} min",
+      "then": {
+        "one": "Then day 2",
+        "two": "Then day 2 and day 3",
+        "more": "Then days 2 to {{last}}",
+        "dayOff": "A rest day between them",
+        "anyDays": "On the days that suit you"
       },
+      "start": "Start now",
+      "save": "Save it for later",
       "exercises_one": "{{count}} exercise",
       "exercises_other": "{{count}} exercises",
       "sets_one": "{{count}} set",
@@ -2528,16 +2654,10 @@
         "seconds_one": "{{count}} second",
         "seconds_other": "{{count}} seconds"
       },
-      "then": "Then: {{days}}",
-      "restTitle": "The rest of your plan",
-      "weights": "Weights in {{unit}}",
-      "change": "Change",
-      "changeTo": "Change weights to {{unit}}",
-      "start": "Start workout",
-      "notNow": "Not now"
+      "restTitle": "The rest of your plan"
     },
     "building": {
-      "title": "Building your plan",
+      "title": "Making your week",
       "subtitle": "Matching exercises to what you have.",
       "captions": {
         "split": "Choosing your weekly split",
@@ -2550,8 +2670,7 @@
       "changeAnswers": "Change my answers",
       "withoutPlan": "Continue without a plan",
       "days_one": "{{count}} day a week",
-      "days_other": "{{count}} days a week",
-      "ownEquipment": "Your equipment"
+      "days_other": "{{count}} days a week"
     }
   },
   "training": {
@@ -2561,7 +2680,7 @@
       "upSome_one": "{{up}} of {{total}} went up.",
       "upSome_other": "{{up}} of {{total}} went up.",
       "reps": "More reps, same weight.",
-      "plain": "Your bars now.",
+      "plain": "Your best lifts.",
       "moreReps_one": "And more reps on {{number}}, {{since}}.",
       "moreReps_other": "And more reps on {{number}}, {{since}}.",
       "since": "since {{month}}",
@@ -2614,16 +2733,6 @@
       "t": "12 weeks",
       "y": "year"
     },
-    "tower": {
-      "title": "And all of it, stacked",
-      "total": "{{weight}} {{unit}} lifted, {{span}}",
-      "before": "the {{span}} before",
-      "thisWeek": "This week",
-      "like": "About the weight of {{object}}",
-      "eachWorkout": "One plate is one workout. The wider, the more it moved.",
-      "eachWeek_one": "One plate is one week with a workout, {{count}} of 52.",
-      "eachWeek_other": "One plate is one week with a workout, {{count}} of 52."
-    },
     "bests": {
       "title": "New bests",
       "label": "New best: {{name}}, {{set}}, {{day}}"
@@ -2634,7 +2743,8 @@
       "least": "Least: {{muscle}}, {{sets}}."
     },
     "week": {
-      "title": "{{n}} workouts a week",
+      "title_one": "{{n}} workout a week",
+      "title_other": "{{n}} workouts a week",
       "sub": "Every week, in the history"
     },
     "all": {
@@ -2644,19 +2754,22 @@
     },
     "share": {
       "bars": "Share your bars",
-      "tower": "Share the tower",
       "sheet": "Share",
       "send": "Share picture",
       "barsTitle": "My bars, {{month}}",
-      "towerTitle": "{{weight}} in {{span}}",
-      "towerHidden": "{{workouts}} in {{span}}",
       "hide": "Hide numbers"
     },
     "empty": {
       "title": "Your bars will hang here",
       "sub": "Finish a workout and this page starts to fill.",
       "go": "Start a workout"
-    }
+    },
+    "lookAgo": {
+      "m": "4 weeks ago",
+      "t": "12 weeks ago",
+      "y": "A year ago"
+    },
+    "total": "{{weight}} {{unit}} lifted, {{span}}"
   },
   "train": {
     "program": "Program",
@@ -2664,7 +2777,7 @@
     "lift": "{{sets}} × {{reps}}",
     "running": "{{name}} is running",
     "back": "Back to the workout",
-    "dayOff": "Day off.",
+    "dayOff": "Rest day.",
     "doneToday": "Done for today.",
     "weekDone": "This week is done.",
     "ready_one": "Ready for {{more}} more on {{count}} lift",
@@ -2675,16 +2788,13 @@
     "putDone": "New targets are on",
     "undo": "Undo",
     "putFailed": "The new targets could not be saved",
-    "round": "This round",
+    "anotherDay": "Another day",
+    "empty": "Empty workout",
     "other": "Other programs",
     "last": "Last workout",
     "all": "All",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
-    "roundDone": "done this round",
-    "roundNext": "next",
-    "roundLater": "later",
-    "free": "rest day",
     "was": "was {{weight}}"
   },
   "history": {
@@ -2693,8 +2803,8 @@
     "bests_one": "{{count}} best",
     "bests_other": "{{count}} bests",
     "min": "{{n}} min",
-    "holds_one": "{{count}} hold",
-    "holds_other": "{{count}} holds",
+    "more_one": "+{{count}} more",
+    "more_other": "+{{count}} more",
     "search": "Search",
     "closeSearch": "Close search",
     "calendar": "Calendar",
@@ -2708,5 +2818,94 @@
   "pad": {
     "next": "Next, {{name}}",
     "away": "Put the keys away"
+  },
+  "howToLines": {
+    "plank": "Rest on your forearms and toes, elbows under your shoulders.\nKeep one straight line from head to heels.\nBreathe. Stop when your hips start to drop.",
+    "superman": "Lie face down with your arms stretched out in front.\nLift your arms, chest and legs a little off the floor.\nHold, look at the floor, and keep breathing.",
+    "dumbbellDeadlift": "Stand tall with a dumbbell in each hand, knees a little bent.\nPush your hips back and lower the dumbbells along your legs.\nKeep your back flat. Stand up when the backs of your legs pull.",
+    "barbellDeadlift": "Stand tall and hold the bar in front of your thighs, knees a little bent.\nPush your hips back and let the bar slide down close to your legs.\nKeep your back flat. Stand up when the backs of your legs pull.",
+    "cableDeadlift": "Set the handles low. Stand between them and take one in each hand.\nBend your hips and knees, then push the floor away and stand up.\nKeep your back flat and your arms straight.",
+    "pullThrough": "Set the rope low. Stand with your back to it and hold it between your legs.\nPush your hips back, then stand up by squeezing your glutes.\nYour arms only hold on. Your hips do the work.",
+    "bandGoodMorning": "Stand on the band and put the other end behind your neck, on your shoulders.\nPush your hips back until your chest points at the floor, then stand up.\nKeep your back flat and your knees a little bent.",
+    "legPress": "Sit back and put your feet in the middle of the plate, as wide as your shoulders.\nRelease the safety, bend your knees slowly, then push the plate away.\nKeep your lower back on the pad. Do not lock your knees.",
+    "hackSquat": "Lean back on the pad with your shoulders under the rests, feet in the middle.\nRelease the safety, bend your knees slowly, then push back up.\nKeep your back on the pad and your heels down.",
+    "gobletSquat": "Hold the kettlebell against your chest with both hands.\nSit down between your knees, then push the floor away.\nKeep your chest up and your heels down.",
+    "dumbbellSquat": "Hold a dumbbell in each hand at your sides, feet as wide as your shoulders.\nSit back and down as if onto a chair, then stand up.\nKeep your chest up and your heels down.",
+    "plieSquat": "Stand wide with your toes turned out. Hold one dumbbell between your legs.\nBend your knees out over your toes, then stand up.\nKeep your back straight and your heels down.",
+    "barbellSquat": "Set the bar at chest height in the rack. Rest it on your upper back and step out.\nSit back and down, then push the floor away.\nSet the safety bars just below your lowest point.",
+    "bodyweightSquat": "Stand with your feet as wide as your shoulders, arms in front of you.\nSit back and down as if onto a chair, then stand up.\nKeep your chest up and your heels down.",
+    "bandSquat": "Stand on the band and hold the ends at your shoulders.\nSit back and down, then stand up against the band.\nKeep your chest up and your heels down.",
+    "kettlebellFrontSquat": "Hold two kettlebells at your shoulders, elbows close to your body.\nSit down between your knees, then push the floor away.\nKeep your chest up and your heels down.",
+    "walkingLunge": "Stand tall with room to walk.\nTake a long step and lower your back knee almost to the floor. Step on with the other leg.\nKeep your chest up. Every step counts as one.",
+    "rearLunge": "Stand tall with a dumbbell in each hand.\nStep back with one leg and lower that knee almost to the floor, then come back.\nPush through your front heel. Do both legs.",
+    "dumbbellLunge": "Stand tall with a dumbbell in each hand.\nTake a long step forward, lower your back knee almost to the floor, then push back.\nKeep your chest up. Do both legs.",
+    "legExtension": "Sit with your knees at the edge of the seat and the pad on your shins.\nStraighten your legs, stop for a moment, then lower slowly.\nHold the handles and stay in the seat.",
+    "legCurl": "Sit back with the lower pad behind your ankles and the upper pad on your thighs.\nPull your heels down and back, then let them up slowly.\nKeep your back against the seat.",
+    "ballLegCurl": "Lie on your back with your heels on the ball and lift your hips.\nRoll the ball towards you with your heels, then roll it back.\nKeep your hips up the whole time.",
+    "bridge": "Lie on your back with your knees bent and your feet flat.\nPush through your heels and lift your hips. Squeeze at the top.\nLower slowly. Keep your ribs down.",
+    "bridgeOneLeg": "Lie on your back with one foot flat and the other leg in the air.\nPush through your heel and lift your hips, then lower slowly.\nKeep your hips level. Do both sides.",
+    "ballBridge": "Rest your upper back on the ball, feet flat, knees bent.\nLet your hips drop, then lift them level with your knees.\nPush through your heels and squeeze at the top.",
+    "cableKickback": "Fix the low cable to one ankle and hold on to the frame.\nPush that leg straight back, then bring it back slowly.\nKeep your back still. Do both legs.",
+    "gluteKickback": "Go on your hands and knees.\nPush one heel up to the ceiling with the knee bent, then lower it.\nKeep your back still. Do both legs.",
+    "calfDumbbell": "Stand with a dumbbell in each hand and the balls of your feet on a step.\nRise onto your toes, stop for a moment, then lower slowly.\nLet your heels drop below the step.",
+    "calfBand": "Stand on the band and hold the ends at your shoulders.\nRise onto your toes, stop for a moment, then lower slowly.\nKeep your knees straight.",
+    "highRow": "Set the seat so you can just reach the handles above you.\nPull your elbows down and back, then let the handles go up slowly.\nKeep your chest on the pad.",
+    "machineRow": "Set the seat so the handles are level with your chest.\nPull your elbows back, then let the handles go forward slowly.\nKeep your chest on the pad.",
+    "cableRow": "Sit with your feet on the plate and your knees a little bent. Take the handle.\nPull it to your belly, then let it go back slowly.\nSit tall. Do not swing.",
+    "cableRowOneArm": "Sit with your feet on the plate and take the handle in one hand.\nPull it to your side, then let it go back slowly.\nSit tall and do not turn. Do both arms.",
+    "pulldown": "Set the pad on your thighs. Take the bar wider than your shoulders.\nPull it to the top of your chest, then let it up slowly.\nPull with your elbows. Do not lean far back.",
+    "pulldownClose": "Set the pad on your thighs and take the V handle with both hands.\nPull it to the top of your chest, then let it up slowly.\nPull with your elbows. Do not lean far back.",
+    "pulldownUnder": "Set the pad on your thighs. Take the bar with your palms facing you.\nPull it to the top of your chest, then let it up slowly.\nKeep your elbows close to your body.",
+    "dumbbellRowOneArm": "Put one knee and hand on a bench. Hold the dumbbell in the other hand.\nPull it to your hip, then lower it slowly.\nKeep your back flat. Do both sides.",
+    "dumbbellRow": "Hold two dumbbells and lean forward from your hips, knees a little bent.\nPull the dumbbells to your sides, then lower them slowly.\nKeep your back flat and your neck long.",
+    "barbellRow": "Hold the bar with your palms down and lean forward from your hips.\nPull the bar to your belly, then lower it slowly.\nKeep your back flat. Do not swing.",
+    "barbellRowUnder": "Hold the bar with your palms up and lean forward from your hips.\nPull the bar to your belly, then lower it slowly.\nKeep your back flat. Do not swing.",
+    "kettlebellRowOneArm": "Lean forward from your hips with a kettlebell in one hand.\nPull it to your hip, then lower it slowly.\nKeep your back flat. Do both sides.",
+    "kettlebellRow": "Lean forward from your hips with a kettlebell in each hand.\nPull both to your sides, then lower them slowly.\nKeep your back flat and your knees a little bent.",
+    "kettlebellRowTurns": "Lean forward from your hips with a kettlebell in each hand.\nPull one to your side, lower it, then pull the other.\nKeep your back flat and do not turn.",
+    "machineChestPress": "Set the seat so the handles are level with the middle of your chest.\nPush the handles away, then let them back slowly.\nKeep your back and shoulders on the pad.",
+    "machineInclinePress": "Set the seat so the handles are level with your upper chest.\nPush up and away, then let the handles back slowly.\nKeep your back and shoulders on the pad.",
+    "cableChestPress": "Sit between the cables with a handle in each hand, level with your chest.\nPush both forward until your arms are straight, then come back slowly.\nKeep your shoulders down and back.",
+    "cableChestPressStanding": "Stand with your back to the cables, one foot in front, a handle in each hand.\nPush both forward from your chest, then come back slowly.\nKeep your belly tight. Do not lean.",
+    "dumbbellPress": "Lie on a flat bench with a dumbbell in each hand beside your chest.\nPush them up over your chest, then lower them slowly.\nKeep your feet on the floor and your shoulders on the bench.",
+    "dumbbellInclinePress": "Tilt the bench up a little. Hold the dumbbells at your upper chest.\nPush them straight up, then lower them slowly.\nKeep your shoulders on the bench.",
+    "dumbbellFloorPress": "Lie on the floor with your knees bent and a dumbbell in each hand.\nPush them up, then lower until your upper arms touch the floor.\nTouch softly. Do not drop your elbows.",
+    "kettlebellFloorPress": "Lie on the floor with a kettlebell in one hand, on the outside of your wrist.\nPush it up, then lower until your upper arm touches the floor.\nKeep your wrist straight. Do both arms.",
+    "barbellPress": "Lie with your eyes under the bar. Hold it a little wider than your shoulders.\nLower it to the middle of your chest, then push it up.\nAsk someone to stand by, or use the safety bars.",
+    "barbellPressClose": "Lie with your eyes under the bar. Hold it as wide as your shoulders.\nLower it to your lower chest with your elbows close, then push it up.\nAsk someone to stand by, or use the safety bars.",
+    "pushUp": "Put your hands on a bench or a table, a little wider than your shoulders.\nLower your chest to the edge, then push away.\nKeep one straight line from head to heels.",
+    "pushUpWide": "Put your hands on a bench or a table, clearly wider than your shoulders.\nLower your chest to the edge, then push away.\nKeep one straight line from head to heels.",
+    "pushUpClose": "Put your hands on a bench or a table, closer than your shoulders.\nLower your chest to the edge with your elbows close, then push away.\nKeep one straight line from head to heels.",
+    "dumbbellShoulderPress": "Sit with your back supported and hold the dumbbells at your shoulders.\nPush them up over your head, then lower them slowly.\nKeep your back on the bench.",
+    "dumbbellShoulderPressStanding": "Stand tall and hold the dumbbells at your shoulders.\nPush them up over your head, then lower them slowly.\nKeep your belly tight. Do not lean back.",
+    "machineShoulderPress": "Set the seat so the handles are level with your shoulders.\nPush them up, then let them down slowly.\nKeep your back on the pad.",
+    "cableShoulderPress": "Set the cables low. Stand between them and bring the handles to your shoulders.\nPush them up over your head, then lower them slowly.\nKeep your belly tight. Do not lean back.",
+    "cableShoulderPressTurns": "Set the cables low. Stand between them and bring the handles to your shoulders.\nPush one up, lower it, then push the other.\nKeep your belly tight. Do not lean to the side.",
+    "bandShoulderPress": "Stand on the band and hold the ends at your shoulders.\nPush up over your head, then lower slowly.\nKeep your belly tight. Do not lean back.",
+    "kettlebellTurnPress": "Hold a kettlebell at your shoulder with your palm facing you.\nPush it up and turn your palm forward, then come back the same way.\nKeep your belly tight. Do both arms.",
+    "kettlebellSeatedPress": "Sit on the floor with your legs apart and a kettlebell at your shoulder.\nPush it up over your head, then lower it slowly.\nSit tall. Do both arms.",
+    "sideRaise": "Stand tall with a light dumbbell in each hand.\nLift your arms out to the sides to shoulder height, then lower slowly.\nKeep your elbows a little bent. Do not swing.",
+    "sideRaiseCable": "Set the cables low and sit between them. Take each handle with the opposite hand.\nLift your arms out to the sides to shoulder height, then lower slowly.\nKeep your elbows a little bent and use little weight.",
+    "sideRaiseBand": "Stand on the band and hold an end in each hand.\nLift your arms out to the sides to shoulder height, then lower slowly.\nKeep your elbows a little bent. Do not swing.",
+    "rearFlyMachine": "Sit with your chest on the pad and take the handles in front of you.\nOpen your arms wide to the sides, then let them back slowly.\nKeep your elbows a little bent.",
+    "rearRaise": "Sit on the end of a bench and lean forward, a light dumbbell in each hand.\nLift your arms out to the sides, then lower slowly.\nKeep your back flat and your elbows a little bent.",
+    "bandFly": "Fix the band to something solid at shoulder height and hold both ends.\nOpen your arms wide to the sides, then let them back slowly.\nKeep your arms almost straight.",
+    "bandPullApart": "Hold the band in front of you at shoulder height, arms straight.\nPull it apart until it touches your chest, then let it back slowly.\nKeep your shoulders down.",
+    "facePull": "Set the rope at face height, take both ends and step back.\nPull it towards your face with your elbows high, then let it back slowly.\nStand still. Do not lean back.",
+    "curl": "Stand tall and hold the bar with your palms up.\nBend your elbows and lift the bar to your chest, then lower it slowly.\nKeep your elbows at your sides. Do not swing.",
+    "tricepsPushdown": "Stand close to the high cable and take the bar, elbows at your sides.\nPush the bar down until your arms are straight, then let it up slowly.\nOnly your forearms move.",
+    "tricepsMachine": "Set the seat so your upper arms lie flat on the pad.\nStraighten your arms, then let the handles back slowly.\nKeep your elbows on the pad.",
+    "tricepsOverhead": "Stand tall and hold one dumbbell over your head with both hands.\nBend your elbows and lower it behind your head, then lift it.\nKeep your elbows close to your ears.",
+    "tricepsBand": "Fix the band low behind you and hold the end behind your head.\nStraighten your arms up, then come back slowly.\nKeep your elbows close to your ears.",
+    "tricepsKickback": "Lean forward from your hips with a dumbbell in each hand, elbows at your sides.\nStraighten your arms back, then bend them slowly.\nOnly your forearms move.",
+    "deadBug": "Lie on your back, arms up, knees bent over your hips.\nLower one arm and the opposite leg, come back, then change sides.\nKeep your lower back on the floor.",
+    "crunch": "Lie on your back with your knees bent and your hands at your ears.\nCurl your shoulders off the floor, then lower slowly.\nDo not pull on your head.",
+    "crunchBall": "Lie with your lower back on the ball and your feet flat.\nCurl your shoulders up, then lower slowly over the ball.\nDo not pull on your head.",
+    "crunchWeighted": "Lie on your back with your knees bent and hold the ball on your chest.\nCurl your shoulders off the floor, then lower slowly.\nLook up at the ceiling, not at your knees.",
+    "crunchMachine": "Sit back, put your feet behind the pads and take the handles.\nCurl your chest towards your knees, then come back slowly.\nPull with your belly, not your arms.",
+    "crunchReverse": "Lie on your back with your knees bent over your hips.\nCurl your knees to your chest until your hips lift, then lower slowly.\nDo not swing your legs.",
+    "sitUp": "Lie on your back with your knees bent and your feet held down.\nSit up, then go only three quarters of the way back.\nDo not pull on your head.",
+    "mountainClimber": "Start at the top of a push-up, hands under your shoulders.\nBring one knee towards your chest, then change legs quickly.\nKeep your hips low. Every knee counts as one.",
+    "slam": "Stand with your feet as wide as your shoulders and hold the ball over your head.\nThrow it hard at the floor in front of you, then pick it up.\nBend your knees to pick it up. Use a ball that does not bounce."
   }
 }

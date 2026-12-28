@@ -1,14 +1,18 @@
 import { StyleSheet } from 'react-native'
 import { Platform } from 'react-native'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
 import { SetPlate, plateFields } from './SetPlate'
+import { PadContext } from '../../ui/Pad'
+import { createPad } from '../../ui/pad'
 import type { SetField } from '../SetFields'
 import { useSettingsStore } from '../../../lib/lyftr'
 import { useUnitAsk } from '../../../lib/useUnitKnown'
 import { haptic } from '../../../lib/haptics'
 
+let mockScreen = { width: 390, height: 844, scale: 3, fontScale: 1 }
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockScreen }))
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
@@ -77,9 +81,9 @@ describe('SetPlate', () => {
     expect(onType).not.toHaveBeenCalled()
   })
 
-  it('shows the plan\'s number in an empty field, and asks for a weight there is none of', async () => {
+  it('shows the plan\'s number in an empty field, and a pale 0 for a weight there is none of', async () => {
     const view = await render(plate({ targets: { reps: '8' } }))
-    expect(screen.getByLabelText('Weight').props.placeholder).toBe('Add')
+    expect(screen.getByLabelText('Weight').props.placeholder).toBe('0')
     expect(screen.getByLabelText('Reps').props.placeholder).toBe('8')
     await view.unmount()
   })
@@ -139,10 +143,36 @@ it('draws a longer number smaller, so it is not cut', async () => {
   expect(size()).toBeLessThan(five)
 })
 
-it('shows a dash and says added for no weight on top of the body, not a word to fill in', async () => {
+// On a phone the number is drawn inside the pocket our own keys type into, which takes its
+// padding and border (22 in all) from the 180 between the grips. Sized for the whole 180,
+// "176.4" stood as "17…" (simulator run 52102413228).
+it.each(['176.4', '102.5', '1000', '82.5', '100'])('draws %s on our own keys no wider than its pocket leaves', async (text) => {
+  const pad = createPad({ get: () => undefined } as never)
+  await render(<PadContext.Provider value={pad}>{plate({ value: { weight: Number(text), reps: 8 }, unit: 'lbs', padRow: '0:0' })}</PadContext.Provider>)
+  const number = within(screen.getByTestId('gym-number-weight')).getByText(text)
+  const size = StyleSheet.flatten(number.props.style).fontSize
+  // The display face: 0.56 em a digit, 0.28 the mark.
+  const ems = [...text].reduce((sum, c) => sum + (c === '.' ? 0.28 : 0.56), 0)
+  expect(size * ems).toBeLessThanOrEqual(180 - 22)
+  expect(size).toBeLessThanOrEqual(75)
+})
+
+it('says added for no weight on top of the body', async () => {
   const view = await render(plate({ added: true, unit: 'lb' }))
   expect(screen.getByText('added lb')).toBeTruthy()
   expect(screen.getByLabelText('Weight').props.placeholder).toBe('–')
   await view.rerender(plate({ unit: 'lb' }))
-  expect(screen.getByLabelText('Weight').props.placeholder).toBe('Add')
+  expect(screen.getByLabelText('Weight').props.placeholder).toBe('0')
+})
+
+it('leaves room for a descender between the unit and the typed number, at both text sizes', async () => {
+  for (const fontScale of [1, 1.3]) {
+    mockScreen = { ...mockScreen, fontScale }
+    const view = await render(plate({ unit: 'kg' }))
+    const top = StyleSheet.flatten(screen.getByText('kg').props.style).top as number
+    await view.unmount()
+    // Within the upper row (at 56 of the 360) the pocket begins at 79; the unit's line is 16 by 1.26.
+    expect(79 - 56 - (top + 16 * 1.26 * fontScale)).toBeGreaterThanOrEqual(6)
+  }
+  mockScreen = { ...mockScreen, fontScale: 1 }
 })

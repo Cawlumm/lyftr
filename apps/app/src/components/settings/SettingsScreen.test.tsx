@@ -12,7 +12,8 @@ jest.mock('react-native-safe-area-context', () => {
 })
 
 import { renderHook } from '@testing-library/react-native'
-import { client, useSettingsStore, useThemeStore } from '../../lib/lyftr'
+import { router } from 'expo-router'
+import { client, useAuthStore, useSettingsStore, useThemeStore } from '../../lib/lyftr'
 import { useNavTabs } from '../../lib/navTabs'
 import SettingsScreen from '../../../app/(tabs)/settings/index'
 import { PlatesScreen } from './PlatesScreen'
@@ -32,25 +33,33 @@ describe('Settings: tracking food', () => {
   it('turning it off sends that field alone, hides the targets and takes the tab away', async () => {
     const tabs = await renderHook(() => useNavTabs().map((t) => t.key))
     await render(<SettingsScreen />)
-    expect(screen.getByText('Targets for a day')).toBeTruthy()
+    expect(screen.getByText('Daily targets')).toBeTruthy()
 
-    await flip('Track food', false)
+    await flip('Show food', false)
 
     expect(put.mock.calls).toEqual([[{ food_hidden: true }]])
-    expect(screen.queryByText('Targets for a day')).toBeNull()
+    expect(screen.queryByText('Daily targets')).toBeNull()
     expect(screen.getByText('Hidden everywhere. Nothing is deleted.')).toBeTruthy()
     expect(tabs.result.current).toEqual(['home', 'train', 'progress'])
+  })
+
+  it.each([['server', '0 kcal'], ['phone', 'Not set']] as const)('a 0 target on a %s reads "%s"', async (place, shown) => {
+    useAuthStore.setState({ place })
+    useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 0, display_name: 'Sam' } }))
+    await render(<SettingsScreen />)
+    expect(screen.getByText(shown)).toBeTruthy()
+    useAuthStore.setState({ place: 'server' })
   })
 
   it('a refusal puts it back and says so', async () => {
     put.mockRejectedValue({ isAxiosError: true, response: { status: 400, data: {} } })
     await render(<SettingsScreen />)
 
-    await flip('Track food', false)
+    await flip('Show food', false)
 
     expect(screen.getByText('That was not saved')).toBeTruthy()
-    expect(screen.getByRole('switch', { name: 'Track food' }).props.value).toBe(true)
-    expect(screen.getByText('Targets for a day')).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Show food' }).props.value).toBe(true)
+    expect(screen.getByText('Daily targets')).toBeTruthy()
   })
 })
 
@@ -71,14 +80,35 @@ describe('Settings: one tap each', () => {
     expect(screen.queryByRole('button', { name: '3:00' })).toBeNull()
   })
 
-  it('As the phone is a choice of its own', async () => {
+  it('System is a choice of its own', async () => {
     await render(<SettingsScreen />)
-    await act(async () => { await fireEvent.press(screen.getByRole('radio', { name: 'As the phone' })) })
+    await act(async () => { await fireEvent.press(screen.getByRole('radio', { name: 'System' })) })
     expect(useThemeStore.getState().choice).toBe('system')
   })
 })
 
-describe('Plates I own', () => {
+describe('Settings: what stands where', () => {
+  it('groups in order, without the workout layout, which the workout itself switches', async () => {
+    await render(<SettingsScreen />)
+    const titles = ['Account', 'Training', 'Food', 'Appearance', 'About']
+    const shown = screen.getAllByText(new RegExp(`^(${titles.join('|')})$`)).map((n) => [n.props.children].flat().join(''))
+    expect(shown).toEqual(titles)
+    expect(screen.queryByText('Workout shows')).toBeNull()
+    expect(screen.getByRole('switch', { name: 'Reduce motion' })).toBeTruthy()
+    // The page is in the phone's words, which the web has none of.
+    expect(screen.queryByText('How your plan works')).toBeNull()
+  })
+
+  it('has the way to How your plan works on a phone, under About', async () => {
+    useAuthStore.setState({ place: 'phone' })
+    await render(<SettingsScreen />)
+    await fireEvent.press(screen.getByRole('button', { name: 'How your plan works' }))
+    expect(router.push).toHaveBeenCalledWith('/how-it-works')
+    useAuthStore.setState({ place: 'server' })
+  })
+})
+
+describe('Plates and bar', () => {
   it('unticking a plate saves this unit\'s set alone', async () => {
     await render(<PlatesScreen />)
     await act(async () => { await fireEvent.press(screen.getByRole('checkbox', { name: '2.5 lb' })) })

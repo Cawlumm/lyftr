@@ -1,22 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
-import { countParams, daysBetween, formatNumber, suggestNextDay, todayStr, upcomingDayLabel, useTranslation, type Workout } from '@lyftr/shared'
-import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { addDays, countParams, formatNumber, lifterStage, suggestNextDay, todayStr, upcomingDayLabel, useTranslation, type Workout } from '@lyftr/shared'
+import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFinished, type Finished } from '../../lib/finished'
+import { AFTER_FIRST_WORKOUT, type AfterFirstWorkoutStep } from '../../lib/afterFirstWorkout'
+import { usePickedDay } from '../../lib/pickedDay'
+import { useQueuedWords } from '../../lib/onPhone'
 import { useTheme } from '../../theme/useTheme'
 import { AuthFrame } from '../auth/AuthFrame'
 import { AppText, Button } from '../ui'
+import { edgeBleed } from '../ui/ContentColumn'
+import { HIDDEN } from '../ui/hidden'
+import { FADE_ALWAYS, STACK_MOTION } from '../../theme/lyftrMotion'
 import { ChevronRight, Smartphone, TrendingUp } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
 import { Arrive, LayerContext, type Layer } from '../ui/Arrive'
 import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLift'
+import { PickDaySheet } from '../dashboard/PickDaySheet'
 import { Rack, rackSize } from '../dashboard/Rack'
 import { nextWhen, rackWeek, WEEK_WORKOUTS } from '../dashboard/week'
 import { filledWeek } from '../../lib/weekOnPhone'
 import { pendingAsWorkout } from '../../lib/pendingUploads'
 import { useGymMotion } from './gym/moments'
+import { reached } from '../stack/heights'
+import { StackFigure } from '../stack/StackFigure'
+import { WeekRow } from '../stack/WeekRow'
+import { WeeksLine, weeksOf } from '../stack/WeeksLine'
+import { platesOf } from '../stack/useStack'
 
 // Plates stay plates down to here; a page still too long scrolls.
 const LEAST_STACK = 90
@@ -30,25 +44,49 @@ function Stat({ value, label }: { value: string; label: string }) {
   )
 }
 
+// The stack before and with this workout. Null when the phone holds none, so there is nothing to
+// put a plate on. A second one on the same day adds none.
+function stacked({ day, first, trained }: Finished) {
+  const held = trained ?? []
+  if (!first && !held.length) return null
+  const before = platesOf(held, day)
+  const now = platesOf([...held, day], day)
+  const drops = now > before
+  return { plates: now, drops, was: reached(drops ? now - 1 : now), is: reached(now) }
+}
+
 // Everything is readable, and Done works, while the bar is still on its way.
 const OPENS: Layer = { leaving: false, dir: 1, quiet: false, arrives: true, delay: 30, keepsChrome: true }
 
 const CARD = 'rounded-[20px] border border-surface-border bg-surface-raised'
 
-function Page({ finish }: { finish: Finished }) {
+function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstWorkoutStep[] }) {
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
+  const words = useQueuedWords()
   const daysPerWeek = useSettingsStore((s) => s.settings.days_per_week)
   // Gone from the queue means the server has it (or the entry was deleted): nothing left to say.
   const queued = useWorkoutOutbox((s) => s.entries.some((e) => e.client_id === finish.clientId))
   const { exercises, sets, planned, minutes, share } = finish.recap
-  const next = suggestNextDay(daysPerWeek, finish.day)
+  const { picked, pick } = usePickedDay([finish.day], todayStr())
+  const next = picked || suggestNextDay(daysPerWeek, finish.day)
+  const [picking, setPicking] = useState(false)
+  // A workout left open for days ends in the past; its next one does not.
+  const dayAfter = addDays(finish.day, 1)
+  const from = dayAfter > todayStr() ? dayAfter : todayStr()
+  // The plan page counts its days and Home names them: someone new reads both here.
+  const newLifter = useSettingsStore((s) => lifterStage(s.settings.experience, finish.first ? 1 : null).newLifter)
+  const numbered = newLifter && finish.nextDayNumber ? t('onboarding.plan.dayNumber', { number: finish.nextDayNumber }) : ''
+  const named = finish.nextDayName ?? ''
+  const nextName = (numbered && named && numbered !== named ? t('workouts.finished.dayNamed', { day: numbered, name: named }) : numbered || named) || t('workouts.finished.nextWorkout')
+  // Which of the pages after the first workout is up; none before Done.
+  const [step, setStep] = useState(-1)
   const { less } = useGymMotion()
-  const { height } = useWindowDimensions()
+  const { height, width: windowWidth } = useWindowDimensions()
+  const { top: notch } = useSafeAreaInsets()
   const bests = useBestCount(finish)
   const week = useWholeWeek(finish)
   const { first, name } = finish
-  const rested = daysBetween(finish.day, next) > 1
 
   // An upload that lands while this is open brings its suggestions with it. They are said here, so
   // the toast it left for the Workouts list goes.
@@ -59,7 +97,8 @@ function Page({ finish }: { finish: Finished }) {
     if (outcome.clientId === finish.clientId) useFinished.getState().answered(outcome)
     useWorkoutOutcome.getState().clear()
   }, [outcome, finish.clientId])
-  const review = finish.progression && finish.progression.count > 0 ? finish.progression : null
+  // A first workout has its numbers filled in next time anyway: nothing to check yet.
+  const review = !first && finish.progression && finish.progression.count > 0 ? finish.progression : null
 
   // Rows under the fold are cut at the shelf, so the rack takes less height until the page fits.
   const full = rackSize({ wide: false, short: height < 700 })
@@ -69,39 +108,71 @@ function Page({ finish }: { finish: Finished }) {
     if (room.current > 0) setShrink((by) => Math.max(0, Math.min(full.stack - LEAST_STACK, by + Math.ceil(content - room.current))))
   }
 
+  const [stack] = useState(() => stacked(finish))
+  const short = height < 700
+  const heroH = short ? Math.round(height * 0.25) : Math.min(370, Math.round(height * 0.38))
+  const heroW = Math.min(windowWidth - 40, 440)
+  const [landed, setLanded] = useState(!stack?.drops)
+  // What it says comes with the plate, and comes also when the plate was stopped on its way.
+  useEffect(() => {
+    if (landed) return
+    const timer = setTimeout(() => setLanded(true), STACK_MOTION.latestMs)
+    return () => clearTimeout(timer)
+  }, [landed])
+  const saidStyle = useAnimatedStyle(() => ({ opacity: withTiming(landed ? 1 : 0, { duration: STACK_MOTION.fadeMs, reduceMotion: FADE_ALWAYS }) }), [landed])
   const drive = useDrive()
   const falling = useFalling()
   const done = () => router.dismissTo('/')
+  const onward = () => {
+    if (first && step + 1 < after.length) setStep(step + 1)
+    else done()
+  }
   // Over Home, so Back from the plan lands there and not on this screen.
   const openReview = (programId: number) => {
     done()
     router.navigate(`/programs/${programId}`)
   }
 
+  const After = after[step]?.Page
+  if (After) return <After onDone={onward} />
+
   return (
     <LayerContext.Provider value={OPENS}>
       <AuthFrame hero>
-        <FallingBar falling={falling} />
-        <ScrollView testID="finish-scroll" onLayout={(e) => { room.current = e.nativeEvent.layout.height }} onContentSizeChange={(_w, content) => fit(content)} className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 28, paddingBottom: 16 }}>
-          <MascotLift drive={drive} falling={falling} />
+        {stack ? null : <FallingBar falling={falling} />}
+        {/* Up to the edge of the screen, so the plate comes in from above it. */}
+        <ScrollView testID="finish-scroll" onLayout={(e) => { room.current = e.nativeEvent.layout.height }} onContentSizeChange={(_w, content) => fit(content)} className="flex-1" style={stack ? [edgeBleed.style, { marginTop: -notch }] : undefined} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: stack ? notch : 28, paddingHorizontal: stack ? edgeBleed.pad : 0, paddingBottom: 16 }}>
+          {stack ? (
+            <View className={short ? 'mb-1 items-center' : 'mb-4 items-center'} style={{ zIndex: 1 }}>
+              <StackFigure id="finish" both plates={stack.plates} box={{ width: heroW, height: heroH, cx: heroW * 0.45, most: short ? 90 : 132 }} pose="mascotBuddy" drop={stack.drops} still={less} onLand={() => setLanded(true)} label={t('stack.figure', { count: stack.plates })} />
+            </View>
+          ) : <MascotLift drive={drive} falling={falling} />}
           <Arrive at={0}><Driven drive={drive} share={1} swells>
-            <AppText variant="title" headingLevel={1} className="mt-3 text-center text-[32px] leading-[38px]" style={{ letterSpacing: -0.6 }}>
-              {share === 'some' ? t('workouts.finished.titleStart') : first ? t('workouts.finished.title') : t('workouts.finished.named', { name })}
+            <Animated.View style={saidStyle}>
+            <AppText variant="title" headingLevel={1} className={stack && short ? 'mt-1 text-center text-[24px] leading-[29px]' : 'mt-3 text-center text-[32px] leading-[38px]'} style={{ letterSpacing: -0.6 }}>
+              {share === 'some' ? t('workouts.finished.titleStart') : stack?.is.last && stack.is.last !== stack.was.last ? t('stack.passed', { thing: t(`stack.things.${stack.is.last.key}`) }) : stack?.drops ? t(stack.plates === 1 ? 'stack.first' : 'stack.higher') : first ? t('workouts.finished.title') : t('workouts.finished.named', { name })}
             </AppText>
+            </Animated.View>
           </Driven></Arrive>
           <Arrive at={1}><Driven drive={drive} share={0.75}>
-            {share !== 'all' || first ? (
+            {stack ? (
+              // Read out only as it ends.
+              <AppText {...(landed ? {} : HIDDEN)} testID="stack-count" variant="bodySemibold" className="mt-1.5 text-center leading-[22px]" style={{ fontVariant: ['tabular-nums'] }}>
+                {landed || stack.plates > 1 ? t('stack.count', { count: landed ? stack.plates : stack.plates - 1 }) : ' '}
+              </AppText>
+            ) : null}
+            {share !== 'all' ? (
               <AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">
-                {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
+                {t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
               </AppText>
             ) : null}
             {/* A first workout says the next one on its own card, and that it waits, under it. */}
             {!first && queued ? (
-              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{t('workouts.finished.onPhone')}</AppText></View>
+              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{words.finished}</AppText></View>
             ) : !first && finish.nextDayName ? (
               <View testID="finish-next"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{nextWhen(next, todayStr(), finish.nextDayName, t)}</AppText></View>
             ) : null}
-            <View className="mt-5 flex-row border-y border-surface-border py-3.5">
+            <View className={`${stack && short ? 'mt-2 py-1.5' : 'mt-5 py-3.5'} flex-row border-y border-surface-border`}>
               {first || bests === null ? <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} /> : null}
               <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
               <Stat value={minutes > 0 ? formatNumber(minutes, { decimals: 0, grouped: true }) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
@@ -110,17 +181,29 @@ function Page({ finish }: { finish: Finished }) {
           </Driven></Arrive>
           <Arrive at={2}><Driven drive={drive} share={0.5}>
             {!first ? (
-              <View className="mt-5">
-                <Rack days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={{ height: full.height - shrink, stack: full.stack - shrink }} drop={!less} />
+              <View className={stack && short ? 'mt-2' : 'mt-5'}>
+                {stack && finish.trained ? <WeeksLine weeks={weeksOf(finish.weeksHeld, [...finish.trained, finish.day], finish.day, daysPerWeek)} /> : null}
+                {stack
+                  ? <WeekRow days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} since={finish.trained?.reduce((a, d) => (a < d ? a : d), finish.day) ?? ''} />
+                  : <Rack days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={{ height: full.height - shrink, stack: full.stack - shrink }} drop={!less} />}
               </View>
             ) : next ? (
               <View className={`${CARD} mt-3.5 p-4`} testID="finish-next">
-                <AppText variant="caption" color="secondary" className="font-sans-bold">{t('workouts.finished.nextUp')}</AppText>
+                <AppText variant="caption" color="secondary" className="font-sans-bold">{t('workouts.finished.next')}</AppText>
                 <View className="mt-1 flex-row flex-wrap items-center justify-between gap-x-3">
-                  <AppText variant="heading" headingLevel={2} className="shrink text-[19px] leading-[25px]">{finish.nextDayName ?? t('workouts.finished.nextWorkout')}</AppText>
-                  <AppText variant="bodySemibold" style={{ color: accent }}>{upcomingDayLabel(next)}</AppText>
+                  <AppText variant="heading" headingLevel={2} className="shrink text-[19px] leading-[25px]">{nextName}</AppText>
+                  <Pressable
+                    testID="finish-pick-day"
+                    onPress={() => setPicking(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('workouts.finished.changeDay', { day: upcomingDayLabel(next) })}
+                    className={`min-h-[44px] flex-row items-center gap-2 ${PRESS.control} ${interactive('hover:opacity-80')}`}
+                  >
+                    <AppText variant="bodySemibold">{upcomingDayLabel(next)}</AppText>
+                    <AppText variant="bodySemibold" style={{ color: accent }}>{t('workouts.finished.change')}</AppText>
+                  </Pressable>
                 </View>
-                {rested ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.restHint')}</AppText> : null}
+                {finish.weighted ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.filledIn')}</AppText> : null}
               </View>
             ) : null}
             {review ? (
@@ -141,14 +224,15 @@ function Page({ finish }: { finish: Finished }) {
             {first && queued ? (
               <View className="mt-3.5 flex-row items-start gap-2.5 px-1" role="status" testID="finish-queued">
                 <Smartphone size={18} color={colors.txMuted} />
-                <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`}</AppText>
+                <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${words.title}. ${words.description}`}</AppText>
               </View>
             ) : null}
           </Driven></Arrive>
         </ScrollView>
         <View className="pb-5 pt-2">
-          <Button size="pill" title={t('common.done')} onPress={done} />
+          <Button size="pill" title={t('common.done')} onPress={onward} />
         </View>
+        <PickDaySheet open={picking} from={from} onPick={pick} onClose={() => setPicking(false)} />
       </AuthFrame>
     </LayerContext.Provider>
   )
@@ -194,9 +278,15 @@ function useWholeWeek(finish: Finished) {
 
 // After every finished workout: what was done, the week with it on, and what comes next. All of it was
 // on the phone already, so it never waits for the server.
-export function FinishScreen() {
+export function FinishScreen({ after = AFTER_FIRST_WORKOUT }: { after?: readonly AfterFirstWorkoutStep[] }) {
   const finish = useFinished((s) => s.finish)
+  const clientId = finish?.clientId
+  // This page is over the workout now, so the workout can go. Never one that was started since.
+  useEffect(() => {
+    const { session, cancelSession } = useWorkoutSession.getState()
+    if (clientId && session?.client_id === clientId) cancelSession()
+  }, [clientId])
   useEffect(() => () => useFinished.getState().clear(), [])
   if (!finish) return <Redirect href="/" />
-  return <Page finish={finish} />
+  return <Page finish={finish} after={after} />
 }

@@ -146,11 +146,11 @@ describe('top bar', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    // The exercise's rows, then the workout's; what is on the screen already is not said again.
-    const labels = ['Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
+    // The set's rows, the exercise's, then the workout's; what is on the screen already is not said again.
+    const labels = ['Warm-up set', 'RPE', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
     for (const l of ['All exercises', 'Add set', 'Set options']) expect(screen.queryByText(l)).toBeNull()
-    expect(screen.getAllByTestId('action-group')).toHaveLength(2)
+    expect(screen.getAllByTestId('action-group')).toHaveLength(3)
     expect(screen.getByText('Workout · 2/6 sets')).toBeTruthy()
     await fireEvent.press(screen.getByText('Discard workout'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
@@ -289,12 +289,20 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('offers the open set its options from its name, Remove set among them', async () => {
+  it('holds the open set\'s warm-up, RPE and removal in the one menu', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByLabelText('Options, Set 2, Bench Press'))
-    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(screen.getByText('RPE')).toBeTruthy()
+    const names = () => useWorkoutSession.getState().session!.exercises[0].sets.length
+    expect(screen.queryByLabelText('Options, Set 2, Bench Press')).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    expect(screen.getByText('Warm-up set')).toBeTruthy()
     expect(screen.getByText('Remove set')).toBeTruthy()
+    await fireEvent.press(screen.getByText('RPE'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    expect(screen.getByRole('switch', { name: 'Warm-up set' })).toBeTruthy()
+    const before = names()
+    await fireEvent.press(screen.getByText('Remove set'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    expect(names()).toBe(before - 1)
     await view.unmount()
   })
 

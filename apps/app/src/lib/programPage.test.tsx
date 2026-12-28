@@ -104,7 +104,7 @@ it('holds the new weights while Undo stands, then takes them', async () => {
   expect(resolve).toHaveBeenCalledWith(3, { accept: [1, 2], dismiss: [] })
 })
 
-it('adds a free day and starts the picked day in one tap', async () => {
+it('adds a rest day and starts the picked day in one tap', async () => {
   const add = jest.spyOn(client.programAPI, 'addDay').mockResolvedValue(change() as never)
   await open()
   await pressText('Start Push')
@@ -113,7 +113,7 @@ it('adds a free day and starts the picked day in one tap', async () => {
   jest.useFakeTimers()
   await pressText('Add a day')
   await act(async () => { jest.runAllTimers() })
-  await pressText('Free day')
+  await pressText('Rest day')
   await act(async () => { jest.runAllTimers() })
   expect(add).toHaveBeenCalledWith(3, expect.objectContaining({ is_rest_day: true, position: 2 }))
 })

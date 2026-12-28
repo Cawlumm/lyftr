@@ -20,6 +20,7 @@ import { addFoods, addMany, onDay, removeFood, say, useFoodNotice, withdraw } fr
 import { haptic } from '../../lib/haptics'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { pendingAsFoodLog, useLogUploads } from '../../lib/pendingUploads'
+import { useOnReceived } from '../../lib/received'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
@@ -28,6 +29,7 @@ import { DayNumbersSheet } from './DayNumbersSheet'
 import { MealRow, type Again } from './MealRow'
 import { FoodToast } from './FoodToast'
 import { TargetsSheet } from './TargetsSheet'
+import { useTargets } from './useTargets'
 import { grams, kcalOf, whole } from './words'
 
 const MASCOT = BRAND_IMAGES.mascotBowl
@@ -47,7 +49,7 @@ export function FoodDay() {
   const { width, height } = useWindowDimensions()
   const small = width < 380 || height < 780
   const params = useLocalSearchParams<{ entry?: string; pending?: string }>()
-  const settings = useSettingsStore((s) => s.settings)
+  const goals = useTargets()
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const yesterdayKept = useUsualFood((s) => s.yesterday)
   const keptDay = useUsualFood((s) => s.date)
@@ -89,6 +91,7 @@ export function FoodDay() {
 
   useEffect(() => { void fetchSettings() }, [fetchSettings])
   useFocusEffect(useCallback(() => { void reload() }, [reload]))
+  useOnReceived(reload)
   // Something was taken back, maybe from another page or after its request landed late.
   const changed = useFoodNotice((s) => s.changed)
   const seen = useRef(changed)
@@ -152,8 +155,8 @@ export function FoodDay() {
   ]
   const eaten = kcalOf(counted)
   const eatenProtein = counted.reduce((n, f) => n + (f.protein || 0), 0)
-  const target = settings.calorie_target || 2000
-  const left = Math.round(target - eaten)
+  const target = goals.calories
+  const left = Math.round((target ?? 0) - eaten)
   const isToday = day === today
   const move = (by: number) => { haptic.select(); setDay(dateToDay(addDays(dayToLocalDate(day), by))) }
   const add = (meal: FoodMeal = mealForHour(new Date().getHours()), scan = false) => {
@@ -188,10 +191,13 @@ export function FoodDay() {
     </View>
   )
 
-  const figure = whole(isToday ? Math.abs(left) : Math.round(eaten))
-  const figureWords = !isToday ? t('food.day.eaten') : t(left < 0 ? 'food.day.over' : 'food.day.left')
-  const proteinLeft = settings.protein_target - eatenProtein
-  const protein = !isToday || !(settings.protein_target > 0) ? t('food.day.protein', { grams: grams(eatenProtein) })
+  // What is left can only be said of today, and of a target somebody chose.
+  const counting = isToday && target !== undefined
+  const figure = whole(counting ? Math.abs(left) : Math.round(eaten))
+  const figureWords = !counting ? t('food.day.eaten') : t(left < 0 ? 'food.day.over' : 'food.day.left')
+  const proteinTarget = goals.protein_target ?? 0
+  const proteinLeft = proteinTarget - eatenProtein
+  const protein = !isToday || !(proteinTarget > 0) ? t('food.day.protein', { grams: grams(eatenProtein) })
     : proteinLeft >= 0.5 ? t('food.day.proteinToGo', { grams: grams(proteinLeft) }) : t('food.day.proteinEnough', { grams: grams(eatenProtein) })
 
   const top = (
@@ -233,7 +239,8 @@ export function FoodDay() {
               <ChevronRight size={17} color={colors.txSecondary} />
             </View>
           </View>
-          <DayBowl eaten={eaten} target={target} width={width < 340 ? 92 : small ? 108 : 132} />
+          {/* With no target there is nothing to fill: the figures stand alone. */}
+          {target ? <DayBowl eaten={eaten} target={target} width={width < 340 ? 92 : small ? 108 : 132} /> : null}
         </Pressable>
       )}
     </View>
@@ -267,7 +274,7 @@ export function FoodDay() {
       {!isToday && entries.length ? (
         <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} disabled={copying} onPress={() => { void copyDay.run() }} />
       ) : null}
-      {nothingYet ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
+      {nothingYet || (answered && target === undefined) ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
     </View>
   )
 
