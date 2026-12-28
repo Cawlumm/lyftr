@@ -1,27 +1,82 @@
 ---
 title: Privacy policy
-description: What the Lyftr app and website do with your data. Short version, you run the server, so your data stays on it.
+description: What the Lyftr app, our server and this website do with your data.
 ---
 
-Effective 23 December 2026.
+Effective 28 December 2026.
 
-Lyftr is self-hosted. You, or whoever runs your server, hold your data. The Lyftr project does
-not run a server that receives it.
+There are two ways to use Lyftr, and your data is in a different place in each:
+
+- **On your own server.** You, or whoever runs it, hold your data. We do not receive it.
+- **With an account on our server.** We store what you log, to back it up and bring it to your
+  phones. This is being tested, and an account needs an invite code. See
+  [Accounts on our server](#accounts-on-our-server).
+
+In both: no ads, no selling of data, no trackers.
 
 ## Who runs what
 
-- **The app and the web app** talk only to the server address you enter. There is no Lyftr
-  account service and no Lyftr cloud.
+- **The app and the web app** talk to the server you choose, and to the services named under
+  [What other services see](#what-other-services-see).
 - **Your server's operator** (usually you) controls everything stored on it. If someone else
   runs your server, read their rules too, because they can see your data.
-- **The Lyftr project** publishes the code and this website. It receives no data from the app
-  or from your server.
-- **The public demo** at `lyftr-demo.fly.dev` is the one Lyftr server the project runs. See
-  [the demo](#the-public-demo).
+- **The Lyftr project** is one developer. It publishes the code and this website, and runs two
+  servers: the one for accounts below, and [the public demo](#the-public-demo) at
+  `lyftr-demo.fly.dev`. It receives nothing from your own server.
 
-## What the app sends to your server
+## Accounts on our server
 
-When you use the app, it sends this to the server you chose:
+This part is for people who made an account at `account.yellowstapler.com`.
+
+**What we store:**
+
+| What | Why |
+|---|---|
+| Your email address and when you joined | To run your account |
+| Your password. Google's sign-in service keeps it as a hash, a scrambled form nobody can turn back | To check it is you |
+| If you sign in with Google: your ID there and the email address Google gives us | To sign you in |
+| Workouts, programs, your own exercises and notes | To back them up and bring them to your phones |
+| Food diary, saved foods and body weight | The same |
+| Settings and your first answers, such as your goal and training days | The same |
+| Sign-in records and limits on wrong tries | To keep others out |
+| Technical logs: IP address, time and kind of request | To fix faults and stop abuse |
+
+What you log can say something about your health. Make an account on our server only if you agree
+that we store it. You can take that back at any time by deleting the account.
+
+**Where it is.** On Google Cloud in the United States. It is encrypted on its way there and on
+Google's disks. It is not end-to-end encrypted: we, and Google as our host, could technically read
+it. We look only to fix a fault, to help when you ask, to stop abuse, or when the law forces us.
+
+**Who else gets something:**
+
+- **Google** stores the data for us and checks sign-ins (Google Cloud and Firebase).
+- **Resend** gets your email address and the message when you ask for a new password.
+- **Open Food Facts** gets the words you search or the barcode you scan, straight from your phone. It
+  sees your IP address, not your account.
+- **Authorities**, only when the law requires it.
+
+**How long we keep it:**
+
+| What | How long |
+|---|---|
+| Your account and what you log | Until you delete the account |
+| An entry you change or delete | The old version can stay until a later clean-up, or until you delete the account |
+| Sign-in records and limits | Up to 30 days, then deleted, usually within a day |
+| Technical logs | 30 days |
+| Backup copies | 14 days |
+
+**Delete it:** Settings → **Delete account**. It leaves our database straight away and our backups
+after 14 days. Google can need [about 180 days](https://cloud.google.com/docs/security/deletion) to
+clear its own systems. Signing out deletes nothing.
+
+**Ask us:** you can ask what we have about you, get a copy, correct it or delete it, wherever you
+live. Write to **privacy@yellowstapler.com**. We check that it is you and answer within one month. If somebody
+gets at your data without permission, we tell you by email without needless delay.
+
+## What the app sends to your own server
+
+When you use the app with your own server, it sends this there:
 
 - Your email address and password (the server stores a hash of the password), and an optional
   display name.
@@ -78,7 +133,7 @@ can read your traffic. See [HTTPS & Reverse Proxy](../https/).
 
 ## Keeping and deleting your data
 
-Your data stays on the server until you delete it. You can delete your account and everything
+Your data stays on your own server until you delete it. You can delete your account and everything
 in it at any time. The steps are below and on [Delete your account](../delete-account/).
 
 ## Delete your account and data
@@ -88,7 +143,8 @@ in it at any time. The steps are below and on [Delete your account](../delete-ac
   foods and uploaded pictures straight away. It cannot be undone.
 - **On your own server:** the operator can run `lyftr-api delete-account <email>` (see
   [Delete your account](../delete-account/)).
-- **If you cannot sign in,** ask the operator of your server. For the public demo, see below.
+- **If you cannot sign in,** ask the operator of your server. For an account on our server, write to
+  privacy@yellowstapler.com. For the public demo, see below.
 
 ## The public demo
 
@@ -105,6 +161,6 @@ Lyftr is not directed at children. It is meant for people 18 and over.
 
 If this policy changes, the new version goes on this page with a new effective date.
 
-Questions or requests: [open an issue on GitHub](https://github.com/Cawlumm/lyftr/issues/new/choose).
+Questions about your data: **privacy@yellowstapler.com**. Do not put personal things in a public issue.
 The code is public, so you can check any claim here at
 [github.com/Cawlumm/lyftr](https://github.com/Cawlumm/lyftr).
