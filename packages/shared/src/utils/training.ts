@@ -2,7 +2,7 @@ import { workoutTitle } from './programUtils'
 import type { ExerciseBests, Workout, WorkoutExercise } from '../types'
 import { addDays, weekdayOf, workoutDay } from './dateUtils'
 import { isBodyOnly, liftPictureOf, type LiftPicture, type PictureExercise } from './liftPicture'
-import { beatsSet } from './records'
+import { beatsSet, bestsPassed } from './records'
 import { countsForWeightStats, setInputs, trackingTypeOf } from './trackingType'
 import { calcVolume, muscleBalanceSets } from './workout'
 
@@ -54,9 +54,11 @@ interface Done { day: string; workoutId: number; sets: LiftSet[] }
 interface History { exercise: WorkoutExercise['exercise']; id: number; done: Done[] }
 
 // Every exercise whose sets are a weight and reps (or reps alone), oldest first.
-const histories = (workouts: Workout[]): History[] => {
+const byDay = (a: Workout, b: Workout) => workoutDay(a).localeCompare(workoutDay(b)) || a.started_at.localeCompare(b.started_at)
+
+const histories = (workouts: Workout[], order = byDay): History[] => {
   const byId = new Map<number, History>()
-  const ordered = [...workouts].sort((a, b) => workoutDay(a).localeCompare(workoutDay(b)) || a.started_at.localeCompare(b.started_at))
+  const ordered = [...workouts].sort(order)
   for (const w of ordered) {
     const day = workoutDay(w)
     for (const we of w.exercises ?? []) {
@@ -90,15 +92,22 @@ const lookWindow = (look: Look, today: string): [string, string] => {
  * What GET /stats/bests answers, worked out from the workouts: for a server without the route, and
  * for the first visit before its answer is here.
  */
-export function bestsFromWorkouts(workouts: Workout[], today: string): ExerciseBests[] {
-  return histories(workouts).map((h) => {
+export function bestsFromWorkouts(
+  workouts: Workout[], today: string,
+  /** Which workout stands first among equal sets; the phone backend asks for the server's order. */
+  order?: (a: Workout, b: Workout) => number,
+): ExerciseBests[] {
+  return histories(workouts, order).map((h) => {
     const equipment = h.exercise?.equipment ?? ''
     const every = h.done.flatMap((d) => d.sets.map((s) => ({ ...s, day: d.day })))
     const bodyweight = isBodyOnly(equipment) || isPureBodyweight(h)
     // A set with no weight says nothing about a weighted lift.
     const counted = bodyweight ? every : every.filter((s) => s.weight > 0)
     const bestIn = ([a, b]: [string, string]) => best(counted.filter((s) => s.day >= a && s.day <= b), bodyweight)
-    const setsIn = (range: Range) => every.filter((s) => s.day >= addDays(today, 1 - RANGE_DAYS[range]) && s.day <= today).length
+    const setsIn = (range: Range) => {
+      const from = addDays(today, 1 - RANGE_DAYS[range])
+      return every.filter((s) => s.day >= from && s.day <= today).length
+    }
     return {
       exercise_id: h.id,
       name: h.exercise?.name ?? '',
@@ -162,31 +171,7 @@ export const compareLifts = (lifts: RackLift[], range: Range): Comparison => {
   }
 }
 
-export interface TowerPlate {
-  /** The workout, or the Monday of a week in a year's tower. */
-  key: string
-  workoutId?: number
-  name: string
-  day: string
-  lbs: number
-  workouts: number
-  /** Which of the plate colours: one for each day of a program, by month in turn for a year. */
-  colour: number
-}
-
-export interface Tower {
-  /** Newest first: the top plate. */
-  plates: TowerPlate[]
-  /** The same length of time before, pounds only; empty for a year. */
-  before: number[]
-  workouts: number
-  lbs: number
-}
-
 export const mondayOf = (day: string): string => addDays(day, -((weekdayOf(day) + 6) % 7))
-
-const newestFirst = (workouts: Workout[]) =>
-  [...workouts].sort((a, b) => workoutDay(b).localeCompare(workoutDay(a)) || b.started_at.localeCompare(a.started_at))
 
 const USUAL_DAYS = ['push', 'pull', 'legs']
 
@@ -207,57 +192,24 @@ export function dayColours(names: string[]): (name: string) => number {
   return (name) => kinds.indexOf(dayKind(name)) % 4
 }
 
-export function towerOf(workouts: Workout[], today: string, range: Range): Tower {
-  const days = RANGE_DAYS[range]
-  const from = range === 'y' ? addDays(mondayOf(today), -51 * 7) : addDays(today, 1 - days)
-  const ordered = newestFirst(workouts)
-  const inside = ordered.filter((w) => workoutDay(w) >= from && workoutDay(w) <= today)
-  const lbs = inside.reduce((n, w) => n + calcVolume(w), 0)
-
-  if (range === 'y') {
-    const weeks = new Map<string, TowerPlate>()
-    for (const w of inside) {
-      const monday = mondayOf(workoutDay(w))
-      const p = weeks.get(monday) ?? { key: monday, name: '', day: monday, lbs: 0, workouts: 0, colour: Number(monday.slice(5, 7)) % 4 }
-      p.lbs += calcVolume(w)
-      p.workouts++
-      weeks.set(monday, p)
-    }
-    return { plates: [...weeks.values()], before: [], workouts: inside.length, lbs }
-  }
-
-  const colourOf = dayColours([...inside].reverse().map((w) => w.name))
-  const was = addDays(from, -days)
-  return {
-    plates: inside.map((w) => ({
-      key: String(w.id), workoutId: w.id, name: workoutTitle(w), day: workoutDay(w), lbs: calcVolume(w), workouts: 1,
-      colour: colourOf(w.name),
-    })),
-    before: ordered.filter((w) => workoutDay(w) >= was && workoutDay(w) < from).map((w) => calcVolume(w)),
-    workouts: inside.length,
-    lbs,
-  }
+/** What was lifted in the range: how many workouts, and the pounds they moved. A year is its 52 weeks. */
+export function movedIn(workouts: Workout[], today: string, range: Range): { workouts: number; lbs: number } {
+  const from = range === 'y' ? addDays(mondayOf(today), -51 * 7) : addDays(today, 1 - RANGE_DAYS[range])
+  const inside = workouts.filter((w) => workoutDay(w) >= from && workoutDay(w) <= today)
+  return { workouts: inside.length, lbs: inside.reduce((n, w) => n + calcVolume(w), 0) }
 }
 
 export interface NewBest { exerciseId: number; name: string; workoutId: number; day: string; set: LiftSet }
 
-/**
- * The times a lift went past everything before it: a heavier weight, or for bodyweight more reps.
- * The first time an exercise was done is not a best. Newest first.
- */
+// The order the server reads a history in: by instant.
+const byInstant = (a: Workout, b: Workout) => Date.parse(a.started_at) - Date.parse(b.started_at) || a.id - b.id
+
+/** The new bests of every lift, by the same rule History counts them with (bestsPassed). Newest first. */
 export function newBests(workouts: Workout[]): NewBest[] {
-  const found: NewBest[] = []
-  for (const h of histories(workouts)) {
-    const body = isPureBodyweight(h)
-    const score = (s: LiftSet) => (body ? s.reps : s.weight)
-    let top = 0
-    h.done.forEach((d, i) => {
-      const set = d.sets.reduce((a, b) => (score(b) > score(a) || (score(b) === score(a) && b.reps > a.reps) ? b : a))
-      if (i > 0 && top > 0 && score(set) > top + 0.05) found.push({ exerciseId: h.id, name: h.exercise?.name ?? '', workoutId: d.workoutId, day: d.day, set })
-      top = Math.max(top, score(set))
-    })
-  }
-  return found.sort((a, b) => b.day.localeCompare(a.day) || b.workoutId - a.workoutId)
+  return histories(workouts, byInstant)
+    .flatMap((h) => bestsPassed(h.done, h.exercise?.equipment).map(({ at, set }) =>
+      ({ exerciseId: h.id, name: h.exercise?.name ?? '', workoutId: h.done[at].workoutId, day: h.done[at].day, set })))
+    .sort((a, b) => b.day.localeCompare(a.day) || b.workoutId - a.workoutId)
 }
 
 export interface TrainingSummary {

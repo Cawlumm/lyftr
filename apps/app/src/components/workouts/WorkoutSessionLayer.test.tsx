@@ -1,13 +1,18 @@
-import { act, render } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { AppState } from 'react-native'
 import { haptic } from '../../lib/haptics'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { preloadFinish } from '../../lib/preloadRoutes'
+import { REST_KEY } from '@lyftr/shared'
 import { useTrainingHistory, useWorkoutSession } from '../../lib/lyftr'
+import { useWorkoutOutcome } from '../../lib/workoutOutcome'
+import { RestStrip } from './gym/RestStrip'
 import { WorkoutSessionLayer } from './WorkoutSessionLayer'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('../../lib/preloadRoutes', () => ({ preloadFinish: jest.fn(), preloadPlatePage: jest.fn() }))
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 jest.mock('../../lib/keepAwake', () => ({ useSessionKeepAwake: () => false }))
 jest.mock('./KeepAwakeNotice', () => ({ KeepAwakeNotice: () => null, publishKeepAwake: () => {} }))
 
@@ -38,6 +43,18 @@ describe('the finish screen\'s pictures', () => {
     await act(async () => start(3))
     await act(async () => useWorkoutSession.getState().completeSet(0, 0))
     expect(preloadFinish).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a discarded workout', () => {
+  it('is said at once, with the way back, over whatever page is open', async () => {
+    await render(<WorkoutSessionLayer />)
+    await act(async () => start(3))
+    const session = useWorkoutSession.getState().session!
+    await act(async () => { useWorkoutOutcome.getState().setOutcome({ kind: 'discarded', session }); useWorkoutSession.getState().cancelSession() })
+    await act(async () => { await fireEvent.press(screen.getByText('Workout discarded')) })
+    expect(useWorkoutSession.getState().session?.name).toBe('Day')
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
   })
 })
 
@@ -72,6 +89,23 @@ describe('a rest running out', () => {
     expect(state().restEndsAt).not.toBeNull()
     await wait(1600)
     expect(state().restEndsAt).toBeNull()
+  })
+
+  it('that ran out while the app was closed counts its six seconds from the workout screen', async () => {
+    const layer = await render(<WorkoutSessionLayer />)
+    await act(async () => { start(3); state().startRest(10, 0, 0) })
+    const kept = await mockAsyncStorage.getItem(REST_KEY)
+    await layer.unmount()
+    await act(async () => { jest.setSystemTime(Date.now() + 60_000); await mockAsyncStorage.setItem(REST_KEY, kept!); await state().hydrate() })
+    await render(<WorkoutSessionLayer />)
+    await wait(30_000)
+    expect(state().restEndsAt).not.toBeNull()
+    await render(<RestStrip next={90} small={false} overWords="" announce={() => {}} />)
+    await wait(5000)
+    expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
+    await wait(1600)
+    expect(state().restEndsAt).toBeNull()
+    expect(buzz).not.toHaveBeenCalled()
   })
 
   it('that ran out while the app was away stays until it is seen, with no late buzz', async () => {

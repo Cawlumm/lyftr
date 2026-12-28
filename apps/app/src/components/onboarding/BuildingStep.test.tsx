@@ -32,7 +32,7 @@ const onChangeAnswers = jest.fn()
 const onWithoutPlan = jest.fn()
 const step = (props: Partial<ComponentProps<typeof BuildingStep>> = {}) => (
   <BuildingStep
-    step={4} total={5} answers={EMPTY_ANSWERS} clientId="c1" unsettled={null} onUnsettled={jest.fn()} program={null}
+    total={4} answers={EMPTY_ANSWERS} clientId="c1" unsettled={null} onUnsettled={jest.fn()} program={null}
     onBuilt={onBuilt} onDone={onDone} onChangeAnswers={onChangeAnswers} onWithoutPlan={onWithoutPlan} {...props}
   />
 )
@@ -115,7 +115,7 @@ describe('a failed build', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     await advance(LANDED_MS + 10)
     expect(screen.getByRole('heading', { name: "No plan yet" })).toBeTruthy()
-    expect(screen.queryByText('Building your plan')).toBeNull()
+    expect(screen.queryByText('Making your week')).toBeNull()
     expect(screen.queryByText('Choosing your weekly split')).toBeNull()
     expect(told.failed).toHaveBeenLastCalledWith(true)
     createStarter.mockResolvedValueOnce(PROGRAM)
@@ -129,10 +129,10 @@ describe('a failed build', () => {
 
   it('says the answers back while it builds, and keeps them in view when it fails', async () => {
     createStarter.mockRejectedValueOnce(new Error('down'))
-    await render(<StageContext.Provider value={{ building: told, compact: false, headerBand: 76 } as unknown as Stage}>{step({ answers: { goal: 'get_stronger', days_per_week: 4, experience: null, place: 'custom', equipment: ['barbell'] } })}</StageContext.Provider>)
-    expect(screen.getByText('Get stronger · 4 days a week · Your equipment')).toBeTruthy()
+    await render(<StageContext.Provider value={{ building: told, compact: false, headerBand: 76 } as unknown as Stage}>{step({ answers: { goal: 'get_stronger', days_per_week: 4, experience: 'some', place: 'custom', equipment: ['barbell'] } })}</StageContext.Provider>)
+    expect(screen.getByText('Get stronger · Some experience · 4 days a week · Your equipment')).toBeTruthy()
     await advance(LANDED_MS + 10)
-    for (const said of ['Get stronger', '4 days', 'Your equipment']) expect(screen.getByText(said)).toBeTruthy()
+    for (const said of ['Get stronger', 'Some experience', '4 days', 'Your equipment']) expect(screen.getByText(said)).toBeTruthy()
   })
 
   it('a skipped question is left out, and with nothing answered it says what it does', async () => {

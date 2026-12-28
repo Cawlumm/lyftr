@@ -279,6 +279,12 @@ export function dayOfWorkout(workout: Pick<Workout, 'name' | 'exercises'>): Edit
   }
 }
 
+/** A new program with one day and nothing in it. */
+export const emptyProgram = (name: string): EditableProgram => ({
+  id: 0, name, notes: '', created_at: '', current_day_index: 0,
+  days: [{ key: 'first', order_index: 0, is_rest_day: false, name: '', exercises: [] }],
+})
+
 /** The whole program as POST and PUT /programs take it. */
 export function programRequest(p: EditableProgram) {
   return {

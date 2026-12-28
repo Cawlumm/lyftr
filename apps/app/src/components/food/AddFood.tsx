@@ -11,7 +11,7 @@ import {
   AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
   Toast,
 } from '../ui'
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
+import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode, Search } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
 import { BarcodeScanner, cameraAvailable } from '../nutrition/BarcodeScannerLoader'
@@ -21,6 +21,7 @@ import { useTabBarInset } from '../shell/barLayout'
 import { keepFood, say, useFoodNotice } from '../../lib/addFood'
 import { haptic } from '../../lib/haptics'
 import { client, useUsualFood } from '../../lib/lyftr'
+import { useOnPhone } from '../../lib/onPhone'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
 import { FoodPickRow } from './FoodPickRow'
@@ -39,6 +40,8 @@ const unique = (foods: FoodPortion[]) => {
   return foods.filter((f) => !seen.has(key(f)) && !!seen.add(key(f)))
 }
 const portion = (r: FoodSearchResult) => scaleServing(r, 1) as FoodPortion
+// A packet held as the search row's 100 g (the plus takes that): its serving is not known yet.
+const servingUnread = (f: FoodPortion) => !!f.barcode && f.serving_quantity === 100 && /^100 (g|ml)$/.test(f.serving_size ?? '')
 const NUMBER = /^\d{1,5}([.,]\d+)?$/
 const BARCODE = /^\d{8,14}$/
 
@@ -101,11 +104,16 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const term = query.trim()
   const isNumber = NUMBER.test(term)
   const isCode = BARCODE.test(term)
+  // On the phone the outside database is asked when the person says so, never while typing.
+  const onPhone = useOnPhone()
+  const [asked, setAsked] = useState<{ q: string } | null>(null)
+  const waiting = onPhone && asked?.q !== term
+  const ask = () => { if (term && !isNumber && !isCode) setAsked({ q: term }) }
 
   useEffect(() => {
     setResults([])
     setFailed(null)
-    if (!term || NUMBER.test(term) || BARCODE.test(term)) { setSearching(false); return }
+    if (!term || NUMBER.test(term) || BARCODE.test(term) || waiting) { setSearching(false); return }
     let stale = false
     setSearching(true)
     const timer = setTimeout(() => {
@@ -113,9 +121,9 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
         .then((r) => { if (!stale) setResults(r ?? []) })
         .catch((err) => { if (!stale) setFailed(err?.response?.status === 429 ? 'busy' : 'offline') })
         .finally(() => { if (!stale) setSearching(false) })
-    }, 300)
+    }, onPhone ? 0 : 300)
     return () => { stale = true; clearTimeout(timer) }
-  }, [term])
+  }, [term, asked, waiting, onPhone])
 
   const lists = useMemo<Record<List, FoodPortion[]>>(() => {
     // A favourite is kept per serving; it is taken with the amount last had, when there is one.
@@ -202,34 +210,49 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     setSheet({ food, meal, day, editing: false, note, scanned })
   }, [meal, day])
 
+  // Still real figures, but say which: per 100 g is what reads wrong.
+  const openStale = (food: FoodPortion, cause: unknown, scanned?: boolean) =>
+    open(food, t('food.log.staleServing', { note: uiMessage({ key: 'food.log.rereadFailed', cause }), serving: food.serving_size }), scanned)
   // The search index answers per 100 g with no serving: a packet is read again in full before it is
-  // taken or opened (#171).
-  const withResult = async (result: FoodSearchResult, food: FoodPortion, then: (f: FoodPortion, note?: string) => void) => {
-    if (result.no_numbers) { write(food.name); return }
-    if (result.source !== 'off' || !result.barcode || had.includes(food)) { then(food); return }
-    setReading(result.barcode)
+  // opened (#171). The plus does not: it takes the amount and figures its row shows.
+  const openFound = async (food: FoodPortion, code: string, noNumbers: (name: string) => void) => {
+    setReading(code)
     try {
-      const product = await client.foodAPI.barcode(result.barcode)
-      if (product.no_numbers) write(product.name)
-      else then(portion(product))
+      const product = await client.foodAPI.barcode(code)
+      if (product.no_numbers) noNumbers(product.name)
+      else open(portion(product))
     } catch (err) {
-      // Still real figures, but say which: per 100 g is what reads wrong.
-      open(food, t('food.log.staleServing', { note: uiMessage({ key: 'food.log.rereadFailed', cause: err }), serving: food.serving_size }))
+      openStale(food, err)
     } finally {
       setReading(null)
     }
+  }
+  const openHad = (food: FoodPortion) => {
+    if (servingUnread(food)) void openFound(food, food.barcode!, () => open(food))
+    else open(food)
+  }
+  const openResult = (result: FoodSearchResult, food: FoodPortion) => {
+    if (result.no_numbers) write(food.name)
+    else if (result.source !== 'off' || !result.barcode) open(food)
+    else void openFound(food, result.barcode, write)
   }
 
   const lookUp = async (code: string) => {
     toList()
     setUnknown(null)
+    // A packet eaten before needs no asking.
+    const held = [...usual, ...lists.yesterday, ...lists.mine, ...lists.favorites].find((f) => f.barcode === code)
+    const unread = !!held && servingUnread(held)
+    if (onPhone && held && !unread) { setLookup(null); open(held, undefined, true); return }
     setLookup({ code, error: null })
     try {
       const product = await client.foodAPI.barcode(code)
-      if (product.no_numbers) write(product.name)
-      else open(portion(product), undefined, true)
+      if (!product.no_numbers) open(portion(product), undefined, true)
+      else if (unread) open(held, undefined, true)
+      else write(product.name)
       setLookup(null)
     } catch (err) {
+      if (unread) { setLookup(null); openStale(held, err, true); return }
       // Only a 404 means the product is not there; anything else is no answer.
       if (isNotFound(err)) { setLookup(null); setUnknown(code) }
       else setLookup({ code, error: { key: 'food.log.lookupFailedHint', cause: err } })
@@ -257,8 +280,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     )
   }
 
-  const row = (food: FoodPortion, k: string, onOpen = () => open(food), onTake = () => toggle(food), reread = false, noNumbers = false) => (
-    <FoodPickRow key={k} food={food} taken={taken(food)} busy={reread || busy.includes(key(food))} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
+  const row = (food: FoodPortion, k: string, onOpen = () => openHad(food), onTake = () => toggle(food), noNumbers = false) => (
+    <FoodPickRow key={k} food={food} taken={taken(food)} busy={(!!food.barcode && reading === food.barcode) || busy.includes(key(food))} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
   )
   const credit = (foods: FoodPortion[]) => (foods.some((f) => f.image_url) ? <PhotoCredit many /> : null)
   const action = (icon: typeof Plus, title: string, sub: string | null, onPress: () => void, leads = false) => {
@@ -338,7 +361,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                     loading={searching}
                     placeholder={t('food.add.placeholder')}
                     value={query}
-                    onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null) }}
+                    onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null); if (asked && v.trim() !== asked.q) setAsked(null) }}
+                    onSubmitEditing={onPhone ? ask : undefined}
                   />
                 </View>
                 {cameraAvailable ? <IconButton icon={ScanBarcode} size="lg" variant="secondary" label={t('food.log.scanLabel')} onPress={startScan} disabled={!!lookup && !lookup.error} /> : null}
@@ -397,21 +421,21 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                 {had.map((f) => row(f, `had${key(f)}`))}
                 {found.map(({ result, food }, i) => row(
                   food, `${result.barcode}${key(food)}${i}`,
-                  () => { void withResult(result, food, open) },
-                  () => { if (taken(food)) toggle(food); else void withResult(result, food, toggle) },
-                  !!reading && reading === result.barcode,
+                  () => openResult(result, food),
+                  () => { if (result.no_numbers) write(food.name); else toggle(food) },
                   result.no_numbers,
                 ))}
                 {searching ? <AppText variant="body" color="secondary" className="py-4 text-center">{t('food.log.search.searching')}</AppText> : null}
                 {failed === 'busy' ? failedSearch(Clock, t('food.add.busy'), t('food.add.busyHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
                 {failed === 'offline' ? failedSearch(CloudOff, t('food.add.noSearch'), t('food.add.noSearchHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
-                {!searching && !failed ? (shown.length ? action(Pencil, t('food.add.notHere'), null, () => write(term), true) : (
+                {waiting || (onPhone && failed) ? action(Search, t('food.phone.searchAll'), null, ask) : null}
+                {!searching && !failed ? (shown.length || waiting ? action(Pencil, t('food.add.notHere'), null, () => write(term), true) : (
                   <>
                     {action(Pencil, t('food.add.writeDown', { name: term }), t('food.add.nothingFound'), () => write(term), true)}
                     {cameraAvailable ? action(ScanBarcode, t('food.add.scanPacket'), null, startScan) : null}
                   </>
                 )) : null}
-                {credit(shown)}
+                {onPhone && found.length ? <PhotoCredit data /> : credit(shown)}
               </>
             )}
           </ScrollView>

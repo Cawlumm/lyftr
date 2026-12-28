@@ -21,6 +21,7 @@ type Stores struct {
 	Workout       *WorkoutStore
 	Program       *ProgramStore
 	Export        *ExportStore
+	Restore       *RestoreStore
 	Sync          *SyncStore
 	Reset         *ResetStore
 	Accounts      *AccountStore
@@ -49,6 +50,7 @@ func New(db *sql.DB) *Stores {
 		Workout:       NewWorkoutStore(db),
 		Program:       NewProgramStore(db),
 		Export:        NewExportStore(db),
+		Restore:       &RestoreStore{db: db, catalogueLoading: ex.FirstSyncRunning},
 		Sync:          NewSyncStore(db),
 		Reset:         reset,
 		Accounts:      &AccountStore{db: db, users: us, fresh: refresh, reset: reset},

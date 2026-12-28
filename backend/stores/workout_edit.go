@@ -54,7 +54,11 @@ func (s *WorkoutStore) editSets(uid, wid int64, fn func(*sql.Tx) (int64, error))
 		if err := ownedWorkout(tx, uid, wid); err != nil {
 			return 0, err
 		}
-		return fn(tx)
+		block, err := fn(tx)
+		if err != nil {
+			return 0, err
+		}
+		return block, refreshWorkoutFirstWeightsTx(tx, wid)
 	})
 	if err != nil || block == 0 {
 		return out, err

@@ -1,4 +1,5 @@
 import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet, ExerciseSummary } from '../types'
+import { isBodyOnly } from './liftPicture'
 import { countsForWeightStats, setInputs, trackingTypeOf } from './trackingType'
 
 // "Best" is the history page's Best set, which the server defines (rollups in
@@ -27,6 +28,48 @@ export function beatsSet(a: Lift, b: Lift, bodyweight: boolean): boolean {
   const y = rankSet(b, bodyweight)
   const i = x.findIndex((n, k) => Math.abs(n - y[k]) > 0.005)
   return i >= 0 && x[i] > y[i]
+}
+
+/** The equipment says so, or no set ever carried a weight. */
+export const isBodyweight = (equipment: string | undefined, weighted: boolean): boolean =>
+  isBodyOnly(equipment) || !weighted
+
+/** The set can be a best: a weighted exercise's needs a weight. */
+export const canBeBest = (s: Lift, bodyweight: boolean): boolean => bodyweight || s.weight > 0
+
+/** The best of the sets that can be one; of two equal the first. */
+export const bestOf = <T extends Lift>(sets: readonly T[], bodyweight: boolean): T | undefined =>
+  sets.reduce<T | undefined>((a, b) => (canBeBest(b, bodyweight) && (!a || beatsSet(b, a, bodyweight)) ? b : a), undefined)
+
+/**
+ * The one rule of a new best (the server's, workout_summaries.go), for one exercise: the times a
+ * workout's best set beat that of every workout before it. The first time is not one. `done` holds
+ * each workout's counted sets, oldest first; `at` is the workout's place in it.
+ */
+export function bestsPassed<T extends Lift>(
+  done: readonly { sets: readonly T[] }[], equipment: string | undefined,
+): { at: number; set: T }[] {
+  const found: { at: number; set: T }[] = []
+  let before: T | undefined
+  let weighted = false
+  let was = false
+  done.forEach(({ sets }, at) => {
+    weighted = weighted || sets.some((s) => s.weight > 0)
+    // Bodyweight as it was known by this workout. When that changes, the two kinds of best do not
+    // compare: it starts afresh.
+    const bodyweight = isBodyweight(equipment, weighted)
+    if (bodyweight !== was) {
+      before = undefined
+      was = bodyweight
+    }
+    const own = bestOf(sets, bodyweight)
+    if (!own) return
+    const beat = !before || beatsSet(own, before, bodyweight)
+    // Named is the first set as good as the workout's best, which may be a hair under it.
+    if (before && beat) found.push({ at, set: sets.find((s) => canBeBest(s, bodyweight) && !beatsSet(own, s, bodyweight))! })
+    if (beat) before = own
+  })
+  return found
 }
 
 // Is this set a new best for its exercise? `known` is the exercise's history summary as the phone

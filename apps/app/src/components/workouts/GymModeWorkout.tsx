@@ -5,7 +5,7 @@ import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
 import {
   ArrowUpDown, Dots, Flag, Minimise,
-  Link2, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
+  Link2, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2, Flame, Gauge, Minus,
 } from '../ui/icons'
 import {
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, occurrenceKeys, weightShort, useTranslation, type Exercise,
@@ -17,12 +17,14 @@ import { SheetPill } from '../ui/SheetPill'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
 import { RestSheet } from './gym/RestSheet'
+import { RestStrip } from './gym/RestStrip'
 import { pairLive } from '../../lib/pairLiveSession'
 import { UnitAsk } from '../settings/UnitQuestion'
 import { ExercisePicker } from './ExercisePicker'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock } from './GymProgress'
 import { SwapExercisePicker } from './SwapExercisePicker'
+import { LookFirst } from './gym/LookFirst'
 import { MainButton } from './gym/MainButton'
 import { HollowPlate } from './gym/SetPlate'
 import { ExercisePage, type ListRequests } from './gym/ExercisePage'
@@ -33,6 +35,7 @@ import { useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
 import { finishWorkout } from '../../lib/finishWorkout'
+import { useFinished } from '../../lib/finished'
 import { leaveFinishedWorkout } from '../../lib/leaveFinishedWorkout'
 import { sessionFinishLine } from './finishSummaryLine'
 import { newSessionExercise } from '../../lib/sessionExercise'
@@ -41,6 +44,7 @@ import { useTheme } from '../../theme/useTheme'
 import { groupOf, nextSupersetTarget, nextOpenExercise, cursorSet, roundRest } from '@lyftr/shared'
 import { muscleLabel } from '../../utils/exerciseUtils'
 import { SupersetSheet, useGroupColors } from './superset'
+import { useClockStart, useLookFirst } from '../../lib/useLookFirst'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { PadContext, PadFoot, putAway } from '../ui/Pad'
 import { useGymPad } from './gym/useGymPad'
@@ -131,6 +135,9 @@ export function GymModeWorkout() {
   const { lg: wide } = useBreakpoint()
   // The one pad of the workout's numbers, on the plate and in the list.
   const pad = useGymPad()
+  const look = useLookFirst()
+  const clockStart = useClockStart()
+  const setUp = useWorkoutSession((s) => s.setUp)
   const list = settings.workout_layout === 'list'
   const shownUnit = useDisplayUnit()
   const wUnit = weightShort(shownUnit)
@@ -225,6 +232,9 @@ export function GymModeWorkout() {
     leaveFinishedWorkout()
   }, t('workouts.active.saveFailed'))
 
+  // Saved, and its finish page is on its way over this one.
+  const over = useFinished((s) => s.finish !== null)
+
   if (!session) return null
 
   const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
@@ -311,7 +321,7 @@ export function GymModeWorkout() {
       {web ? (
         <Text role="status" aria-live="polite" testID="gym-announcement" style={UNSEEN}>{announcement}</Text>
       ) : null}
-      <UnitAsk />
+      {look ? null : <UnitAsk />}
       <ConfirmSheet
         open={confirmFinish}
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
@@ -319,7 +329,7 @@ export function GymModeWorkout() {
         title={finishCopy.title}
         summary={confirmFinish && allDone ? sessionFinishLine(t, session, shownUnit, endedAt) || undefined : undefined}
         message={finish.error && allDone ? '' : finishCopy.message}
-        confirmLabel={finish.error ? t('common.tryAgain') : finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy}
+        confirmLabel={finish.error ? t('common.tryAgain') : finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy || over}
         error={finish.error}
         onConfirm={() => {
           if (finishCopy.nothingToSave) { setOutcome({ kind: 'discarded', session }); cancelSession(); handleMinimize() } else void finish.run()
@@ -356,7 +366,7 @@ export function GymModeWorkout() {
           selectedIds={session.exercises.map((e) => e.exercise_id)}
           onSelect={addExerciseFromPicker}
           onSelectMany={addSeveral}
-          howToAction={t('gym.plate.add')}
+          howToAction={t('gym.plate.addExercise')}
           onClose={() => setShowPicker(false)}
         />
       ) : null}
@@ -473,7 +483,17 @@ export function GymModeWorkout() {
       : []),
     { label: t('gym.discardWorkout'), icon: Trash2, destructive: true, separated: true, onSelect: () => setConfirmCancel(true) },
   ]
-  const menuItems = [...(listOnly ? [] : exerciseItems(face)), ...workoutItems]
+  // The open set on the plate: its warm-up, effort and removal. A done one has its own row under it.
+  const openSet = !listOnly && face === activeIdx && ex && !ex.sets[shownIdx]?.completed ? ex.sets[shownIdx] : undefined
+  const setItems: MenuItem[] = openSet ? [
+    { label: openSet.is_warmup ? t('gym.menu.warmupOff') : t('workouts.set.warmupToggle'), icon: Flame, onSelect: () => { haptic.select(); setWarmup(activeIdx, shownIdx, !openSet.is_warmup) } },
+    { label: openSet.rpe ? `${t('workouts.set.rpe')} ${openSet.rpe}` : t('workouts.set.rpe'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
+    ...(ex.sets.length > 1
+      ? [{ label: t('workouts.form.removeSet'), icon: Minus, onSelect: () => { haptic.tap(); announce(t('gym.set.removed', { set: setOrdinalLabel(t, setOrdinals(ex.sets)[shownIdx]) })); removeSet(activeIdx, shownIdx) } }]
+      : []),
+  ] : []
+  const [first, ...others] = listOnly ? [] : exerciseItems(face)
+  const menuItems = [...setItems, ...(first ? [{ ...first, separated: setItems.length > 0 }] : []), ...others, ...workoutItems]
   const setProgress = t('workouts.active.setProgress', { done: completedSets, total: totalSets })
   const switchView = () => {
     // How to is about the plate's lift: it does not lie over the list.
@@ -499,7 +519,9 @@ export function GymModeWorkout() {
       <Pressable onPress={handleMinimize} accessibilityRole="button" accessibilityLabel={t('gym.minimize')} className={`h-11 w-11 items-center justify-center rounded-xl active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
         <Minimise size={23} color={colors.txPrimary} strokeWidth={2.1} />
       </Pressable>
-      <ElapsedClock pad={pad} startedAt={session.started_at} />
+      {look
+        ? <Text testID="look-count" numberOfLines={1} maxFontSizeMultiplier={1.4} className="min-w-0 flex-1 font-sans-bold text-base text-tx-secondary">{t('workouts.active.exerciseOf', { current: activeIdx + 1, total: session.exercises.length })}</Text>
+        : <ElapsedClock pad={pad} startedAt={clockStart ?? session.started_at} />}
       {!some || listOnly ? moreMenu : null}
       <Pressable onPress={requestFinish} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
         <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color: accent }}>{t('workouts.active.finish')}</Text>
@@ -525,6 +547,22 @@ export function GymModeWorkout() {
   // A stale/out-of-range index just renders nothing for one frame; the clamp effect
   // above fixes activeIdx (no store writes during render).
   if (!ex) return null
+
+  if (look) {
+    return overlay(
+      <>
+        <Sky />
+        {lineBar}
+        <LookFirst
+          exercise={ex.exercise}
+          onReady={() => { haptic.commit(); setUp(ex.exercise_id) }}
+          onSwap={() => setSwapFor(activeIdx)}
+          rest={restShown ? <RestStrip small next={0} overWords="" announce={announce} /> : null}
+        />
+        <View>{notice}</View>
+      </>,
+    )
+  }
 
   // ── Exercise sets ─────────────────────────────────────────
 

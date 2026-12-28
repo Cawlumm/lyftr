@@ -31,18 +31,21 @@ export const weekStartOf = (day: string): string => addDays(day, -((weekdayOf(da
 
 export interface WeekInput {
   daysPerWeek: number
-  /** The day of every finished workout known, in any order; two on one day count twice. */
+  /** The day of every finished workout known, in any order; the plan counts days, so two on one day are one. */
   trained: string[]
   today: string
+  /** A day the person chose for the next workout; it goes before the suggested one. */
+  picked?: string
 }
 
 const countInWeek = (trained: string[], monday: string): number => {
   const next = addDays(monday, 7)
-  return trained.filter((d) => d >= monday && d < next).length
+  return new Set(trained.filter((d) => d >= monday && d < next)).size
 }
 
 /** The next day to train as of today: never in the past, and next week once this week's number is met. */
-export function nextWorkoutDay({ daysPerWeek, trained, today }: WeekInput): string {
+export function nextWorkoutDay({ daysPerWeek, trained, today, picked }: WeekInput): string {
+  if (picked && picked >= today) return picked
   const last = trained.reduce((a, b) => (b > a ? b : a), '')
   const suggested = last ? suggestNextDay(daysPerWeek, last) : today
   const day = suggested > today ? suggested : today
@@ -54,7 +57,9 @@ export function nextWorkoutDay({ daysPerWeek, trained, today }: WeekInput): stri
 export function plannedDaysThisWeek(week: WeekInput): string[] {
   const monday = weekStartOf(week.today)
   const end = addDays(monday, 7)
-  let left = perWeekOf(week.daysPerWeek) - countInWeek(week.trained, monday)
+  // A picked day counts, also when the week's number is met without it.
+  const picked = !!week.picked && week.picked >= week.today
+  let left = Math.max(perWeekOf(week.daysPerWeek) - countInWeek(week.trained, monday), picked ? 1 : 0)
   const days: string[] = []
   for (let day = nextWorkoutDay(week); left > 0 && day < end; day = suggestNextDay(week.daysPerWeek, day), left--) days.push(day)
   return days

@@ -1,6 +1,7 @@
 import type { Workout } from '../types'
+import { workoutSummaries } from '../phone/summaries'
 import { addDays } from './dateUtils'
-import { bestsFromWorkouts, compareLifts, looksBack, newBests, rackLifts as rack, towerOf, trainingSummary, type Range } from './training'
+import { bestsFromWorkouts, compareLifts, looksBack, newBests, rackLifts as rack, movedIn, trainingSummary, type Range } from './training'
 
 const TODAY = '2026-12-22'
 let id = 0
@@ -67,20 +68,12 @@ describe('rackLifts', () => {
   })
 })
 
-describe('towerOf', () => {
+describe('movedIn', () => {
   const list = [wo(1, [ex(1, 'barbell', [[100, 10]])], 'Push A'), wo(3, [ex(1, 'barbell', [[100, 5]])], 'Pull A'), wo(8, [ex(2, 'body-only', [[0, 9]])], 'Push B'), wo(40, [ex(1, 'barbell', [[50, 10]])])]
 
-  it('has a plate for each workout, newest first, one colour for a kind of day', () => {
-    const t = towerOf(list, TODAY, 'm')
-    expect(t.plates.map((p) => [p.name, p.lbs, p.colour])).toEqual([['Push A', 1000, 0], ['Pull A', 500, 1], ['Push B', 0, 0]])
-    expect(t).toMatchObject({ workouts: 3, lbs: 1500, before: [500] })
-  })
-
-  it('has a plate for each week of a year, and nothing before it', () => {
-    const t = towerOf(list, TODAY, 'y')
-    // The 19th and the 14th are one Monday-based week.
-    expect(t.plates.map((p) => p.workouts)).toEqual([1, 2, 1])
-    expect(t).toMatchObject({ workouts: 4, lbs: 2000, before: [] })
+  it('adds up what was lifted in the range', () => {
+    expect(movedIn(list, TODAY, 'm')).toEqual({ workouts: 3, lbs: 1500 })
+    expect(movedIn(list, TODAY, 'y')).toEqual({ workouts: 4, lbs: 2000 })
   })
 })
 
@@ -90,8 +83,11 @@ describe('newBests and trainingSummary', () => {
     wo(2, [ex(1, 'barbell', [[110, 1]]), ex(2, 'body-only', [[0, 5]], { muscle_group: 'back' })]),
   ]
 
-  it('counts a heavier weight, not the first time and not an equal one', () => {
-    expect(newBests(list).map((b) => [b.exerciseId, b.set.weight])).toEqual([[1, 110], [1, 105]])
+  it('counts by the rule History counts by: the best set beating all before it', () => {
+    // 105 for 3 and 110 for 1 are heavier but say less than 100 for 8; 105 for 8 says more.
+    expect(newBests(list).map((b) => [b.exerciseId, b.set.weight, b.set.reps])).toEqual([[1, 105, 8]])
+    const counted = workoutSummaries(list).flatMap((s) => s.bests.map((b) => [s.id, b.exercise_id, b.weight, b.reps]))
+    expect(newBests(list).map((b) => [b.workoutId, b.exerciseId, b.set.weight, b.set.reps])).toEqual(counted)
   })
 
   it('sums sets by muscle and averages over the weeks trained in', () => {

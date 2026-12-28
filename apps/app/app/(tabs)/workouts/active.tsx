@@ -9,7 +9,8 @@ import { Sky } from '../../../src/components/ui/Sky'
 import { GymModeWorkout } from '../../../src/components/workouts/GymModeWorkout'
 import { useSettingsStore, useTrainingHistory, useWorkoutSession } from '../../../src/lib/lyftr'
 import { useFinished } from '../../../src/lib/finished'
-import { markRedirectedStack, resetTabToRoot } from '../../../src/lib/tabStacks'
+import { resetTabToRoot } from '../../../src/lib/tabStacks'
+import { useRedirectedStack } from '../../../src/lib/useRedirectedStack'
 import { useTheme } from '../../../src/theme/useTheme'
 
 export default function ActiveWorkout() {
@@ -29,12 +30,8 @@ export default function ActiveWorkout() {
     if (useTrainingHistory.getState().finished === null) void useTrainingHistory.getState().refresh()
   }, [])
 
-  // After the stacks have reported their state to the tabs.
   const navigation = useNavigation()
-  useEffect(() => {
-    const id = setTimeout(() => markRedirectedStack(navigation.getParent(), 'workouts'), 0)
-    return () => clearTimeout(id)
-  }, [navigation])
+  useRedirectedStack('workouts')
 
   useEffect(() => {
     if (session) openGym()

@@ -10,6 +10,7 @@ import { mealLabel } from '../nutrition/nutritionMeta'
 import { useTheme } from '../../theme/useTheme'
 import { MealThing } from './MealThing'
 import { amountText, whole } from './words'
+import { useQueuedWords } from '../../lib/onPhone'
 
 /** A meal's usual food, one tap from an empty meal. */
 export interface Again {
@@ -42,6 +43,7 @@ interface Props {
 // One meal, once: its thing, its name, what was in it and its calories. It opens where it stands.
 export function MealRow({ meal, entries, pending, kcal, open, small, again, onToggle, onAdd, onEntry, onPending, onCopy, copying }: Props) {
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const { colors, isDark } = useTheme()
   const name = mealLabel(meal)
   const empty = !entries.length && !pending.length
@@ -49,7 +51,7 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
   const waiting = pending.length ? (pending.some((e) => e.state === 'rejected') ? 'rejected' : 'pending') : null
   const said = [
     name, t('food.macro.kcal', { n: whole(kcal) }), names,
-    waiting ? t(waiting === 'rejected' ? 'outbox.needsFix' : 'outbox.notUploaded') : null,
+    waiting ? waiting === 'rejected' ? t('outbox.needsFix') : words.badge : null,
   ].filter(Boolean).join(', ')
   const gutter = small ? 'gap-2.5' : 'gap-3.5'
   const column = small ? 'w-[58px]' : 'w-[66px]'

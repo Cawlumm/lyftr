@@ -2,25 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { uiMessage, type HistoryRow, type Program, type UiMessage } from '@lyftr/shared'
 import { client, useBests, useSettingsStore } from '../../lib/lyftr'
+import { useOnReceived } from '../../lib/received'
 import { readHistory } from '../../lib/historyRows'
 
-// Enough for the last workout and to say whether today was trained and this week is done.
+// Enough to say whether today was trained and this week is done.
 const RECENT = 14
 
-/** What Plan reads: the programs carry the page; the last workouts fail on their own. */
+/** What Plan reads: the programs carry the page; the last workouts fail quietly. */
 export function usePlan() {
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const syncBests = useBests((s) => s.sync)
   const [programs, setPrograms] = useState<Program[] | null>(null)
   const [recent, setRecent] = useState<HistoryRow[] | null>(null)
   const [error, setError] = useState<UiMessage | null>(null)
-  const [recentError, setRecentError] = useState<UiMessage | null>(null)
 
   const load = useCallback(async () => {
-    const workouts = readHistory(0, RECENT).then(
-      (rows) => { setRecent(rows); setRecentError(null) },
-      (cause) => setRecentError({ key: 'errors.unknown', cause }),
-    )
+    // Failing, the page stands without them: it then says nothing of today or this week.
+    const workouts = readHistory(0, RECENT).then(setRecent, () => {})
     try {
       const rows = await client.programAPI.list({ limit: 100 })
       if (!Array.isArray(rows)) throw new Error('unreadable')
@@ -40,12 +38,12 @@ export function usePlan() {
     void syncBests()
     void load()
   }, [load, syncBests]))
+  useOnReceived(load)
 
   const replace = useCallback((program: Program) => setPrograms((ps) => (ps ?? []).map((p) => (p.id === program.id ? program : p))), [])
 
   return {
     programs, recent, replace, reload: load,
     error: !programs && error ? uiMessage(error) : '',
-    recentError: !recent && recentError ? uiMessage(recentError) : '',
   }
 }

@@ -1,41 +1,54 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 import {
-  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets,
-  sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
+  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
+  dayNumber, sessionTitle, todayStr, upcomingDayLabel, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
   rowOfWorkout,
 } from '@lyftr/shared'
-import { AppText, Button, ErrorState, Screen, scrollBleed, Toast } from '../ui'
+import { AppText, Button, ErrorState, Screen, Toast } from '../ui'
+import { edgeBleed } from '../ui/ContentColumn'
 import { Apple, CloudOff, Scale, Settings } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
 import { LastWorkout } from '../train/LastWorkout'
 import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
-import { useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { phoneOffered, useAuthStore, useSettingsStore, useWorkoutSession, useServerStore } from '../../lib/lyftr'
+import { useClockStart } from '../../lib/useLookFirst'
 import { useFoodNotice } from '../../lib/addFood'
 import { FoodToast } from '../food/FoodToast'
 import { haptic } from '../../lib/haptics'
 import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../lib/pendingUploads'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { keepWeek } from '../../lib/weekOnPhone'
+import { daySize } from '../../lib/daySize'
+import { usePickedDay } from '../../lib/pickedDay'
+import { keepDaysTrained, keepWeek } from '../../lib/weekOnPhone'
 import { useMotion } from '../../lib/useMotion'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { DashboardSkeleton } from './DashboardSkeleton'
+import { PickDaySheet } from './PickDaySheet'
 import { HomeHero, type HeroButton } from './HomeHero'
 import { FigureLine, MissingLine, TrackLine } from './HomeLines'
 import { homeNext, type HomeNext } from './homeNext'
 import { QuickWeighInSheet } from './QuickWeighInSheet'
 import { LitLine } from '../ui/LitLine'
 import { useLineInSight } from '../../hooks/useLineInSight'
-import { Rack, rackSize } from './Rack'
+import { reached } from '../stack/heights'
+import { StackFigure } from '../stack/StackFigure'
+import { WeekRow } from '../stack/WeekRow'
+import { WeeksLine, weeksOf } from '../stack/WeeksLine'
+import { platesOf, useOlderDays } from '../stack/useStack'
+import { STACK_MOTION } from '../../theme/lyftrMotion'
 import { useBuildPlan } from './useBuildPlan'
-import { hasFood, useHomeData } from './useHomeData'
+import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
-import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
+import { daySummary, homeDay, rackWeek, nextWhen, WEEK_WORKOUTS } from './week'
+import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
+import { BackupReminder } from './BackupReminder'
+import { SampleLine } from './SampleLine'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
 
@@ -54,14 +67,14 @@ const asPlan = (next: HomeNext) => (next.kind === 'plan' ? next : null)
 // The live button's clock ticks on its own.
 function useBackTo(name: string | null): string {
   const { t } = useTranslation()
-  const elapsed = useElapsedSeconds(useWorkoutSession((s) => s.session?.started_at))
+  const elapsed = useElapsedSeconds(useClockStart())
   return name === null ? '' : t('home.day.back', { name, time: formatElapsed(elapsed) })
 }
 
-type Acts = { build: ReturnType<typeof useBuildPlan> }
+type Acts = { build: ReturnType<typeof useBuildPlan>; picked: string; onPickDay: () => void }
 
 // The words, the button and the quiet way out, for each thing Home can be about.
-function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefined, { build }: Acts) {
+function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefined, { build, picked, onPickDay }: Acts) {
   const { t } = useTranslation()
   const today = todayStr()
   const backTo = useBackTo(next.kind === 'live' ? next.name : null)
@@ -84,11 +97,22 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
       const start = () => { haptic.commit(); startProgramDay(program, day); router.navigate('/workouts/active') }
       const summary = daySummary(next)
       const words = counts(summary.exercises, summary.sets)
-      const state = homeDay({ trained, daysPerWeek, today })
+      const state = homeDay({ trained, daysPerWeek, today, picked })
+      if (state.mode === 'first') {
+        const number = dayNumber(program, day)
+        const size = { size: daySize(t, day), first: summary.first }
+        return {
+          title: t('home.first.title', { number }),
+          sub: picked ? t('home.first.on', { ...size, day: upcomingDayLabel(picked) }) : t('home.first.size', size),
+          main: { title: t('home.first.start', { number }), play: true, onPress: start } as HeroButton,
+          quiet: { title: t(picked ? 'home.first.pickOther' : 'home.first.pick'), onPress: onPickDay },
+          also: { title: t('home.first.plan'), onPress: () => open(`/programs/${program.id}`) },
+        }
+      }
       if (!('on' in state)) {
         return {
           title: name,
-          sub: state.mode === 'first' ? t('home.day.first', words) : summary.first ? t('home.day.summary', { ...words, first: summary.first }) : t('home.day.counts', words),
+          sub: summary.first ? t('home.day.summary', { ...words, first: summary.first }) : t('home.day.counts', words),
           main: { title: t('home.day.start', { name }), play: true, onPress: start } as HeroButton,
           quiet: other,
         }
@@ -97,7 +121,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
       if (state.mode === 'weekDone') {
         return {
           title: t('home.day.weekDone', { count: state.count }),
-          sub: `${t('home.day.onTheRack')} ${when}`,
+          sub: when,
           main: { title: t('home.day.extra'), outline: true, onPress: () => open('/workouts/start') } as HeroButton,
         }
       }
@@ -134,6 +158,8 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
 // line each for food and body weight.
 export function Home() {
   const { t } = useTranslation()
+  const words = useQueuedWords()
+  const onPhone = useOnPhone()
   const { accent, colors } = useTheme()
   const data = useHomeData()
   const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
@@ -147,6 +173,7 @@ export function Home() {
   const queued = useQueuedWorkouts(workouts, data.load)
   const uploads = useLogUploads()
   const userId = useAuthStore((s) => s.user?.id)
+  const demo = useServerStore((s) => s.demo)
   const pendingFood = uploads.some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const yearReview = useYearReviewBanner()
   // An Undo of food added from here: the day's figures are read again.
@@ -163,7 +190,6 @@ export function Home() {
   const wide = Platform.OS === 'web' && lg
   const { reduced } = useMotion()
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [column, setColumn] = useState(0)
   const weighLine = useLineInSight(sheetOpen)
   // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
   const [queuedToast, setQueuedToast] = useState(false)
@@ -174,30 +200,42 @@ export function Home() {
   const today = todayStr()
   const trained = [...workouts, ...waiting].map(workoutDay)
   const next = homeNext({ sessionName, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })
-  const hero = useHero(next, trained, settings.days_per_week, { build })
+  const { picked, pick } = usePickedDay(trained, today)
+  const [picking, setPicking] = useState(false)
+  const hero = useHero(next, trained, settings.days_per_week, { build, picked, onPickDay: () => { haptic.select(); setPicking(true) } })
 
   const liveSets = plates === null ? null : {
     groups: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[0])),
     filled: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[1])),
   }
   const days = rackWeek({
-    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, live: liveSets,
+    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, picked, live: liveSets,
     plan: asPlan(next),
   })
 
-  // Today's plates fall on when there are more of them than Home last drew: a workout just finished.
-  const todayDone = [...workouts, ...waiting].filter((w) => workoutDay(w) === today).reduce((n, w) => n + workingSets(w.exercises).reduce((a, b) => a + b, 0), 0)
-  const seen = useRef<number | null>(null)
-  const drop = useRef(false)
   const loaded = !data.loading
+  // The stack as this page last showed it: a workout finished since is seen to arrive.
+  const older = useOlderDays(workouts, workouts.length >= WEEK_WORKOUTS, userId)
+  const knows = older !== null
+  const everTrained = older ? [...trained, ...older] : trained
+  const plateCount = platesOf(everTrained, today)
+  const [stack, setStack] = useState<{ plates: number; hop: number } | null>(null)
+  const trainedKey = [...new Set(everTrained)].join()
+  useFocusEffect(useCallback(() => {
+    if (!loaded || !knows) return
+    const show = () => setStack((s) => (s?.plates === plateCount ? s : { plates: plateCount, hop: s && plateCount > s.plates ? s.hop + 1 : 0 }))
+    const id = setTimeout(show, STACK_MOTION.home.waitMs)
+    return () => clearTimeout(id)
+  }, [loaded, knows, plateCount]))
+  // A failed load knows no days, and must not take away the ones that are held.
+  const keepsDays = loaded && knows && !data.error
   useEffect(() => {
-    if (loaded) seen.current = todayDone
-  }, [loaded, todayDone])
-  if (loaded && seen.current !== null && todayDone > seen.current && !reduced) drop.current = true
+    if (keepsDays && userId !== undefined) void keepDaysTrained({ user_id: userId, server_url: serverUrl }, trainedKey ? trainedKey.split(',') : [])
+  }, [keepsDays, trainedKey, userId, serverUrl])
   // For the page after a workout, which may have no signal to ask again.
   // A running workout is left out of what is kept: the rest of the week still belongs there.
   const week = !loaded || data.error ? '' : JSON.stringify(!liveSets ? days : rackWeek({
-    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week,
+    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, picked,
     plan: asPlan(homeNext({ sessionName: null, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })),
   }))
   useEffect(() => {
@@ -215,19 +253,19 @@ export function Home() {
           title={t('home.loadFailed')}
           message={uiMessage(data.error)}
           onRetry={data.retry}
-          secondary={<Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
+          secondary={onPhone ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
         />
       </Screen>
     )
   }
 
   const foodHidden = !!settings.food_hidden
-  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
+  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings, onPhone)
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
   const left = Math.round(settings.calorie_target - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
-  const caloriesNote = hasOwnTargets(settings)
+  const caloriesNote = hasChosenTargets(settings, onPhone) && (!onPhone || settings.calorie_target > 0)
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
   // What waits on this phone counts as weighed, so a second one today is asked about.
@@ -235,7 +273,8 @@ export function Home() {
   const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
   const change = displayWeight(weightStats?.change_7d ?? 0, unit)
   // Nor a change in a unit not known yet.
-  const weightNote = !weightStats || !unit ? undefined
+  // On the phone one weigh-in is no week without a change.
+  const weightNote = !weightStats || !unit || (onPhone && weightStats.total_entries < 2) ? undefined
     : change === 0 ? t('home.line.noChange')
       : t(change < 0 ? 'home.line.down' : 'home.line.up', { amount: formatNumber(Math.abs(change)) })
 
@@ -271,14 +310,41 @@ export function Home() {
   </LitLine>
           </View>
         ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
+      {onPhone ? <BackupReminder /> : null}
     </View>
   )
 
-  const size = rackSize({ wide, short: windowHeight < 700 })
+  const low = windowHeight < 700
+  const towerH = low ? 164 : 270
+  const towerW = low ? 130 : 176
+  const stackPlates = stack?.plates ?? plateCount
+  const { next: upNext, more } = reached(stackPlates)
+  // He rests on a day off and waves on a day that is done.
+  const pose = hero.buddy ? 'mascotRest' : next.kind === 'plan' && hero.main.outline ? 'mascotBuddy' : 'mascotLookup'
+  const tower = {
+    low,
+    width: towerW,
+    height: towerH,
+    line: stackPlates && older ? t('stack.count', { count: stackPlates }) : '',
+    ahead: upNext && older ? t('stack.next', { count: more, thing: t(`stack.things.${upNext.key}`) }) : undefined,
+    node: older ? (
+      <StackFigure
+        id="home" plates={stackPlates} seen={plateCount} box={{ width: towerW, height: towerH, cx: low ? 46 : 58, most: low ? 80 : 104 }}
+        pose={pose} hop={pose === 'mascotRest' ? 0 : stack?.hop} still={reduced} label={t('stack.figure', { count: stackPlates })}
+      />
+    ) : null,
+  }
+  // On a short phone the button comes first: the line would push it under the tab bar.
+  const weeksLine = <WeeksLine weeks={knows ? weeksOf(data.weeksHeld, everTrained, today, settings.days_per_week) : null} />
   const top = (
     <>
       <YearReviewBanner state={yearReview} />
-      <HomeHero {...hero} wide={wide} rack={<Rack key={String(drop.current)} days={days} today={today} size={size} drop={drop.current} />} />
+      <HomeHero {...hero} buddy={false} tower={tower} wide={wide} rack={<>{low ? null : weeksLine}<WeekRow
+        days={days} today={today}
+        // Rest days are those after the first workout ever. With older ones still unread, all are.
+        since={knows ? everTrained.reduce<string | undefined>((a, d) => (a && a < d ? a : d), undefined) : ''}
+      /></>} />
+      {low ? weeksLine : null}
     </>
   )
   const last = workouts[0]
@@ -287,9 +353,9 @@ export function Home() {
     <Screen maxWidth={wide ? 'wide' : undefined} tallSky>
       <ScrollView
         {...weighLine.scroll}
-        style={scrollBleed}
+        style={edgeBleed.style}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 24 + barInset + weighLine.room }}
+        contentContainerStyle={{ paddingBottom: 24 + barInset + weighLine.room, paddingHorizontal: edgeBleed.pad }}
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.onRefresh} tintColor={accent} colors={[accent]} />}
       >
         <View className="min-h-[48px] flex-row items-center justify-between gap-3">
@@ -306,14 +372,15 @@ export function Home() {
             </Pressable>
           )}
         </View>
+        {demo && phoneOffered ? <SampleLine /> : demo ? <AppText variant="caption" color="secondary">{t('home.demo')}</AppText> : null}
         {wide ? (
           <View className="flex-row items-start gap-14">
             <View className="min-w-0 flex-1">{top}</View>
-            <View className="min-w-0 flex-1" onLayout={(e) => setColumn(e.nativeEvent.layout.width)}>
+            <View className="min-w-0 flex-1">
               <AppText variant="heading">{t('common.day.today')}</AppText>
               {lines}
               <LastWorkout
-                row={last ? rowOfWorkout(last) : null} unit={unit} width={column} bleed={false} error="" onRetry={data.onRefresh}
+                row={last ? rowOfWorkout(last) : null} unit={unit} error="" onRetry={data.onRefresh}
                 onDeleted={() => { data.load().catch(() => {}) }}
               />
               <View className="mt-6">
@@ -329,6 +396,7 @@ export function Home() {
         )}
       </ScrollView>
 
+      <PickDaySheet open={picking} from={today} onPick={pick} onClose={() => setPicking(false)} />
       <QuickWeighInSheet
         open={sheetOpen}
         lastValue={unit && latest ? displayWeight(latest.weight, unit) : null}
@@ -341,7 +409,7 @@ export function Home() {
       />
       {queuedToast ? null : <FoodToast />}
       {queuedToast ? (
-        <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+        <Toast variant="default" icon={CloudOff} title={words.title} description={words.description} onDismiss={() => setQueuedToast(false)} />
       ) : null}
     </Screen>
   )

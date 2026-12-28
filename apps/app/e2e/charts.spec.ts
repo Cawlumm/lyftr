@@ -62,7 +62,7 @@ test.describe('at 1280px', () => {
     const rack = page.getByTestId('lift-rack')
     // Each lift is one link saying its name, the weight really lifted and the reps.
     await expect(rack.getByRole('link', { name: /, [\d.,]+ lb, \d+ reps?$/ }).first()).toBeVisible()
-    await expect(page.getByText('And all of it, stacked')).toBeVisible()
+    await expect(page.getByText(/ lifted, /)).toBeVisible()
     await testInfo.attach('progress-1280.png', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('button', { name: 'Share your bars' }).click()
     await expect(page.getByRole('img', { name: /^My bars, / })).toBeVisible()

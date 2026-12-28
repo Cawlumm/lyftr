@@ -4,5 +4,6 @@ export const BODY_TOP = 10
 export const BODY_GAP = 24
 /** Space under a step's content, above the button. */
 export const BODY_BOTTOM = 28
-/** The button and the space around it, when it stands alone. */
-export const FOOTER = 88
+/** What stands under a question: one quiet button, or nothing. The same for every question, so their
+ *  answers are the same size. */
+export const FOOTER = 64

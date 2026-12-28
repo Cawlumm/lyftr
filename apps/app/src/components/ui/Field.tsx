@@ -13,7 +13,10 @@ import { AppText, Label } from './Typography'
 
 // iOS centres the font's whole line, and this face stands low in it: room under the text lifts it
 // level with what is beside the box's middle.
-const SINGLE_LINE = { fontSize: 16, height: 50, paddingBottom: Platform.OS === 'ios' ? 6 : 0 }
+// Android gives a text input padding of its own, uneven enough that large text stood below the middle.
+const SINGLE_LINE = Platform.OS === 'android'
+  ? { fontSize: 16, height: 50, paddingTop: 0, paddingBottom: 0, textAlignVertical: 'center' as const }
+  : { fontSize: 16, height: 50, paddingBottom: Platform.OS === 'ios' ? 6 : 0 }
 
 interface Props extends TextInputProps {
   label?: string

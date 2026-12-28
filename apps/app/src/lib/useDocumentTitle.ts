@@ -8,6 +8,7 @@ const SEGMENT_TITLE = {
   welcome: 'auth.welcome.title',
   login: 'auth.login.submit',
   register: 'auth.register.heading',
+  account: 'auth.login.submit',
   workouts: 'nav.train',
   programs: 'nav.train',
   nutrition: 'nav.food',

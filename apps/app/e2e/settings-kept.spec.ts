@@ -60,16 +60,20 @@ test('Start at the end of onboarding waits for no save, and the answers arrive w
   const user = await registerFreshUser(request, 'start')
   await signInAs(page, user)
   await page.goto('/onboarding')
-  await expect(page.getByRole('heading', { level: 1, name: "What's your main goal?" })).toBeVisible(SLOW)
+  await expect(page.getByRole('heading', { level: 1, name: 'What do you want most?' })).toBeVisible(SLOW)
   let silent = true
   await page.route('**/api/v1/settings', (r) => (silent && r.request().method() === 'PUT' ? undefined : r.fallback()))
-  for (const step of ["What's your main goal?", 'How many days a week?', 'Where do you train?']) {
+  // A page that has just arrived ignores taps for a moment.
+  await page.waitForTimeout(600)
+  await page.getByRole('radio', { name: /^Get stronger/ }).click()
+  for (const step of ['Have you lifted before?', 'How many days a week?', 'What can you train with?']) {
     await expect(page.getByRole('heading', { level: 1, name: step })).toBeVisible(SLOW)
+    await page.waitForTimeout(600)
     await page.getByRole('button', { name: 'Skip', exact: true }).click()
   }
-  await expect(page.getByRole('heading', { level: 1, name: 'Your first workout' })).toBeVisible(SLOW)
-  await page.getByRole('button', { name: 'Change weights to kg' }).click()
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Your plan is ready' })).toBeVisible(SLOW)
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: 'Start now', exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname, { timeout: 5_000 }).toBe('/workouts/active')
   expect((await settings(request, user)).onboarded_at).toBeNull()
 
@@ -81,5 +85,5 @@ test('Start at the end of onboarding waits for no save, and the answers arrive w
   silent = false
   await page.reload()
   await expect.poll(async () => (await settings(request, user)).onboarded_at, SLOW).not.toBeNull()
-  expect((await settings(request, user)).weight_unit).toBe('kg')
+  expect((await settings(request, user)).goal).toBe('get_stronger')
 })

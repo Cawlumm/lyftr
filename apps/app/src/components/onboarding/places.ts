@@ -1,7 +1,6 @@
-import type { ParseKeys } from 'i18next'
 import type { ChoiceOption } from './options'
 
-// Where someone trains, and the equipment that stands for. The server only knows the equipment
+// What someone trains with, and the equipment that stands for. The server only knows the equipment
 // list, so this file is the one place a preset becomes one, and a saved list becomes a preset again.
 export type Place = 'gym' | 'dumbbells' | 'none' | 'custom'
 export type PresetPlace = Exclude<Place, 'custom'>
@@ -20,14 +19,6 @@ export const PLACE_OPTIONS: readonly ChoiceOption<Place>[] = [
   { value: 'none', objectKey: 'bodyweight', labelKey: 'onboarding.where.options.none.label', detailKey: 'onboarding.where.options.none.detail' },
   { value: 'custom', objectKey: 'gym-bag', labelKey: 'onboarding.where.options.custom.label', detailKey: 'onboarding.where.options.custom.detail' },
 ]
-
-// The button says what is still missing, then what it does.
-export const WHERE_CTA_KEYS = {
-  none: 'onboarding.where.cta.choose',
-  custom: 'onboarding.where.cta.custom',
-  build: 'onboarding.where.cta.build',
-  listEmpty: 'onboarding.equipment.choose',
-} as const satisfies Record<string, ParseKeys>
 
 const PRESETS = Object.keys(PLACE_EQUIPMENT) as PresetPlace[]
 

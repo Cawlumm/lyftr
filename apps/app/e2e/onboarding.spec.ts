@@ -7,8 +7,8 @@ import { isHome, isOnboarding, registerFreshUser, signInAs, submitRegister } fro
 // settings.onboarded_at is set; every other spec finishes it through onboardingHelpers, so this
 // is the one place the screens themselves are walked. Strings are en.json's onboarding.*.
 //
-// Five steps: goal, days and experience, place, building, the first workout. The goal and the place
-// have to be picked or skipped. Building is not a question: it asks the server for a starter plan and
+// Four questions, a page each: goal, experience, days, equipment. A tap on an answer moves on. Then
+// building, and the plan. Building is not a question: it asks the server for a starter plan and
 // moves on by itself, so assertions wait on headings, never on its captions. The e2e stack's catalog
 // is the oedb stub: a few dozen exercises, enough for a plan from any answer, floor moves included, so a
 // failed build is made by answering the request here.
@@ -21,43 +21,46 @@ test.beforeEach(async ({ page }) => {
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
 const radio = (page: Page, label: RegExp) => page.getByRole('radio', { name: label })
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
-const progress = (page: Page, n: number) => page.getByRole('progressbar', { name: `Step ${n} of 5` })
+const progress = (page: Page, n: number) => page.getByRole('progressbar', { name: `Step ${n} of 4` })
+// A page that has just arrived ignores taps for a moment, so a double tap answers one question.
+const ARRIVE = 600
 const SLOW = { timeout: 20_000 }
 
-const GOAL = "What's your main goal?"
+const GOAL = 'What do you want most?'
+const LIFTED = 'Have you lifted before?'
 const DAYS = 'How many days a week?'
-const PLACE = 'Where do you train?'
+const PLACE = 'What can you train with?'
+const PLAN = 'Your plan is ready'
 
-async function pickGoal(page: Page) {
-  await radio(page, /^Build muscle/).click()
-  await press(page, 'Continue')
-  await expect(title(page, DAYS)).toBeVisible()
+async function answer(page: Page, question: string, label: RegExp) {
+  await expect(title(page, question)).toBeVisible(SLOW)
+  await page.waitForTimeout(ARRIVE)
+  await radio(page, label).click()
 }
 
 async function toPlace(page: Page) {
-  await pickGoal(page)
-  await radio(page, /^3 days$/).click()
-  await radio(page, /^New to lifting/).click()
-  await press(page, 'Continue')
+  await answer(page, GOAL, /^Build muscle/)
+  await answer(page, LIFTED, /^New to it/)
+  await answer(page, DAYS, /^3 days/)
   await expect(title(page, PLACE)).toBeVisible()
 }
 
 // The list behind "Let me choose", with two picked.
 async function chooseEquipment(page: Page) {
-  await radio(page, /^Let me choose/).click()
-  await press(page, 'Choose equipment')
+  await answer(page, PLACE, /^Let me choose/)
   await expect(title(page, 'What can you use?')).toBeVisible()
   await expect(page.getByRole('checkbox')).toHaveCount(10)
   await expect(page.getByRole('button', { name: 'Choose at least one' })).toBeDisabled()
+  await page.waitForTimeout(ARRIVE)
   for (const name of ['Barbell', 'Dumbbell']) await page.getByRole('checkbox', { name, exact: true }).click()
 }
 
 async function expectFirstWorkout(page: Page) {
-  await expect(title(page, 'Your first workout')).toBeVisible(SLOW)
-  await expect(progress(page, 5)).toBeVisible()
+  await expect(title(page, PLAN)).toBeVisible(SLOW)
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
   await expect(page.getByTestId('plan-day')).toHaveCount(1)
   expect(await page.getByTestId('plan-exercise').count()).toBeGreaterThan(0)
+  await page.waitForTimeout(ARRIVE)
 }
 
 test('a new account registers into onboarding, answers, and lands on Home for good', { tag: '@mobile' }, async ({ page }) => {
@@ -72,28 +75,20 @@ test('a new account registers into onboarding, answers, and lands on Home for go
   const token = await page.evaluate(() => localStorage.getItem('access_token'))
   if (token) recordCreatedUser(token)
 
-  // Nothing is preselected, so there is nothing to continue with yet.
+  // Nothing is preselected.
   await expect(progress(page, 1)).toBeVisible()
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Choose a goal' })).toBeDisabled()
-  await radio(page, /^Build muscle/).click()
-  await expect(radio(page, /^Build muscle/)).toBeChecked()
-  await press(page, 'Continue')
-
-  await expect(title(page, DAYS)).toBeVisible()
+  await answer(page, GOAL, /^Build muscle/)
   await expect(progress(page, 2)).toBeVisible()
-  await radio(page, /^3 days$/).click()
-  await radio(page, /^New to lifting/).click()
-  await press(page, 'Continue')
-
-  await expect(title(page, PLACE)).toBeVisible()
+  await answer(page, LIFTED, /^New to it/)
   await expect(progress(page, 3)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Choose a place' })).toBeDisabled()
+  await answer(page, DAYS, /^3 days/)
+  await expect(progress(page, 4)).toBeVisible()
   await chooseEquipment(page)
   await press(page, 'Build my plan')
 
   await expectFirstWorkout(page)
-  await press(page, 'Not now')
+  await press(page, 'Save it for later')
   await expect.poll(() => isHome(page.url())).toBe(true)
   await expect(page.getByRole('navigation')).toBeVisible()
 
@@ -116,7 +111,7 @@ test.describe('with reduced motion', () => {
     await chooseEquipment(page)
     await press(page, 'Build my plan')
     await expectFirstWorkout(page)
-    await press(page, 'Start workout')
+    await press(page, 'Start now')
     await expect.poll(() => new URL(page.url()).pathname, SLOW).toBe('/workouts/active')
   })
 })
@@ -136,9 +131,8 @@ test.describe('with an account that has not onboarded', () => {
     // Nothing before the first step to go back to.
     await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
 
-    await radio(page, /^Get stronger/).click()
-    await press(page, 'Continue')
-    await expect(title(page, DAYS)).toBeVisible()
+    await answer(page, GOAL, /^Get stronger/)
+    await expect(title(page, LIFTED)).toBeVisible()
     await press(page, 'Back')
     await expect(title(page, GOAL)).toBeVisible()
     await expect(radio(page, /^Get stronger/)).toBeChecked()
@@ -148,12 +142,13 @@ test.describe('with an account that has not onboarded', () => {
   // A common way through, and the answers it leaves are the ones with the least to build from.
   test('skipping every question still ends on a first workout', async ({ page, request }) => {
     await page.goto('/onboarding')
-    for (const step of [GOAL, DAYS, PLACE]) {
+    for (const step of [GOAL, LIFTED, DAYS, PLACE]) {
       await expect(title(page, step)).toBeVisible(SLOW)
+      await page.waitForTimeout(ARRIVE)
       await press(page, 'Skip')
     }
     await expectFirstWorkout(page)
-    await expect(page.getByText('Made for a new lifter with no equipment.', { exact: false })).toBeVisible()
+    for (const said of ['New to lifting', 'No equipment']) await expect(page.getByRole('button', { name: `${said}. Change this answer` })).toBeVisible()
 
     // Reloading here keeps the plan and never asks for a second one.
     const first = await page.getByTestId('plan-exercise').first().getAttribute('aria-label')
@@ -163,14 +158,37 @@ test.describe('with an account that has not onboarded', () => {
     const headers = { Authorization: `Bearer ${user.token}` }
     expect((await (await request.get(`${API_BASE}/programs`, { headers })).json()).data).toHaveLength(1)
 
-    // The unit follows the browser's region until it is changed here.
-    await expect(page.getByText('Weights in lb', { exact: true })).toBeVisible()
-    await press(page, 'Change weights to kg')
-    await expect(page.getByText('Weights in kg', { exact: true })).toBeVisible()
-    await press(page, 'Not now')
+    // An answer changed here makes the plan anew, in place of the one there was.
+    await press(page, 'No equipment. Change this answer')
+    await answer(page, PLACE, /^Dumbbells/)
+    await expectFirstWorkout(page)
+    await expect(page.getByRole('button', { name: 'Dumbbells. Change this answer' })).toBeVisible()
+    expect((await (await request.get(`${API_BASE}/programs`, { headers })).json()).data).toHaveLength(1)
+
+    await press(page, 'Save it for later')
     await expect.poll(() => isHome(page.url()), SLOW).toBe(true)
-    // Sent behind the screen, so the account has it a moment later.
-    await expect.poll(async () => (await (await request.get(`${API_BASE}/settings`, { headers })).json()).data.weight_unit).toBe('kg')
+    await expect(page.getByTestId('home-next').getByRole('heading', { name: 'Day 1 is ready when you are' })).toBeVisible(SLOW)
+  })
+
+  test('"I have my own plan" opens one empty plan, and Train leads to it', async ({ page, request }) => {
+    await page.goto('/onboarding')
+    await expect(title(page, GOAL)).toBeVisible(SLOW)
+    await page.waitForTimeout(ARRIVE)
+    await press(page, 'I have my own plan')
+    await expect.poll(() => new URL(page.url()).pathname, SLOW).toMatch(/^\/programs\/\d+$/)
+
+    const headers = { Authorization: `Bearer ${user.token}` }
+    const programs = (await (await request.get(`${API_BASE}/programs`, { headers })).json()).data
+    expect(programs).toHaveLength(1)
+    expect(new URL(page.url()).pathname).toBe(`/programs/${programs[0].id}`)
+
+    // Done is saved: the app opens on Home and never asks again.
+    await page.goto('/')
+    await expect(page.getByRole('navigation')).toBeVisible(SLOW)
+    expect(isHome(page.url())).toBe(true)
+    await page.getByRole('navigation').getByRole('link', { name: 'Train' }).click()
+    await expect.poll(() => new URL(page.url()).pathname, SLOW).toBe('/programs')
+    expect((await (await request.get(`${API_BASE}/programs`, { headers })).json()).data).toHaveLength(1)
   })
 
   test('a plan that cannot be built keeps the answers, and nobody is stuck', async ({ page }) => {
@@ -181,8 +199,7 @@ test.describe('with an account that has not onboarded', () => {
     )
     await page.goto('/onboarding')
     await toPlace(page)
-    await radio(page, /^Full gym/).click()
-    await press(page, 'Build my plan')
+    await answer(page, PLACE, /^A full gym/)
 
     await expect(title(page, 'No plan yet')).toBeVisible(SLOW)
     await expect(page.getByRole('alert').filter({ visible: true })).toBeVisible()
@@ -192,8 +209,8 @@ test.describe('with an account that has not onboarded', () => {
     await press(page, 'Try again')
     await expect(title(page, 'No plan yet')).toBeVisible(SLOW)
     await press(page, 'Change my answers')
-    await expect(radio(page, /^Full gym/)).toBeChecked()
-    await press(page, 'Build my plan')
+    await expect(radio(page, /^A full gym/)).toBeChecked()
+    await answer(page, PLACE, /^A full gym/)
     await expect(title(page, 'No plan yet')).toBeVisible(SLOW)
 
     await press(page, 'Continue without a plan')

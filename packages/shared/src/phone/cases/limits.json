@@ -1,0 +1,1404 @@
+{
+ "rule":"limits",
+ "cases":[
+  {
+   "name":"workout: accepted",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}],"client_id":"00000000-0000-4000-8000-000000000001"}},
+   "answer":null
+  },
+  {"name":"workout: no exercises","input":{"kind":"workout","body":{"name":"w"}},"answer":null},
+  {
+   "name":"workout: no name",
+   "input":{"kind":"workout","body":{"name":"","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {"name":"workout: a name of spaces","input":{"kind":"workout","body":{"name":"  ","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}]}},"answer":null},
+  {"name":"workout: a very long name","input":{"kind":"workout","body":{"name":{"$text":"n","times":300},"exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}]}},"answer":null},
+  {
+   "name":"workout: no exercise id",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"sets":[]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"exercise_id"}}]}}
+  },
+  {
+   "name":"workout: unknown exercise",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":999999999,"sets":[{"reps":5,"weight":100}]}]}},
+   "answer":{"status":400,"code":"UNKNOWN_EXERCISES"}
+  },
+  {
+   "name":"workout: set duration -1",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"duration":-1}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"duration","min":0}}]}}
+  },
+  {"name":"workout: set duration 0","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"duration":0}]}]}},"answer":null},
+  {"name":"workout: set duration 86400","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"duration":86400}]}]}},"answer":null},
+  {
+   "name":"workout: set duration 86401",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"duration":86401}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"duration","max":86400}}]}}
+  },
+  {
+   "name":"workout: set distance -0.5",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"distance":-0.5}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"distance","min":0}}]}}
+  },
+  {"name":"workout: set distance 1000000","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"distance":1000000}]}]}},"answer":null},
+  {
+   "name":"workout: set distance 1000000.5",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"distance":1000000.5}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"distance","max":1000000}}]}}
+  },
+  {
+   "name":"workout: set rpe -1",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"rpe":-1}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"rpe","min":0}}]}}
+  },
+  {"name":"workout: set rpe 0","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"rpe":0}]}]}},"answer":null},
+  {"name":"workout: set rpe 10","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"rpe":10}]}]}},"answer":null},
+  {
+   "name":"workout: set rpe 10.5",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"rpe":10.5}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"rpe","max":10}}]}}
+  },
+  {"name":"workout: any reps and weight","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":-5,"weight":-1}]}]}},"answer":null},
+  {
+   "name":"workout: superset label 0",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":0},{"exercise_id":2,"sets":[{"reps":5,"weight":100}],"superset_group":0}]}},
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"superset_group","min":1}},{"code":"BELOW_MINIMUM","params":{"field":"superset_group","min":1}}]}
+   }
+  },
+  {
+   "name":"workout: superset label 1",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1},{"exercise_id":2,"sets":[{"reps":5,"weight":100}],"superset_group":1}]}},
+   "answer":null
+  },
+  {
+   "name":"workout: superset label 999",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":999},{"exercise_id":2,"sets":[{"reps":5,"weight":100}],"superset_group":999}]}},
+   "answer":null
+  },
+  {
+   "name":"workout: superset label 1000",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1000},{"exercise_id":2,"sets":[{"reps":5,"weight":100}],"superset_group":1000}]}},
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"superset_group","max":999}},{"code":"ABOVE_MAXIMUM","params":{"field":"superset_group","max":999}}]}
+   }
+  },
+  {
+   "name":"workout: a superset split",
+   "input":{
+    "kind":"workout",
+    "body":{
+     "name":"w",
+     "exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1},{"exercise_id":1,"sets":[{"reps":5,"weight":100}]},{"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1}]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"SUPERSET_NOT_CONTIGUOUS"}]}}
+  },
+  {
+   "name":"workout: two supersets",
+   "input":{
+    "kind":"workout",
+    "body":{
+     "name":"w",
+     "exercises":[
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1},
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1},
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":2},
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":2}
+     ]
+    }
+   },
+   "answer":null
+  },
+  {
+   "name":"workout: split by another label",
+   "input":{
+    "kind":"workout",
+    "body":{
+     "name":"w",
+     "exercises":[
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1},
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":2},
+      {"exercise_id":1,"sets":[{"reps":5,"weight":100}],"superset_group":1}
+     ]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"SUPERSET_NOT_CONTIGUOUS"}]}}
+  },
+  {
+   "name":"workout: 500 sets",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"$repeat":250,"of":{"reps":5,"weight":100}}]},{"exercise_id":1,"sets":[{"$repeat":250,"of":{"reps":5,"weight":100}}]}]}},
+   "answer":null
+  },
+  {
+   "name":"workout: 501 sets",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"$repeat":250,"of":{"reps":5,"weight":100}}]},{"exercise_id":1,"sets":[{"$repeat":251,"of":{"reps":5,"weight":100}}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_WORKOUT_SETS","params":{"max":500}}]}}
+  },
+  {"name":"workout: 500 exercises","input":{"kind":"workout","body":{"name":"w","exercises":[{"$repeat":500,"of":{"exercise_id":1}}]}},"answer":null},
+  {
+   "name":"workout: 501 exercises",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"$repeat":501,"of":{"exercise_id":1}}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"exercises","max":500}}]}}
+  },
+  {
+   "name":"workout: bad client id",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}],"client_id":"ABC"}},
+   "answer":{"status":422,"code":"INVALID_CLIENT_ID"}
+  },
+  {
+   "name":"workout: a rule before the client id",
+   "input":{"kind":"workout","body":{"name":"","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}],"client_id":"ABC"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {
+   "name":"workout: client id before the exercise",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":999999999,"sets":[{"reps":5,"weight":100}]}],"client_id":"AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAA1"}},
+   "answer":{"status":422,"code":"INVALID_CLIENT_ID"}
+  },
+  {
+   "name":"workout: a saved one is not asked for its client id",
+   "input":{"kind":"workout","update":true,"body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5,"weight":100}]}],"client_id":"ABC"}},
+   "answer":null
+  },
+  {
+   "name":"workout: a saved one with an unknown exercise",
+   "input":{"kind":"workout","update":true,"body":{"name":"w","exercises":[{"exercise_id":999999999,"sets":[{"reps":5,"weight":100}]}]}},
+   "answer":{"status":400,"code":"UNKNOWN_EXERCISES"}
+  },
+  {"name":"info: accepted","input":{"kind":"workoutInfo","body":{"name":"x","duration":604800,"tz_offset_minutes":-1080,"started_at":"2026-01-01T00:00:00Z"}},"answer":null},
+  {"name":"info: nothing","input":{"kind":"workoutInfo","body":{}},"answer":null},
+  {"name":"info: blank name","input":{"kind":"workoutInfo","body":{"name":"  \t"}},"answer":{"status":422,"code":"REQUIRED","params":{"field":"name"}}},
+  {"name":"info: a zero width name","input":{"kind":"workoutInfo","body":{"name":"﻿"}},"answer":null},
+  {
+   "name":"info: duration -1",
+   "input":{"kind":"workoutInfo","body":{"duration":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"duration","min":0}}]}}
+  },
+  {
+   "name":"info: duration 604801",
+   "input":{"kind":"workoutInfo","body":{"duration":604801}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"duration","max":604800}}]}}
+  },
+  {"name":"info: tz_offset_minutes 1080","input":{"kind":"workoutInfo","body":{"tz_offset_minutes":1080}},"answer":null},
+  {
+   "name":"info: tz_offset_minutes 1081",
+   "input":{"kind":"workoutInfo","body":{"tz_offset_minutes":1081}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"tz_offset_minutes","max":1080}}]}}
+  },
+  {
+   "name":"info: tz_offset_minutes -1081",
+   "input":{"kind":"workoutInfo","body":{"tz_offset_minutes":-1081}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"tz_offset_minutes","min":-1080}}]}}
+  },
+  {"name":"info: zero time","input":{"kind":"workoutInfo","body":{"started_at":"0001-01-01T00:00:00Z"}},"answer":{"status":422,"code":"VALIDATION_FAILED"}},
+  {
+   "name":"set: reps -1",
+   "input":{"kind":"workoutSet","body":{"reps":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"reps","min":0}}]}}
+  },
+  {"name":"set: reps 0","input":{"kind":"workoutSet","body":{"reps":0}},"answer":null},
+  {"name":"set: reps 10000","input":{"kind":"workoutSet","body":{"reps":10000}},"answer":null},
+  {
+   "name":"set: reps 10001",
+   "input":{"kind":"workoutSet","body":{"reps":10001}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"reps","max":10000}}]}}
+  },
+  {
+   "name":"added set: reps over",
+   "input":{"kind":"addedSet","body":{"reps":10001}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"reps","max":10000}}]}}
+  },
+  {
+   "name":"added set: reps under",
+   "input":{"kind":"addedSet","body":{"reps":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"reps","min":0}}]}}
+  },
+  {
+   "name":"set: weight -1",
+   "input":{"kind":"workoutSet","body":{"weight":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"weight","min":0}}]}}
+  },
+  {"name":"set: weight 0","input":{"kind":"workoutSet","body":{"weight":0}},"answer":null},
+  {"name":"set: weight 1000000","input":{"kind":"workoutSet","body":{"weight":1000000}},"answer":null},
+  {
+   "name":"set: weight 1000001",
+   "input":{"kind":"workoutSet","body":{"weight":1000001}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"weight","max":1000000}}]}}
+  },
+  {
+   "name":"added set: weight over",
+   "input":{"kind":"addedSet","body":{"weight":1000001}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"weight","max":1000000}}]}}
+  },
+  {
+   "name":"added set: weight under",
+   "input":{"kind":"addedSet","body":{"weight":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"weight","min":0}}]}}
+  },
+  {
+   "name":"set: duration -1",
+   "input":{"kind":"workoutSet","body":{"duration":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"duration","min":0}}]}}
+  },
+  {"name":"set: duration 0","input":{"kind":"workoutSet","body":{"duration":0}},"answer":null},
+  {"name":"set: duration 86400","input":{"kind":"workoutSet","body":{"duration":86400}},"answer":null},
+  {
+   "name":"set: duration 86401",
+   "input":{"kind":"workoutSet","body":{"duration":86401}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"duration","max":86400}}]}}
+  },
+  {
+   "name":"added set: duration over",
+   "input":{"kind":"addedSet","body":{"duration":86401}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"duration","max":86400}}]}}
+  },
+  {
+   "name":"added set: duration under",
+   "input":{"kind":"addedSet","body":{"duration":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"duration","min":0}}]}}
+  },
+  {
+   "name":"set: distance -1",
+   "input":{"kind":"workoutSet","body":{"distance":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"distance","min":0}}]}}
+  },
+  {"name":"set: distance 0","input":{"kind":"workoutSet","body":{"distance":0}},"answer":null},
+  {"name":"set: distance 1000000","input":{"kind":"workoutSet","body":{"distance":1000000}},"answer":null},
+  {
+   "name":"set: distance 1000001",
+   "input":{"kind":"workoutSet","body":{"distance":1000001}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"distance","max":1000000}}]}}
+  },
+  {
+   "name":"added set: distance over",
+   "input":{"kind":"addedSet","body":{"distance":1000001}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"distance","max":1000000}}]}}
+  },
+  {
+   "name":"added set: distance under",
+   "input":{"kind":"addedSet","body":{"distance":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"distance","min":0}}]}}
+  },
+  {
+   "name":"set: rpe -1",
+   "input":{"kind":"workoutSet","body":{"rpe":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"rpe","min":0}}]}}
+  },
+  {"name":"set: rpe 0","input":{"kind":"workoutSet","body":{"rpe":0}},"answer":null},
+  {"name":"set: rpe 10","input":{"kind":"workoutSet","body":{"rpe":10}},"answer":null},
+  {
+   "name":"set: rpe 11",
+   "input":{"kind":"workoutSet","body":{"rpe":11}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"rpe","max":10}}]}}
+  },
+  {
+   "name":"added set: rpe over",
+   "input":{"kind":"addedSet","body":{"rpe":11}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"rpe","max":10}}]}}
+  },
+  {
+   "name":"added set: rpe under",
+   "input":{"kind":"addedSet","body":{"rpe":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"rpe","min":0}}]}}
+  },
+  {"name":"added set: accepted","input":{"kind":"addedSet","body":{"reps":5,"client_id":"00000000-0000-4000-8000-000000000001"}},"answer":null},
+  {
+   "name":"added set: place -1",
+   "input":{"kind":"addedSet","body":{"set_number":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"set_number","min":0}}]}}
+  },
+  {"name":"added set: bad client id","input":{"kind":"addedSet","body":{"client_id":"x"}},"answer":{"status":422,"code":"INVALID_CLIENT_ID"}},
+  {"name":"added set: the 500th","input":{"kind":"addedSet","sets":499,"body":{"reps":1}},"answer":null},
+  {"name":"added set: the 501st","input":{"kind":"addedSet","sets":500,"body":{"reps":1}},"answer":{"status":422,"code":"TOO_MANY_WORKOUT_SETS","params":{"max":500}}},
+  {"name":"program: accepted","input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":5}]}]}]}},"answer":null},
+  {"name":"program: no days","input":{"kind":"program","body":{"name":"p"}},"answer":null},
+  {
+   "name":"program: no name",
+   "input":{"kind":"program","body":{"name":"","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":5}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {
+   "name":"program: no exercise id",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"exercise_id"}}]}}
+  },
+  {
+   "name":"program: unknown exercise",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":999999999,"sets":[{"target_reps":5}]}]}]}},
+   "answer":{"status":400,"code":"UNKNOWN_EXERCISES"}
+  },
+  {
+   "name":"program: unknown exercise on a rest day",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":999999999,"sets":[{"target_reps":5}]}],"is_rest_day":true}]}},
+   "answer":null
+  },
+  {
+   "name":"program: split superset",
+   "input":{
+    "kind":"program",
+    "body":{
+     "name":"p",
+     "days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":5}],"superset_group":1},{"exercise_id":1,"sets":[{"target_reps":5}]},{"exercise_id":1,"sets":[{"target_reps":5}],"superset_group":1}]}]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"SUPERSET_NOT_CONTIGUOUS"}]}}
+  },
+  {
+   "name":"program: split superset on a rest day",
+   "input":{
+    "kind":"program",
+    "body":{
+     "name":"p",
+     "days":[
+      {
+       "exercises":[{"exercise_id":1,"sets":[{"target_reps":5}],"superset_group":1},{"exercise_id":1,"sets":[{"target_reps":5}]},{"exercise_id":1,"sets":[{"target_reps":5}],"superset_group":1}],
+       "is_rest_day":true
+      }
+     ]
+    }
+   },
+   "answer":null
+  },
+  {
+   "name":"program: superset label 1000",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":5}],"superset_group":1000}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"superset_group","max":999}}]}}
+  },
+  {
+   "name":"program: target_duration -1",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_duration":-1}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_duration","min":0}}]}}
+  },
+  {"name":"program: target_duration 86400","input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_duration":86400}]}]}]}},"answer":null},
+  {
+   "name":"program: target_duration 86401",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_duration":86401}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_duration","max":86400}}]}}
+  },
+  {
+   "name":"program: target_distance -1",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_distance":-1}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_distance","min":0}}]}}
+  },
+  {"name":"program: target_distance 1000000","input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_distance":1000000}]}]}]}},"answer":null},
+  {
+   "name":"program: target_distance 1000001",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_distance":1000001}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_distance","max":1000000}}]}}
+  },
+  {"name":"program: 500 days","input":{"kind":"program","body":{"name":"p","days":[{"$repeat":500,"of":{"is_rest_day":true}}]}},"answer":null},
+  {
+   "name":"program: 501 days",
+   "input":{"kind":"program","body":{"name":"p","days":[{"$repeat":501,"of":{"is_rest_day":true}}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"days","max":500}}]}}
+  },
+  {
+   "name":"program: 501 sets on one exercise",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"$repeat":501,"of":{}}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"sets","max":500}}]}}
+  },
+  {
+   "name":"program: 501 exercises on one day",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"$repeat":501,"of":{"exercise_id":1}}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"exercises","max":500}}]}}
+  },
+  {
+   "name":"program: 2000 rows",
+   "input":{
+    "kind":"program",
+    "body":{
+     "name":"p",
+     "days":[
+      {
+       "exercises":[
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":498,"of":{}}]}
+       ]
+      }
+     ]
+    }
+   },
+   "answer":null
+  },
+  {
+   "name":"program: 2001 rows",
+   "input":{
+    "kind":"program",
+    "body":{
+     "name":"p",
+     "days":[
+      {
+       "exercises":[
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]}
+       ]
+      }
+     ]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_PROGRAM_ROWS","params":{"max":2000}}]}}
+  },
+  {
+   "name":"program: a saved one without a name",
+   "input":{"kind":"program","update":true,"body":{"name":"","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":5}]}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {"name":"weight: accepted","input":{"kind":"weight","body":{"weight":2000,"client_id":"00000000-0000-4000-8000-000000000001","logged_on":"2024-02-29"}},"answer":null},
+  {"name":"weight: 0","input":{"kind":"weight","body":{"weight":0}},"answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"weight"}}]}}},
+  {
+   "name":"weight: -1",
+   "input":{"kind":"weight","body":{"weight":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"NOT_ABOVE_MINIMUM","params":{"field":"weight","min":0}}]}}
+  },
+  {"name":"weight: 0.001","input":{"kind":"weight","body":{"weight":0.001}},"answer":null},
+  {
+   "name":"weight: 2000.01",
+   "input":{"kind":"weight","body":{"weight":2000.01}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"weight","max":2000}}]}}
+  },
+  {"name":"weight: none","input":{"kind":"weight","body":{}},"answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"weight"}}]}}},
+  {"name":"weight: day 2026-02-29","input":{"kind":"weight","body":{"weight":1,"logged_on":"2026-02-29"}},"answer":{"status":400,"code":"INVALID_LOGGED_ON"}},
+  {"name":"weight: day 2026-13-01","input":{"kind":"weight","body":{"weight":1,"logged_on":"2026-13-01"}},"answer":{"status":400,"code":"INVALID_LOGGED_ON"}},
+  {"name":"weight: day 2026-1-01","input":{"kind":"weight","body":{"weight":1,"logged_on":"2026-1-01"}},"answer":{"status":400,"code":"INVALID_LOGGED_ON"}},
+  {"name":"weight: day 01/02/2026","input":{"kind":"weight","body":{"weight":1,"logged_on":"01/02/2026"}},"answer":{"status":400,"code":"INVALID_LOGGED_ON"}},
+  {"name":"weight: day 2026-01-01T00:00:00Z","input":{"kind":"weight","body":{"weight":1,"logged_on":"2026-01-01T00:00:00Z"}},"answer":{"status":400,"code":"INVALID_LOGGED_ON"}},
+  {"name":"weight: client id before the day","input":{"kind":"weight","body":{"weight":1,"client_id":"x","logged_on":"no"}},"answer":{"status":422,"code":"INVALID_CLIENT_ID"}},
+  {"name":"weight: a saved one is not asked for its client id","input":{"kind":"weight","update":true,"body":{"weight":1,"client_id":"x"}},"answer":null},
+  {
+   "name":"weight: a saved one at 0",
+   "input":{"kind":"weight","update":true,"body":{"weight":0}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"weight"}}]}}
+  },
+  {
+   "name":"food: accepted",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","servings":100,"serving_unit":"g","tz_offset_minutes":1080,"client_id":"00000000-0000-4000-8000-000000000001"}},
+   "answer":null
+  },
+  {
+   "name":"food: no name",
+   "input":{"kind":"food","body":{"name":"","meal":"breakfast"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {
+   "name":"food: a name of spaces",
+   "input":{"kind":"food","body":{"name":"   ","meal":"breakfast"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {"name":"food: a zero width name","input":{"kind":"food","body":{"name":"﻿","meal":"breakfast"}},"answer":null},
+  {"name":"food: no meal","input":{"kind":"food","body":{"name":"Oats"}},"answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"meal"}}]}}},
+  {
+   "name":"food: another meal",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"brunch"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"meal","options":"breakfast, lunch, dinner, snacks"}}]}}
+  },
+  {
+   "name":"food: calories -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","calories":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"calories","min":0}}]}}
+  },
+  {
+   "name":"food: protein -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","protein":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"protein","min":0}}]}}
+  },
+  {
+   "name":"food: carbs -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","carbs":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"carbs","min":0}}]}}
+  },
+  {
+   "name":"food: fat -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","fat":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"fat","min":0}}]}}
+  },
+  {
+   "name":"food: fiber -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","fiber":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"fiber","min":0}}]}}
+  },
+  {
+   "name":"food: servings -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","servings":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"servings","min":0}}]}}
+  },
+  {
+   "name":"food: serving_quantity -1",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","serving_quantity":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"serving_quantity","min":0}}]}}
+  },
+  {
+   "name":"food: 100.5 servings",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","servings":100.5}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"servings","max":100}}]}}
+  },
+  {
+   "name":"food: unit oz",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","serving_unit":"oz"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"serving_unit","options":"g, ml"}}]}}
+  },
+  {
+   "name":"food: offset 1081",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","tz_offset_minutes":1081}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"tz_offset_minutes","max":1080}}]}}
+  },
+  {"name":"food: name at 200","input":{"kind":"food","body":{"name":{"$text":"x","times":200},"meal":"breakfast"}},"answer":null},
+  {"name":"food: name over 200","input":{"kind":"food","body":{"name":{"$text":"x","times":201},"meal":"breakfast"}},"answer":{"status":400,"code":"FOOD_NAME_TOO_LONG","params":{"max":200}}},
+  {"name":"food: brand at 200","input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","brand":{"$text":"x","times":200}}},"answer":null},
+  {
+   "name":"food: brand over 200",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","brand":{"$text":"x","times":201}}},
+   "answer":{"status":400,"code":"FOOD_BRAND_TOO_LONG","params":{"max":200}}
+  },
+  {"name":"food: serving_size at 100","input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","serving_size":{"$text":"x","times":100}}},"answer":null},
+  {
+   "name":"food: serving_size over 100",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","serving_size":{"$text":"x","times":101}}},
+   "answer":{"status":400,"code":"SERVING_SIZE_TOO_LONG","params":{"max":100}}
+  },
+  {"name":"food: barcode at 50","input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","barcode":{"$text":"x","times":50}}},"answer":null},
+  {
+   "name":"food: barcode over 50",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","barcode":{"$text":"x","times":51}}},
+   "answer":{"status":400,"code":"BARCODE_TOO_LONG","params":{"max":50}}
+  },
+  {"name":"food: image_url at 500","input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","image_url":{"$text":"x","times":500}}},"answer":null},
+  {
+   "name":"food: image_url over 500",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","image_url":{"$text":"x","times":501}}},
+   "answer":{"status":400,"code":"IMAGE_URL_TOO_LONG","params":{"max":500}}
+  },
+  {
+   "name":"food: a name of 101 two-byte letters",
+   "input":{"kind":"food","body":{"name":{"$text":"é","times":101},"meal":"breakfast"}},
+   "answer":{"status":400,"code":"FOOD_NAME_TOO_LONG","params":{"max":200}}
+  },
+  {
+   "name":"food: a name of 67 three-byte letters",
+   "input":{"kind":"food","body":{"name":{"$text":"€","times":67},"meal":"breakfast"}},
+   "answer":{"status":400,"code":"FOOD_NAME_TOO_LONG","params":{"max":200}}
+  },
+  {
+   "name":"food: a name of 51 four-byte letters",
+   "input":{"kind":"food","body":{"name":{"$text":"🥑","times":51},"meal":"breakfast"}},
+   "answer":{"status":400,"code":"FOOD_NAME_TOO_LONG","params":{"max":200}}
+  },
+  {"name":"food: a name of 50 four-byte letters","input":{"kind":"food","body":{"name":{"$text":"🥑","times":50},"meal":"breakfast"}},"answer":null},
+  {
+   "name":"food: spaces around 200 letters",
+   "input":{
+    "kind":"food",
+    "body":{
+     "name":{
+      "$text":" xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ",
+      "times":1
+     },
+     "meal":"breakfast",
+     "brand":{
+      "$text":"  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "times":1
+     }
+    }
+   },
+   "answer":null
+  },
+  {
+   "name":"food: name before brand",
+   "input":{"kind":"food","body":{"name":{"$text":"x","times":201},"meal":"breakfast","brand":{"$text":"x","times":201}}},
+   "answer":{"status":400,"code":"FOOD_NAME_TOO_LONG","params":{"max":200}}
+  },
+  {
+   "name":"food: text before the client id",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","barcode":{"$text":"1","times":51},"client_id":"x"}},
+   "answer":{"status":400,"code":"BARCODE_TOO_LONG","params":{"max":50}}
+  },
+  {"name":"food: client id before the day","input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","client_id":"x","logged_on":"no"}},"answer":{"status":422,"code":"INVALID_CLIENT_ID"}},
+  {"name":"food: bad day","input":{"kind":"food","body":{"name":"Oats","meal":"breakfast","logged_on":"2026-04-31"}},"answer":{"status":400,"code":"INVALID_LOGGED_ON"}},
+  {"name":"food: a saved one is not asked for its client id","input":{"kind":"food","update":true,"body":{"name":"Oats","meal":"breakfast","client_id":"x"}},"answer":null},
+  {
+   "name":"food: a saved one over 100 servings",
+   "input":{"kind":"food","update":true,"body":{"name":"Oats","meal":"breakfast","servings":101}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"servings","max":100}}]}}
+  },
+  {"name":"favourite: accepted","input":{"kind":"savedFood","body":{"name":"Oats","image_url":{"$text":"x","times":501},"servings":500}},"answer":null},
+  {
+   "name":"favourite: no name",
+   "input":{"kind":"savedFood","body":{"name":"  "}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {
+   "name":"favourite: fat -1",
+   "input":{"kind":"savedFood","body":{"name":"Oats","fat":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"fat","min":0}}]}}
+  },
+  {
+   "name":"favourite: unit oz",
+   "input":{"kind":"savedFood","body":{"name":"Oats","serving_unit":"oz"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"serving_unit","options":"g, ml"}}]}}
+  },
+  {"name":"favourite: name over 200","input":{"kind":"savedFood","body":{"name":{"$text":"x","times":201}}},"answer":{"status":400,"code":"FOOD_NAME_TOO_LONG","params":{"max":200}}},
+  {"name":"favourite: brand over 200","input":{"kind":"savedFood","body":{"name":"Oats","brand":{"$text":"x","times":201}}},"answer":{"status":400,"code":"FOOD_BRAND_TOO_LONG","params":{"max":200}}},
+  {
+   "name":"favourite: serving_size over 100",
+   "input":{"kind":"savedFood","body":{"name":"Oats","serving_size":{"$text":"x","times":101}}},
+   "answer":{"status":400,"code":"SERVING_SIZE_TOO_LONG","params":{"max":100}}
+  },
+  {"name":"favourite: barcode over 50","input":{"kind":"savedFood","body":{"name":"Oats","barcode":{"$text":"x","times":51}}},"answer":{"status":400,"code":"BARCODE_TOO_LONG","params":{"max":50}}},
+  {
+   "name":"exercise: accepted",
+   "input":{
+    "kind":"exercise",
+    "body":{
+     "name":"My lift",
+     "muscle_group":"chest",
+     "equipment":"Barbell ",
+     "category":" STRENGTH",
+     "tracking_type":"Time",
+     "secondary_muscles":["Triceps","triceps","chest",""],
+     "client_id":"00000000-0000-4000-8000-000000000001"
+    }
+   },
+   "answer":null
+  },
+  {
+   "name":"exercise: no name",
+   "input":{"kind":"exercise","body":{"name":" ​ ","muscle_group":"chest"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"name"}}]}}
+  },
+  {"name":"exercise: 100 letters","input":{"kind":"exercise","body":{"name":{"$text":"é","times":100},"muscle_group":"chest"}},"answer":null},
+  {
+   "name":"exercise: 101 letters",
+   "input":{"kind":"exercise","body":{"name":{"$text":"é","times":101},"muscle_group":"chest"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_LONG","params":{"field":"name","max":100}}]}}
+  },
+  {
+   "name":"exercise: zero width letters are not counted",
+   "input":{"kind":"exercise","body":{"name":{"$text":"​xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","times":1},"muscle_group":"chest"}},
+   "answer":null
+  },
+  {"name":"exercise: a tab in the name","input":{"kind":"exercise","body":{"name":"a\tb","muscle_group":"chest"}},"answer":null},
+  {"name":"exercise: a line break in the name","input":{"kind":"exercise","body":{"name":"a\nb","muscle_group":"chest"}},"answer":{"status":400,"code":"DISPLAY_NAME_CONTROL_CHARS"}},
+  {
+   "name":"exercise: no muscle",
+   "input":{"kind":"exercise","body":{"name":"x"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"muscle_group"}}]}}
+  },
+  {
+   "name":"exercise: unknown muscle_group",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"legs"}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"muscle_group"}}
+  },
+  {
+   "name":"exercise: unknown equipment",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","equipment":"sofa"}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}
+  },
+  {
+   "name":"exercise: unknown category",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","category":"fun"}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"category"}}
+  },
+  {
+   "name":"exercise: unknown tracking_type",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","tracking_type":"laps"}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"tracking_type"}}
+  },
+  {
+   "name":"exercise: unknown secondary",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","secondary_muscles":["wings"]}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"secondary_muscles"}}
+  },
+  {
+   "name":"exercise: eleven secondary",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","secondary_muscles":["m0","m1","m2","m3","m4","m5","m6","m7","m8","m9","m10"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"secondary_muscles","max":10}}]}}
+  },
+  {
+   "name":"exercise: eleven the same",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","secondary_muscles":["lats","lats","lats","lats","lats","lats","lats","lats","lats","lats","lats"]}},
+   "answer":null
+  },
+  {"name":"exercise: 30 steps","input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":[{"$repeat":30,"of":"go"}," ",""]}},"answer":null},
+  {
+   "name":"exercise: 31 steps",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":[{"$repeat":31,"of":"go"}]}},
+   "answer":{"status":422,"code":"INSTRUCTIONS_TOO_MANY","params":{"max":30}}
+  },
+  {"name":"exercise: a step of 300","input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":[{"$text":"é","times":300}]}},"answer":null},
+  {
+   "name":"exercise: a step of 301",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":[{"$text":"é","times":301}]}},
+   "answer":{"status":422,"code":"INSTRUCTION_TOO_LONG","params":{"max":300}}
+  },
+  {
+   "name":"exercise: a break inside a step",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":["a\nb"]}},
+   "answer":{"status":422,"code":"INSTRUCTION_CONTROL_CHARS"}
+  },
+  {"name":"exercise: a tab inside a step","input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":["a\tb"]}},"answer":null},
+  {
+   "name":"exercise: 2000 in all",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":[{"$repeat":6,"of":{"$text":"a","times":300}},{"$text":"a","times":194}]}},
+   "answer":null
+  },
+  {
+   "name":"exercise: 2001 in all",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","instructions":[{"$repeat":6,"of":{"$text":"a","times":300}},{"$text":"a","times":195}]}},
+   "answer":{"status":422,"code":"INSTRUCTIONS_TEXT_TOO_LONG","params":{"max":2000}}
+  },
+  {
+   "name":"exercise: a description read as steps",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","description":{"$text":"go\r\n","times":31}}},
+   "answer":{"status":422,"code":"INSTRUCTIONS_TOO_MANY","params":{"max":30}}
+  },
+  {
+   "name":"exercise: a long description behind empty steps",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","description":{"$text":"a","times":2500},"instructions":[]}},
+   "answer":null
+  },
+  {
+   "name":"exercise: a long line of a description",
+   "input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","description":{"$text":"a","times":301}}},
+   "answer":{"status":422,"code":"INSTRUCTION_TOO_LONG","params":{"max":300}}
+  },
+  {
+   "name":"exercise: the name of another",
+   "input":{"kind":"exercise","others":["My Lift"],"body":{"name":"my LIFT","muscle_group":"chest"}},
+   "answer":{"status":409,"code":"EXERCISE_NAME_TAKEN","params":{"name":"my LIFT"}}
+  },
+  {
+   "name":"exercise: folded like Go folds",
+   "input":{"kind":"exercise","others":["οδος"],"body":{"name":"ΟΔΟΣ","muscle_group":"chest"}},
+   "answer":{"status":409,"code":"EXERCISE_NAME_TAKEN","params":{"name":"ΟΔΟΣ"}}
+  },
+  {"name":"exercise: sharp s is not two","input":{"kind":"exercise","others":["Straße"],"body":{"name":"Strasse","muscle_group":"chest"}},"answer":null},
+  {
+   "name":"exercise: taxonomy before the name",
+   "input":{"kind":"exercise","others":["My lift"],"body":{"name":"My lift","muscle_group":"chest","equipment":"sofa"}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}
+  },
+  {"name":"exercise: the 500th","input":{"kind":"exercise","others":[{"$repeat":499,"of":"$i"}],"body":{"name":"My lift","muscle_group":"chest"}},"answer":null},
+  {
+   "name":"exercise: the 501st",
+   "input":{"kind":"exercise","others":[{"$repeat":500,"of":"$i"}],"body":{"name":"My lift","muscle_group":"chest"}},
+   "answer":{"status":409,"code":"CUSTOM_EXERCISE_LIMIT","params":{"limit":500}}
+  },
+  {"name":"exercise: bad client id","input":{"kind":"exercise","body":{"name":"My lift","muscle_group":"chest","client_id":"x"}},"answer":{"status":422,"code":"INVALID_CLIENT_ID"}},
+  {
+   "name":"exercise: a saved one with 500 others",
+   "input":{"kind":"exercise","others":[{"$repeat":500,"of":"$i"}],"update":true,"body":{"name":"My lift","muscle_group":"chest","client_id":"x"}},
+   "answer":null
+  },
+  {
+   "name":"exercise: a saved one taking a name",
+   "input":{"kind":"exercise","others":["my lift"],"update":true,"body":{"name":"My lift","muscle_group":"chest"}},
+   "answer":{"status":409,"code":"EXERCISE_NAME_TAKEN","params":{"name":"My lift"}}
+  },
+  {
+   "name":"settings: accepted",
+   "input":{
+    "kind":"settings",
+    "body":{
+     "weight_unit":"kg",
+     "calorie_target":0,
+     "goal":"",
+     "experience":"",
+     "days_per_week":7,
+     "equipment":["barbell","body-only"],
+     "timezone":"Europe/Paris",
+     "display_name":" Al ",
+     "plates_kg":{"bar":0,"sizes":[200,1.25]}
+    }
+   },
+   "answer":null
+  },
+  {"name":"settings: nothing","input":{"kind":"settings","body":{}},"answer":null},
+  {
+   "name":"settings: weight_unit 'st'",
+   "input":{"kind":"settings","body":{"weight_unit":"st"}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"weight_unit","options":"lbs, kg"}}]}}
+  },
+  {
+   "name":"settings: weight_unit ''",
+   "input":{"kind":"settings","body":{"weight_unit":""}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"weight_unit","options":"lbs, kg"}}]}}
+  },
+  {
+   "name":"settings: calorie_target -1",
+   "input":{"kind":"settings","body":{"calorie_target":-1}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"calorie_target","min":0}}]}}
+  },
+  {
+   "name":"settings: protein_target -1",
+   "input":{"kind":"settings","body":{"protein_target":-1}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"protein_target","min":0}}]}}
+  },
+  {
+   "name":"settings: carb_target -1",
+   "input":{"kind":"settings","body":{"carb_target":-1}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"carb_target","min":0}}]}}
+  },
+  {
+   "name":"settings: fat_target -1",
+   "input":{"kind":"settings","body":{"fat_target":-1}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"fat_target","min":0}}]}}
+  },
+  {
+   "name":"settings: goal 'fly'",
+   "input":{"kind":"settings","body":{"goal":"fly"}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"goal","options":"build_muscle, get_stronger, lose_weight, stay_consistent"}}]}}
+  },
+  {
+   "name":"settings: experience 'pro'",
+   "input":{"kind":"settings","body":{"experience":"pro"}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"NOT_AN_OPTION","params":{"field":"experience","options":"new, some, experienced"}}]}}
+  },
+  {
+   "name":"settings: days_per_week 8",
+   "input":{"kind":"settings","body":{"days_per_week":8}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"days_per_week","max":7}}]}}
+  },
+  {
+   "name":"settings: days_per_week -1",
+   "input":{"kind":"settings","body":{"days_per_week":-1}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"days_per_week","min":0}}]}}
+  },
+  {
+   "name":"settings: name of 60",
+   "input":{"kind":"settings","body":{"display_name":{"$text":" éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé ","times":1}}},
+   "answer":null
+  },
+  {
+   "name":"settings: name of 61",
+   "input":{"kind":"settings","body":{"display_name":{"$text":"é","times":61}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"TOO_LONG","params":{"field":"display_name","max":60}}]}}
+  },
+  {"name":"settings: name with a break","input":{"kind":"settings","body":{"display_name":"a\nb","weight_unit":"st"}},"answer":{"status":400,"code":"DISPLAY_NAME_CONTROL_CHARS"}},
+  {"name":"settings: empty name","input":{"kind":"settings","body":{"display_name":""}},"answer":null},
+  {
+   "name":"settings: bar 201",
+   "input":{"kind":"settings","body":{"plates_lbs":{"bar":201,"sizes":[]}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"bar","max":200}}]}}
+  },
+  {
+   "name":"settings: bar -1",
+   "input":{"kind":"settings","body":{"plates_kg":{"bar":-1}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"bar","min":0}}]}}
+  },
+  {
+   "name":"settings: plate 0",
+   "input":{"kind":"settings","body":{"plates_lbs":{"bar":45,"sizes":[0]}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"NOT_ABOVE_MINIMUM","params":{"field":"sizes[0]","min":0}}]}}
+  },
+  {
+   "name":"settings: plate 201",
+   "input":{"kind":"settings","body":{"plates_kg":{"bar":20,"sizes":[201]}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"sizes[0]","max":200}}]}}
+  },
+  {
+   "name":"settings: 21 plates",
+   "input":{"kind":"settings","body":{"plates_kg":{"bar":20,"sizes":[{"$repeat":21,"of":1}]}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"sizes","max":20}}]}}
+  },
+  {"name":"settings: none equipment","input":{"kind":"settings","body":{"equipment":["none"]}},"answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}},
+  {"name":"settings: equipment twice","input":{"kind":"settings","body":{"equipment":["barbell","barbell"]}},"answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}},
+  {"name":"settings: no equipment","input":{"kind":"settings","body":{"equipment":[]}},"answer":null},
+  {"name":"settings: empty timezone","input":{"kind":"settings","body":{"timezone":""}},"answer":{"status":400,"code":"TIMEZONE_EMPTY"}},
+  {"name":"settings: unknown timezone","input":{"kind":"settings","body":{"timezone":"Mars/Olympus"}},"answer":{"status":400,"code":"UNKNOWN_TIMEZONE","params":{"timezone":"Mars/Olympus"}}},
+  {
+   "name":"settings: a rule before the equipment",
+   "input":{"kind":"settings","body":{"days_per_week":9,"equipment":["none"]}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"days_per_week","max":7}}]}}
+  },
+  {
+   "name":"settings: equipment before the timezone",
+   "input":{"kind":"settings","body":{"equipment":["none"],"timezone":""}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}
+  },
+  {
+   "name":"program: 2001 rows counting the days",
+   "input":{
+    "kind":"program",
+    "body":{
+     "name":"p",
+     "days":[
+      {
+       "exercises":[
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":499,"of":{}}]},
+        {"exercise_id":1,"sets":[{"$repeat":495,"of":{}}]}
+       ]
+      },
+      {"$repeat":4,"of":{"is_rest_day":true}}
+     ]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_PROGRAM_ROWS","params":{"max":2000}}]}}
+  },
+  {
+   "name":"workout: superset label -1",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"superset_group":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"superset_group","min":1}}]}}
+  },
+  {
+   "name":"workout: every rule broken at once",
+   "input":{"kind":"workout","body":{"name":"","exercises":[{"superset_group":1000,"sets":[{"duration":-1,"rpe":11}]},{"exercise_id":1,"superset_group":0},{"superset_group":1000}]}},
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{
+     "violations":[
+      {"code":"REQUIRED","params":{"field":"name"}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"superset_group","max":999}},
+      {"code":"BELOW_MINIMUM","params":{"field":"duration","min":0}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"rpe","max":10}},
+      {"code":"BELOW_MINIMUM","params":{"field":"superset_group","min":1}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"superset_group","max":999}},
+      {"code":"SUPERSET_NOT_CONTIGUOUS"}
+     ]
+    }
+   }
+  },
+  {
+   "name":"program: every rule broken at once",
+   "input":{
+    "kind":"program",
+    "body":{"name":"","days":[{"exercises":[{"superset_group":1},{"exercise_id":1},{"superset_group":1}]},{"exercises":[{"superset_group":2,"sets":[{"target_duration":-1}]},{},{"superset_group":2}]}]}
+   },
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{
+     "violations":[
+      {"code":"REQUIRED","params":{"field":"name"}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"BELOW_MINIMUM","params":{"field":"target_duration","min":0}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"REQUIRED","params":{"field":"exercise_id"}},
+      {"code":"SUPERSET_NOT_CONTIGUOUS"},
+      {"code":"SUPERSET_NOT_CONTIGUOUS"}
+     ]
+    }
+   }
+  },
+  {
+   "name":"food: every rule broken at once",
+   "input":{"kind":"food","body":{"meal":"brunch","calories":-1,"servings":101,"serving_unit":"oz","tz_offset_minutes":-1081}},
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{
+     "violations":[
+      {"code":"REQUIRED","params":{"field":"name"}},
+      {"code":"NOT_AN_OPTION","params":{"field":"meal","options":"breakfast, lunch, dinner, snacks"}},
+      {"code":"BELOW_MINIMUM","params":{"field":"calories","min":0}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"servings","max":100}},
+      {"code":"NOT_AN_OPTION","params":{"field":"serving_unit","options":"g, ml"}},
+      {"code":"BELOW_MINIMUM","params":{"field":"tz_offset_minutes","min":-1080}}
+     ]
+    }
+   }
+  },
+  {
+   "name":"food: offset -1081",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"lunch","tz_offset_minutes":-1081}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"tz_offset_minutes","min":-1080}}]}}
+  },
+  {"name":"food: offset -1080","input":{"kind":"food","body":{"name":"Oats","meal":"lunch","tz_offset_minutes":-1080}},"answer":null},
+  {
+   "name":"food: 100.4 servings",
+   "input":{"kind":"food","body":{"name":"Oats","meal":"lunch","servings":100.4}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"servings","max":100}}]}}
+  },
+  {"name":"food: large figures","input":{"kind":"food","body":{"name":"Oats","meal":"lunch","calories":1000000,"serving_quantity":1000000,"protein":100000}},"answer":null},
+  {"name":"favourite: large figures","input":{"kind":"savedFood","body":{"name":"Oats","calories":1000000,"serving_quantity":1000000}},"answer":null},
+  {
+   "name":"weight: 2000.005",
+   "input":{"kind":"weight","body":{"weight":2000.005}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"weight","max":2000}}]}}
+  },
+  {"name":"exercise: a name apart by an accent","input":{"kind":"exercise","others":["Développé"],"body":{"name":"Developpe","muscle_group":"chest"}},"answer":null},
+  {"name":"exercise: a dotless i is not an i","input":{"kind":"exercise","others":["lift"],"body":{"name":"lıft","muscle_group":"chest"}},"answer":null},
+  {"name":"exercise: a dotted capital I is not an i","input":{"kind":"exercise","others":["lift"],"body":{"name":"LİFT","muscle_group":"chest"}},"answer":null},
+  {
+   "name":"exercise: a long s is an s",
+   "input":{"kind":"exercise","others":["press"],"body":{"name":"preſs","muscle_group":"chest"}},
+   "answer":{"status":409,"code":"EXERCISE_NAME_TAKEN","params":{"name":"preſs"}}
+  },
+  {
+   "name":"exercise: ten secondary muscles",
+   "input":{"kind":"exercise","body":{"name":"x","muscle_group":"chest","secondary_muscles":["shoulders","biceps","triceps","forearms","abdominals","lats","middle-back","lower-back","traps","glutes"]}},
+   "answer":null
+  },
+  {"name":"settings: 20 plates, bar 200, plate 200","input":{"kind":"settings","body":{"plates_lbs":{"bar":200,"sizes":[{"$repeat":20,"of":200}]}}},"answer":null},
+  {
+   "name":"settings: plate 200.5",
+   "input":{"kind":"settings","body":{"plates_lbs":{"bar":45,"sizes":[45,200.5]}}},
+   "answer":{"status":400,"code":"INVALID_FIELDS","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"sizes[1]","max":200}}]}}
+  },
+  {"name":"settings: large targets","input":{"kind":"settings","body":{"calorie_target":1000000,"protein_target":100000,"carb_target":100000,"fat_target":100000}},"answer":null},
+  {
+   "name":"settings: every rule broken at once",
+   "input":{
+    "kind":"settings",
+    "body":{
+     "weight_unit":"st",
+     "calorie_target":-1,
+     "display_name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "goal":"fly",
+     "days_per_week":8,
+     "plates_lbs":{"bar":201,"sizes":[0,201]},
+     "plates_kg":{"bar":-1,"sizes":[{"$repeat":21,"of":1}]}
+    }
+   },
+   "answer":{
+    "status":400,
+    "code":"INVALID_FIELDS",
+    "params":{
+     "violations":[
+      {"code":"NOT_AN_OPTION","params":{"field":"weight_unit","options":"lbs, kg"}},
+      {"code":"BELOW_MINIMUM","params":{"field":"calorie_target","min":0}},
+      {"code":"TOO_LONG","params":{"field":"display_name","max":60}},
+      {"code":"NOT_AN_OPTION","params":{"field":"goal","options":"build_muscle, get_stronger, lose_weight, stay_consistent"}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"days_per_week","max":7}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"bar","max":200}},
+      {"code":"NOT_ABOVE_MINIMUM","params":{"field":"sizes[0]","min":0}},
+      {"code":"ABOVE_MAXIMUM","params":{"field":"sizes[1]","max":200}},
+      {"code":"BELOW_MINIMUM","params":{"field":"bar","min":0}},
+      {"code":"TOO_MANY_ITEMS","params":{"field":"sizes","max":20}}
+     ]
+    }
+   }
+  },
+  {"name":"day order: accepted","input":{"kind":"dayOrder","body":{"ids":[1,2]}},"answer":null},
+  {"name":"day order: 500 ids","input":{"kind":"dayOrder","body":{"ids":[{"$repeat":500,"of":1}]}},"answer":null},
+  {
+   "name":"day order: 501 ids",
+   "input":{"kind":"dayOrder","body":{"ids":[{"$repeat":501,"of":1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"ids","max":500}}]}}
+  },
+  {"name":"new day: accepted","input":{"kind":"dayAdd","body":{"position":0,"name":"x","client_id":"00000000-0000-4000-8000-000000000001"}},"answer":null},
+  {"name":"new day: nothing","input":{"kind":"dayAdd","body":{}},"answer":null},
+  {
+   "name":"new day: position -1",
+   "input":{"kind":"dayAdd","body":{"position":-1,"client_id":"x"}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"position","min":0}}]}}
+  },
+  {"name":"new day: bad client id","input":{"kind":"dayAdd","body":{"client_id":"x"}},"answer":{"status":422,"code":"INVALID_CLIENT_ID"}},
+  {
+   "name":"added exercises: accepted",
+   "input":{
+    "kind":"exercisesAdd",
+    "body":{
+     "position":0,
+     "exercises":[
+      {"exercise_id":1,"rest_seconds":86400,"sets":[{"target_reps":10000,"target_weight":1000000,"target_duration":86400,"target_distance":1000000}],"client_id":"00000000-0000-4000-8000-000000000001"},
+      {"exercise_id":1,"rest_seconds":0,"sets":[{"target_reps":0}]}
+     ]
+    }
+   },
+   "answer":null
+  },
+  {"name":"added exercises: none","input":{"kind":"exercisesAdd","body":{}},"answer":null},
+  {
+   "name":"added exercises: position -1",
+   "input":{"kind":"exercisesAdd","body":{"position":-1,"exercises":[{"exercise_id":1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"position","min":0}}]}}
+  },
+  {
+   "name":"added exercises: rest_seconds -1",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"rest_seconds":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"rest_seconds","min":0}}]}}
+  },
+  {
+   "name":"added exercises: rest_seconds 86401",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"rest_seconds":86401}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"rest_seconds","max":86400}}]}}
+  },
+  {
+   "name":"added exercises: target_reps -1",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_reps":-1}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_reps","min":0}}]}}
+  },
+  {
+   "name":"one exercise: target_reps -1",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_reps":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_reps","min":0}}]}}
+  },
+  {
+   "name":"added exercises: target_reps 10001",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_reps":10001}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_reps","max":10000}}]}}
+  },
+  {
+   "name":"one exercise: target_reps 10001",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_reps":10001}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_reps","max":10000}}]}}
+  },
+  {
+   "name":"added exercises: target_weight -1",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_weight":-1}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_weight","min":0}}]}}
+  },
+  {
+   "name":"one exercise: target_weight -1",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_weight":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_weight","min":0}}]}}
+  },
+  {
+   "name":"added exercises: target_weight 1000001",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_weight":1000001}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_weight","max":1000000}}]}}
+  },
+  {
+   "name":"one exercise: target_weight 1000001",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_weight":1000001}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_weight","max":1000000}}]}}
+  },
+  {
+   "name":"added exercises: target_duration -1",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_duration":-1}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_duration","min":0}}]}}
+  },
+  {
+   "name":"one exercise: target_duration -1",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_duration":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_duration","min":0}}]}}
+  },
+  {
+   "name":"added exercises: target_duration 86401",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_duration":86401}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_duration","max":86400}}]}}
+  },
+  {
+   "name":"one exercise: target_duration 86401",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_duration":86401}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_duration","max":86400}}]}}
+  },
+  {
+   "name":"added exercises: target_distance -1",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_distance":-1}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_distance","min":0}}]}}
+  },
+  {
+   "name":"one exercise: target_distance -1",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_distance":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"target_distance","min":0}}]}}
+  },
+  {
+   "name":"added exercises: target_distance 1000001",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"target_distance":1000001}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_distance","max":1000000}}]}}
+  },
+  {
+   "name":"one exercise: target_distance 1000001",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"target_distance":1000001}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"target_distance","max":1000000}}]}}
+  },
+  {"name":"added exercises: 100","input":{"kind":"exercisesAdd","body":{"exercises":[{"$repeat":100,"of":{"exercise_id":1}}]}},"answer":null},
+  {
+   "name":"added exercises: 101",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"$repeat":101,"of":{"exercise_id":1}}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"exercises","max":100}}]}}
+  },
+  {
+   "name":"added exercises: 501 sets",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"sets":[{"$repeat":501,"of":{}}]}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"sets","max":500}}]}}
+  },
+  {
+   "name":"added exercises: no exercise id",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"exercise_id"}}]}}
+  },
+  {"name":"added exercises: unknown exercise","input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":999999999}]}},"answer":{"status":400,"code":"UNKNOWN_EXERCISES"}},
+  {
+   "name":"added exercises: bad client id",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1},{"exercise_id":999999999,"client_id":"x"}]}},
+   "answer":{"status":422,"code":"INVALID_CLIENT_ID"}
+  },
+  {
+   "name":"added exercises: a rule before the client id",
+   "input":{"kind":"exercisesAdd","body":{"exercises":[{"exercise_id":1,"client_id":"x","rest_seconds":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"rest_seconds","min":0}}]}}
+  },
+  {"name":"one exercise: accepted","input":{"kind":"exerciseUpdate","body":{"exercise_id":2,"notes":"n","rest_seconds":86400,"sets":[{"target_reps":5,"target_weight":100}]}},"answer":null},
+  {"name":"one exercise: nothing","input":{"kind":"exerciseUpdate","body":{}},"answer":null},
+  {
+   "name":"one exercise: exercise 0",
+   "input":{"kind":"exerciseUpdate","body":{"exercise_id":0}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"NOT_ABOVE_MINIMUM","params":{"field":"exercise_id","min":0}}]}}
+  },
+  {"name":"one exercise: unknown exercise","input":{"kind":"exerciseUpdate","body":{"exercise_id":999999999}},"answer":{"status":400,"code":"UNKNOWN_EXERCISES"}},
+  {
+   "name":"one exercise: rest_seconds -1",
+   "input":{"kind":"exerciseUpdate","body":{"rest_seconds":-1}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"rest_seconds","min":0}}]}}
+  },
+  {
+   "name":"one exercise: rest_seconds 86401",
+   "input":{"kind":"exerciseUpdate","body":{"rest_seconds":86401}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"rest_seconds","max":86400}}]}}
+  },
+  {"name":"one exercise: 500 sets","input":{"kind":"exerciseUpdate","body":{"sets":[{"$repeat":500,"of":{"target_reps":5,"target_weight":100}}]}},"answer":null},
+  {
+   "name":"one exercise: 501 sets",
+   "input":{"kind":"exerciseUpdate","body":{"sets":[{"$repeat":501,"of":{"target_reps":5,"target_weight":100}}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"sets","max":500}}]}}
+  },
+  {
+   "name":"exercise order: superset label -1",
+   "input":{"kind":"exerciseOrder","body":{"exercises":[{"id":1,"superset_group":-1}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"superset_group","min":1}}]}}
+  },
+  {
+   "name":"exercise order: superset label 0",
+   "input":{"kind":"exerciseOrder","body":{"exercises":[{"id":1,"superset_group":0}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"superset_group","min":1}}]}}
+  },
+  {"name":"exercise order: superset label 1","input":{"kind":"exerciseOrder","body":{"exercises":[{"id":1,"superset_group":1}]}},"answer":null},
+  {"name":"exercise order: superset label 999","input":{"kind":"exerciseOrder","body":{"exercises":[{"id":1,"superset_group":999}]}},"answer":null},
+  {
+   "name":"exercise order: superset label 1000",
+   "input":{"kind":"exerciseOrder","body":{"exercises":[{"id":1,"superset_group":1000}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"superset_group","max":999}}]}}
+  },
+  {"name":"exercise order: no label","input":{"kind":"exerciseOrder","body":{"exercises":[{"id":1,"superset_group":null}]}},"answer":null},
+  {
+   "name":"exercise order: 501",
+   "input":{"kind":"exerciseOrder","body":{"exercises":[{"$repeat":501,"of":{"id":1}}]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"exercises","max":500}}]}}
+  },
+  {
+   "name":"workout: reps with a fraction",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":2.5}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.sets.reps"}}
+  },
+  {
+   "name":"workout: a weight as text",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"weight":"5"}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.sets.weight"}}
+  },
+  {
+   "name":"workout: a duration with a fraction",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"duration":1.5}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"duration"}}
+  },
+  {
+   "name":"workout: an exercise id as text",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":"1"}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.exercise_id"}}
+  },
+  {
+   "name":"workout: a wrong type before a broken rule",
+   "input":{"kind":"workout","body":{"name":"","exercises":[{"exercise_id":1,"sets":[{"reps":1.5}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.sets.reps"}}
+  },
+  {
+   "name":"workout: a day for a moment",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-01-02"}},
+   "answer":{"status":400,"code":"BODY_UNREADABLE"}
+  },
+  {
+   "name":"workout: a moment without a zone",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-01-02T10:00:00"}},
+   "answer":{"status":400,"code":"BODY_UNREADABLE"}
+  },
+  {"name":"workout: an empty moment","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":""}},"answer":{"status":400,"code":"BODY_UNREADABLE"}},
+  {
+   "name":"workout: a day that is not one",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-02-30T10:00:00Z"}},
+   "answer":{"status":400,"code":"BODY_UNREADABLE"}
+  },
+  {
+   "name":"workout: a moment with a fraction and an offset",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-01-02T10:00:00.123+05:30"}},
+   "answer":null
+  },
+  {"name":"workout info: a moment without a zone","input":{"kind":"workoutInfo","body":{"started_at":"2026-01-02T10:00:00"}},"answer":{"status":400,"code":"BODY_UNREADABLE"}},
+  {"name":"set: reps as text","input":{"kind":"workoutSet","body":{"reps":"5"}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"reps"}}},
+  {"name":"added set: a place with a fraction","input":{"kind":"addedSet","body":{"set_number":1.5}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"set_number"}}},
+  {
+   "name":"program: target reps with a fraction",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":2.5}]}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"days.exercises.sets.target_reps"}}
+  },
+  {"name":"day order: an id as text","input":{"kind":"dayOrder","body":{"ids":["1"]}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"ids"}}},
+  {"name":"day add: a position with a fraction","input":{"kind":"dayAdd","body":{"position":0.5}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"position"}}},
+  {"name":"exercise update: rest with a fraction","input":{"kind":"exerciseUpdate","body":{"rest_seconds":1.5}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"rest_seconds"}}},
+  {"name":"weight: as text","input":{"kind":"weight","body":{"weight":"180"}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"weight"}}},
+  {"name":"weight: a day for a moment","input":{"kind":"weight","body":{"weight":180,"logged_at":"2026-01-02"}},"answer":{"status":400,"code":"BODY_UNREADABLE"}},
+  {
+   "name":"starter: no id",
+   "input":{"kind":"starter","body":{"client_id":"","goal":"build_muscle","days_per_week":3,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"client_id"}}]}}
+  },
+  {
+   "name":"starter: an id that is none",
+   "input":{"kind":"starter","body":{"client_id":"x","goal":"build_muscle","days_per_week":3,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"INVALID_CLIENT_ID"}
+  },
+  {
+   "name":"starter: one day",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":1,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"days_per_week","min":2}}]}}
+  },
+  {
+   "name":"starter: seven days",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":7,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"days_per_week","max":6}}]}}
+  },
+  {
+   "name":"starter: days with a fraction",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":2.5,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"days_per_week"}}
+  },
+  {
+   "name":"starter: an unknown goal and experience",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"fly","days_per_week":3,"experience":"x","equipment":["barbell"]}},
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{
+     "violations":[
+      {"code":"NOT_AN_OPTION","params":{"field":"goal","options":"build_muscle, get_stronger, lose_weight, stay_consistent"}},
+      {"code":"NOT_AN_OPTION","params":{"field":"experience","options":"new, some, experienced"}}
+     ]
+    }
+   }
+  },
+  {
+   "name":"starter: too much gear",
+   "input":{
+    "kind":"starter",
+    "body":{
+     "client_id":"00000000-0000-4000-8000-000000000001",
+     "goal":"build_muscle",
+     "days_per_week":3,
+     "experience":"some",
+     "equipment":["barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell"]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"equipment","max":12}}]}}
+  },
+  {
+   "name":"starter: unknown gear",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":3,"experience":"some","equipment":["sofa"]}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}
+  }
+ ]
+}

@@ -209,8 +209,8 @@ func copyDayExercises(tx *sql.Tx, fromDay, pid, toDay int64) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO program_sets (program_exercise_id, set_number, target_reps, target_weight, target_duration, target_distance)
-			SELECT ?, set_number, target_reps, target_weight, target_duration, target_distance FROM program_sets WHERE program_exercise_id = ? ORDER BY set_number`, peid, r.id); err != nil {
+		if _, err := tx.Exec(`INSERT INTO program_sets (program_exercise_id, set_number, target_reps, target_weight, target_duration, target_distance, weight_cleared)
+			SELECT ?, set_number, target_reps, target_weight, target_duration, target_distance, weight_cleared FROM program_sets WHERE program_exercise_id = ? ORDER BY set_number`, peid, r.id); err != nil {
 			return err
 		}
 	}
@@ -489,6 +489,25 @@ func writeProgramSets(tx *sql.Tx, row int64, sets []models.PatchSetReq) error {
 				return err
 			}
 			continue
+		}
+		// A weight taken away is not filled in again; one typed ends that.
+		if st.TargetWeight != nil {
+			var had float64
+			if err := tx.QueryRow(`SELECT target_weight FROM program_sets WHERE id = ?`, ids[i]).Scan(&had); err != nil {
+				return err
+			}
+			if *st.TargetWeight <= 0 && had > 0 {
+				if err := forgetFirstWeightTx(tx, ids[i]); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(`UPDATE program_sets SET weight_cleared = 1 WHERE id = ?`, ids[i]); err != nil {
+					return err
+				}
+			} else if *st.TargetWeight > 0 {
+				if _, err := tx.Exec(`UPDATE program_sets SET weight_cleared = 0 WHERE id = ?`, ids[i]); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := tx.Exec(`UPDATE program_sets SET set_number = ?1,
 			target_reps = COALESCE(?2, target_reps), target_weight = COALESCE(?3, target_weight),

@@ -1,6 +1,6 @@
 // Fails when the exported web bundle outgrows apps/app/perf-budget.json. The one place
 // the budget is read; CI runs this and nothing else compares sizes.
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -10,9 +10,9 @@ const dist = join(root, 'dist')
 const budget = JSON.parse(readFileSync(join(root, 'perf-budget.json'), 'utf8'))
 
 const walk = (dir) =>
-  readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n)
-    return statSync(p).isDirectory() ? walk(p) : [p]
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name)
+    return e.isDirectory() ? walk(p) : [p]
   })
 
 const gz = (p) => gzipSync(readFileSync(p)).length

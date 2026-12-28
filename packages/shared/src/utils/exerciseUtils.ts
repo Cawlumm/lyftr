@@ -51,6 +51,15 @@ const slugOf = (raw: string | undefined | null): string => (raw ?? '').trim().to
 
 const isOneOf = <T extends string>(list: readonly T[], s: string): s is T => (list as readonly string[]).includes(s)
 
+// What a custom exercise may hold, as the server checks it: backend/models (CreateExerciseRequest,
+// steps.go) and backend/stores/exercise_custom.go (MaxCustomExercises). Counted in characters.
+export const MAX_SECONDARY_MUSCLES = 10
+export const MAX_STEPS = 30
+export const MAX_STEP_LENGTH = 300
+export const MAX_STEPS_TEXT = 2000
+/** One person's cap on custom exercises that are not archived. */
+export const MAX_CUSTOM_EXERCISES = 500
+
 export function equipmentLabel(raw: string | undefined | null): string {
   const slug = slugOf(raw)
   return isOneOf(EQUIPMENT_SLUGS, slug) ? i18n.t(`exercises.equipment.${slug}`) : (raw ?? '')

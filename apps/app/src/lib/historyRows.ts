@@ -13,16 +13,15 @@ const list = async (params: { offset?: number; limit: number; q?: string }): Pro
 }
 
 export async function readHistory(offset: number, limit: number, q?: string): Promise<HistoryRow[]> {
-  // The summaries have no search.
-  if (q) return (await list({ offset, limit, q })).map(rowOfWorkout)
+  const params = { offset, limit, ...(q && { q }) }
   try {
-    const rows = await client.workoutAPI.summaries({ offset, limit })
+    const rows = await client.workoutAPI.summaries(params)
     if (!Array.isArray(rows)) throw new Error('unreadable')
     const holds = holdExercises(lastTimesNow())
     return rows.map((r) => historyRow(r, holds))
   } catch (err) {
     if (!without(err)) throw err
-    return (await list({ offset, limit })).map(rowOfWorkout)
+    return (await list(params)).map(rowOfWorkout)
   }
 }
 

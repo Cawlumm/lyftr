@@ -12,6 +12,9 @@ The languages the app ships are listed here.
 `../catalog.test.ts` fails when a supported language has no row here, or a row's name differs
 from `LANGUAGE_NAMES`.
 
+`phoneWords/` holds, per language, the words only phone mode says; the web does not load them. A language
+needs both files.
+
 How to add a language, and the key-naming rules: see the "Translations" section of
 [CONTRIBUTING.md](../../../../../CONTRIBUTING.md).
 

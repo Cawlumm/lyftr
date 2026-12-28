@@ -1,15 +1,11 @@
-import { render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { i18n, type Program } from '@lyftr/shared'
+import { i18n } from '@lyftr/shared'
 import { ART, DISCS, SLEEVE_PLATES, WIDE } from '../progress/liftArt'
 import { RACK_COLOURS, RACK_PLATE } from '../dashboard/rackArt'
 import { pastDay } from '../exercises/words'
 import { legendName } from './MonthView'
-import { Round } from './Round'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
-
-const hidden = { includeHiddenElements: true }
 
 it('keeps cream for a new best: no kind of day, exercise or peg wears it', () => {
   const cream = [ART.discBest, require('../../../assets/gym/set-cream.webp')]
@@ -18,19 +14,6 @@ it('keeps cream for a new best: no kind of day, exercise or peg wears it', () =>
   expect(new Set(DISCS).size).toBe(4)
   expect(RACK_COLOURS).not.toContain('cream')
   expect(Object.keys(RACK_PLATE.image)).not.toContain('cream')
-})
-
-it('draws a day not trained yet as an empty place, with no plate', async () => {
-  const exercises = [{ sets: [] }]
-  const program = {
-    days: [{ id: 1, name: 'Push', exercises }, { id: 2, name: 'Pull', exercises }, { id: 3, name: 'Legs', exercises }],
-    done_day_ids: [1],
-  } as unknown as Program
-  const view = await render(<Round program={program} picked={2} next={2} onPick={jest.fn()} />)
-  expect(screen.getAllByTestId('empty-place-next', hidden)).toHaveLength(1)
-  expect(screen.getAllByTestId('empty-place', hidden)).toHaveLength(1)
-  // One picture: the day that was trained.
-  expect(JSON.stringify(view.toJSON()).match(/"source"/g)).toHaveLength(1)
 })
 
 it('names a day in full in the legend, one name for an A and a B', () => {

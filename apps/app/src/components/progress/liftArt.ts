@@ -76,17 +76,13 @@ export const DISCS: readonly number[] = [
   require('../../../assets/lift/disc-violet.webp'),
 ]
 
-/** A plate of the tower, in the order of TowerPlate.colour. */
+/** A plate of the year's tower, one colour a quarter. */
 export const WIDE: readonly number[] = [
   require('../../../assets/lift/wide-bright.webp'),
   require('../../../assets/lift/wide-blue.webp'),
   require('../../../assets/lift/wide-dark.webp'),
   require('../../../assets/lift/wide-violet.webp'),
 ]
-export const WIDE_BEFORE = {
-  light: require('../../../assets/lift/wide-pale.webp') as number,
-  dark: require('../../../assets/lift/wide-dark.webp') as number,
-}
 
 /** The bar, lit from above, in each theme: navy steel on a light page, steel blue on a dark one. */
 export const BAR = { light: ['#3A4E7C', '#1B2A4A'], dark: [STEEL.dark.body, STEEL.dark.shade] } as const

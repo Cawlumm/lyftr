@@ -80,7 +80,7 @@ test.describe('Route walk, not yet onboarded', () => {
   test('onboarding', async ({ page, request }, testInfo) => {
     await signInAs(page, await registerFreshUser(request, 'polish'))
     await walk(page, testInfo, 'onboarding', '/onboarding')
-    await expect(page.getByRole('heading', { name: "What's your main goal?" })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What do you want most?' })).toBeVisible()
   })
 })
 

@@ -61,7 +61,7 @@ test('without signal, what adds says it needs signal and changes nothing', async
   await page.route('**/api/v1/**', (route) => route.abort('internetdisconnected'))
   await page.getByRole('button', { name: 'Program options' }).click()
   await page.getByRole('menuitem', { name: 'Add a day' }).or(page.getByRole('button', { name: 'Add a day' })).click()
-  await page.getByRole('menuitem', { name: 'Free day' }).or(page.getByRole('button', { name: 'Free day' })).click()
+  await page.getByRole('menuitem', { name: 'Rest day' }).or(page.getByRole('button', { name: 'Rest day' })).click()
   await expect(page.getByText('That needs signal. Nothing was changed.')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Rest, / })).toHaveCount(0)
 

@@ -59,15 +59,30 @@ describe('Plan', () => {
     expect(pose()).toBe('board')
   })
 
-  it('starts the due day in one tap, and another day of the round in two', async () => {
+  it('starts the due day in one tap', async () => {
     await page(program())
     await fireEvent.press(screen.getByRole('button', { name: 'Start Push A' }))
     expect(useWorkoutSession.getState().session!.program_day_id).toBe(10)
     expect(router.navigate).toHaveBeenCalledWith('/workouts/active')
-    await act(async () => useWorkoutSession.setState({ session: null }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Pull A, later' }))
+  })
+
+  it('starts another day of the plan in two taps', async () => {
+    await page(program())
+    expect(screen.queryByRole('button', { name: 'Start Pull A' })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Another day' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Start Pull A' }))
     expect(useWorkoutSession.getState().session!.program_day_id).toBe(11)
+  })
+
+  it.each([['with a plan', () => page(program())], ['with none', async () => {
+    jest.spyOn(client.programAPI, 'list').mockResolvedValue([])
+    await render(<Plan />)
+    await settle()
+  }]])('starts an empty workout in one tap, %s', async (_, open) => {
+    await open()
+    await fireEvent.press(screen.getByRole('button', { name: 'Empty workout' }))
+    expect(useWorkoutSession.getState().session).toMatchObject({ exercises: [] })
+    expect(router.navigate).toHaveBeenCalledWith('/workouts/active')
   })
 
   it('puts the offered weight on at once, and Undo leaves the server alone', async () => {
@@ -120,23 +135,50 @@ describe('History', () => {
     expect(pose()).toBe('lens')
   })
 
-  it('draws each workout under its week with its length, sets and bests', async () => {
+  const lift = (exercise_id: number, name: string, best: object) => ({ exercise_id, name, best: { reps: 0, weight: 0, duration: 0, distance: 0, ...best } })
+
+  it('names each exercise with its best set, three of them, counts the rest and says the bests', async () => {
+    jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([
+      summary({
+        bests: [{ exercise_id: 9, name: 'Squat', set_id: 1, weight: 200, reps: 5 }],
+        lifts: [
+          lift(1, 'Leg Press', { reps: 10, weight: 90 }), lift(2, 'Plank', { duration: 45 }), lift(3, 'Pullups', { reps: 12 }),
+          lift(4, 'Run', { distance: 2414, duration: 855 }), lift(5, 'Curl', { reps: 8, weight: 20 }),
+        ],
+      }),
+      summary({ id: 4, name: 'Run', day: addDays(TODAY, -15), exercises: [], lifts: [lift(4, 'Treadmill', { distance: 2414, duration: 855 })] }),
+    ])
+    const whole = jest.spyOn(client.workoutAPI, 'list')
+    await render(<History />)
+    await settle()
+    expect(screen.getByRole('button', { name: /^Legs A, .*41 min, Leg Press 90 lb × 10, Plank 0:45, Pullups 12 reps, \+2 more, 1 best$/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Run, .*Treadmill 1\.5 mi · 14:15$/ })).toBeTruthy()
+    expect(whole).not.toHaveBeenCalled()
+  })
+
+  it('still reads a row from a server whose summaries name no sets', async () => {
     jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([
       summary({ bests: [{ exercise_id: 9, name: 'Squat', set_id: 1, weight: 200, reps: 5 }] }),
-      summary({ id: 4, name: 'Run', day: addDays(TODAY, -15), exercises: [], cardio_meters: 2414, cardio_seconds: 855 }),
     ])
     await render(<History />)
     await settle()
     expect(screen.getByRole('button', { name: /^Legs A, .*41 min, 4 sets, 1 best$/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Run, .*1\.5 mi, 14:15$/ })).toBeTruthy()
   })
 
   it('reads whole workouts from a server without summaries', async () => {
     jest.spyOn(client.workoutAPI, 'summaries').mockRejectedValue({ response: { status: 400 } })
-    jest.spyOn(client.workoutAPI, 'list').mockResolvedValue([{ id: 2, name: 'Old push', duration: 60, started_at: `${TODAY}T12:00:00Z`, tz_offset_minutes: 0, exercises: [{ exercise_id: 1, sets: [{ reps: 5, weight: 100 }] }] } as unknown as Workout])
+    jest.spyOn(client.workoutAPI, 'list').mockResolvedValue([{ id: 2, name: 'Old push', duration: 60, started_at: `${TODAY}T12:00:00Z`, tz_offset_minutes: 0, exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Bench', tracking_type: 'weight_reps' }, sets: [{ reps: 5, weight: 100 }] }] } as unknown as Workout])
     await render(<History />)
     await settle()
-    expect(screen.getByRole('button', { name: /^Old push, .*1 set/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Old push, .*Bench 100 lb × 5$/ })).toBeTruthy()
+  })
+
+  it.each([['en', /2024.* to .*2025$/], ['es', /2024.* al .*2025$/]])('gives each end of a week over New Year its own year (%s)', async (language, heading) => {
+    await i18n.changeLanguage(language)
+    jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([summary({ day: '2025-01-02' })])
+    await render(<History />)
+    await settle()
+    expect(screen.getByText(heading)).toBeTruthy()
   })
 
   it('turns to the month in one tap and remembers it', async () => {

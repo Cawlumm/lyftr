@@ -102,13 +102,13 @@ describe('ChoiceRow', () => {
 describe('ChoiceTile', () => {
   beforeEach(() => { mockReduced = false; timing.mockClear() })
 
-  it('is a radio named by its label and detail, also on a small phone, where the detail is not drawn', async () => {
+  it('is a radio named by its label and detail, both drawn on a small phone too', async () => {
     const onPress = jest.fn()
     const tile = (compact: boolean) => <ChoiceTile label="Alpha" detail="First" selected={false} onPress={onPress} height={200} art={90} compact={compact} object={<Text>art</Text>} />
     const view = await render(tile(false))
     expect(screen.getByText('First')).toBeTruthy()
     await view.rerender(tile(true))
-    expect(screen.queryByText('First')).toBeNull()
+    expect(screen.getByText('First')).toBeTruthy()
     await fireEvent.press(screen.getByRole('radio', { name: 'Alpha. First' }))
     expect(onPress).toHaveBeenCalledTimes(1)
   })
@@ -125,7 +125,8 @@ describe('ChoiceTile', () => {
     [900, false, 276, 144],
     [300, false, 176, 68],
     [0, false, 176, 68],
-    [272, true, 140, 68],
+    [272, true, 140, 56],
+    [320, true, 154, 64],
   ])('%i px of room (compact: %s) makes tiles %i tall with a %i picture', (room, compact, height, art) => {
     expect(tileSize(room, compact)).toEqual({ height, art })
   })

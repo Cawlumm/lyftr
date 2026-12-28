@@ -47,7 +47,7 @@ test.describe('settings', () => {
     const main = await box(page.getByRole('main'))
     expect(Math.abs(main.x + main.width / 2 - (SIDEBAR + (1280 - SIDEBAR) / 2))).toBeLessThanOrEqual(2)
     const left = await box(page.getByRole('link', { name: /^Name/ }))
-    const right = await box(page.getByRole('switch', { name: 'Track food' }))
+    const right = await box(page.getByRole('switch', { name: 'Show food' }))
     expect(right.x).toBeGreaterThan(left.x + left.width)
   })
 

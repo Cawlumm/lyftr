@@ -14,13 +14,13 @@ import Animated, {
 } from 'react-native-reanimated'
 import {
   apiErrorMessage, useAsyncAction,
+  customExerciseMerge,
   customExercisePhotos,
   customExercises,
   uiMessage,
   exerciseSteps,
   dayLabel,
   hasEquipmentToShow,
-  howToSteps,
   trackingTypeOf,
   type Exercise,
   type UiMessage, useTranslation
@@ -43,7 +43,7 @@ import { ExerciseMotion } from './ExerciseMotion'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
 import { TrackingTypeSheet } from './TrackingTypeSheet'
-import { exerciseObject, StepRow } from './HowTo'
+import { exerciseObject, StepRow, shownSteps } from './HowTo'
 import { ProgramPicker } from './ProgramPicker'
 import { bodyFigure, withRest } from './bodyFigure'
 import { OBJECT_IMAGES } from '../ui/objects/images'
@@ -93,9 +93,10 @@ function SmallFigure({ exercise, label, onPress }: { exercise: Exercise; label: 
 function Steps({ exercise, answered, addHref, onAdd }: { exercise: Exercise; answered: boolean; addHref?: string; onAdd?: () => void }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
-  const steps = howToSteps(exerciseSteps(exercise), exercise.is_custom)
-  // While the running workout's copy stands in, missing steps are "not known yet", not "none".
-  if (steps.length === 0 && !answered) return null
+  // While the running workout's copy stands in, missing steps are "not known yet": nothing stands in
+  // for them until the answer has said there are none.
+  if (!answered && exerciseSteps(exercise).length === 0) return null
+  const steps = shownSteps(t, exercise)
   const toggle = (i: number) => setOpen((o) => {
     const next = new Set(o)
     if (!next.delete(i)) next.add(i)
@@ -170,6 +171,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const serverInfo = useServerInfo()
   const canManage = customExercises(serverInfo)
   const photosOn = customExercisePhotos(serverInfo)
+  const mergeOn = customExerciseMerge(serverInfo)
   const pickPhoto = usePhotoPicker()
   const { width: windowWidth } = useWindowDimensions()
   const scroll = useRef<ScrollViewInstance>(null)
@@ -381,7 +383,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       ...(exercise.photo_id ? [{ label: t('exercises.custom.photo.remove'), icon: Trash2, destructive: true, onPress: () => { void removePhoto() } }] : []),
     ] : []),
     ...(exercise.tracking_type !== undefined ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: openEdit }] : []),
-    { label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) },
+    ...(mergeOn ? [{ label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) }] : []),
     exercise.archived
       ? { label: t('exercises.custom.actions.unarchive'), icon: ArchiveRestore, onPress: () => { void setArchived(false) } }
       : { label: t('exercises.custom.actions.archive'), icon: Archive, onPress: () => { void setArchived(true) } },

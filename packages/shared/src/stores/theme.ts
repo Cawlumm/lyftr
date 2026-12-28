@@ -33,7 +33,8 @@ export function createThemeStore(storage: StorageAdapter, defaultMode: ThemeMode
     device: defaultMode,
     isHydrated: false,
     hydrate: async () => {
-      const stored = await storage.get(THEME_KEY)
+      // The app waits for this: unread is the default.
+      const stored = await storage.get(THEME_KEY).catch(() => null)
       const choice: ThemeChoice = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : defaultMode
       set({ choice, mode: drawn(choice, get().device), isHydrated: true })
     },

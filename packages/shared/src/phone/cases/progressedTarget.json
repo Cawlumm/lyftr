@@ -1,0 +1,221 @@
+{
+  "rule": "progressedTarget",
+  "cases": [
+    {
+      "name": "heavier takes the weight and its reps",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 105,
+          "reps": 5
+        }
+      },
+      "answer": {
+        "weight": 105,
+        "reps": 5,
+        "improved": true
+      }
+    },
+    {
+      "name": "same weight, more reps",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 100,
+          "reps": 9
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 9,
+        "improved": true
+      }
+    },
+    {
+      "name": "same weight, same reps",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 100,
+          "reps": 8
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 8,
+        "improved": false
+      }
+    },
+    {
+      "name": "same weight, fewer reps",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 100,
+          "reps": 7
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 8,
+        "improved": false
+      }
+    },
+    {
+      "name": "lighter never lowers, whatever the reps",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 95,
+          "reps": 20
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 8,
+        "improved": false
+      }
+    },
+    {
+      "name": "drift from unit conversion is the same weight and keeps the target's",
+      "input": {
+        "current": {
+          "weight": 220.4622,
+          "reps": 5
+        },
+        "logged": {
+          "weight": 220.46220000001,
+          "reps": 6
+        }
+      },
+      "answer": {
+        "weight": 220.4622,
+        "reps": 6,
+        "improved": true
+      }
+    },
+    {
+      "name": "bodyweight: more reps",
+      "input": {
+        "current": {
+          "weight": 0,
+          "reps": 10
+        },
+        "logged": {
+          "weight": 0,
+          "reps": 12
+        }
+      },
+      "answer": {
+        "weight": 0,
+        "reps": 12,
+        "improved": true
+      }
+    },
+    {
+      "name": "just over the drift allowance is heavier, even with fewer reps",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 100.000002,
+          "reps": 5
+        }
+      },
+      "answer": {
+        "weight": 100.000002,
+        "reps": 5,
+        "improved": true
+      }
+    },
+    {
+      "name": "just under the drift allowance above is the same weight, so fewer reps change nothing",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 100.0000005,
+          "reps": 5
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 8,
+        "improved": false
+      }
+    },
+    {
+      "name": "just under the drift allowance above with more reps keeps the target's weight",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 100.0000005,
+          "reps": 9
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 9,
+        "improved": true
+      }
+    },
+    {
+      "name": "just under the drift allowance below is the same weight",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 99.9999995,
+          "reps": 9
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 9,
+        "improved": true
+      }
+    },
+    {
+      "name": "just past the drift allowance below is lighter",
+      "input": {
+        "current": {
+          "weight": 100,
+          "reps": 8
+        },
+        "logged": {
+          "weight": 99.999998,
+          "reps": 9
+        }
+      },
+      "answer": {
+        "weight": 100,
+        "reps": 8,
+        "improved": false
+      }
+    }
+  ]
+}

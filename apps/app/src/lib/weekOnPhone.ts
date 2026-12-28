@@ -5,11 +5,29 @@ import { storage } from './storage'
 // The week's rack as Home last drew it, kept on the phone, so the page after a workout can fill
 // today's peg with no signal. It belongs to one account on one server.
 const WEEK_KEY = 'lyftr_week'
+// Every day ever trained, for the stack on that page: the app may have been opened again in the middle
+// of the workout, and Home not at all.
+const DAYS_KEY = 'lyftr_days_trained'
 
 const same = (a: SessionOwner, b: SessionOwner) => a.user_id === b.user_id && a.server_url === b.server_url
 
 export async function keepWeek(owner: SessionOwner, days: RackDay[]): Promise<void> {
   await storage.set(WEEK_KEY, JSON.stringify({ owner, days })).catch(() => {})
+}
+
+export async function keepDaysTrained(owner: SessionOwner, days: string[]): Promise<void> {
+  await storage.set(DAYS_KEY, JSON.stringify({ owner, days })).catch(() => {})
+}
+
+/** Null when none are held for this account, which is not the same as no day. */
+export async function daysTrained(owner: SessionOwner | null): Promise<string[] | null> {
+  try {
+    const kept = JSON.parse((await storage.get(DAYS_KEY)) ?? 'null') as { owner: SessionOwner; days: string[] } | null
+    if (kept && owner && same(kept.owner, owner) && Array.isArray(kept.days)) return kept.days
+  } catch {
+    // An unreadable copy is no copy.
+  }
+  return null
 }
 
 /** Today's week; seven empty days when none is held for it. */

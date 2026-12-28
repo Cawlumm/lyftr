@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import {
   finishRecap, isSetSaved, sessionTitle, trackingTypeOf, workoutDay,
-  type ActiveSession, type FinishRecap, type ProgressionResult, type SessionPlan,
+  type ActiveSession, type FinishRecap, type ProgressionResult, type SessionPlan, type WeeksHeld,
 } from '@lyftr/shared'
 import type { RackDay } from '../components/dashboard/week'
 import { withFinished } from './weekOnPhone'
@@ -17,6 +17,10 @@ export interface Finished {
   day: string
   /** The next day of the plan; absent for a workout that was not from one. */
   nextDayName: string | null
+  /** Its place in the plan, from 1. */
+  nextDayNumber?: number
+  /** A weight was logged, so there is one to fill in next time. */
+  weighted: boolean
   clientId: string | null
   /** Known once the server has the workout. */
   workoutId?: number
@@ -24,6 +28,10 @@ export interface Finished {
   bests: number | null
   /** The week's rack with this workout on it. */
   week: RackDay[]
+  /** The days trained before it; null when the phone holds none, so there is no stack to put a plate on. */
+  trained: string[] | null
+  /** What the weeks in a row are counted from; null where the phone's data is not in use. */
+  weeksHeld: WeeksHeld | null
   /** Sets the server suggests as the plan's new targets; absent until it has answered, or when there are none. */
   progression?: ProgressionResult
 }
@@ -49,7 +57,7 @@ const nextDayOf = (plan: SessionPlan | undefined) => (typeof plan?.next_day_name
 
 export function finishedOf(
   session: ActiveSession, finishedAt: number,
-  { week, first, bests, workoutId, progression }: { week: RackDay[]; first: boolean; bests: number | null; workoutId?: number; progression?: ProgressionResult },
+  { week, trained = null, weeksHeld = null, first, bests, workoutId, progression }: { week: RackDay[]; trained?: string[] | null; weeksHeld?: WeeksHeld | null; first: boolean; bests: number | null; workoutId?: number; progression?: ProgressionResult },
 ): Finished {
   const day = workoutDay(session)
   const groups = session.exercises
@@ -61,9 +69,13 @@ export function finishedOf(
     recap: finishRecap(session, (finishedAt - Date.parse(session.started_at)) / 1000 || 0),
     day,
     nextDayName: nextDayOf(session.plan),
+    ...(session.plan?.next_day_number && { nextDayNumber: session.plan.next_day_number }),
+    weighted: session.exercises.some((ex) => ex.sets.some((s) => s.completed && (s.actual_weight > 0 || s.target_weight > 0))),
     clientId: session.client_id ?? null,
     bests,
     week: withFinished(week, day, groups),
+    trained,
+    weeksHeld,
     ...(workoutId !== undefined && { workoutId }),
     ...(progression && { progression }),
   }

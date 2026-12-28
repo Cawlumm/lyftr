@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { countParams, useTranslation, type Program, type StarterPlanRequest, type Translate } from '@lyftr/shared'
+import { useTranslation, type Program, type StarterPlanRequest, type Translate } from '@lyftr/shared'
 import { useServerStore } from '../../lib/lyftr'
 import { starterPlanFailure } from '../../lib/starterPlanFailure'
 import { useMotion } from '../../lib/useMotion'
+import { answerWords } from './answerWords'
 import { BuildingCaption } from './BuildingCaption'
 import { Arrive } from '../ui/Arrive'
 import { warmExerciseImages } from '../workouts/ExerciseImage'
 import { AppText } from '../ui/Typography'
-import { GOAL_OPTIONS, type ChoiceOption } from './options'
-import { PLACE_OPTIONS } from './places'
 import { useBuildScheduler } from './useBuildScheduler'
 import { OnboardingStep } from './OnboardingStep'
 import { useStage } from './stage'
-import { buildStarterPlan, starterRequest } from './starterPlan'
+import { buildStarterPlan } from './starterPlan'
+import { starterRequest } from './starterRequest'
 import { useHardwareBack } from './useHardwareBack'
-import type { Answers } from './useOnboardingFlow'
+import { QUESTIONS, type Answers } from './useOnboardingFlow'
 import type { StepFrame } from './stepProps'
 
 interface Props extends Pick<StepFrame, 'step' | 'total'> {
@@ -35,17 +35,9 @@ interface Props extends Pick<StepFrame, 'step' | 'total'> {
   onWithoutPlan: () => void
 }
 
-// The answers in the words they were picked in. A skipped question is left out.
-function answersSaid(t: Translate, { goal, days_per_week: days, place }: Answers, short = false): string[] {
-  const of = <T extends string>(options: readonly ChoiceOption<T>[], value: T | null) => options.find((o) => o.value === value)?.labelKey
-  const goalKey = of(GOAL_OPTIONS, goal)
-  const placeKey = place === 'custom' ? 'onboarding.building.ownEquipment' : of(PLACE_OPTIONS, place)
-  return [
-    goalKey ? (t(goalKey) as string) : '',
-    days === null ? '' : (t(short ? 'onboarding.training.days.option' : 'onboarding.building.days', countParams(days)) as string),
-    placeKey ? (t(placeKey) as string) : '',
-  ].filter(Boolean)
-}
+// The answers as they are said back. A skipped question is left out.
+const answersSaid = (t: Translate, answers: Answers, short = false): string[] =>
+  QUESTIONS.map((step) => answerWords(t, step, answers, short)).filter(Boolean)
 
 // What is safe although the plan is not: the answers, under the bar. Not buttons; the button that
 // changes them is below.

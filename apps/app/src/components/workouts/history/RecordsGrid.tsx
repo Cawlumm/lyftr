@@ -36,7 +36,9 @@ function useCells(summary: ExerciseSummary, unit: string): Cell[] {
       isNew: !!best?.is_new,
     }))
   }
-  return (summary.records ?? []).map((r) => ({
+  // A weight lifted for more reps was lifted for fewer too: each weight stands once, at its most reps.
+  const records = (summary.records ?? []).filter((r, i, all) => r.weight == null || all[i + 1]?.weight !== r.weight)
+  return records.map((r) => ({
     key: `r${r.reps}`,
     head: t('exercises.history.records.reps', { count: r.reps, amount: formatNumber(r.reps, { decimals: 0 }) }),
     value: r.weight != null ? weightText(r.weight, unit) : null,

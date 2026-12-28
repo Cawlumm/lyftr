@@ -298,6 +298,9 @@ export interface ProgramSet {
   // Seconds and meters; 0 = no target. Absent from servers older than tracking types.
   target_duration?: number
   target_distance?: number
+  // The weight was taken away by hand, so no workout fills it in again. Phone only: a server keeps
+  // this to itself.
+  weight_cleared?: boolean
   // Pending auto-progression suggestion (#40) — present when the last workout beat
   // this set's target. The user approves it on the routine (copies into target_*).
   suggested_reps?: number
@@ -434,6 +437,8 @@ export interface LastSetsAnswer {
 }
 
 export interface ActiveSessionSet {
+  /** A lasting id, given when the set joins a running workout and kept wherever the set moves: what a button outside the app names the set by. Never sent to the server. A session saved by an older build gets them when read back. */
+  uid?: string
   set_number: number
   target_reps: number
   target_weight: number
@@ -478,6 +483,8 @@ export interface SessionPlan {
   day_name: string
   /** The workout day after it; null when the plan has no other. */
   next_day_name: string | null
+  /** That day's place among the plan's workout days, from 1. */
+  next_day_number?: number
 }
 
 export interface ActiveSession {
@@ -505,8 +512,16 @@ export interface ActiveSession {
   client_id?: string
   /** Who started it: the same pair the outboxes key on. Absent on sessions saved by an older build; the first signed-in account claims those. */
   owner?: SessionOwner
+  /** Exercises a new lifter was shown before their first set, by id: the clock starts with the first. */
+  looked?: number[]
   /** When the person last said to go on with a workout left open (epoch ms); never sent. */
   resumed_at?: number
+  /** Ids of the actions from outside the app (the lock screen's buttons) this session has taken in, so one that is delivered again counts once; never sent. */
+  applied_actions?: string[]
+  /** The highest `seq` among them: what native is told it may forget, with every snapshot. */
+  remote_seq?: number
+  /** The set a press outside the app put back in front (an undo), so the app's picture and the lock screen's agree; gone with the next tick. Never sent. */
+  front_uid?: string
 }
 
 export interface SessionOwner {
@@ -669,6 +684,34 @@ export interface RegisterRequest {
   consent?: boolean
 }
 
+export type SocialProvider = 'apple' | 'google'
+
+/** A sign-in with a provider as the phone got it. The provider was given the SHA-256 of `nonce` in small
+ *  hex, so the token alone is of no use to whoever finds it. */
+export interface SocialProof {
+  provider: SocialProvider
+  id_token: string
+  nonce: string
+  /** Apple's, for telling Apple when the account is deleted. */
+  authorization_code?: string
+}
+
+/** The same proof may be sent again, with what the server asked for, until it has worked once. */
+export interface SocialSignInRequest extends SocialProof {
+  consent?: boolean
+  invite_code?: string
+  /** Joins the sign-in to the account that has the address already. */
+  password?: string
+}
+
+export interface SignInMethods {
+  password: boolean
+  social: { provider: SocialProvider; email: string; added_at: string }[]
+}
+
+/** Who asks for a change of the account: its password, or a fresh sign-in with a provider it has. */
+export type AccountProof = { current_password: string } | { social: SocialProof }
+
 /** What /auth/refresh and /me/password return: credentials without a user body. */
 export interface TokenPair {
   token: string
@@ -680,10 +723,7 @@ export interface ChangeEmailRequest {
   current_password: string
 }
 
-export interface ChangePasswordRequest {
-  current_password: string
-  new_password: string
-}
+export type ChangePasswordRequest = AccountProof & { new_password: string }
 
 // The sync fields are absent from servers older than the one that added them.
 export interface ExerciseCacheStatus {
@@ -951,6 +991,14 @@ export interface WorkoutSummary {
   cardio_meters?: number
   // Sets that beat everything done before this workout; one an exercise at most.
   bests: { exercise_id: number; name: string; set_id: number; weight: number; reps: number }[]
+  // Each exercise with its best set, in the order done. Absent from older servers.
+  lifts?: SummaryLift[]
+}
+
+export interface SummaryLift {
+  exercise_id: number
+  name: string
+  best: { reps: number; weight: number; duration: number; distance: number }
 }
 
 export interface ProgramRounds {

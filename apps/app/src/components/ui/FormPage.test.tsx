@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Text } from 'react-native'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 
@@ -18,6 +19,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 import { FormField, FormPage, useDiscardGuard } from './FormPage'
+import { usePad } from './Pad'
+import { NumberBox } from './NumberBox'
 
 function Page(props: { secondary?: { label: string; onPress: () => void }; dirty?: boolean; error?: string | null; onRetry?: () => void; onPress?: () => void; destructive?: object }) {
   const guard = useDiscardGuard(!!props.dirty)
@@ -167,4 +170,22 @@ describe('FormPage', () => {
     expect(await screen.findByText(/Could not delete|reach the server/)).toBeTruthy()
     expect(screen.getByText('Delete it?')).toBeTruthy()
   })
+})
+
+it('draws no footer line under the keys, and takes no height from the form for them', async () => {
+  function Keys() {
+    const pad = usePad(['n'])
+    const [value, setValue] = useState('5')
+    return (
+      <FormPage pad={pad} title="T" primary={{ label: 'Save', onPress: jest.fn() }}>
+        <NumberBox pad={pad} id="n" name="n" label="Number" value={value} onChange={setValue} />
+      </FormPage>
+    )
+  }
+  await render(<Keys />)
+  const foot = () => screen.getByTestId('form-foot').props.className as string
+  expect(foot()).toContain('border-surface-border')
+  await fireEvent.press(screen.getByLabelText(/^Number/))
+  expect(screen.getByTestId('number-pad')).toBeTruthy()
+  expect(foot()).toContain('border-transparent')
 })

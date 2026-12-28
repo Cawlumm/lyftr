@@ -8,7 +8,7 @@ const keysOf = (rows: readonly { objectKey: ObjectKey }[]) => rows.map((r) => r.
 
 const STEP_OBJECTS: Partial<Record<StepKey, readonly ObjectKey[]>> = {
   goal: keysOf(GOAL_OPTIONS),
-  training: keysOf(EXPERIENCE_OPTIONS),
+  experience: keysOf(EXPERIENCE_OPTIONS),
   // The full list's objects too: it is one tap away, and the last step draws from the same set.
   where: [...keysOf(PLACE_OPTIONS), ...keysOf(EQUIPMENT_CHOICES)],
 }

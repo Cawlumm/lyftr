@@ -444,6 +444,11 @@ func (s *ExerciseStore) Merge(userID, fromID, intoID int64) (models.MergeResult,
 			WHERE exercise_id = ? AND workout_id IN (SELECT id FROM workouts WHERE user_id = ?)`, intoID, fromID, userID); err != nil {
 			return out, err
 		}
+		// The first weights find their sets by exercise.
+		if _, err := tx.Exec(`UPDATE first_weight_links SET exercise_id = ?
+			WHERE exercise_id = ? AND workout_id IN (SELECT id FROM workouts WHERE user_id = ?)`, intoID, fromID, userID); err != nil {
+			return out, err
+		}
 		if _, err := tx.Exec(`UPDATE program_exercises SET exercise_id = ?
 			WHERE exercise_id = ? AND program_id IN (SELECT id FROM programs WHERE user_id = ?)`, intoID, fromID, userID); err != nil {
 			return out, err

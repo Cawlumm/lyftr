@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { useAsyncAction, useTranslation, uuidV4, type Program } from '@lyftr/shared'
 import { useSettingsStore } from '../../lib/lyftr'
 import { starterPlanFailure } from '../../lib/starterPlanFailure'
-import { buildStarterPlan, starterRequest } from '../onboarding/starterPlan'
+import { buildStarterPlan } from '../onboarding/starterPlan'
+import { starterRequest } from '../onboarding/starterRequest'
 import type { Answers } from '../onboarding/useOnboardingFlow'
 
 // Builds the starter plan from the answers the account holds, for someone who has none (the build

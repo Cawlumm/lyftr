@@ -127,6 +127,14 @@ describe('networkFailureMessage', () => {
     expect(msg).toMatch(/Encryption & credentials/)
   })
 
+  it('tells an iPhone user the iPhone way', () => {
+    for (const native of ['The certificate for this server is invalid.', 'An SSL error has occurred and a secure connection to the server cannot be made.']) {
+      const msg = networkFailureMessage(rnError(native), 'full')
+      expect(msg).toMatch(/Certificate Trust Settings/)
+      expect(msg).not.toMatch(/Encryption & credentials/)
+    }
+  })
+
   it('appends the raw native reason when it matches nothing, rather than guessing', () => {
     const msg = networkFailureMessage(rnError('brand new platform error'), 'full')
     expect(msg).toContain('brand new platform error')

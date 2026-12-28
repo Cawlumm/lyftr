@@ -4,7 +4,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import { haptic } from '../../lib/haptics'
 import { EASING } from '../../theme/motion'
 import { FADE_ALWAYS, LYFTR_BAR as M } from '../../theme/lyftrMotion'
-import { UNIT, type PartIndex } from '../ui/lyftrBar/shape'
+import { PARTS, UNIT, type PartIndex } from '../ui/lyftrBar/shape'
 import { useLyftrBar, type BarStart, type BarValues, type PartKind } from '../ui/lyftrBar/useLyftrBar'
 import { flightMs, type BarPose, type BigHome, type Point } from './barPath'
 
@@ -88,11 +88,12 @@ function useLanding(bar: BarValues, flight: FlightValues, part: PartIndex, reduc
 export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boolean) {
   const bar = useLyftrBar(start)
   const flights = useRef<readonly FlightValues[] | null>(null)
-  flights.current ??= [0, 1, 2].map(() => ({ from: makeMutable<Point>({ x: 0, y: 0 }), to: makeMutable<Point>({ x: 0, y: 0 }), big: makeMutable(false), id: makeMutable('') }))
-  const [a, b, c] = flights.current
+  flights.current ??= PARTS.map(() => ({ from: makeMutable<Point>({ x: 0, y: 0 }), to: makeMutable<Point>({ x: 0, y: 0 }), big: makeMutable(false), id: makeMutable('') }))
+  const [a, b, c, d] = flights.current
   useLanding(bar, a, 0, reduced)
   useLanding(bar, b, 1, reduced)
   useLanding(bar, c, 2, reduced)
+  useLanding(bar, d, 3, reduced)
 
   const pose = useDerivedValue<BarPose>(() => ({
     x: bar.x.value,
@@ -103,7 +104,7 @@ export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boo
   }))
 
   const moves = useMemo(() => {
-    const list = [a, b, c]
+    const list = [a, b, c, d]
     const fade = (ms: number) => ({ ...ease(ms, EASING.linear), reduceMotion: FADE_ALWAYS })
     const calm = () => {
       bar.rock.value = withTiming(0, ease(120))
@@ -376,7 +377,7 @@ export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boo
         list[part].id.value = ''
       },
     }
-  }, [a, b, c, bar, reduced, isDark])
+  }, [a, b, c, d, bar, reduced, isDark])
 
   return { bar, flights: flights.current, pose, moves }
 }

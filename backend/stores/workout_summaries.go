@@ -23,6 +23,52 @@ type SummaryBest struct {
 	Reps       int     `json:"reps"`
 }
 
+// SummaryLift is an exercise of the workout with its best set as it was done, for a list that names it.
+type SummaryLift struct {
+	ExerciseID int64   `json:"exercise_id"`
+	Name       string  `json:"name"`
+	Best       LiftSet `json:"best"`
+}
+
+type LiftSet struct {
+	Reps     int     `json:"reps"`
+	Weight   float64 `json:"weight"`
+	Duration int     `json:"duration"`
+	Distance float64 `json:"distance"`
+}
+
+// beats says which of two sets says more: the longer way, then the heavier, the more reps, the longer
+// held. Of two over the same way the quicker one (better in packages/shared/src/utils/history.ts).
+func (a LiftSet) beats(b LiftSet) bool {
+	switch {
+	case a.Distance != b.Distance:
+		return a.Distance > b.Distance
+	case a.Distance > 0:
+		return a.Duration > 0 && (b.Duration == 0 || a.Duration < b.Duration)
+	case a.Weight != b.Weight:
+		return a.Weight > b.Weight
+	case a.Reps != b.Reps:
+		return a.Reps > b.Reps
+	}
+	return a.Duration > b.Duration
+}
+
+// addLift keeps one line an exercise, also for one done twice. A set that holds nothing is none.
+func (w *WorkoutSummary) addLift(exercise int64, set LiftSet) {
+	if set.Reps < 1 && set.Duration == 0 && set.Distance == 0 {
+		return
+	}
+	for i := range w.Lifts {
+		if w.Lifts[i].ExerciseID == exercise {
+			if set.beats(w.Lifts[i].Best) {
+				w.Lifts[i].Best = set
+			}
+			return
+		}
+	}
+	w.Lifts = append(w.Lifts, SummaryLift{ExerciseID: exercise, Best: set})
+}
+
 type WorkoutSummary struct {
 	ID           int64  `json:"id"`
 	Name         string `json:"name"`
@@ -37,6 +83,8 @@ type WorkoutSummary struct {
 	CardioSeconds int               `json:"cardio_seconds,omitempty"`
 	CardioMeters  float64           `json:"cardio_meters,omitempty"`
 	Bests         []SummaryBest     `json:"bests"`
+	// In the order done. Always sent: a list tells a server without it by its absence.
+	Lifts []SummaryLift `json:"lifts"`
 }
 
 // ownDay is a workout's own local day, aliased w.
@@ -48,7 +96,7 @@ func scanSummaries(rows *sql.Rows) ([]WorkoutSummary, error) {
 	defer rows.Close()
 	out := []WorkoutSummary{}
 	for rows.Next() {
-		w := WorkoutSummary{Exercises: []SummaryExercise{}, Bests: []SummaryBest{}}
+		w := WorkoutSummary{Exercises: []SummaryExercise{}, Bests: []SummaryBest{}, Lifts: []SummaryLift{}}
 		if err := rows.Scan(&w.ID, &w.Name, &w.Day, &w.Duration, &w.ProgramID, &w.ProgramDayID); err != nil {
 			return nil, err
 		}
@@ -57,8 +105,8 @@ func scanSummaries(rows *sql.Rows) ([]WorkoutSummary, error) {
 	return out, rows.Err()
 }
 
-// SummaryFilter says which workouts to list: own days From..To (YYYY-MM-DD, "" for open), names
-// holding Query, and only those after the cursor in the list. BeforeID is the last workout already
+// SummaryFilter says which workouts to list: own days From..To (YYYY-MM-DD, "" for open), workouts
+// holding Query (workoutHolds), and only those after the cursor in the list. BeforeID is the last workout already
 // shown and Before its day, which stands in if it has been deleted; Before alone is every earlier day.
 type SummaryFilter struct {
 	From, To, Query, Before string
@@ -79,8 +127,9 @@ func (s *WorkoutStore) Summaries(uid int64, f SummaryFilter, locale string) ([]W
 		args = append(args, f.To, f.To)
 	}
 	if f.Query != "" {
-		where += ` AND LOWER(w.name) LIKE ?`
-		args = append(args, "%"+strings.ToLower(f.Query)+"%")
+		match, more := workoutHolds(f.Query, locale)
+		where += ` AND ` + match
+		args = append(args, more...)
 	}
 	switch {
 	case f.BeforeID != 0:
@@ -167,6 +216,7 @@ func (s *WorkoutStore) fillSummaries(uid int64, workouts []WorkoutSummary, local
 			return err
 		}
 		w := at[wid]
+		w.addLift(eid, LiftSet{Reps: set.Reps, Weight: set.Weight, Duration: seconds, Distance: meters})
 		// A distance is what the set holds, so it stays cardio when the exercise's type changes.
 		if tracking != TrackingDistanceTime && meters == 0 {
 			if weid != block {
@@ -195,17 +245,32 @@ func (s *WorkoutStore) fillSummaries(uid int64, workouts []WorkoutSummary, local
 	for i := range workouts {
 		workouts[i].VolumeLbs = round2(workouts[i].VolumeLbs)
 	}
-	if len(exercises) == 0 {
+	var named []int64
+	for i := range workouts {
+		for _, l := range workouts[i].Lifts {
+			if !slices.Contains(named, l.ExerciseID) {
+				named = append(named, l.ExerciseID)
+			}
+		}
+	}
+	if len(named) == 0 {
 		return nil
 	}
 
 	history := map[int64][]liftRow{}
-	if err := s.eachLift(uid, exercises, func(r liftRow) { history[r.exercise] = append(history[r.exercise], r) }); err != nil {
-		return err
+	if len(exercises) > 0 {
+		if err := s.eachLift(uid, exercises, func(r liftRow) { history[r.exercise] = append(history[r.exercise], r) }); err != nil {
+			return err
+		}
 	}
-	facts, err := s.exerciseFacts(exercises, locale)
+	facts, err := s.exerciseFacts(named, locale)
 	if err != nil {
 		return err
+	}
+	for i := range workouts {
+		for j := range workouts[i].Lifts {
+			workouts[i].Lifts[j].Name = facts[workouts[i].Lifts[j].ExerciseID].name
+		}
 	}
 	for _, eid := range exercises {
 		// The history is oldest first: what stands before a workout's first row came before it.

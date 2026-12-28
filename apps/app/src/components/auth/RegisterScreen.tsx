@@ -1,60 +1,24 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { Linking, Platform, Text, View } from 'react-native'
+import { Fragment, useEffect, useState } from 'react'
+import { Platform, Text, View } from 'react-native'
 import { AuthScaffold } from '../AuthScaffold'
-import { Checkbox, PasswordRule, linkProps } from '../ui'
+import { PasswordRule } from '../ui'
 import { AuthField, AuthError, AuthLink, AuthPill, Footer } from '../authui'
 import { Button } from '../ui/Button'
 import { ArrowRight } from '../ui/icons'
 import {
-  apiErrorCode, inviteRequired, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
+  apiErrorCode, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
 import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
+import { looksLikeEmail } from '../../lib/emailShape'
+import { ConsentBox } from './ConsentBox'
 import { ServerChoice } from './ServerChoice'
 import { ServerDisclosure, useServerFirst } from './ServerDisclosure'
 import { preloadOnboarding } from '../../lib/preloadRoutes'
 import { preloadFirstStepArt } from '../onboarding/preloadSteps'
 import { useClearAuthErrorOnFocus } from '../../lib/useClearAuthErrorOnFocus'
+import { useInviteAsked } from './useInviteAsked'
 import { useTheme } from '../../theme/useTheme'
-
-// Same intent as the web's <input type=email required>: a lightweight shape check,
-// not RFC validation — the server has the final say.
-const EMAIL_RE = /^\S+@\S+\.\S+$/
-
-// A marker the translated sentence carries in place of each link, so a language may put the
-// two words wherever its grammar wants them.
-const MARK = '\u0001'
-
-// react-native-web renders the anchor from href; these make it open beside the app.
-const WEB_LINK_ATTRS = (Platform.OS === 'web' ? { hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } } : {}) as object
-
-function openOutside(url: string) {
-  if (Platform.OS === 'web') window.open(url, '_blank', 'noopener,noreferrer')
-  else Linking.openURL(url).catch(() => {})
-}
-
-// Sentence links, so WCAG 2.5.8's inline exemption applies: no touchPad, which would overlap the
-// neighbouring words. e2e/touch-targets.spec.ts would need an exemption if /register with terms
-// is ever scanned.
-function ExternalLink({ url, children }: { url: string; children: ReactNode }) {
-  const { accent } = useTheme()
-  const press = linkProps(url, () => openOutside(url))
-  return (
-    <Text
-      {...press}
-      accessibilityRole="link"
-      onPress={(e) => {
-        // The sentence beside the box toggles it; a link must only open its page.
-        ;(e as { stopPropagation?: () => void })?.stopPropagation?.()
-        press.onPress(e)
-      }}
-      {...WEB_LINK_ATTRS}
-      style={{ color: accent, textDecorationLine: 'underline', fontFamily: 'PlusJakartaSans_800ExtraBold' }}
-    >
-      {children}
-    </Text>
-  )
-}
 
 export function RegisterScreen() {
   const { t } = useTranslation()
@@ -63,10 +27,7 @@ export function RegisterScreen() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [inviteCode, setInviteCode] = useState('')
   const [consent, setConsent] = useState(false)
-  // /info is cached per server URL and can be older than the server's settings. Refused for an
-  // invite the form never asked for, the field is shown at once, without waiting on the re-probe
-  // that follows, which may fail.
-  const [inviteRefused, setInviteRefused] = useState(false)
+  const [refusedCode, setRefusedCode] = useState<string | null>(null)
   // Only the email check lands here now — the password rules render under their own
   // fields as the user types (see below), so this holds the one error that has nowhere
   // else to go, plus whatever the server says.
@@ -84,7 +45,7 @@ export function RegisterScreen() {
     preloadFirstStepArt()
   }, [])
 
-  const askInvite = inviteRequired(info) || inviteRefused
+  const { asked: askInvite, forget: forgetInvite } = useInviteAsked(info, refusedCode, refreshServerInfo)
   const terms = termsLinks(info)
 
   // A password, an invite code and an agreement belong to one server and to the documents it linked. When
@@ -102,7 +63,7 @@ export function RegisterScreen() {
     setPassword('')
     setPasswordConfirm('')
     setInviteCode('')
-    setInviteRefused(false)
+    forgetInvite()
   }, [serverUrl])
 
   const onChange = (setter: (t: string) => void) => (t: string) => {
@@ -116,7 +77,7 @@ export function RegisterScreen() {
   // drifted apart; now neither app can accept a password the other refuses.
   const rules = newPasswordRules({ password, confirm: passwordConfirm })
   const submit = async () => {
-    if (!EMAIL_RE.test(email.trim())) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
+    if (!looksLikeEmail(email)) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
     // Backstop — the button is disabled until the password rules pass; they show their own
     // state under the fields, so that button explains itself.
     if (!rules.ready) return
@@ -126,6 +87,7 @@ export function RegisterScreen() {
     if (askInvite && inviteCode.trim() === '') { setLocalError({ key: 'auth.validation.inviteRequired' }); return }
     if (terms && !consent) { setLocalError({ key: 'errors.api.codes.CONSENT_REQUIRED' }); return }
     setLocalError(null)
+    setRefusedCode(null)
     try {
       await register(email.trim(), password, {
         inviteCode: askInvite ? inviteCode.trim() : undefined,
@@ -133,10 +95,10 @@ export function RegisterScreen() {
       })
     } catch (err) {
       const code = apiErrorCode(err)
-      if (code === 'INVITE_CODE_INVALID' && !inviteRequired(info)) setInviteRefused(true)
+      setRefusedCode(code ?? null)
       // The refusal is the truth and /info was out of date: ask again so the control, with its
       // real links, appears under the error. If the probe fails the sentence still stands.
-      if ((code === 'CONSENT_REQUIRED' && !terms) || (code === 'INVITE_CODE_INVALID' && !inviteRequired(info))) {
+      if (code === 'CONSENT_REQUIRED' && !terms) {
         void refreshServerInfo()
       }
     }
@@ -159,13 +121,6 @@ export function RegisterScreen() {
       <ServerChoice locked={loading} onChange={() => { clearError(); setLocalError(null); setPassword(''); setPasswordConfirm('') }} />
     </ServerDisclosure>
   )
-
-  const consentParts = terms
-    ? t('auth.register.consent', { terms: `${MARK}terms${MARK}`, privacy: `${MARK}privacy${MARK}` }).split(MARK)
-    : []
-  const consentPlain = terms
-    ? t('auth.register.consent', { terms: t('auth.register.termsLink'), privacy: t('auth.register.privacyLink') })
-    : ''
 
   const haveAccount = (
     <View style={{ marginTop: 12, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }}>
@@ -249,13 +204,7 @@ export function RegisterScreen() {
             ) : null}
             {terms ? (
               <View style={{ marginTop: 16 }}>
-                <Checkbox checked={consent} onChange={(v) => { clearError(); setLocalError(null); setConsent(v) }} accessibilityLabel={consentPlain}>
-                  {consentParts.map((part, i) =>
-                    i % 2 === 0 ? part
-                      : part === 'terms' ? <ExternalLink key={i} url={terms.terms}>{t('auth.register.termsLink')}</ExternalLink>
-                        : <ExternalLink key={i} url={terms.privacy}>{t('auth.register.privacyLink')}</ExternalLink>,
-                  )}
-                </Checkbox>
+                <ConsentBox terms={terms} checked={consent} onChange={(v) => { clearError(); setLocalError(null); setConsent(v) }} />
               </View>
             ) : null}
             {said && !emailError && !inviteError ? <AuthError message={said} /> : null}

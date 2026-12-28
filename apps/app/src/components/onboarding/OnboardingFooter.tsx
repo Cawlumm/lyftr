@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import Animated from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useTranslation } from '@lyftr/shared'
 import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
@@ -8,6 +9,8 @@ import { AppText } from '../ui/Typography'
 import { semanticInk } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 import { useChrome } from './useLeaving'
+
+const FADE = 28
 
 export interface FooterAction {
   label: string
@@ -31,9 +34,12 @@ export interface FooterProps {
 export function OnboardingFooter({ cta, others = [], error, onRetry }: FooterProps) {
   const { t } = useTranslation()
   const chrome = useChrome()
-  const ink = semanticInk[useTheme().isDark ? 'dark' : 'light'].error
+  const { isDark, colors } = useTheme()
+  const ink = semanticInk[isDark ? 'dark' : 'light'].error
   return (
     <Animated.View style={chrome}>
+      {/* What scrolls fades out over the buttons, so a page with more on it shows that it has. */}
+      <LinearGradient pointerEvents="none" colors={[`${colors.base}00`, colors.base]} style={{ position: 'absolute', left: 0, right: 0, top: -FADE, height: FADE }} />
       <View className={`gap-3 pt-3 ${others.length > 0 ? 'pb-2' : 'pb-5'}`}>
         {error ? (
           <View className="flex-row items-center justify-center gap-2">

@@ -2,17 +2,14 @@ import { View } from 'react-native'
 import { router } from 'expo-router'
 import { relativeDayLabel, useTranslation, type HistoryRow } from '@lyftr/shared'
 import { AppText, ErrorState, linkProps, Skeleton } from '../ui'
-import { GUTTER } from '../ui/ContentColumn'
 import { TextLink } from './TextLink'
-import { WallBar } from './WallBar'
+import { WorkoutRow } from './WorkoutRow'
 
-// The last workout, under the plan: what was done last is what says what to do next.
-export function LastWorkout({ row, unit, width, bleed, error, onRetry, onDeleted }: {
+// The last workout, on Home.
+export function LastWorkout({ row, unit, error, onRetry, onDeleted }: {
   /** Undefined while reading, null when there is none. */
   row: HistoryRow | null | undefined
   unit: string
-  width: number
-  bleed: boolean
   error: string
   onRetry: () => void
   onDeleted: () => void
@@ -27,8 +24,8 @@ export function LastWorkout({ row, unit, width, bleed, error, onRetry, onDeleted
       </View>
       {error ? <ErrorState title={t('workouts.list.loadFailed')} message={error} onRetry={onRetry} />
         : !row ? <Skeleton height={66} radius={16} />
-          : <WallBar
-              row={row} when={relativeDayLabel(row.day)} unit={unit} width={width} bleed={bleed ? GUTTER : 0}
+          : <WorkoutRow
+              row={row} when={relativeDayLabel(row.day)} unit={unit}
               href={`/workouts/${row.id}`} onPress={() => router.navigate(`/workouts/${row.id}`)} onDeleted={onDeleted}
             />}
     </View>

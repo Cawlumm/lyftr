@@ -3,6 +3,7 @@ import { router, usePathname } from 'expo-router'
 import { fmtClock, formatElapsed, formatElapsedShort, sessionTitle, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { useRestTimer } from '../../hooks/useRestTimer'
 import { useWorkoutSession } from '../../lib/lyftr'
+import { useClockStart } from '../../lib/useLookFirst'
 import { AppText, Icon, interactive } from '../ui'
 import { PRESS } from '../ui/interaction'
 import { ChevronRight } from '../ui/icons'
@@ -35,7 +36,7 @@ function useLiveWorkout() {
 // The clock is read here and not by the bar, so a tick redraws this alone.
 function useClock(format: (seconds: number) => string) {
   const { t } = useTranslation()
-  const elapsed = useElapsedSeconds(useWorkoutSession((s) => s.session?.started_at))
+  const elapsed = useElapsedSeconds(useClockStart())
   const { active, paused, done, left } = useRestTimer()
   if (!active) return { resting: false, clock: format(elapsed), word: null }
   const word = done ? t('workouts.rest.label.over') : paused ? t('workouts.rest.label.paused') : t('nav.session.rest')

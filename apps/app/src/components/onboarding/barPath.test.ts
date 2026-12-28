@@ -1,5 +1,5 @@
 import { LYFTR_BAR, READY_MS } from '../../theme/lyftrMotion'
-import { BAR_PARTS, sag, UNIT, type PartIndex, type Side } from '../ui/lyftrBar/shape'
+import { BAR_PARTS, PARTS, sag, UNIT, type PartIndex, type Side } from '../ui/lyftrBar/shape'
 import { bigHome, failedHome, flightMs, HALF_BAR, headerHome, isCompact, objectPose, platePose, seatOf, splitPoint, type BarPose, type StageSize } from './barPath'
 
 const F = LYFTR_BAR.flight
@@ -10,7 +10,6 @@ const SCREENS: Record<string, StageSize> = {
   web: { width: 390, height: 844, top: 0, bottom: 0 },
   'smallest phone': { width: 320, height: 568, top: 20, bottom: 0 },
 }
-const PARTS: PartIndex[] = [0, 1, 2]
 const SIDES: Side[] = [-1, 1]
 const lands = (side: Side) => (side < 0 ? F.leftLands : 1)
 const poseOf = (h: { x: number; y: number; scale: number }): BarPose => ({ x: h.x, y: h.y, scale: h.scale, angle: 0, ride: 0 })
@@ -99,7 +98,7 @@ describe('the bar', () => {
   it('is flat empty and the icon’s own curve when loaded', () => {
     expect([0, 0.5, 1].map((t) => sag(t, 0))).toEqual([expect.closeTo(0), 0, expect.closeTo(0)])
     expect([0, 0.5, 1].map((t) => sag(t, 1))).toEqual([-4, 7, -4])
-    expect(LYFTR_BAR.bend.rest[3]).toBe(1)
+    expect(LYFTR_BAR.bend.rest[4]).toBe(1)
   })
 
   it('takes less of a short screen', () => {

@@ -1,7 +1,8 @@
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { createWorkoutOutbox, type StorageAdapter } from '@lyftr/shared'
 import { useFinished } from './finished'
-import { useAuthStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { useAuthStore, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { daysTrained, keepDaysTrained } from './weekOnPhone'
 import { useWorkoutOutcome } from './workoutOutcome'
 import { finishWorkout, runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
 
@@ -154,6 +155,23 @@ describe('the finish page', () => {
     expect(useFinished.getState().finish?.week.find((d) => d.day === '2026-12-21')).toMatchObject({ how: 'done', groups: [1] })
     expect(useWorkoutOutcome.getState().outcome).toBeNull()
     expect(useTrainingHistory.getState().finished).toBe(1)
+    // Still in sight under the page that is about to open, and gone after a relaunch.
+    expect(useWorkoutSession.getState().session?.client_id).toBe('cid-9')
+    expect(await mockAsyncStorage.getItem('lyftr_active_session')).toBeNull()
+  })
+
+  it('has the days trained from the phone, though Home was never open, and only its own account\'s', async () => {
+    const owner = { user_id: 7, server_url: useServerStore.getState().serverUrl }
+    const days = ['2026-12-16', '2026-12-18']
+    await keepDaysTrained(owner, days)
+    start(2, 2)
+    await finishWorkout()
+    expect(useFinished.getState().finish?.trained).toEqual(days)
+    expect(await daysTrained(owner)).toEqual([...days, '2026-12-21'])
+    await keepDaysTrained({ ...owner, user_id: 8 }, days)
+    start(2, 2)
+    await finishWorkout()
+    expect(useFinished.getState().finish?.trained).toBeNull()
   })
 
   it('takes the server\'s suggested targets to the screen, since the toast that offers them is dropped', async () => {

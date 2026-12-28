@@ -15,7 +15,7 @@ export function DayBowl({ eaten, target, width }: { eaten: number; target: numbe
   const filled = Math.min(1, Math.max(0, share))
   const over = Math.min(1, Math.max(0, share - 1) / 0.25)
   return (
-    <View style={{ width, height: height * 1.2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+    <View testID="day-bowl" style={{ width, height: height * 1.2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       <Image source={PALE[isDark ? 'dark' : 'light']} alt="" style={{ position: 'absolute', bottom: 0, width, height }} />
       <View style={{ position: 'absolute', bottom: 0, width, height: height * filled, overflow: 'hidden' }}>
         {eaten > 0 ? <Image source={FULL} alt="" style={{ position: 'absolute', bottom: 0, width, height }} /> : null}

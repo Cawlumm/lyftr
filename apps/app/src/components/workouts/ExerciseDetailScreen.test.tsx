@@ -103,6 +103,12 @@ describe('ExerciseDetailScreen custom exercises', () => {
     expect(screen.queryByText('Add instructions')).toBeNull()
   })
 
+  it('shows the lines the workout shows where the catalogue has no steps', async () => {
+    await load({ ...base, name: 'Face Pull', description: '' })
+    expect(screen.queryByText('No instructions for this exercise yet.')).toBeNull()
+    expect(screen.getAllByTestId('how-to-step').length).toBeGreaterThan(0)
+  })
+
   it('your own exercise without instructions links to its edit page', async () => {
     await load({ ...customRow, description: '' })
     expect(screen.queryByText('No instructions for this exercise yet.')).toBeNull()

@@ -1,4 +1,4 @@
-import { activeSessionExercisesForDay, exerciseSteps, fillFromLast, sessionNameForDay, sessionPlan, type Program, type ProgramDay } from '@lyftr/shared'
+import { activeSessionExercisesForDay, defaultWorkoutName, exerciseSteps, fillFromLast, sessionNameForDay, sessionPlan, type Program, type ProgramDay } from '@lyftr/shared'
 import { client, lastTimesNow, useWorkoutSession } from './lyftr'
 
 // The one way a workout starts from a program day, whichever screen the tap was on. It only fills
@@ -9,6 +9,12 @@ export function startProgramDay(program: Program, day: ProgramDay): void {
   const exercises = fillFromLast(activeSessionExercisesForDay(day), lastTimesNow())
   useWorkoutSession.getState().startSession(sessionNameForDay(program, day), exercises, program.id, day.id, sessionPlan(program, day))
   if (exercises.some((ex) => exerciseSteps(ex.exercise).length === 0)) void fetchSteps(program.id)
+}
+
+/** A workout with nothing in it yet. As above, one already running stays. */
+export function startEmptyWorkout(): void {
+  const { session, startSession } = useWorkoutSession.getState()
+  if (!session) startSession(defaultWorkoutName(), [])
 }
 
 // A program from a list has the how-to of its due day only, so any other day asks for the rest. The

@@ -158,6 +158,13 @@ it('marks the sets the server calls bests', async () => {
   expect(screen.getByText(/1 best/)).toBeTruthy()
 })
 
+it('calls a set\'s effort by the word the workout uses', async () => {
+  await show()
+  await press(/^Set 2, 140 lb/)
+  expect(screen.getByRole('button', { name: 'RPE' })).toBeTruthy()
+  expect(screen.queryByText('Effort')).toBeNull()
+})
+
 it('starts the same workout again with nothing ticked', async () => {
   await show()
   await press('Do it again')
@@ -214,15 +221,15 @@ it('changes the order of the exercises on the page', async () => {
   expect(router.push).not.toHaveBeenCalled()
 })
 
-it('saves an exercise\'s rest and reads it as a clock', async () => {
+it('saves an exercise\'s rest from its menu, and does not print it on the page', async () => {
   const update = full()
   await show()
-  expect(screen.getByText('Rest 2:00')).toBeTruthy()
+  expect(screen.queryByText(/^Rest \d/)).toBeNull()
   await pick('Options for Bench Press', 'Rest')
   await press('Increase rest')
   await press('Done')
   expect(update.mock.calls[0][1].exercises[0].rest_seconds).toBe(135)
-  expect(screen.getByText('Rest 2:15')).toBeTruthy()
+  expect(screen.queryByText(/^Rest \d/)).toBeNull()
 })
 
 it('takes no weight while the account\'s unit is unknown', async () => {

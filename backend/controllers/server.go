@@ -54,6 +54,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 			"exercise_yours",
 			"workout_summaries",
 			"program_rounds",
+			"account_restore",
 		} {
 			info[can] = true
 		}

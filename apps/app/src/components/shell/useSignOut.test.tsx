@@ -31,4 +31,15 @@ describe('useSignOut', () => {
     await act(async () => result.current.sheet.props.onConfirm())
     expect(logout).toHaveBeenCalledTimes(1)
   })
+
+  it('says so when signing out fails, with the retry under the finger', async () => {
+    logout.mockRejectedValueOnce(new Error('full'))
+    const { result } = await renderHook(() => useSignOut())
+    await act(async () => result.current.request())
+    expect(result.current.sheet.props.open).toBe(true)
+    expect(result.current.sheet.props.error).toBe("Couldn't sign out. Try again.")
+    await act(async () => result.current.sheet.props.onConfirm())
+    expect(logout).toHaveBeenCalledTimes(2)
+    expect(result.current.sheet.props.open).toBe(false)
+  })
 })

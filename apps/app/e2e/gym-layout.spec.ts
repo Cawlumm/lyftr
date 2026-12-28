@@ -285,8 +285,8 @@ test('the menu holds the workout actions and discards only once confirmed; the c
   const more = button(dialog(page), 'More options')
   await more.click()
   // The exercise's rows, then the workout's, then Discard apart.
-  await expect(page.getByRole('menuitem')).toHaveText(['Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout'])
-  await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(2)
+  await expect(page.getByRole('menuitem')).toHaveText(['Warm-up set', 'RPE', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout'])
+  await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(3)
   await page.getByRole('menuitem', { name: 'Discard workout' }).click()
   const confirm = page.getByRole('dialog').filter({ hasText: 'Discard the workout?' })
   await expect(confirm).toBeVisible()
@@ -355,7 +355,7 @@ test('keyboard: Minimize, Finish, the heading, How to, the menu; Escape returns 
   // stays open under both.
   await tabTo(page, more)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('menuitem', { name: 'Swap exercise' })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'Warm-up set' })).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByRole('menuitem', { name: 'Discard workout' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -409,7 +409,7 @@ test('in Spanish at 360 the top row fits and nothing scrolls sideways @mobile', 
   await expect(gym.getByTestId('gym-set-of')).toHaveText('Serie 1 de 2')
 
   await button(gym, 'Más opciones').click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Cambiar ejercicio', 'Nota', 'Descanso', 'Superserie con…', 'Quitar este ejercicio', 'Agregar ejercicio', 'Reordenar ejercicios', 'Descartar entrenamiento'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Serie de calentamiento', 'RPE', 'Quitar serie', 'Cambiar ejercicio', 'Nota', 'Descanso', 'Superserie con…', 'Quitar este ejercicio', 'Agregar ejercicio', 'Reordenar ejercicios', 'Descartar entrenamiento'])
   expect(await noHorizontalScroll(page)).toBe(true)
   await page.keyboard.press('Escape')
 
@@ -477,7 +477,7 @@ test('Escape closes a sheet over the plate and never the workout under it', asyn
   await seed(page, { names: NAMES })
   await openGym(page, 1280)
   const sheets = [
-    { open: async () => { await dialog(page).getByTestId('gym-set-options').click() }, title: /RPE/ },
+    { open: async () => { await button(dialog(page), 'More options').click(); await page.getByRole('menuitem', { name: 'RPE' }).click() }, title: /RPE/ },
     { open: async () => { await heading(page).click() }, title: /Exercises/ },
     { open: async () => { await button(dialog(page), 'More options').click(); await page.getByRole('menuitem', { name: 'Swap exercise' }).click() }, title: /Swap Bench Press/ },
   ]

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
+import { AccessibilityInfo, Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField } from '../../ui'
@@ -88,10 +88,16 @@ const LINE = 1.26
 // A long number gives up a little for the pocket round it.
 const pocketed = (size: number, text: string) => (text.length > 3 ? Math.round(size * 0.84) : size)
 
-const numberSize = (text: string, one: boolean, lower: boolean) => {
+// What the pocket takes from the room on each side of a drawn number: its padding and its border.
+const POCKET_EDGE = 8 + 3
+
+// `taken`: room that is not the number's. Our own keys draw the number inside the pocket, which
+// is there (unseen) before it is typed in too; a number sized for the whole room was cut off on
+// a phone ("176.4" stood as "17…").
+const numberSize = (text: string, one: boolean, lower: boolean, taken = 0) => {
   const { left, most } = place(one, lower)
   const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.28 : 0.56), 0)
-  return Math.min(most, Math.floor((SIZE - left * 2) / Math.max(1, ems)))
+  return Math.min(most, Math.floor((SIZE - left * 2 - taken) / Math.max(1, ems)))
 }
 
 interface NumberProps {
@@ -152,8 +158,8 @@ function DrawnNumber({ pad, id, field, text, value, placeholder, label, size, in
     >
       <View
         testID={at ? 'gym-typed' : undefined}
-        className="flex-row items-center justify-center rounded-3xl px-2"
-        style={{ height: POCKET, minWidth: 88, borderWidth: 3, borderColor: at ? PLATE.mark : 'transparent', backgroundColor: at && typed == null ? PLATE.typed : 'transparent' }}
+        className="flex-row items-center justify-center rounded-3xl"
+        style={{ height: POCKET, minWidth: 88, paddingHorizontal: POCKET_EDGE - 3, borderWidth: 3, borderColor: at ? PLATE.mark : 'transparent', backgroundColor: at && typed == null ? PLATE.typed : 'transparent' }}
       >
         <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: drawn, height: Math.ceil(drawn * LINE), flexShrink: 0, color: real ? ink : `${ink}99`, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{words}</Text>
         {at ? <View style={{ width: 3, height: size * 0.7, marginLeft: 2, borderRadius: 2, backgroundColor: ink }} /> : null}
@@ -172,7 +178,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
   const text = field === 'distance' && unit ? distance : valueText(field, value, unit)
   const typed = usePadText(pad, padId, field === 'duration' ? String(value.duration ?? '') : text)
   const at = usePadState(pad, (s) => s.at === padId)
-  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' ? (unit && !added ? t('gym.plate.add') : '–') : '0')
+  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' && (!unit || added) ? '–' : '0')
   const label = t(({ weight: 'gym.labels.weight', reps: 'gym.labels.reps', distance: 'gym.labels.distance', duration: 'gym.labels.time' } as const)[field])
   // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
@@ -180,7 +186,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
   const style = { fontSize: numberSize(drawn, one, lower), color: ink, height: 86, padding: 0, includeFontPadding: false, fontVariant: ['tabular-nums' as const] }
   if (Platform.OS !== 'web' && pad && own && !locked) {
     const held = field === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : text
-    return <DrawnNumber pad={pad} id={padId!} field={field} text={held} value={field === 'duration' ? String(value.duration ?? '') : text} placeholder={placeholder} label={label} size={style.fontSize} ink={ink} />
+    return <DrawnNumber pad={pad} id={padId!} field={field} text={held} value={field === 'duration' ? String(value.duration ?? '') : text} placeholder={placeholder} label={label} size={numberSize(drawn, one, lower, POCKET_EDGE * 2)} ink={ink} />
   }
   const shared = {
     placeholderColor: `${ink}99`, accessibilityLabel: label, style, className: 'w-full text-center font-display',
@@ -256,7 +262,13 @@ function RunningNumber({ since, base, target, one, ink }: { since: number; base:
   const seconds = useRunningSeconds(since, base)
   const reached = !!target && seconds >= target
   // It goes on past the target; the buzz says it got there.
-  useEffect(() => { if (reached) haptic.success() }, [reached])
+  useEffect(() => {
+    if (!reached) return
+    haptic.success()
+    AccessibilityInfo.announceForAccessibility(t('gym.timer.reached'))
+    // Once, as it gets there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reached])
   const clock = formatDuration(seconds)
   return (
     <Text
@@ -310,6 +322,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   const { reduced } = useMotion()
   const known = useUnitKnown()
   const window = useWindowDimensions()
+  const fontScale = window.fontScale
   const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
   const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / SIZE))
   const fields = plateFields(type)
@@ -345,7 +358,9 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     // The middle of the grips in the picture, and the captions clear of the hub.
     const gripY = (one ? 180 : lower ? 226 : 134) - top
     const gripX = one ? 46 : 54
-    const caption = one ? 216 - top : lower ? 272 - top : 58 - top
+    // Over the upper number the unit stands 6 clear of its line, for a descender over the typed number's
+    // pocket, and larger text grows upwards, away from it.
+    const caption = one ? 216 - top : lower ? 272 - top : 52 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
     const unitText = (
       <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
         {unitName(field)}

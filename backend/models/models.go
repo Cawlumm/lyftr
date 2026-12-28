@@ -1,6 +1,12 @@
 package models
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
+
+// ClientIDPattern is a client-made id: a lowercase UUID.
+var ClientIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 type User struct {
 	ID       int64  `json:"id" db:"id"`
@@ -91,7 +97,10 @@ func DefaultUserSettings(uid int64) UserSettings {
 }
 
 type Exercise struct {
-	ID   int64  `json:"id" db:"id"`
+	ID int64 `json:"id" db:"id"`
+	// UID is the id that means the same everywhere: the catalogue's own, or a custom
+	// exercise's. Absent on a catalogue row the catalogue no longer knows by id.
+	UID  string `json:"uid,omitempty"`
 	Name string `json:"name" db:"name"`
 	// CatalogName is the English name where Name is a translation of it.
 	CatalogName      string   `json:"catalog_name,omitempty" db:"-"`

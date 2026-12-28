@@ -187,6 +187,18 @@ describe('HistorySection', () => {
   })
 
   describe('days from another year', () => {
+    it('says each weight once, at the most reps it was lifted for', async () => {
+      await setup(full({ records: records([
+        { weight: 90, workout_id: 3, started_at: at(30) }, { weight: 90, workout_id: 3, started_at: at(30) },
+        { weight: 90, workout_id: 3, started_at: at(30) }, { weight: 70, workout_id: 3, started_at: at(30) },
+        { weight: 70, workout_id: 3, started_at: at(30) },
+      ]) }))
+      expect(await screen.findByLabelText(/^5 reps: 90 lb/)).toBeTruthy()
+      expect(screen.getByLabelText(/^10 reps: 70 lb/)).toBeTruthy()
+      for (const gone of [/^1 rep:/, /^3 reps:/, /^8 reps:/]) expect(screen.queryByLabelText(gone)).toBeNull()
+      expect(screen.getByLabelText('12 reps: Not yet')).toBeTruthy()
+    })
+
     it('say their year on records and rows', async () => {
       const old = '2024-10-12T12:00:00Z'
       await setup(full({

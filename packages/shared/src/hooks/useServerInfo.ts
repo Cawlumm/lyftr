@@ -133,6 +133,12 @@ export function customExercises(info: ServerInfo | null | undefined): boolean {
   return info?.custom_exercises === true
 }
 
+// Whether two exercises can be merged. Anything but an explicit false means yes: every server with
+// own exercises can, and none says so. The phone's own data cannot.
+export function customExerciseMerge(info: ServerInfo | null | undefined): boolean {
+  return info?.custom_exercise_merge !== false
+}
+
 // Whether this server has the summary/progress/workouts endpoints. Only an explicit true: an
 // older server answers 404, and the app falls back to the old PR and history cards.
 export function exerciseHistory(info: ServerInfo | null | undefined): boolean {

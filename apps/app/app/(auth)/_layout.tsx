@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { accountOffered } from '../../src/lib/lyftr'
 import { MascotStage } from '../../src/components/auth/MascotStage'
 import { useTheme } from '../../src/theme/useTheme'
 
@@ -24,7 +25,13 @@ export default function AuthLayout() {
           animation: SWAP,
           contentStyle: { backgroundColor: colors.base },
         }}
-      />
+      >
+        <Stack.Protected guard={accountOffered} redirectTo="/welcome">
+          <Stack.Screen name="account/sign-in" />
+          <Stack.Screen name="account/create" />
+          <Stack.Screen name="account/forgot" />
+        </Stack.Protected>
+      </Stack>
     </MascotStage>
   )
 }

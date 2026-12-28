@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { shortExerciseName, workoutTitle,
-  calcVolume, countWorkingSets, displayVolume, exerciseRows, fmtClock, formatDay, formatDistance, formatNumber,
+  calcVolume, countWorkingSets, displayVolume, exerciseRows, formatDay, formatDistance, formatNumber,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, unlinkFromNext, 
   rowOfWorkout, sessionFromWorkout, trackingTypeOf, uiMessage, useAsyncAction, useTranslation, uuidV4, weightShort,
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
@@ -204,7 +204,6 @@ export function FinishedWorkout({ id }: { id: number }) {
     const type = trackingTypeOf(ex.exercise)
     const name = ex.exercise?.name ?? t('workouts.form.exerciseFallback')
     const href = `/workouts/exercise/${ex.exercise_id}` as Href
-    const rest = restOn && !grouped && ex.rest_seconds ? t('workouts.page.rest', { rest: fmtClock(ex.rest_seconds) }) : ''
     return (
       <View key={ex.key} className={grouped ? 'px-2 py-2' : 'mt-3'}>
         <View className="flex-row items-center gap-1">
@@ -216,7 +215,6 @@ export function FinishedWorkout({ id }: { id: number }) {
             <AppText variant="subheading" headingLevel={2} className="shrink text-[17px] leading-[22px]">{shortExerciseName(name)}</AppText>
             <ChevronRight size={17} color={colors.txMuted} />
           </Pressable>
-          {rest ? <AppText variant="caption">{rest}</AppText> : null}
           <Menu label={t('workouts.page.exerciseOptions', { name })} title={name} items={exerciseActions(ex)} className={MENU_BOX}>
             <Icon icon={MoreHorizontal} size="md" color={colors.txSecondary} />
           </Menu>

@@ -7,7 +7,7 @@ import { useMotion } from '../../lib/useMotion'
 import { HIDDEN } from '../ui/hidden'
 import { Sky } from '../ui/Sky'
 import { LyftrBar } from '../ui/lyftrBar/LyftrBar'
-import { BAR_LENGTH, UNIT, type PartIndex } from '../ui/lyftrBar/shape'
+import { BAR_LENGTH, PARTS, UNIT, type PartIndex } from '../ui/lyftrBar/shape'
 import type { PartKind } from '../ui/lyftrBar/useLyftrBar'
 import type { ObjectKey } from '../ui/objects'
 import { AnswerFlight } from './AnswerFlight'
@@ -22,7 +22,6 @@ import { STEPS, type StepKey } from './useOnboardingFlow'
 /** What a question left on the bar: a real part, a stand-in for a skipped one, or nothing yet. */
 export type Part = 'answer' | 'skip' | null
 
-const PARTS = [0, 1, 2] as const
 const KIND: Record<string, PartKind> = { answer: 1, skip: 2 }
 const CAPTION_GAP = 20
 // From the bar of a failed build to the answers under it, and what those and the three buttons below take.
@@ -45,7 +44,7 @@ const StageFlight = memo(AnswerFlight)
 interface Props {
   step: StepKey
   listOpen: boolean
-  parts: readonly [Part, Part, Part]
+  parts: readonly [Part, Part, Part, Part]
   /** The card each answer stands on, for the object to leave from and return to. */
   origins: readonly (string | null)[]
   /** The flow has just begun: the bar makes its entrance. */
@@ -53,7 +52,7 @@ interface Props {
   children: ReactElement
 }
 
-const asks = (step: StepKey) => step === 'goal' || step === 'training' || step === 'where'
+const asks = (step: StepKey) => step !== 'building' && step !== 'plan'
 
 /**
  * The one place onboarding's steps are staged: it keeps the step on screen (and the one leaving)
@@ -95,7 +94,7 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
 
   const root = useRef<ViewNode>(null)
   const registry = useRef(new Map<string, FlightOrigin>()).current
-  const [objects, setObjects] = useState<({ key: ObjectKey; size: number } | null)[]>([null, null, null])
+  const [objects, setObjects] = useState<({ key: ObjectKey; size: number } | null)[]>([null, null, null, null])
   const fromIcon = useRef<{ top: number; width: number } | null>(null)
 
   // Where a card's object rests, in stage coordinates: a block still arriving is measured where it
@@ -119,6 +118,8 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   useLayoutEffect(() => {
     const before = seen.current
     seen.current = { step, onFull, failed, parts }
+    // Only the arrival out of Building opens the card out of the icon.
+    if (before?.step === 'plan') fromIcon.current = null
     if (!before) {
       if (entrance) moves.intro(entrance, header)
       return
@@ -139,8 +140,9 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
     }
     if (going.length > 0) setSent(going)
     if (step !== before.step || failed !== before.failed) {
-      if (step === 'plan') moves.push(header)
-      else if (onFull && failed) moves.fail(lost)
+      if (step === 'plan') {
+        if (before.onFull) moves.push(header)
+      } else if (onFull && failed) moves.fail(lost)
       else if (onFull) moves.toFull(full, true)
       else if (before.onFull) moves.toHeader(header)
       moves.outlines(asks(step))

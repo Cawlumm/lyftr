@@ -8,8 +8,9 @@ import { PRESS } from '../ui/interaction'
 import { withdraw } from '../../lib/addFood'
 import { WeightEntryRow } from '../weight/WeightEntryRow'
 import { useServerInfo, useLogOutbox, useSettingsStore } from '../../lib/lyftr'
-import { outboxReason, pendingAsFoodLog, pendingAsWeightLog, serverHost, useCurrentServerUrl } from '../../lib/pendingUploads'
+import { outboxReason, pendingAsFoodLog, pendingAsWeightLog, useCurrentServerUrl } from '../../lib/pendingUploads'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useQueuedWords } from '../../lib/onPhone'
 
 interface Props {
   entry: LogOutboxEntry
@@ -23,6 +24,7 @@ interface Props {
 // retry once the server has refused it.
 export function PendingLogRow({ entry, onEdit }: Props) {
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const serverUrl = useCurrentServerUrl()
   const info = useServerInfo()
   const unit = useDisplayUnit()
@@ -42,7 +44,7 @@ export function PendingLogRow({ entry, onEdit }: Props) {
   const upload = useAsyncAction(async () => {
     const r = await useLogOutbox.getState().attempt(entry.client_id)
     if (r.outcome === 'retry' || r.outcome === 'auth' || r.outcome === 'lapsed') throw r.error
-  }, t('outbox.stillOffline'))
+  }, words.stillWaiting)
 
   const remove = useAsyncAction(async () => {
     await withdraw(entry.client_id)
@@ -51,20 +53,20 @@ export function PendingLogRow({ entry, onEdit }: Props) {
   const explanation = rejected
     ? outboxReason(entry)
     : elsewhere
-      ? t('outbox.willUploadTo', { host: serverHost(entry.server_url) })
+      ? words.elsewhere(entry.server_url).why
       : waitsForUpdate
         ? t('outbox.oldServer')
         : null
 
   const actions = [
-    ...(!rejected && !elsewhere ? [{ label: t('outbox.uploadNow'), icon: CloudUpload, onPress: () => { void upload.run() } }] : []),
+    ...(!rejected && !elsewhere ? [{ label: words.sendNow, icon: CloudUpload, onPress: () => { void upload.run() } }] : []),
     ...(rejected ? [{ label: t('outbox.editAndRetry'), icon: RotateCcw, onPress: () => onEdit(entry) }] : []),
     { label: t('outbox.deleteFromPhone'), icon: Trash2, destructive: true, onPress: () => { remove.reset(); setConfirming(true) } },
   ]
 
   const status: UploadStatus = {
     kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending',
-    label: rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : t('outbox.notUploaded'),
+    label: rejected ? t('outbox.needsFix') : elsewhere ? words.elsewhere(entry.server_url).badge : words.badge,
     onPress: () => setMenuOpen(true),
   }
 
@@ -107,7 +109,7 @@ export function PendingLogRow({ entry, onEdit }: Props) {
         icon={Trash2}
         destructive
         title={entry.kind === 'food.log' ? t('outbox.deleteTitleFood') : t('outbox.deleteTitleWeight')}
-        message={t('outbox.deleteMessage', { name })}
+        message={words.deleteMessage(name)}
         confirmLabel={t('outbox.deleteConfirm')}
         busy={remove.busy}
         error={remove.error}
