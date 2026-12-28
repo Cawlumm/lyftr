@@ -31,7 +31,7 @@ type postbox struct {
 	fail error
 }
 
-func (p *postbox) Send(to, subject, body string) error {
+func (p *postbox) Send(_ context.Context, to, subject, body string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.fail != nil {
@@ -422,9 +422,9 @@ type slowBox struct {
 	takes time.Duration
 }
 
-func (b *slowBox) Send(to, subject, body string) error {
+func (b *slowBox) Send(ctx context.Context, to, subject, body string) error {
 	time.Sleep(b.takes)
-	return b.postbox.Send(to, subject, body)
+	return b.postbox.Send(ctx, to, subject, body)
 }
 
 // The answer takes as long as it takes, not as long as the mail does.

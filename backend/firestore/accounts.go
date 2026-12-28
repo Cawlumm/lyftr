@@ -5,6 +5,7 @@ package firestore
 import (
 	"context"
 	"errors"
+	"log"
 	"maps"
 	"math/rand/v2"
 	"slices"
@@ -260,7 +261,16 @@ func (a Accounts) EndSessions(ctx context.Context, id int64) error {
 	}), nil)
 }
 
-func (a Accounts) Delete(ctx context.Context, id int64) error { return a.remove(ctx, id) }
+func (a Accounts) Delete(ctx context.Context, id int64) error {
+	err := a.remove(ctx, id)
+	if errors.Is(err, errOutside) {
+		log.Printf("deleted account %d, finishing later: %v", id, err)
+		return nil
+	}
+	return err
+}
+
+func (a Accounts) OnDelete(outside accounts.Outside) { a.outside = outside }
 
 func (a Accounts) KeepSession(ctx context.Context, jti, after string, id int64, _, expires time.Time) error {
 	err := a.do(ctx, func(tx *fs.Transaction) error {

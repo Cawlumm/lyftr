@@ -341,6 +341,19 @@ type RegisterRequest struct {
 // ForgotPasswordRequest asks for a code by mail.
 type ForgotPasswordRequest struct {
 	Email string `json:"email" validate:"required,email"`
+	// Lang is the language of the mail, where the server can choose it (ACCOUNT_LOGIN=firebase).
+	Lang string `json:"lang" validate:"max=35"`
+}
+
+// LinkResetRequest is ResetPasswordRequest with ACCOUNT_LOGIN=firebase: the code of the link in Google's
+// mail says whose password it is.
+type LinkCheckRequest struct {
+	Code string `json:"code" validate:"required,max=2048"`
+}
+
+type LinkResetRequest struct {
+	Code        string `json:"code" validate:"required,max=2048"`
+	NewPassword string `json:"new_password" validate:"required,min=8"`
 }
 
 type ResetPasswordRequest struct {

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -49,6 +50,7 @@ func (h *Handler) SocialSignIn(c *gin.Context) {
 	if !ok {
 		return
 	}
+	defer h.dropUnused(c, who)
 	created := false
 	user, err := h.accounts.ByIdentity(c.Request.Context(), who.Provider, who.Subject)
 	switch {
@@ -107,7 +109,13 @@ func (h *Handler) joinOrCreate(c *gin.Context, req models.SocialSignInRequest, w
 		if user, ok = h.checkLogin(c, who.Email, req.Password); !ok || !h.spend(c, who) {
 			return user, false, false
 		}
-		return user, false, h.stored(c, who, h.accounts.Join(ctx, user.ID, user.Password, with))
+		before, err := h.accounts.Identities(ctx, user.ID)
+		if utils.DBError(c, err) {
+			return user, false, false
+		}
+		ok = h.stored(c, who, h.accounts.Join(ctx, user.ID, user.Password, with))
+		h.forgetDropped(c, before) // the join takes the place of another one from the same provider
+		return user, false, ok
 	}
 
 	open, err := h.registrationOpen()
@@ -169,6 +177,9 @@ func (h *Handler) methods(ctx context.Context, u models.User) ([]string, error) 
 
 // checkSocial tells who signed in with the provider, or answers for the request.
 func (h *Handler) checkSocial(c *gin.Context, p models.SocialProof) (who social.Person, ok bool) {
+	if h.google != nil {
+		return h.socialAtGoogle(c, p)
+	}
 	err := social.ErrOff
 	if h.social != nil {
 		who, err = h.social.Check(c.Request.Context(), p.Provider, p.IDToken, p.Nonce, h.now())
@@ -188,7 +199,8 @@ func (h *Handler) checkSocial(c *gin.Context, p models.SocialProof) (who social.
 
 // once is the only use of a sign-in with a provider: a limit of one, for as long as the token would work.
 func (h *Handler) once(who social.Person) accounts.Use {
-	return use(accounts.Limit{Name: "social", Burst: 1, Every: max(time.Second, who.Expires.Sub(h.now()))}, who.Provider, who.Subject, who.Nonce)
+	// The provider's id of the person: Firebase's is another one after the user was removed.
+	return use(accounts.Limit{Name: "social", Burst: 1, Every: max(time.Second, who.Expires.Sub(h.now()))}, who.Provider, cmp.Or(who.AtProvider, who.Subject), who.Nonce)
 }
 
 // spend makes a sign-in with a provider work once.
@@ -214,6 +226,7 @@ func (h *Handler) vouches(c *gin.Context, user models.User, proof models.SocialP
 	if !ok {
 		return who, false
 	}
+	defer h.dropUnused(c, who)
 	if h.now().Sub(who.Issued) > socialFresh {
 		utils.Fail(c, utils.CodeSocialInvalid, nil)
 		return who, false
@@ -246,11 +259,16 @@ func (h *Handler) SignInMethods(c *gin.Context) {
 	if utils.DBError(c, err) {
 		return
 	}
-	linked := []gin.H{}
+	linked, password := []gin.H{}, accounts.HasPassword(user.Password)
 	for _, i := range all {
+		// With ACCOUNT_LOGIN=firebase the password is Google's, which is an identity like theirs.
+		if i.Provider == passwordIdentity {
+			password = true
+			continue
+		}
 		linked = append(linked, gin.H{"provider": i.Provider, "email": i.Email, "added_at": i.Added})
 	}
-	utils.OK(c, gin.H{"password": accounts.HasPassword(user.Password), "social": linked})
+	utils.OK(c, gin.H{"password": password, "social": linked})
 }
 
 // belongsToApple tells whether Apple has to hear when the account goes.

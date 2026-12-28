@@ -117,6 +117,11 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
+	if h.google != nil {
+		h.registerAtGoogle(c, req, consentAt)
+		return
+	}
+
 	hash, err := utils.HashPassword(req.Password)
 	if err != nil {
 		utils.InternalError(c)
@@ -136,6 +141,11 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
+	h.registered(c, user)
+}
+
+// registered answers for an account that was just made with a password.
+func (h *Handler) registered(c *gin.Context, user models.User) {
 	h.remember(c, user.Email)
 	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
@@ -175,21 +185,12 @@ func (h *Handler) Login(c *gin.Context) {
 
 // checkLogin gives the account of an address and its password, or answers for the request.
 func (h *Handler) checkLogin(c *gin.Context, address, password string) (models.User, bool) {
-	// Keyed on the address as typed, folded the way sign-in folds it, and spent before the
-	// lookup so an address that does not exist is limited exactly like one that does.
-	// A successful login gives its tokens back, so only failures are counted. The demo
-	// account's password is published and every visitor shares it, so it is exempt here
-	// (the per-address limit on the route still applies).
-	email := accounts.Key(strings.TrimSpace(address))
-	var uses []accounts.Use
-	if !isDemoAccount(email) {
-		uses = []accounts.Use{use(loginByPair, middleware.Place(c), email), use(loginByEmail, email)}
-		if h.known(c, email) {
-			uses = uses[:1]
-		}
-		if !h.take(c, uses...) {
-			return models.User{}, false
-		}
+	uses, ok := h.takeLogin(c, address)
+	if !ok {
+		return models.User{}, false
+	}
+	if h.google != nil {
+		return h.loginAtGoogle(c, strings.TrimSpace(address), password, uses)
 	}
 
 	user, err := h.accounts.ByEmail(c.Request.Context(), address)
@@ -212,6 +213,27 @@ func (h *Handler) checkLogin(c *gin.Context, address, password string) (models.U
 
 	h.giveBack(c.Request.Context(), uses...)
 	return user, true
+}
+
+// takeLogin spends a try at the password of an address, or answers for the request.
+func (h *Handler) takeLogin(c *gin.Context, address string) ([]accounts.Use, bool) {
+	// Keyed on the address as typed, folded the way sign-in folds it, and spent before the
+	// lookup so an address that does not exist is limited exactly like one that does.
+	// A successful login gives its tokens back, so only failures are counted. The demo
+	// account's password is published and every visitor shares it, so it is exempt here
+	// (the per-address limit on the route still applies).
+	email := accounts.Key(strings.TrimSpace(address))
+	var uses []accounts.Use
+	if !isDemoAccount(email) {
+		uses = []accounts.Use{use(loginByPair, middleware.Place(c), email), use(loginByEmail, email)}
+		if h.known(c, email) {
+			uses = uses[:1]
+		}
+		if !h.take(c, uses...) {
+			return nil, false
+		}
+	}
+	return uses, true
 }
 
 // isDemoAccount reports whether the address is the seeded demo user's on an instance that seeds it.
@@ -257,12 +279,23 @@ func (h *Handler) reauthenticate(c *gin.Context, password string, proof *models.
 		if who, ok = h.vouches(c, user, *proof); !ok {
 			return models.User{}, who, false
 		}
-	} else if !utils.CheckPassword(password, user.Password) {
-		utils.Fail(c, utils.CodeWrongCurrentPassword, nil)
+	} else if !h.currentPassword(c, user, password) {
 		return models.User{}, who, false
 	}
 	h.giveBack(c.Request.Context(), guess)
 	return user, who, true
+}
+
+// currentPassword checks the password of a signed-in caller, and answers for the request when it is wrong.
+func (h *Handler) currentPassword(c *gin.Context, user models.User, password string) bool {
+	if h.google != nil {
+		return h.passwordAtGoogle(c, user, password)
+	}
+	if !utils.CheckPassword(password, user.Password) {
+		utils.Fail(c, utils.CodeWrongCurrentPassword, nil)
+		return false
+	}
+	return true
 }
 
 // ChangePassword sets a new password for the signed-in caller, or a first one for an account without, and ends every other
@@ -296,18 +329,41 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	newHash, err := utils.HashPassword(req.NewPassword)
-	if err != nil {
+	keep := accounts.Identity{Provider: who.Provider, Subject: who.Subject}
+	var newHash, atGoogle string
+	var before []accounts.Identity
+	var err error
+	if h.google != nil {
+		// Before anything changes: with another request at work on the address, nothing does.
+		release, err := h.claimAddress(c.Request.Context(), user.Email)
+		if err != nil {
+			failed(c, err)
+			return
+		}
+		defer release()
+		// Read before SetPassword, which may take the identity away.
+		if atGoogle, err = h.passwordUser(c.Request.Context(), user.ID); utils.DBError(c, err) {
+			return
+		}
+		if before, err = h.accounts.Identities(c.Request.Context(), user.ID); utils.DBError(c, err) {
+			return
+		}
+		newHash = accounts.NoPassword()
+	} else if newHash, err = utils.HashPassword(req.NewPassword); err != nil {
 		utils.InternalError(c)
 		return
 	}
 
-	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash, accounts.Identity{Provider: who.Provider, Subject: who.Subject})
+	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash, keep)
 	if errors.Is(err, accounts.ErrPasswordChanged) {
 		utils.Fail(c, utils.CodePasswordChangedElsewhere, nil)
 		return
 	}
 	if utils.DBError(c, err) {
+		return
+	}
+	// The sessions have ended before the new password works.
+	if h.google != nil && !h.changePasswordAtGoogle(c, &user, newHash, atGoogle, req.NewPassword, before) {
 		return
 	}
 
@@ -350,7 +406,16 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.accounts.SetEmail(c.Request.Context(), user.ID, user.Password, req.Email)
+	var updated models.User
+	var err error
+	if h.google != nil {
+		var answered bool
+		if updated, answered, err = h.moveAtGoogle(c, user, req.Email); answered {
+			return
+		}
+	} else {
+		updated, err = h.accounts.SetEmail(c.Request.Context(), user.ID, user.Password, req.Email)
+	}
 	if errors.Is(err, accounts.ErrEmailTaken) {
 		utils.Fail(c, utils.CodeEmailTaken, nil)
 		return
@@ -456,7 +521,12 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 	if utils.DBError(c, err) {
 		return
 	}
-	if utils.NormalizeTokenVersion(claims.TokenVersion) != current {
+	if utils.NormalizeTokenVersion(claims.TokenVersion) != current && !h.kept(c.Request.Context(), claims, current) {
+		utils.Fail(c, utils.CodeSessionExpired, nil)
+		return
+	}
+
+	if h.google != nil && h.changedAtGoogle(c, claims) {
 		utils.Fail(c, utils.CodeSessionExpired, nil)
 		return
 	}

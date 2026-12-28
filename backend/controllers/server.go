@@ -33,7 +33,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"version":           config.C.Version,
 		"registration_open": open,
 		"demo_mode":         config.C.DemoMode,
-		"social":            config.C.Social.Providers(),
+		"social":            config.C.SocialProviders(),
 	}
 	// What the routes that keep their data on the server can do. A server for phones only has none.
 	if !config.C.PhonesOnly {
@@ -59,7 +59,11 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		}
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
-	if config.C.Mail.Enabled() {
+	// "link": the mail holds a link to a page of this server, and the app takes no code.
+	switch {
+	case config.C.UsesFirebase():
+		info["password_reset"] = "link"
+	case config.C.Mail.Enabled():
 		info["password_reset"] = true
 	}
 	if config.C.PhoneSync {

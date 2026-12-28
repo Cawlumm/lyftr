@@ -32,16 +32,59 @@ settings=(
   JWT_EXPIRY=86400
   GOMEMLIMIT=200MiB
 )
+# Who keeps the passwords. With firebase, Google does, and Apple and Google sign in through it
+# (FIREBASE_PROVIDERS), so GOOGLE_CLIENT_IDS is not set then. RUNBOOK.md, "Passwords with Firebase".
+# It must be said: left out by mistake it would move a server from one to the other, and passwords do not move.
+case ${ACCOUNT_LOGIN:-} in
+  own | firebase) ;;
+  *) die "ACCOUNT_LOGIN is own or firebase: set the variable PHONES_ACCOUNT_LOGIN of the GitHub environment phones to own (the server keeps the passwords) or firebase (Google does)" ;;
+esac
+# And it must be what the running version has, unless ACCOUNT_LOGIN_SWITCH says that the change is meant.
+# What runs is the revision that has the traffic: the service's own settings are those of the last try.
+running=
+if ! dry; then
+  serving=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json |
+    jq -r '[.status.traffic[]? | select((.percent // 0) > 0) | .revisionName] | first // empty')
+  if [ -n "$serving" ]; then
+    # Empty for the example page that setup.sh puts there first, which is not our server.
+    running=$(gcloud run revisions describe "$serving" "${at[@]}" --format=json | jq -r '
+      [.spec.containers[0].env[]? | {(.name): (.value // "")}] | add // {} |
+      if .PHONES_ONLY == "true" then .ACCOUNT_LOGIN // "own" else "" end')
+    [ -z "$running" ] || [ "$running" = "$ACCOUNT_LOGIN" ] ||
+      [ "${ACCOUNT_LOGIN_SWITCH:-}" = 1 ] || [ "${ACCOUNT_LOGIN_SWITCH:-}" = true ] ||
+      die "the running server has ACCOUNT_LOGIN=$running and this deploy says $ACCOUNT_LOGIN. Passwords do not move from one to the other (RUNBOOK.md, 'Leaving Firebase'). If it is meant, run the workflow with switch_account_login ticked"
+  fi
+fi
+if [ "$ACCOUNT_LOGIN" = firebase ]; then
+  [ -z "${GOOGLE_CLIENT_IDS:-}" ] || die "with Firebase, Google sign-in is FIREBASE_PROVIDERS=google: unset GOOGLE_CLIENT_IDS"
+  settings+=(ACCOUNT_LOGIN=firebase "FIREBASE_PROJECT=$PROJECT")
+  if [ -n "${FIREBASE_PROVIDERS:-}" ]; then settings+=("FIREBASE_PROVIDERS=$FIREBASE_PROVIDERS"); fi
+fi
 # Signing in with Apple or Google, off for each one that is not named. The server refuses half of Apple's.
 # Mail for reset codes, off without SMTP_HOST. Terms and a privacy policy, which sign-up then asks to agree to.
 # The server refuses half of either.
 for name in GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS APPLE_TEAM_ID APPLE_KEY_ID \
-  SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM TERMS_URL PRIVACY_URL; do
+  SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM MAIL_DAILY_LIMIT TERMS_URL PRIVACY_URL; do
   if [ -n "${!name:-}" ]; then settings+=("$name=${!name}"); fi
 done
 secrets="JWT_SECRET=$SECRET:latest"
 if [ -n "${APPLE_CLIENT_IDS:-}" ]; then secrets+=",APPLE_PRIVATE_KEY=$APPLE_SECRET:latest"; fi
 if [ -n "${SMTP_HOST:-}" ]; then secrets+=",SMTP_PASSWORD=$MAIL_SECRET:latest"; fi
+# Only where Google refused a call without a key: then a key that is in no mail and no app.
+if [ "$ACCOUNT_LOGIN" = firebase ] && [ "${FIREBASE_KEY:-}" = secret ]; then secrets+=",FIREBASE_API_KEY=$FIREBASE_SECRET:latest"; fi
+# With Firebase the mail server is what lets the server mail the link for a new password itself; PUBLIC_URL is
+# the address in that link, the service's own unless one is named.
+if [ "$ACCOUNT_LOGIN" = firebase ]; then
+  if [ -n "${SMTP_HOST:-}" ]; then
+    public=${PUBLIC_URL:-}
+    if [ -z "$public" ]; then
+      if dry; then public=https://THE-SERVICE; else public=$(gcloud run services describe "$SERVICE" "${at[@]}" --format='value(status.url)'); fi
+    fi
+    settings+=("PUBLIC_URL=$public")
+  else
+    echo "WARNING: no SMTP_HOST, so Google mails its own link for a new password, which does not open our page (RUNBOOK.md)"
+  fi
+fi
 joined=$(printf '%s|' "${settings[@]}")
 
 # --max and --min are of the whole service, so an old and a new version together are never more than two.
@@ -58,3 +101,6 @@ url=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -re 
 before=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | first // empty')
 run gcloud run services update-traffic "$SERVICE" "${at[@]}" --to-tags=next=100 --quiet
 echo "Running $version. To go back: gcloud run services update-traffic $SERVICE --region=… --project=… --to-revisions=${before:-?}=100"
+if [ -n "$running" ] && [ "$running" != "$ACCOUNT_LOGIN" ]; then
+  echo "That version has ACCOUNT_LOGIN=$running and this one $ACCOUNT_LOGIN: going back switches the login too. Passwords do not move (RUNBOOK.md, 'Leaving Firebase')."
+fi

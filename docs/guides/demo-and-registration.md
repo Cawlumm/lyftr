@@ -69,3 +69,47 @@
 - `Replace` and the deletion of an account take several steps. The comments there say what each step protects; do not change their order. A server finishes deletions that stopped halfway when it starts and then every hour.
 - `TRUSTED_PROXIES` must be set, or it does not start: Google's front has an address outside the ranges that are trusted by default, and all people would count as one place.
 - The commands of the program (`reset-password`, `export`, `delete-account`) work on SQLite only and refuse to run when `FIRESTORE_PROJECT` is set. `sync-restored` works on both, and on Firestore also deletes again who had left.
+
+## Passwords at Firebase
+
+`ACCOUNT_LOGIN` = `own` (default: everything above) | `firebase`. With `firebase`, Google's Firebase Authentication keeps the passwords, makes the code for a new one and checks Apple and Google sign-ins. Accounts, sessions, limits and the data stay ours. It is for a hosted service; a server of one's own needs nothing from Google. `/info` then says `"password_reset": "link"`: the mail holds a link to a page of this server, and no client is asked for a code.
+
+**Signing in to an address that Google has locked.** After many wrong passwords Google refuses an address for a while (`TOO_MANY_ATTEMPTS_TRY_LATER`), also wrong ones that were tried past us. We answer that as a wrong password, after the same floor, and log a `WARNING` without the address: saying more would tell that the address has an account. So while the lock lasts the owner is told "wrong email or password" with the right password too. It ends by itself; Google's own message also says that a new password by mail lifts it at once (not tried here).
+
+**Settings.** `FIREBASE_PROJECT`, optional `FIREBASE_PROVIDERS=apple,google`. No API key is needed: every call goes with the token of the service. `FIREBASE_API_KEY` (secret) is only for the case that Google refuses a call without one, and must then be a key that is in no mail and no app. It refuses to start with `GOOGLE_CLIENT_IDS`, `DEMO_MODE`, `REGISTRATION=first-user`, or `apple` without the four `APPLE_*` settings. The program must run on Google: it takes the token of its service from the platform, and that service needs `firebaseauth.users.create`, `get`, `update`, `delete` and `sendEmail` (`cloudrun/setup.sh firebase`). `FIREBASE_AUTH_EMULATOR_HOST` is for tests and is refused with `ENV=production`.
+
+**The mail for a new password** is sent in one of two ways, and the server says at its start which.
+
+- With `SMTP_HOST` (the settings above) and `PUBLIC_URL` (where people reach this server; `https` in production), Google only makes the code (`returnOobLink`) and the server mails its own link to `PUBLIC_URL/account/action`, in English or Spanish, under `MAIL_DAILY_LIMIT`. Only the code is taken from Google's link: never its address or key.
+- Without, Google mails its own link, to the action URL of its template. Google refused to change that URL on a new project, so this way reaches our page only where the template already can be changed.
+
+Turn the mail service's open and click tracking off: click tracking passes the code through its redirect.
+
+**In the Firebase console**, or parts of this break without saying so: user account linking set to *Create multiple accounts for each identity provider* (else a Google sign-in takes over an unverified password account and deletes its password, which is joining by address); email enumeration protection on; and, without `SMTP_HOST`, the password reset template's action URL on `https://OUR-DOMAIN/account/action`.
+
+**The key in Google's links** is public. It is restricted so that Identity Toolkit does not answer it, and sign-up by clients is off ([runbook](../../cloudrun/RUNBOOK.md#passwords-with-firebase)). Else a stranger guesses passwords past our limits and uses a mailed code without us.
+
+**Changing the mode of a server with accounts is not supported.** Passwords do not move: an account made under one cannot sign in under the other.
+
+**Rules** (`controllers/firebase.go`, `firebase_reset.go`; the client is `backend/firebaseauth`)
+
+- A user of Google's is an identity of the account, `password`, `google` or `apple`, with Google's id as its subject. The account's hash is `accounts.NoPassword()`.
+- Every rule of sign-up is held before Google is asked. With Apple or Google that is not possible, since only Google says who it is: a sign-in that ends without an account deletes the user it made (`dropUnused`).
+- Our limits come before Google's: a refused try never reaches Google, which counts wrong passwords too and sees one address for everybody, ours.
+- Users are made as the owner of the project: with a key Google takes [100 new accounts an hour from one address](https://firebase.google.com/docs/auth/limits). That the limit does not hold for the owner is Google's staff [saying so](https://groups.google.com/g/firebase-talk/c/dEWu-EoqIqI/m/IZhfeVl_BAAJ), not its documentation.
+- A new password ends every session before Google hears of it, and again after. A sign-in reads the account's version before it asks Google. So a session of an old password cannot outlive the change.
+- A change of password that does not go as asked still ends the other sessions, which happened before Google was asked. The device that asked keeps one: its old refresh token, known by the id that the access token of the same pair carries, is taken once more until every session ends again (`keepDevice`). The answer says which it was: `PASSWORD_NOT_CHANGED` where Google surely did not do it (`firebaseauth.ErrNotDone`: it refused, or was never reached), `PASSWORD_CHANGE_UNSURE` where nobody knows (no answer, a 5xx), and then the sessions are ended a second time.
+- An account without a password (Apple or Google only) gets a link too. Google has no code for it, and no user is made or joined for a request that anybody can send, so the link holds a code of this server's, kept and checked like the code of `ACCOUNT_LOGIN=own` (`sendOwnLink`). The used link is the proof of the address: only then is a user made at Google, after any that has the address and no account is removed, and joined (`firstByLink`). This needs `SMTP_HOST`; where Google mails its own link, such an account gets no mail.
+- A password that was set at Google past this server ends the sessions, at their next renewal or at the next sign-in with it (`setElsewhere`). It counts as set elsewhere only when it is newer than the account's identity, so what the server sets itself, also for a stranger who asks for a mail, ends nothing. No answer ends nothing.
+- A refused sign-in takes 2 seconds: an address with an account asks Google twice, one without once.
+- Whoever asks for a reset mail has their IP address sent to Google, which asks for it with this. The mail service gets their email address and the mail.
+- Whoever decides about a user of Google's holds the claim on it first (`claim`): it is a row of the limits, so it holds across servers. A second request meanwhile gets 503.
+- A user without an account is nobody's: the next sign-up with its address removes it and makes a new one, never taking it over, since whoever made it may still be signed in to it; a sign-in with Apple or Google removes it too. One that any account holds, under any name, is never touched (`nobodys`).
+- After an answer of Google's that was lost, the address is moved back, at once or at the next sign-in (`restoreAddress`). A reset makes a missing password user again.
+- A deleted account is gone at once. Its users at Google are handed to `accounts.Outside` and kept until that works, at start and every hour.
+- The reset mail is asked for and sent before the answer: a host may stop the processor after it. A request for one takes 4 seconds here (`linkTime`), and Google and the mail server share one deadline half a second short of that. A mail that was cut off before the mail server had all of it gives back its use of the account and of the day.
+- The limits on reset mail are tighter than under *Password reset by mail*, because anybody may sign up (`mayMail`). A quarter of `MAIL_DAILY_LIMIT` is kept for places an account is known at, so that a few strangers cannot use up the day. Where known, an account gets 3 at once and 3 a day; elsewhere the 5 and 6 above. An account younger than 3 days gets 2 at once and 2 a day, and counts as known nowhere. One IPv4 address, or a whole IPv6 /48, has 5 at once and 6 a day sent, in the place of the limits per place and network above. A `WARNING` says once a day when a fifth or less of the shared part is left. The caller is never told that a limit was hit.
+- The page of the link is never logged and nothing on it comes from elsewhere: its address holds the code. It takes the code out of the address at once and keeps it with the history entry, so that a reload works. Before anybody types it asks whose link it is (`/auth/password/reset/check`, the address partly hidden). Its script is tested in `apps/app/src/components/account/accountActionPage.test.ts`; its picture is a copy of the app's, which a test holds to it.
+- Every call to Google has a time limit, and no log line holds a password, token, key, code or address.
+
+**Tests** run against a stand-in in every `go test`, and against Google's Auth emulator in CI (`firebase` job). The emulator has no rate limits, checks no signatures and no enumeration timing.

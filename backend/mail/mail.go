@@ -4,6 +4,7 @@ package mail
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 )
@@ -84,9 +86,25 @@ func NewSender(c Config) *Sender {
 	return &Sender{c: c, tls: &tls.Config{ServerName: c.Host, MinVersion: tls.VersionTLS12}}
 }
 
-// Send delivers one message. An address or subject cannot add a header or a recipient: both are
+// ErrNotSent comes with an error of Send when the message surely did not go out: the server had not been
+// given the whole of it, or refused it.
+var ErrNotSent = errors.New("mail: not sent")
+
+// notSent is an error that is also ErrNotSent, with the words of the first.
+type notSent struct{ error }
+
+func (n notSent) Unwrap() []error { return []error{n.error, ErrNotSent} }
+
+// Send delivers one message, within Timeout and before ctx ends. An address or subject cannot add a header or a recipient: both are
 // parsed and written anew.
-func (s *Sender) Send(to, subject, body string) error {
+func (s *Sender) Send(ctx context.Context, to, subject, body string) (err error) {
+	handedOver := false
+	defer func() {
+		var refused *textproto.Error
+		if err != nil && (!handedOver || errors.As(err, &refused)) {
+			err = notSent{err}
+		}
+	}()
 	from, err := mail.ParseAddress(s.c.From)
 	if err != nil {
 		return fmt.Errorf("from: %w", err)
@@ -96,7 +114,10 @@ func (s *Sender) Send(to, subject, body string) error {
 		return errors.New("the recipient is not a plain address")
 	}
 	until := time.Now().Add(Timeout)
-	conn, err := (&net.Dialer{Deadline: until}).Dial("tcp", net.JoinHostPort(s.c.Host, s.c.Port))
+	if d, ok := ctx.Deadline(); ok && d.Before(until) {
+		until = d
+	}
+	conn, err := (&net.Dialer{Deadline: until}).DialContext(ctx, "tcp", net.JoinHostPort(s.c.Host, s.c.Port))
 	if err != nil {
 		return err
 	}
@@ -139,6 +160,8 @@ func (s *Sender) Send(to, subject, body string) error {
 	if _, err := w.Write(message(from, rcpt, subject, body, time.Now())); err != nil {
 		return err
 	}
+	// From here on the server may have the message, whether or not it says so.
+	handedOver = true
 	if err := w.Close(); err != nil {
 		return err
 	}

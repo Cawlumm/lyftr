@@ -5,6 +5,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
+	"github.com/Cawlumm/lyftr-backend/firebaseauth"
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"github.com/Cawlumm/lyftr-backend/social"
@@ -28,6 +29,8 @@ type Handler struct {
 	reset *passwordReset
 	// social is nil on a server without a provider to sign in with.
 	social *social.Client
+	// google is nil unless ACCOUNT_LOGIN=firebase: then Google keeps the passwords (firebase.go).
+	google *firebaseauth.Client
 }
 
 func NewHandler(s *stores.Stores) *Handler {
@@ -39,14 +42,19 @@ func NewHandler(s *stores.Stores) *Handler {
 // NewPhones is the handler of a server that has only what a phone with its own data needs: accounts and
 // sync. It goes with PHONES_ONLY, which leaves the other routes out.
 func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
-	return &Handler{
+	h := &Handler{
 		accounts:   a,
 		now:        time.Now,
 		syncByUser: middleware.NewLimiter(30, 60, 10000),
 		sync:       phonesync.NewServer(log),
 		reset:      newPasswordReset(config.C),
 		social:     newSocial(config.C),
+		google:     newGoogle(config.C),
 	}
+	if h.google != nil {
+		a.OnDelete(h.forgetUser)
+	}
+	return h
 }
 
 // Admins is the handler's user store as AdminOnly needs it.

@@ -41,10 +41,25 @@ var (
 	mailByPlace = accounts.Limit{Name: "mail-place", Burst: 10, Every: 2 * time.Hour}
 	// mailByNetwork is the same for all of a wide IPv6 network, see middleware.Network.
 	mailByNetwork = accounts.Limit{Name: "mail-network", Burst: 20, Every: time.Hour}
+	// With ACCOUNT_LOGIN=firebase, in the place of the two above: one IPv4 address, or a whole IPv6 /48.
+	mailFromNetwork = accounts.Limit{Name: "mail-from", Burst: 5, Every: 4 * time.Hour}
+	// mailByOwner is the mail an account gets where it is known, out of the day's reserve. Strangers
+	// cannot use it up.
+	mailByOwner = accounts.Limit{Name: "mail-owner", Burst: 3, Every: 8 * time.Hour}
+	// mailByNew is all that an account made in the last newAccount gets.
+	mailByNew = accounts.Limit{Name: "mail-new", Burst: 2, Every: 12 * time.Hour}
+	// mailWarned keeps the warning about the shared part of the day's mail to one a day.
+	mailWarned = accounts.Limit{Name: "mail-warned", Burst: 1, Every: 24 * time.Hour}
+	// spared lets the device that asked for a password change, which did not go as asked, renew its session
+	// although every session ended (keepDevice).
+	spared = accounts.Limit{Name: "spared", Burst: 1, Every: 30 * 24 * time.Hour}
 	// knownPlace is spent while an account has signed in from a place in the last 30 days. The limits
 	// that strangers elsewhere can use up do not hold there; those of the place itself do.
 	knownPlace = accounts.Limit{Name: "known", Burst: 1, Every: 30 * 24 * time.Hour}
 )
+
+// newAccount is how long an account is very new.
+const newAccount = 72 * time.Hour
 
 // use is one use of a limit by whoever the parts say. They are stored as a keyed hash: an address or an
 // IP address does not belong in a table of its own.

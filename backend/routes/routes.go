@@ -34,6 +34,11 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	r.Use(cors.New(corsConfig()))
 
 	r.GET("/health", h.Health)
+	// The page the link in Google's mail opens.
+	if config.C.UsesFirebase() {
+		r.GET(controllers.AccountActionPath, h.AccountAction)
+		r.GET(controllers.AccountPicturePath, h.AccountPicture)
+	}
 
 	api := r.Group("/api/v1")
 
@@ -52,16 +57,23 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		auth.POST("/register", ipLimit(), middleware.RateLimitNetwork(middleware.NewLimiter(20, 20, 10000)), h.Register)
 		auth.POST("/login", ipLimit(), h.Login)
 		// Only on a server that takes Apple or Google. It can make an account, so the limits of register too.
-		if len(config.C.Social.Providers()) > 0 {
+		if len(config.C.SocialProviders()) > 0 {
 			auth.POST("/social", ipLimit(), middleware.RateLimitNetwork(middleware.NewLimiter(20, 20, 10000)), h.SocialSignIn)
 		}
 		auth.POST("/refresh", ipLimit(), h.RefreshToken)
 		auth.POST("/logout", ipLimit(), h.Logout)
 		// Only on a server that can send the code.
-		if config.C.Mail.Enabled() {
+		if config.C.Mail.Enabled() || config.C.UsesFirebase() {
 			// Each one may send a mail, so fewer: 10 at once, then 20 an hour.
 			auth.POST("/password/forgot", middleware.RateLimitIP(middleware.NewLimiterEvery(3*time.Minute, 10, 10000)), h.ForgotPassword)
-			auth.POST("/password/reset", ipLimit(), h.ResetPassword)
+			reset := h.ResetPassword
+			if config.C.UsesFirebase() {
+				reset = h.ResetByLink
+			}
+			auth.POST("/password/reset", ipLimit(), reset)
+			if config.C.UsesFirebase() {
+				auth.POST("/password/reset/check", ipLimit(), h.CheckLink)
+			}
 		}
 	}
 
