@@ -61,7 +61,8 @@ export function createActivitySync(opts: {
       shown = ''
       return
     }
-    acked = Math.max(acked, state.session?.remote_seq ?? 0)
+    // With presses in the log, only what absorbRemote saved is acknowledged.
+    if (!actions.length) acked = state.session?.remote_seq ?? 0
     // The same picture again, with nothing new taken in, would only spend the system's update budget.
     const key = JSON.stringify({ ...snapshot, rev: 0 })
     if (key === shown && !actions.length) return
