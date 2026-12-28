@@ -70,9 +70,10 @@ type Server struct {
 	store Store
 	// ReadOnly says an account may receive but not store, such as one whose plan has ended. Nil: none is.
 	ReadOnly func(ctx context.Context, uid int64) (bool, error)
-	// FromStart is asked before an account is read from its start, and may refuse. Nil: it never does.
-	// What the visit sent is stored by then, and the same lot sent again is known.
-	FromStart func(ctx context.Context, uid int64) error
+	// MayRead is asked before parcels are read for an answer, and may refuse; Read is then told how many
+	// were. Nil: nobody counts. What the visit sent is stored by then, and the same lot sent again is known.
+	MayRead func(ctx context.Context, uid int64) error
+	Read    func(ctx context.Context, uid int64, parcels int) error
 
 	tidying sync.Mutex // one at a time: a tidy may hold tens of megabytes
 	mu      sync.Mutex
@@ -132,11 +133,6 @@ func (s *Server) Visit(ctx context.Context, uid int64, v Visit) ([]byte, error) 
 		after = 0
 	} else if len(v.Docs) == 0 && seen <= after {
 		return nil, nil
-	}
-	if after == 0 && seen > 0 && s.FromStart != nil {
-		if err := s.FromStart(ctx, uid); err != nil {
-			return nil, err
-		}
 	}
 	return s.answer(ctx, uid, log, after, seen)
 }
@@ -243,9 +239,19 @@ func (s *Server) answer(ctx context.Context, uid int64, log Log, after, seen int
 	var parcels []Parcel
 	upTo, more := log.Seq, false
 	if seen > after {
+		if s.MayRead != nil {
+			if err := s.MayRead(ctx, uid); err != nil {
+				return nil, err
+			}
+		}
 		var err error
 		if parcels, err = s.store.Since(ctx, uid, after, seen, pageParcels, pageText); err != nil {
 			return nil, err
+		}
+		if s.Read != nil && len(parcels) > 0 {
+			if err := s.Read(ctx, uid, len(parcels)); err != nil {
+				return nil, err
+			}
 		}
 		if n := len(parcels); n > 0 && parcels[n-1].Seq < seen {
 			upTo, more = parcels[n-1].Seq, true

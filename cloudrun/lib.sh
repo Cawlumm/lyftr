@@ -59,6 +59,31 @@ settings_of() { # REVISION
     jq -c '[.spec.containers[0].env[]? | {(.name): (.value // "")}] | add // {}'
 }
 
+# public_members prints who may ask the service that is nobody in particular. Nothing: it is private.
+public_members() {
+  local policy
+  policy=$(gcloud run services get-iam-policy "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json) || return
+  jq -r '.bindings[]? | select(.role == "roles/run.invoker") | .members[] | select(. == "allUsers" or . == "allAuthenticatedUsers")' <<<"$policy"
+}
+
+# reachable prints the revisions that can be asked: the one with the traffic and any with an address of its own.
+reachable() {
+  local service
+  service=$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json) || return
+  jq -r '[.status.traffic[]? | select((.percent // 0) > 0 or .tag) | .revisionName] | unique[]' <<<"$service"
+}
+
+# unfit prints why everybody may not reach a revision, and nothing when they may: it must be our server and
+# have an invite code or say REALLY_OPEN. What counts is what it was started with, not what the GitHub
+# environment says now.
+unfit() { # REVISION
+  local settings
+  settings=$(settings_of "$1") || return
+  jq -r 'if .PHONES_ONLY != "true" then "is not our server: deploy first"
+    elif (.INVITE_CODE // "") != "" or .REALLY_OPEN == "1" or .REALLY_OPEN == "true" then empty
+    else "has no invite code and no REALLY_OPEN" end' <<<"$settings"
+}
+
 # google sends a request to a Google address as whoever is signed in. The token is not an argument,
 # which every program on the machine could read.
 google() { # METHOD URL [BODY]

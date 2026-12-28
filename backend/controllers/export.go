@@ -3,6 +3,7 @@ package controllers
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -33,6 +34,10 @@ func (h *Handler) ExportData(c *gin.Context) {
 		return
 	}
 	defer done()
+	// An export reads the whole account, so a day has so many.
+	if n := config.C.ExportDailyLimit; n > 0 && !h.take(c, use(dayLimit("export", n), strconv.FormatInt(uid, 10))) {
+		return
+	}
 	// A caller who stops reading would hold a place for good.
 	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(exportTime))
 	// The day in the filename is the account's today, the one question about now that
@@ -105,14 +110,14 @@ const (
 	exportTime       = 10 * time.Minute
 )
 
-// exports counts the exports being made: one for an account, most in all.
-type exports struct {
+// places counts what is being done at once, such as exports: one for an account, most in all.
+type places struct {
 	most int
 	mu   sync.Mutex
 	busy map[int64]bool
 }
 
-func (e *exports) begin(uid int64) (done func(), ok bool) {
+func (e *places) begin(uid int64) (done func(), ok bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.busy[uid] || len(e.busy) >= e.most {

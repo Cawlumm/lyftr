@@ -273,10 +273,10 @@ esac
 `}
 }
 
-func setup(t *testing.T, fakes map[string]string, step string) (did, printed string, err error) {
+func setup(t *testing.T, fakes map[string]string, step ...string) (did, printed string, err error) {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "done")
-	printed, err = script(t, fakes, with("DONE="+log), "cloudrun/setup.sh", step)
+	printed, err = script(t, fakes, with("DONE="+log), append([]string{"cloudrun/setup.sh"}, step...)...)
 	b, _ := os.ReadFile(log)
 	return string(b), printed, err
 }
@@ -386,7 +386,7 @@ func TestDeploySetsTheDailyLimits(t *testing.T) {
 	for _, c := range []struct {
 		env, want []string
 	}{
-		{nil, []string{"|SIGNUP_DAILY_LIMIT=200|", "|SIGNUP_NETWORK_DAILY_LIMIT=20|", "|SYNC_FULL_DAILY_LIMIT=60|"}},
+		{nil, []string{"|SIGNUP_DAILY_LIMIT=200|", "|SIGNUP_NETWORK_DAILY_LIMIT=20|", "|SYNC_READ_DAILY_LIMIT=6000|", "|EXPORT_DAILY_LIMIT=6|"}},
 		{[]string{"SIGNUP_DAILY_LIMIT=7", "SIGNUP_NETWORK_DAILY_LIMIT=0"}, []string{"|SIGNUP_DAILY_LIMIT=7|", "|SIGNUP_NETWORK_DAILY_LIMIT=0|"}},
 	} {
 		asked, printed := deployed(t, ownVersion, append(c.env, "INVITE_CODE="+code)...)
@@ -417,6 +417,65 @@ func TestDeployAsksForTermsWhereAnybodyMayRegister(t *testing.T) {
 		asked, printed := deployed(t, ownVersion, c.env...)
 		if strings.Contains(asked, "gcloud run deploy") != c.deploys || (!c.deploys && !strings.Contains(printed, "TERMS_URL")) {
 			t.Error(c.name, asked, printed)
+		}
+	}
+}
+
+// Going back is a way to open the server to everybody: the version before may have no invite code.
+func TestGoingBack(t *testing.T) {
+	needs(t, "bash", "jq")
+	const (
+		invited = ownVersion + `,{"name":"INVITE_CODE","value":"` + code + `"}`
+		public  = `{"bindings":[{"role":"roles/run.invoker","members":["allUsers"]}]}`
+		private = `{"bindings":[]}`
+	)
+	for _, c := range []struct {
+		name, target, policy string
+		goes                 bool
+	}{
+		{"public, to a version with a code", invited, public, true},
+		{"public, to one anybody may join", ownVersion, public, false},
+		{"public, to the example page", `{"name":"OTHER","value":"x"}`, public, false},
+		{"private", ownVersion, private, true},
+	} {
+		did, printed, err := setup(t, service(invited, c.target, c.policy), "back", "phones-2")
+		went := strings.Contains(did, "update-traffic") && strings.Contains(did, "--to-revisions=phones-2=100")
+		if went != c.goes || (err == nil) != c.goes || strings.Contains(printed, code) {
+			t.Error(c.name, err, did, printed)
+		}
+	}
+	// A look that fails does not count as private.
+	if did, printed, err := setup(t, map[string]string{"gcloud": `case "$*" in *update-traffic*) echo "$*" >>"$DONE" ;; *) exit 1 ;; esac`}, "back", "phones-1"); err == nil || did != "" {
+		t.Error(err, did, printed)
+	}
+	// The deploy says to go back that way.
+	_, printed := deployed(t, ownVersion, "INVITE_CODE="+code)
+	if !strings.Contains(printed, "setup.sh back phones-1") || strings.Contains(printed, "--to-revisions") {
+		t.Error(printed)
+	}
+}
+
+func TestCheckSaysAnOpenServerAnybodyMayJoinIsWrong(t *testing.T) {
+	needs(t, "bash", "jq")
+	const (
+		invited = ownVersion + `,{"name":"INVITE_CODE","value":"` + code + `"}`
+		public  = `{"bindings":[{"role":"roles/run.invoker","members":["allUsers"]}]}`
+		private = `{"bindings":[]}`
+	)
+	for _, c := range []struct {
+		name, first, second, policy string
+		wrong                       string
+	}{
+		{"invite code", invited, invited, public, ""},
+		{"the one with the traffic", ownVersion, invited, public, "WRONG: phones-1"},
+		{"the one beside it", invited, ownVersion, public, "WRONG: phones-2"},
+		{"private", ownVersion, ownVersion, private, ""},
+	} {
+		fakes := service(c.first, c.second, c.policy)
+		fakes["curl"] = `printf 403`
+		_, printed, _ := setup(t, fakes, "check")
+		if said := strings.Contains(printed, "WRONG: phones-"); said != (c.wrong != "") || !strings.Contains(printed, c.wrong) || strings.Contains(printed, code) {
+			t.Error(c.name, printed)
 		}
 	}
 }

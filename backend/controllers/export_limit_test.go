@@ -3,7 +3,7 @@ package controllers
 import "testing"
 
 func TestExportsAreCounted(t *testing.T) {
-	e := exports{most: maxExports}
+	e := places{most: maxExports}
 	done, ok := e.begin(1)
 	if !ok {
 		t.Fatal("the first was refused")

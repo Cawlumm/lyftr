@@ -64,9 +64,12 @@
 For a server that anybody can reach. Each is a number a day, counted in the database, half of it at once and the rest spread over the day; unset or `0` is no limit, so a server of one's own has none. `cloudrun/deploy.sh` sets them for the hosted one.
 
 - `SIGNUP_DAILY_LIMIT` new accounts in all, and `SIGNUP_NETWORK_DAILY_LIMIT` from one network (`middleware.Network`). Counted in `mayRegister`, so Apple and Google count too. Beyond it `429 RATE_LIMITED`, and a `WARNING` in the log.
-- `SYNC_FULL_DAILY_LIMIT` visits of one account that read it from its start (a phone that joins, or one that names another `epoch`). An account with nothing in it is not counted.
+- `SYNC_READ_DAILY_LIMIT` parcels read for the phones of one account, wherever a phone says it stands. A visit with nothing to read is not counted; the last read of the day may go over.
+- `EXPORT_DAILY_LIMIT` exports of one account.
 
-A server also works on `syncAtOnce` visits at a time and takes 10,000 documents in one ([the guide](sync.md)), and one for phones makes two exports at once. Every answer says `Cache-Control: no-store` unless its handler says otherwise (`middleware.NoStore`).
+A sign-up that ends without an account is given back to the day; the limits of the minute in front of the route keep the try.
+
+A server also works on `syncAtOnce` visits at a time, one for an account, and takes 10,000 documents in one ([the guide](sync.md)), and one for phones makes two exports at once. Every answer says `Cache-Control: no-store` unless its handler says otherwise (`middleware.NoStore`).
 
 ### On Firestore
 

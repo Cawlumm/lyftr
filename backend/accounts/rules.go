@@ -96,6 +96,17 @@ type Limit struct {
 type Use struct {
 	Limit
 	By string
+	// Cost is how many uses this is, where that is known only afterwards. 0 is one.
+	Cost int
+}
+
+// Take is Limit.Take for Cost uses at once. It refuses only when not one is left, so what was done already
+// is counted whole, and what it took too much is waited for.
+func (u Use) Take(whole, now time.Time) (next time.Time, wait time.Duration) {
+	if next, wait = u.Limit.Take(whole, now); wait == 0 && u.Cost > 1 {
+		next = next.Add(time.Duration(u.Cost-1) * u.Every)
+	}
+	return next, wait
 }
 
 // Row is the name a use is stored under.

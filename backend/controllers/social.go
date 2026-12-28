@@ -123,11 +123,21 @@ func (h *Handler) joinOrCreate(c *gin.Context, req models.SocialSignInRequest, w
 		utils.DBError(c, err)
 		return user, false, false
 	}
-	consentAt, ok := h.mayRegister(c, open, req.InviteCode, req.Consent)
-	if !ok || !h.spend(c, who) {
+	consentAt, counted, ok := h.mayRegister(c, open, req.InviteCode, req.Consent, "") // no password of its own
+	if !ok {
+		return user, false, false
+	}
+	made := false
+	defer func() {
+		if !made {
+			h.giveBack(ctx, counted...)
+		}
+	}()
+	if !h.spend(c, who) {
 		return user, false, false
 	}
 	user, err = h.creator()(ctx, who.Email, accounts.NoPassword(), consentAt, with)
+	made = err == nil
 	if errors.Is(err, accounts.ErrEmailTaken) || errors.Is(err, accounts.ErrIdentityTaken) {
 		// The same, between the lookup and here.
 		if theirs, err := h.accounts.ByIdentity(ctx, who.Provider, who.Subject); err == nil {

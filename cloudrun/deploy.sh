@@ -16,10 +16,11 @@ image=${1:?an image} version=${2:?a version}
 DATABASE=${DATABASE:-(default)}
 REGISTRATION=${REGISTRATION:-closed}
 # What one day may cost, where nothing else is said: new accounts in all and from one network, and reads of
-# a whole account from its start by one account. 0 turns one off.
+# the parcels read for one account's phones and its exports. 0 turns one off.
 SIGNUP_DAILY_LIMIT=${SIGNUP_DAILY_LIMIT:-200}
 SIGNUP_NETWORK_DAILY_LIMIT=${SIGNUP_NETWORK_DAILY_LIMIT:-20}
-SYNC_FULL_DAILY_LIMIT=${SYNC_FULL_DAILY_LIMIT:-60}
+SYNC_READ_DAILY_LIMIT=${SYNC_READ_DAILY_LIMIT:-6000}
+EXPORT_DAILY_LIMIT=${EXPORT_DAILY_LIMIT:-6}
 accounts
 at=(--region="$REGION" --project="$PROJECT")
 
@@ -61,7 +62,8 @@ settings=(
   JWT_EXPIRY=86400
   "SIGNUP_DAILY_LIMIT=$SIGNUP_DAILY_LIMIT"
   "SIGNUP_NETWORK_DAILY_LIMIT=$SIGNUP_NETWORK_DAILY_LIMIT"
-  "SYNC_FULL_DAILY_LIMIT=$SYNC_FULL_DAILY_LIMIT"
+  "SYNC_READ_DAILY_LIMIT=$SYNC_READ_DAILY_LIMIT"
+  "EXPORT_DAILY_LIMIT=$EXPORT_DAILY_LIMIT"
   GOMEMLIMIT=200MiB
 )
 # Who keeps the passwords. With firebase, Google does, and Apple and Google sign in through it
@@ -133,7 +135,8 @@ url=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -re 
 "$here/smoke.sh" "$url" "$version"
 before=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | serving)
 run gcloud run services update-traffic "$SERVICE" "${at[@]}" --to-tags=next=100 --quiet
-echo "Running $version. To go back: gcloud run services update-traffic $SERVICE --region=… --project=… --to-revisions=${before:-?}=100"
+# Not the plain gcloud command: the version before may be one that everybody must not reach.
+echo "Running $version. To go back: cloudrun/setup.sh back ${before:-?}"
 if [ -n "$running" ] && [ "$running" != "$ACCOUNT_LOGIN" ]; then
   echo "That version has ACCOUNT_LOGIN=$running and this one $ACCOUNT_LOGIN: going back switches the login too. Passwords do not move (RUNBOOK.md, 'Leaving Firebase')."
 fi

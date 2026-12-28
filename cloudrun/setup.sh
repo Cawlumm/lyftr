@@ -10,6 +10,7 @@
 #   ./setup.sh check               look at what is there and say what is wrong
 #   ./setup.sh open                LETS EVERYBODY ON THE INTERNET REACH THE SERVER
 #   ./setup.sh close               takes that back
+#   ./setup.sh back REVISION       send everybody to an earlier version, while public only to a fit one
 #
 # Nothing but open makes the service public, and no key file is ever made.
 set -euo pipefail
@@ -169,8 +170,16 @@ check() {
   wrong() { echo "WRONG: $*"; bad=1; }
   [[ $(curl -s -o /dev/null -w '%{http_code}' "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/$DATABASE/documents/people") == 403 ]] ||
     wrong "the database does not turn a stranger away with 403"
-  ! gcloud run services get-iam-policy "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json | grep -Eq 'allUsers|allAuthenticatedUsers' ||
+  local public revisions revision why
+  public=$(public_members)
+  if [ -n "$public" ]; then
     echo "NOTE: the service is open to the public"
+    revisions=$(reachable)
+    for revision in $revisions; do
+      why=$(unfit "$revision")
+      [ -z "$why" ] || wrong "$revision can be asked by everybody and $why"
+    done
+  fi
   # Everybody who can reach the database: the server, and the owners of the project.
   while read -r who role; do
     [[ $who == "serviceAccount:$RUN_AS" && ($role == roles/datastore.user || $role == "projects/$PROJECT/roles/$AUTH_ROLE") ]] || [[ $role == roles/owner && $who == user:* ]] ||
@@ -185,21 +194,31 @@ check() {
   [[ $bad == 0 ]] && echo "nothing wrong found"
 }
 
-# may_open holds open to what was decided: every version that can be asked, the one with the traffic and
-# any that has an address of its own, is our server and has an invite code or says REALLY_OPEN. What counts
-# is what runs, not what the GitHub environment says now.
+# may_open holds open to what was decided, for every version that can be asked (lib.sh, unfit).
 may_open() {
-  local service revisions revision
+  local service revisions revision why
   service=$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json)
   [ -n "$(serving <<<"$service")" ] || die "no version of the server has the traffic: deploy first"
-  revisions=$(jq -r '[.status.traffic[]? | select((.percent // 0) > 0 or .tag) | .revisionName] | unique[]' <<<"$service")
+  revisions=$(reachable)
   for revision in $revisions; do
-    local settings
-    settings=$(settings_of "$revision")
-    jq -e '.PHONES_ONLY == "true"' <<<"$settings" >/dev/null || die "$revision is not our server: deploy first"
-    jq -e '(.INVITE_CODE // "") != "" or .REALLY_OPEN == "1" or .REALLY_OPEN == "true"' <<<"$settings" >/dev/null ||
-      die "$revision has no invite code and no REALLY_OPEN. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 to let anybody make an account, and deploy (RUNBOOK.md, 'Open the server')"
+    why=$(unfit "$revision")
+    [ -z "$why" ] ||
+      die "$revision $why. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 to let anybody make an account, and deploy (RUNBOOK.md, 'Open the server')"
   done
+}
+
+# back sends everybody to an earlier version. While the service is public, only to one that may be.
+back() { # REVISION
+  local revision=${1:?a revision, such as the deploy named} public why
+  if ! dry; then
+    public=$(public_members)
+    if [ -n "$public" ]; then
+      why=$(unfit "$revision")
+      [ -z "$why" ] || die "the service is public and $revision $why. Close it first (setup.sh close), or go back to another one"
+    fi
+  fi
+  run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+    --to-revisions="$revision=100" --quiet
 }
 
 open_service() {
@@ -217,9 +236,7 @@ EOF
 close_service() {
   local members='allUsers allAuthenticatedUsers' member
   if ! dry; then
-    local policy
-    policy=$(gcloud run services get-iam-policy "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json)
-    members=$(jq -r '.bindings[]? | select(.role == "roles/run.invoker") | .members[] | select(. == "allUsers" or . == "allAuthenticatedUsers")' <<<"$policy")
+    members=$(public_members)
     [ -n "$members" ] || { echo "the service is private already"; return; }
   fi
   for member in $members; do
@@ -239,5 +256,6 @@ case ${1:-} in
   check) check ;;
   open) open_service ;;
   close) close_service ;;
-  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check|open|close" ;;
+  back) back "${2:-}" ;;
+  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check|open|close|back" ;;
 esac

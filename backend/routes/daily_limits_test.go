@@ -55,38 +55,78 @@ func TestSoManyAccountsADay(t *testing.T) {
 	}
 }
 
-func TestSoManyReadsOfAWholeAccountADay(t *testing.T) {
-	a := newSyncAPI(t, func(c *config.Config) { c.SyncFullDailyLimit = 4 })
+// Reading parcels is what costs, wherever a phone says it stands.
+func TestSoManyParcelsReadADay(t *testing.T) {
+	// A daily number is given half at once, so 8 parcels here.
+	a := newSyncAPI(t, func(c *config.Config) { c.SyncReadDailyLimit = 16 })
 	token, _ := a.register("a@example.com")
-	fromStart := func() int {
-		code, _ := a.do("POST", "/api/v1/sync", token, map[string]any{})
+	var epoch, seq any
+	for i := range 6 {
+		body := pushOf(fmt.Sprint("p", i), syncDoc(fmt.Sprint("d", i), "x"))
+		if i > 0 {
+			body["epoch"], body["after"] = epoch, seq
+		}
+		code, got := a.do("POST", "/api/v1/sync", token, body)
+		if code != 200 {
+			t.Fatal(i, code, got)
+		}
+		epoch, seq = data(got)["epoch"], data(got)["seq"]
+	}
+	visit := func(body map[string]any) int {
+		code, _ := a.do("POST", "/api/v1/sync", token, body)
 		return code
 	}
-	// An account with nothing in it costs nothing to read, however often.
-	for range 5 {
-		if code := fromStart(); code != 204 {
-			t.Fatal(code)
+	// All but the first, with the right epoch. The last answer may go over.
+	almostAll := map[string]any{"epoch": epoch, "after": 1}
+	for i := range 2 {
+		if code := visit(almostAll); code != 200 {
+			t.Fatal(i, code)
 		}
 	}
-	code, body := a.do("POST", "/api/v1/sync", token, pushOf("p", syncDoc("one", "x")))
-	if code != 200 {
-		t.Fatal(code, body)
-	}
-	epoch, seq := data(body)["epoch"], data(body)["seq"]
-	for range 2 {
-		if code := fromStart(); code != 200 {
-			t.Fatal(code)
+	for what, body := range map[string]map[string]any{"after 1": almostAll, "from the start": {}, "another epoch": {"epoch": "x", "after": 1}} {
+		if code := visit(body); code != 429 {
+			t.Error(what, "answered", code)
 		}
 	}
-	if code := fromStart(); code != 429 {
-		t.Error("a third from the start answered", code)
-	}
-	// A number of another log is from the start too.
-	if code, _ := a.do("POST", "/api/v1/sync", token, map[string]any{"epoch": "another", "after": 1}); code != 429 {
-		t.Error("another epoch answered", code)
-	}
-	// A phone that is up to date goes on.
-	if code, _ := a.do("POST", "/api/v1/sync", token, map[string]any{"epoch": epoch, "after": seq}); code != 204 {
+	// A phone that is up to date reads none and goes on.
+	if code := visit(map[string]any{"epoch": epoch, "after": seq}); code != 204 {
 		t.Error("up to date answered", code)
+	}
+}
+
+func TestSoManyExportsADay(t *testing.T) {
+	a := newSyncAPI(t, func(c *config.Config) { c.ExportDailyLimit = 4 })
+	token, _ := a.register("a@example.com")
+	for i, want := range []int{200, 200, 429} {
+		if code, _ := a.do("GET", "/api/v1/export", token, nil); code != want {
+			t.Error(i, code)
+		}
+	}
+}
+
+// Only an account that was made counts. The limits of the minute go on counting every try.
+func TestASignUpWithoutAnAccountIsGivenBack(t *testing.T) {
+	a := newAPI(t)
+	config.C.SignupNetworkDailyLimit, config.C.SignupDailyLimit = 4, 4
+	try := func(email, password string) int {
+		code, _ := a.do("POST", "/api/v1/auth/register", "", map[string]any{"email": email, "password": password})
+		return code
+	}
+	if code := try("a@example.com", "password123"); code != 201 {
+		t.Fatal(code)
+	}
+	for range 4 {
+		if code := try("a@example.com", "password123"); code != 409 {
+			t.Fatal("taken:", code)
+		}
+		if code := try("b@example.com", strings.Repeat("p", 73)); code < 400 || code == 429 {
+			t.Fatal("too long:", code)
+		}
+	}
+	if code := try("b@example.com", "password123"); code != 201 {
+		t.Fatal("the second of the day:", code)
+	}
+	if code := try("c@example.com", "password123"); code != 429 {
+		t.Error("10 tries in a minute went by, and this is the 11th:", code)
 	}
 }

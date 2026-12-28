@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"math"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
@@ -26,7 +27,9 @@ type Handler struct {
 	sync       *phonesync.Server
 	// syncing has a place for each visit that may be decoded and answered at once (Sync).
 	syncing chan struct{}
-	exports exports
+	// visiting holds each account to one of them.
+	visiting places
+	exports  places
 	// reset is nil on a server that sends no mail.
 	reset *passwordReset
 	// social is nil on a server without a provider to sign in with.
@@ -55,7 +58,8 @@ func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
 		google:     newGoogle(config.C),
 	}
 	h.syncing, h.exports.most = make(chan struct{}, syncAtOnce), maxPhonesExports
-	h.sync.FromStart = h.readFromStart
+	h.visiting.most = math.MaxInt // syncing bounds them all
+	h.sync.MayRead, h.sync.Read = h.mayReadParcels, h.readParcels
 	if h.google != nil {
 		a.OnDelete(h.forgetUser)
 	}

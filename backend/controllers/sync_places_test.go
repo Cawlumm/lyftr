@@ -2,7 +2,9 @@ package controllers
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -44,14 +46,18 @@ func TestOnlyAFewVisitsAtOnce(t *testing.T) {
 	slow := &slowLog{release: make(chan struct{})}
 	h := NewPhones(nil, slow)
 	r := gin.New()
-	r.POST("/sync", func(c *gin.Context) { c.Set(middleware.UserIDKey, int64(1)); h.Sync(c) })
+	r.POST("/sync/:uid", func(c *gin.Context) {
+		uid, _ := strconv.ParseInt(c.Param("uid"), 10, 64)
+		c.Set(middleware.UserIDKey, uid)
+		h.Sync(c)
+	})
 
 	const visits = 8
 	answers := make(chan *httptest.ResponseRecorder, visits)
-	for range visits {
+	for i := range visits {
 		go func() {
 			w := httptest.NewRecorder()
-			r.ServeHTTP(w, httptest.NewRequest("POST", "/sync", strings.NewReader("{}")))
+			r.ServeHTTP(w, httptest.NewRequest("POST", fmt.Sprint("/sync/", i+1), strings.NewReader("{}")))
 			answers <- w
 		}()
 	}
@@ -75,5 +81,48 @@ func TestOnlyAFewVisitsAtOnce(t *testing.T) {
 	}
 	if slow.atOnce > visits/2 || busy != visits/2 {
 		t.Errorf("%d visits at once and %d told to come again", slow.atOnce, busy)
+	}
+}
+
+// One account has one place, or it could hold them all.
+func TestOneVisitAtOnceForAnAccount(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	before := config.C
+	config.C = &config.Config{}
+	t.Cleanup(func() { config.C = before })
+	slow := &slowLog{release: make(chan struct{})}
+	h := NewPhones(nil, slow)
+	r := gin.New()
+	r.POST("/sync", func(c *gin.Context) { c.Set(middleware.UserIDKey, int64(1)); h.Sync(c) })
+	visit := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("POST", "/sync", strings.NewReader("{}")))
+		return w
+	}
+	first, second := make(chan int, 1), make(chan *httptest.ResponseRecorder, 1)
+	go func() { first <- visit().Code }()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		slow.mu.Lock()
+		in := slow.in
+		slow.mu.Unlock()
+		if in == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the first never arrived")
+		}
+	}
+	go func() { second <- visit() }()
+	select {
+	case w := <-second:
+		if w.Code != 429 || w.Header().Get("Retry-After") == "" {
+			t.Error(w.Code, w.Body)
+		}
+	case <-time.After(time.Second):
+		t.Error("a second visit of one account was let in")
+	}
+	close(slow.release)
+	if code := <-first; code != 204 {
+		t.Error(code)
 	}
 }

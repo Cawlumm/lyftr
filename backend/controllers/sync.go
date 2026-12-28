@@ -46,6 +46,13 @@ func (h *Handler) Sync(c *gin.Context) {
 		utils.BindError(c, err)
 		return
 	}
+	done, ok := h.visiting.begin(uid)
+	if !ok { // one place for an account, or one could hold them all
+		middleware.Reject(c, syncWait)
+		return
+	}
+	done = sync.OnceFunc(done)
+	defer done()
 	select {
 	case h.syncing <- struct{}{}:
 	case <-time.After(syncWait):
@@ -55,7 +62,7 @@ func (h *Handler) Sync(c *gin.Context) {
 		return
 	}
 	// Given back before the answer is written, so that nor does one that receives slowly.
-	free := sync.OnceFunc(func() { <-h.syncing })
+	free := sync.OnceFunc(func() { <-h.syncing; done() })
 	defer free()
 	var req models.SyncRequest
 	if err := binding.JSON.BindBody(raw, &req); err != nil {

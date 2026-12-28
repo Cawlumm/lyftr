@@ -53,7 +53,8 @@ func inviteAccepted(want, got string) bool {
 
 // mayRegister holds a new account to what this server asks for, whichever way it is made, and tells when
 // the person agreed to the terms, nil if it has none. It answers itself when something is missing.
-func (h *Handler) mayRegister(c *gin.Context, open bool, invite string, consent bool) (consentAt *time.Time, ok bool) {
+// counted is what was spent of the day's sign-ups: give it back when no account is made.
+func (h *Handler) mayRegister(c *gin.Context, open bool, invite string, consent bool, password string) (consentAt *time.Time, counted []accounts.Use, ok bool) {
 	asks := config.C.ConsentRequired()
 	switch {
 	case !open:
@@ -62,14 +63,17 @@ func (h *Handler) mayRegister(c *gin.Context, open bool, invite string, consent 
 		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
 	case asks && !consent:
 		utils.Fail(c, utils.CodeConsentRequired, nil)
-	case !h.takeSignup(c):
-	case asks:
-		now := time.Now().UTC()
-		return &now, true
+	// Before hashing and before the day's count: bcrypt refuses anything over 72 bytes outright, and mapping
+	// that to a 500 told the user the server had broken on input their password manager generates by default.
+	case utils.PasswordTooLong(password):
+		utils.Fail(c, utils.CodePasswordTooLong, nil)
 	default:
-		return nil, true
+		if counted, ok = h.takeSignup(c); ok && asks {
+			now := time.Now().UTC()
+			consentAt = &now
+		}
 	}
-	return nil, false
+	return consentAt, counted, ok
 }
 
 // creator is what makes an account on this server.
@@ -106,21 +110,19 @@ func (h *Handler) Register(c *gin.Context) {
 
 	// Before hashing, for the same reason as the closed check: a wrong code must not be
 	// a free CPU-burn either.
-	consentAt, ok := h.mayRegister(c, open, req.InviteCode, req.Consent)
+	consentAt, counted, ok := h.mayRegister(c, open, req.InviteCode, req.Consent, req.Password)
 	if !ok {
 		return
 	}
-
-	// Before hashing: bcrypt refuses anything over 72 bytes outright, and mapping that
-	// to a 500 told the user the server had broken on input their password manager
-	// generates by default.
-	if utils.PasswordTooLong(req.Password) {
-		utils.Fail(c, utils.CodePasswordTooLong, nil)
-		return
-	}
+	made := false
+	defer func() {
+		if !made {
+			h.giveBack(c.Request.Context(), counted...)
+		}
+	}()
 
 	if h.google != nil {
-		h.registerAtGoogle(c, req, consentAt)
+		made = h.registerAtGoogle(c, req, consentAt)
 		return
 	}
 
@@ -143,6 +145,7 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
+	made = true
 	h.registered(c, user)
 }
 

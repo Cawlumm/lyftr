@@ -35,7 +35,10 @@ Numbers a day, as variables; unset is the number here, `0` turns one off ([what 
 |---|---|---|
 | `PHONES_SIGNUP_DAILY_LIMIT` | 200 | new accounts in all |
 | `PHONES_SIGNUP_NETWORK_DAILY_LIMIT` | 20 | new accounts from one network |
-| `PHONES_SYNC_FULL_DAILY_LIMIT` | 60 | reads of a whole account from its start, for one account |
+| `PHONES_SYNC_READ_DAILY_LIMIT` | 6000 | parcels read for the phones of one account |
+| `PHONES_EXPORT_DAILY_LIMIT` | 6 | exports of one account |
+
+A parcel is what one visit of a phone stored, and older ones are put together into parcels of 64 KB. Reading a whole account of a heavy user (about 15,000 entries, 8 MB) takes at most about 330: 128 put together and up to 200 not yet. So 6000 lets such a person read all of it 9 times at once and 18 times in a day, and the largest account the server holds (about 1200) twice at once. A reinstall and three new phones are about 1300; a day of training, read by three other phones, a few hundred. One account that reads all it may costs about an eighth of Firestore's free reads of a day. Only an account that was made counts against the first two.
 
 ### Signing in with Apple and Google
 
@@ -190,7 +193,13 @@ Passwords cannot be moved: Google's hashes are not ones this server can check. E
 
 Run the workflow **Deploy the hosted server for phones** on `main` and agree to it. The new version starts beside the old one and is asked what it is. Only when it answers well does everybody go to it. When it does not, the old one goes on and nothing has happened.
 
-**Go back:** the end of the workflow's log has the command, with the version that ran before. It takes seconds. The database has no versions of its own to go back to, so a version that stores something in a new way must be able to stand beside the old one.
+**Go back:** the end of the workflow's log names the version that ran before. It takes seconds:
+
+```sh
+PROJECT=… REGION=… ./cloudrun/setup.sh back phones-00001-abc
+```
+
+**Not with `gcloud run services update-traffic`:** an earlier version may have no invite code and no daily limits, and on a public service everybody could then make accounts. `back` refuses that. `setup.sh check` says `WRONG` when a version that everybody can ask has neither an invite code nor `REALLY_OPEN`. The database has no versions of its own to go back to, so a version that stores something in a new way must be able to stand beside the old one.
 
 ## Look after it
 
@@ -201,7 +210,7 @@ gcloud run services logs read phones --region="$REGION" --project="$PROJECT" --l
 - **`MAIL_DAILY_LIMIT is reached`:** nobody gets a code until the time it names.
 - **`the shared part of MAIL_DAILY_LIMIT is nearly used`** (with Firebase): soon only a place an account has signed in from gets a code. Many of these mean somebody is asking on purpose, or the limit is too low.
 - **`Google takes no more sign-ins for an address`:** Google has locked an address after many wrong passwords. Its owner is told the password is wrong until that ends.
-- **`SIGNUP_DAILY_LIMIT is reached`** (or `SIGNUP_NETWORK_…`, `SYNC_FULL_…`): see [What a day may cost](#what-a-day-may-cost). Many of the first mean somebody is making accounts on purpose.
+- **`SIGNUP_DAILY_LIMIT is reached`** (or `SIGNUP_NETWORK_…`, `SYNC_READ_…`): see [What a day may cost](#what-a-day-may-cost). Many of the first mean somebody is making accounts on purpose.
 - **`finishing deletions`:** a deletion stopped halfway and failed again. It is tried at every start. The person already cannot be found.
 - **Every caller has the same address in the log:** `TRUSTED_PROXIES` is wrong and all people share one limit ([Whose address](#whose-address)). *To check* at the first deploy: ask once from a phone network and once from home, and see both addresses.
 - **A new signing secret** signs everybody out, voids every reset code and forgets every limit. Add a version to `phones-jwt-secret` and deploy.
@@ -275,7 +284,7 @@ In this order:
 4. `./cloudrun/hosting.sh set`, then `check`. Until the next step the address answers 403.
 5. `./cloudrun/setup.sh open`. **This lets everybody on the internet reach the server.** It refuses unless every version that can be asked has an invite code, or `REALLY_OPEN` (`PHONES_REALLY_OPEN=1`, for the day when anybody may make an account).
 6. See that it is right, below.
-7. Do *Whose address* before inviting anybody.
+7. Do [Whose address](#whose-address). **Invite nobody until `PHONES_BEHIND_HOSTING=1` is on and checked.**
 
 ### See that it is right
 
@@ -292,7 +301,9 @@ The first makes an account, signs in and deletes it: that also shows that `Autho
 
 ### Whose address
 
-The limits count each caller by address. At Google's address of the service, Cloud Run adds the caller's own at the end of `X-Forwarded-For`, and a forged one before it is passed over. Through Hosting the last one is one of Google's, and **neither Google nor Firebase writes down what stands before it**. So until `PHONES_BEHIND_HOSTING=1`, everybody who comes through Hosting is counted as a few addresses of Google's and shares their limits, but nobody can make one up. Others have seen Hosting send the visitor's address just before its own and drop a forged one; look before relying on it.
+The limits count each caller by address. At Google's address of the service, Cloud Run adds the caller's own at the end of `X-Forwarded-For`, and a forged one before it is passed over. Through Hosting the last one is one of Google's, and **neither Google nor Firebase writes down what stands before it**. So until `PHONES_BEHIND_HOSTING=1`, everybody who comes through Hosting is counted as a few addresses of Google's and shares their limits, but nobody can make one up.
+
+**While it is off, one stranger can shut out everybody who comes through Hosting.** Signing in, renewing a session and signing up each have 10 tries at once and then 10 a minute for an address. A stranger who sends one a second empties them for Google's few addresses, and nobody behind them can sign in or renew until the stranger stops. Others have seen Hosting send the visitor's address just before its own and drop a forged one; look before relying on it.
 
 1. Find your own public address. Then ask, and read what the server took you for:
 
@@ -306,6 +317,11 @@ The limits count each caller by address. At Google's address of the service, Clo
    - `203.0.113.7`: a caller can make up an address. Take the variable away and deploy.
    - Still Google's: Hosting uses an address that is not in the list in `deploy.sh`. Look it up in [goog.json](https://www.gstatic.com/ipranges/goog.json); add its range only if it is not in [cloud.json](https://www.gstatic.com/ipranges/cloud.json), which is rented to Google's customers.
 3. The same `curl` at Google's address of the service must show your own too.
+
+**If the check fails**, leave the variable off, invite nobody, and **keep our own address**: it is what the app is built with and what the mailed links name. Never give the app Google's address instead, which cannot move. Change what stands behind our domain; the app and the server's `PHONES_PUBLIC_URL` stay as they are.
+
+- A [global external Application Load Balancer](https://docs.cloud.google.com/load-balancing/docs/https) in front of the service. Google recommends it and writes down what it sends: the caller's address and its own at the end of `X-Forwarded-For`. Its address then has to be trusted in `deploy.sh`, a small change. MONEY: it is billed by the hour, used or not (*to check* the price).
+- A [Cloud Run domain mapping](https://docs.cloud.google.com/run/docs/mapping-custom-domains). Free and nothing to change in the server, as requests come as at Google's address (*to check* with the `curl` above). But Google calls it a preview that is not for production, and only some regions have it.
 
 What is left: who sends from Google's own addresses (not a rented server; Google's own services) can name another address at Google's address of the service. The limits per account and per day still hold.
 

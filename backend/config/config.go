@@ -85,9 +85,9 @@ type Config struct {
 	// MailDailyLimit is how many messages may leave in a day.
 	MailDailyLimit int
 	// What one day may cost, counted in the database. Each is off at 0, which unset is: SIGNUP_DAILY_LIMIT new
-	// accounts in all, SIGNUP_NETWORK_DAILY_LIMIT from one network (middleware.Network), and
-	// SYNC_FULL_DAILY_LIMIT reads of a whole account from its start.
-	SignupDailyLimit, SignupNetworkDailyLimit, SyncFullDailyLimit int
+	// accounts in all, SIGNUP_NETWORK_DAILY_LIMIT from one network (middleware.Network), and for one account
+	// SYNC_READ_DAILY_LIMIT parcels read for its phones and EXPORT_DAILY_LIMIT exports.
+	SignupDailyLimit, SignupNetworkDailyLimit, SyncReadDailyLimit, ExportDailyLimit int
 	// PublicURL is where people reach this server, for the link that it mails itself (ACCOUNT_LOGIN=firebase
 	// with a mail server). No path and no slash at the end.
 	PublicURL string
@@ -258,7 +258,7 @@ func Load() {
 	for _, l := range []struct {
 		name string
 		to   *int
-	}{{"SIGNUP_DAILY_LIMIT", &C.SignupDailyLimit}, {"SIGNUP_NETWORK_DAILY_LIMIT", &C.SignupNetworkDailyLimit}, {"SYNC_FULL_DAILY_LIMIT", &C.SyncFullDailyLimit}} {
+	}{{"SIGNUP_DAILY_LIMIT", &C.SignupDailyLimit}, {"SIGNUP_NETWORK_DAILY_LIMIT", &C.SignupNetworkDailyLimit}, {"SYNC_READ_DAILY_LIMIT", &C.SyncReadDailyLimit}, {"EXPORT_DAILY_LIMIT", &C.ExportDailyLimit}} {
 		if *l.to, err = readDaily(os.Getenv(l.name)); err != nil {
 			log.Fatalf("%s: %v", l.name, err)
 		}
