@@ -4,11 +4,11 @@ description: Put Lyftr behind Caddy or nginx with automatic HTTPS (Let's Encrypt
 ---
 
 Lyftr's container serves plain HTTP on a host port. Put it behind a reverse proxy that terminates
-HTTPS — **this is the recommended setup for every install, not just public ones.** Your login token
-travels on every request, and on plain HTTP anyone else on the network can read it.
+HTTPS. **Do this for every install, not only public ones.** Your sign-in token goes with every
+request, and on plain HTTP anyone else on the network can read it.
 
-If Lyftr never leaves your LAN you can still have a genuine, publicly-trusted certificate with no
-ports open to the internet — see [LAN-only](#lan-only-get-a-real-certificate-anyway-recommended) below.
+If Lyftr stays on your home network you can still get a real certificate with no open ports. See
+[LAN-only](#lan-only-get-a-real-certificate-anyway-recommended) below.
 
 :::caution[Port conflict]
 By default the compose file publishes Lyftr on host port **80** (`PORT=80`). A reverse proxy also
@@ -18,7 +18,7 @@ point the proxy at `localhost:8080`.
 
 ## Caddy (easiest — automatic HTTPS)
 
-[Caddy](https://caddyserver.com) fetches and renews Let's Encrypt certificates for you. A one-line
+[Caddy](https://caddyserver.com) gets and renews the certificate for you. This is the whole
 `Caddyfile`:
 
 ```caddyfile
@@ -76,7 +76,8 @@ lyftr.home.example.com {
 
 This is the best option by a distance: every device trusts it out of the box, nothing is
 exposed, and renewal is automatic. It needs a domain you control and a DNS provider with an
-API — [Caddy's DNS provider modules](https://github.com/caddy-dns) cover most of them.
+API, and a Caddy build that includes your provider's
+[DNS module](https://github.com/caddy-dns).
 
 ## Private CA / self-signed certificates
 
@@ -99,45 +100,26 @@ based on the page being `https://`, not on who issued the certificate. You don't
 publicly-trusted certificate for that, though you do need the CA installed so the browser
 stops warning.
 
-:::caution[Plain HTTP is an escape hatch, not a setup]
-Android blocks unencrypted HTTP by default. The Lyftr Android app opts back in, so
-`http://<lan-ip>:8080` works for a standard `docker compose` install — otherwise the
-documented quick-start would be unusable on a phone. But understand what you're accepting:
+:::caution[Plain HTTP is a last resort]
+The Android app accepts `http://` addresses, so a fresh install works before you have a certificate.
+But nothing is encrypted: **anyone on that network can read your sign-in token and stay signed in as
+you** until you change your password or email, or change `JWT_SECRET`.
 
-Nothing is encrypted. Every request carries your login token in the clear, so **anyone else
-on that network can read it and stay signed in as you** — on a home LAN that includes guests
-and any compromised device. A captured token stays valid until you change your password or
-email (which signs out every other device, see [Configuration](../configuration/#changing-your-password)),
-or until `JWT_SECRET` changes, which signs out every user on the instance.
+In the browser you also lose two things, because browsers only allow them on `https://` pages:
 
-**Barcode scanning stops working in the web app.** Browsers only allow camera access on a
-secure page, so on plain HTTP there is no scan button. This is a browser rule, not a Lyftr
-setting — no configuration turns it back on. The Android app is unaffected: it uses the
-phone's camera directly.
+- **Barcode scanning.** There is no scan button.
+- **Keeping the screen on** during a workout.
 
-**The screen can sleep mid-workout in the web app.** Keeping the screen on during a session
-uses the browser's [Screen Wake Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API),
-which, like the camera, is only offered to a secure page. Over plain HTTP the workout screen
-says so and carries on. The Android app keeps the screen on either way.
-
-Use it to get running, then move to HTTPS. If you own a domain, the DNS-01 route above gets
-you a real certificate on a LAN-only hostname with no ports open — that is the fix, not a
-workaround. **Settings** says **not encrypted** beside your server while plain HTTP is in effect.
+The Android app shows **not encrypted** beside your server in **Settings**.
 :::
 
-## Point Lyftr at your public origin
+## If another site calls your API
 
-After the proxy is up, set `CORS_ORIGIN` to your HTTPS URL so browser and mobile clients are
-allowed, and restart:
-
-```bash
-# in .env
-CORS_ORIGIN=https://lyftr.example.com
-```
+The web app and the Android app need no extra setting behind a proxy. Set `CORS_ORIGIN` only if a web
+page on a different address calls your server, then run `docker compose up -d`:
 
 ```bash
-docker compose up -d
+CORS_ORIGIN=https://other.example.com
 ```
 
-See [Configuration](../configuration/) for the full list of variables, and the
-[Mobile App](../mobile/) page for pointing the phone app at your new HTTPS server.
+Next: [point the phone app at your address](../mobile/).
