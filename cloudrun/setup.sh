@@ -8,8 +8,10 @@
 #   ./setup.sh mail                the empty secret for the mail service's password, which the server may read
 #   ./setup.sh protect             point-in-time recovery and a daily copy (these are never free)
 #   ./setup.sh check               look at what is there and say what is wrong
+#   ./setup.sh open                LETS EVERYBODY ON THE INTERNET REACH THE SERVER
+#   ./setup.sh close               takes that back
 #
-# Nothing here opens the service to the public, and no key file is ever made.
+# Nothing but open makes the service public, and no key file is ever made.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib.sh
@@ -77,14 +79,6 @@ logs() {
   local filter="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND httpRequest.requestUrl:\"/account/action\""
   says gcloud logging sinks describe _Default --project="$PROJECT" --flatten=exclusions --filter="exclusions.name=$SERVICE-account-action" --format='value(exclusions.name)' ||
     run gcloud logging sinks update _Default --project="$PROJECT" --add-exclusion="name=$SERVICE-account-action,filter=$filter"
-}
-
-# google sends a JSON body to a Google address as whoever is signed in. The token is not an argument,
-# which every program on the machine could read.
-google() { # METHOD URL BODY
-  printf '+ %s %s\n' "$1" "$2"
-  dry || curl -fsS -X "$1" "$2" -H @<(printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)") \
-    -H "x-goog-user-project: $PROJECT" -H 'Content-Type: application/json' --data "$3"
 }
 
 # rules shuts the door that phones and browsers have to a Firestore database. The server does not come
@@ -191,6 +185,50 @@ check() {
   [[ $bad == 0 ]] && echo "nothing wrong found"
 }
 
+# may_open holds open to what was decided: every version that can be asked, the one with the traffic and
+# any that has an address of its own, is our server and has an invite code or says REALLY_OPEN. What counts
+# is what runs, not what the GitHub environment says now.
+may_open() {
+  local service revisions revision
+  service=$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json)
+  [ -n "$(serving <<<"$service")" ] || die "no version of the server has the traffic: deploy first"
+  revisions=$(jq -r '[.status.traffic[]? | select((.percent // 0) > 0 or .tag) | .revisionName] | unique[]' <<<"$service")
+  for revision in $revisions; do
+    local settings
+    settings=$(settings_of "$revision")
+    jq -e '.PHONES_ONLY == "true"' <<<"$settings" >/dev/null || die "$revision is not our server: deploy first"
+    jq -e '(.INVITE_CODE // "") != "" or .REALLY_OPEN == "1" or .REALLY_OPEN == "true"' <<<"$settings" >/dev/null ||
+      die "$revision has no invite code and no REALLY_OPEN. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 to let anybody make an account, and deploy (RUNBOOK.md, 'Open the server')"
+  done
+}
+
+open_service() {
+  dry || may_open
+  cat <<EOF
+This opens the server to EVERYBODY on the internet, at our own address and at Google's. Signing in, asking
+for a reset mail and making an account can then be tried by anybody. Who may make an account is what the
+running version says: with an invite code only who has it. To take it back: setup.sh close
+EOF
+  run gcloud run services add-iam-policy-binding "$SERVICE" --region="$REGION" --project="$PROJECT" \
+    --member=allUsers --role=roles/run.invoker --format=none
+}
+
+# close_service takes away every way in that is for no one in particular.
+close_service() {
+  local members='allUsers allAuthenticatedUsers' member
+  if ! dry; then
+    local policy
+    policy=$(gcloud run services get-iam-policy "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json)
+    members=$(jq -r '.bindings[]? | select(.role == "roles/run.invoker") | .members[] | select(. == "allUsers" or . == "allAuthenticatedUsers")' <<<"$policy")
+    [ -n "$members" ] || { echo "the service is private already"; return; }
+  fi
+  for member in $members; do
+    run gcloud run services remove-iam-policy-binding "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --member="$member" --role=roles/run.invoker --format=none
+  done
+  echo "Google takes a few minutes to hold to it (typically 2). If that is too long: RUNBOOK.md, 'Close it again'"
+}
+
 case ${1:-} in
   base) apis; service_accounts; database; rules; secret; images; logs; service; github ;;
   database) database; rules ;;
@@ -199,5 +237,7 @@ case ${1:-} in
   mail) mail_secret ;;
   protect) protect ;;
   check) check ;;
-  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check" ;;
+  open) open_service ;;
+  close) close_service ;;
+  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check|open|close" ;;
 esac

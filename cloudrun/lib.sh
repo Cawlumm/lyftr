@@ -15,6 +15,9 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 need() { local n; for n in "$@"; do [[ -n ${!n:-} ]] || die "$n is not set (RUNBOOK.md, 'What must be set')"; done; }
 dry() { [[ ${DRY_RUN:-} == 1 ]]; }
 
+# said_yes is true for a setting that is switched on, as a person or a box of the workflow writes it.
+said_yes() { [[ $1 == 1 || $1 == true ]]; }
+
 # run prints a command that changes something, and runs it unless DRY_RUN=1. Of the settings it prints the
 # names only: the deploy workflow's log is public, and GitHub blots out a secret only as it is written,
 # which a value quoted for the shell, or one of a list, is not.
@@ -45,6 +48,24 @@ there() { ! dry && "$@" >/dev/null 2>&1; }
 
 # says is true when a command that only looks prints something.
 says() { local out; ! dry && out=$("$@" 2>/dev/null) && [[ -n $out ]]; }
+
+# serving reads a service as gcloud describes it in JSON and prints the revision that has the traffic.
+serving() { jq -r '[.status.traffic[]? | select((.percent // 0) > 0) | .revisionName] | first // empty'; }
+
+# settings_of prints what a revision was started with, as one JSON object. It holds the invite code, so it
+# is for a variable or a pipe and never for the screen.
+settings_of() { # REVISION
+  gcloud run revisions describe "$1" --region="$REGION" --project="$PROJECT" --format=json |
+    jq -c '[.spec.containers[0].env[]? | {(.name): (.value // "")}] | add // {}'
+}
+
+# google sends a request to a Google address as whoever is signed in. The token is not an argument,
+# which every program on the machine could read.
+google() { # METHOD URL [BODY]
+  printf '+ %s %s\n' "$1" "$2"
+  dry || curl -fsS -X "$1" "$2" -H @<(printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)") \
+    -H "x-goog-user-project: $PROJECT" -H 'Content-Type: application/json' ${3:+--data "$3"}
+}
 
 accounts() {
   RUN_AS=$SERVICE-run@$PROJECT.iam.gserviceaccount.com

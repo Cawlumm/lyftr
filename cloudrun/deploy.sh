@@ -18,6 +18,24 @@ REGISTRATION=${REGISTRATION:-closed}
 accounts
 at=(--region="$REGION" --project="$PROJECT")
 
+# Who makes an account: with INVITE_CODE only who has it. REALLY_OPEN says that anybody may, and is what
+# setup.sh open looks for where there is no code. The letters are few because a list is made of the settings.
+if [ -n "${INVITE_CODE:-}" ]; then
+  [[ $INVITE_CODE =~ ^[A-Za-z0-9_-]{16,}$ ]] || die "INVITE_CODE must be 16 or more letters, digits, - or _"
+fi
+
+# Through Firebase Hosting the last address of X-Forwarded-For is one of Google's and the caller's stands
+# before it. BEHIND_HOSTING has these passed over, which is only for after it was seen to be so
+# (RUNBOOK.md, 'Whose address'). They are Google's own fronts, none of those it rents to its customers
+# (gstatic.com/ipranges/goog.json without cloud.json), so that no rented server can name another caller.
+proxies=169.254.0.0/16
+if said_yes "${BEHIND_HOSTING:-}"; then
+  proxies+=,35.191.0.0/16,64.233.160.0/19,66.102.0.0/20,66.249.64.0/19,72.14.192.0/18,74.125.0.0/16
+  proxies+=,108.177.0.0/17,130.211.0.0/22,142.250.0.0/15,172.217.0.0/16,172.253.0.0/16,173.194.0.0/16
+  proxies+=,192.178.0.0/15,209.85.128.0/17,216.58.192.0/19,216.239.32.0/19
+  proxies+=,2001:4860::/32,2404:6800::/32,2607:f8b0::/32,2800:3f0::/32,2a00:1450::/32,2c0f:fb50::/32
+fi
+
 settings=(
   ENV=production
   PHONES_ONLY=true
@@ -26,7 +44,7 @@ settings=(
   "REGISTRATION=$REGISTRATION"
   # Requests come from Google's front, which has an address of this range inside the container and adds
   # the caller's own at the end of X-Forwarded-For. Without it all callers are one, and share one limit.
-  TRUSTED_PROXIES=169.254.0.0/16
+  "TRUSTED_PROXIES=$proxies"
   # A day. Each renewal wakes the server and writes twice; a token is void at once when its person signs out
   # everywhere or changes the password, however long it lasts.
   JWT_EXPIRY=86400
@@ -43,15 +61,17 @@ esac
 # What runs is the revision that has the traffic: the service's own settings are those of the last try.
 running=
 if ! dry; then
-  serving=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json |
-    jq -r '[.status.traffic[]? | select((.percent // 0) > 0) | .revisionName] | first // empty')
-  if [ -n "$serving" ]; then
+  revision=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | serving)
+  if [ -n "$revision" ]; then
+    had=$(settings_of "$revision")
     # Empty for the example page that setup.sh puts there first, which is not our server.
-    running=$(gcloud run revisions describe "$serving" "${at[@]}" --format=json | jq -r '
-      [.spec.containers[0].env[]? | {(.name): (.value // "")}] | add // {} |
-      if .PHONES_ONLY == "true" then .ACCOUNT_LOGIN // "own" else "" end')
-    [ -z "$running" ] || [ "$running" = "$ACCOUNT_LOGIN" ] ||
-      [ "${ACCOUNT_LOGIN_SWITCH:-}" = 1 ] || [ "${ACCOUNT_LOGIN_SWITCH:-}" = true ] ||
+    running=$(jq -r 'if .PHONES_ONLY == "true" then .ACCOUNT_LOGIN // "own" else "" end' <<<"$had")
+    # A secret that was deleted or misspelt reads as no invite code, and would let everybody in.
+    if [ -z "${INVITE_CODE:-}" ] && [ "$REGISTRATION" = open ] && ! said_yes "${REALLY_OPEN:-}" &&
+      jq -e '(.INVITE_CODE // "") != ""' <<<"$had" >/dev/null; then
+      die "the running server asks for an invite code and this deploy has none. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 if anybody may make an account"
+    fi
+    [ -z "$running" ] || [ "$running" = "$ACCOUNT_LOGIN" ] || said_yes "${ACCOUNT_LOGIN_SWITCH:-}" ||
       die "the running server has ACCOUNT_LOGIN=$running and this deploy says $ACCOUNT_LOGIN. Passwords do not move from one to the other (RUNBOOK.md, 'Leaving Firebase'). If it is meant, run the workflow with switch_account_login ticked"
   fi
 fi
@@ -64,7 +84,7 @@ fi
 # Mail for reset codes, off without SMTP_HOST. Terms and a privacy policy, which sign-up then asks to agree to.
 # The server refuses half of either.
 for name in GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS APPLE_TEAM_ID APPLE_KEY_ID \
-  SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM MAIL_DAILY_LIMIT TERMS_URL PRIVACY_URL; do
+  SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM MAIL_DAILY_LIMIT TERMS_URL PRIVACY_URL INVITE_CODE REALLY_OPEN; do
   if [ -n "${!name:-}" ]; then settings+=("$name=${!name}"); fi
 done
 secrets="JWT_SECRET=$SECRET:latest"
@@ -98,7 +118,7 @@ if dry; then echo "+ smoke.sh, then all traffic to the new version"; exit; fi
 
 url=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -re '.status.traffic[] | select(.tag == "next") | .url')
 "$here/smoke.sh" "$url" "$version"
-before=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | jq -r '[.status.traffic[] | select((.percent // 0) > 0) | .revisionName] | first // empty')
+before=$(gcloud run services describe "$SERVICE" "${at[@]}" --format=json | serving)
 run gcloud run services update-traffic "$SERVICE" "${at[@]}" --to-tags=next=100 --quiet
 echo "Running $version. To go back: gcloud run services update-traffic $SERVICE --region=… --project=… --to-revisions=${before:-?}=100"
 if [ -n "$running" ] && [ "$running" != "$ACCOUNT_LOGIN" ]; then
