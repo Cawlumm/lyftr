@@ -9,8 +9,7 @@ There are two ways to use Lyftr, and your data is in a different place in each:
 
 - **On your own server.** You, or whoever runs it, hold your data. We do not receive it.
 - **With an account on our server.** We store what you log, to back it up and bring it to your
-  phones. This is being tested, and an account needs an invite code. See
-  [Accounts on our server](#accounts-on-our-server).
+  phones. See [Accounts on our server](#accounts-on-our-server).
 
 In both: no ads, no selling of data, no trackers.
 
@@ -26,8 +25,9 @@ In both: no ads, no selling of data, no trackers.
 
 ## Accounts on our server
 
-This part is for people who made an account at `account.yellowstapler.com`. One developer, not a
-company, is responsible for it. Write to **hello@yellowstapler.com**.
+This part is for people who made an account at `account.yellowstapler.com`. Carter Lumm in
+South Carolina, United States, one developer and not a company, is responsible for it. Write to
+**hello@yellowstapler.com**. The [Terms of use](/terms/) are for these accounts too.
 
 You must be 18 or older to have an account.
 
