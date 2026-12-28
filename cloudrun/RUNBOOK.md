@@ -10,7 +10,7 @@ This repository is public. The names of the project, its number, the addresses o
 
 | Thing | Name | Who may use it |
 |---|---|---|
-| Service | `phones` | Private until somebody decides otherwise. At most 2 running, none kept awake |
+| Service | `phones` | Private until `setup.sh open`. At most 2 running, none kept awake |
 | Database | `(default)`, or another name after a restore | The server's account only, and the owner of the project. Rules turn every phone and browser away |
 | Secret | `phones-jwt-secret` | The server's account only |
 | Images | `phones` | The deploy account writes. The five newest are kept |
@@ -23,7 +23,19 @@ No account has a key file. GitHub vouches for the deploy workflow, and Google ac
 
 On the machine of the owner, for the scripts: `PROJECT`, `REGION`, `GITHUB_REPOSITORY_ID` (`gh api repos/OWNER/NAME --jq .id`) and, after a restore, `DATABASE`.
 
-In GitHub, an environment named `phones` that only `main` may use, with the owner as required reviewer. In it, as **secrets**, because GitHub blots secrets out of the public logs and not variables: `PHONES_PROJECT`, `PHONES_REGION`, `PHONES_IDENTITY_PROVIDER` (`projects/NUMBER/locations/global/workloadIdentityPools/github/providers/phones`), `PHONES_DEPLOY_ACCOUNT` (the full address of `phones-deploy`), and `PHONES_DATABASE` only after a restore. As a variable: `PHONES_REGISTRATION`, `open` or `closed`. Unset is `closed`. And `PHONES_ACCOUNT_LOGIN`, `own` (the server keeps the passwords) or `firebase` ([below](#passwords-with-firebase)); it has no default and a deploy without it stops. A deploy also stops when it differs from what the running server has, unless the workflow is run with *switch_account_login* ticked (`ACCOUNT_LOGIN_SWITCH=1` for the script by hand). The script prints the names of the settings, never their values.
+In GitHub, an environment named `phones` that only `main` may use, with the owner as required reviewer. In it, as **secrets**, because GitHub blots secrets out of the public logs and not variables: `PHONES_PROJECT`, `PHONES_REGION`, `PHONES_IDENTITY_PROVIDER` (`projects/NUMBER/locations/global/workloadIdentityPools/github/providers/phones`), `PHONES_DEPLOY_ACCOUNT` (the full address of `phones-deploy`), and `PHONES_DATABASE` only after a restore. The secret `PHONES_INVITE_CODE`, while only invited people may make an account ([below](#open-the-server)): 16 or more letters, digits, `-` or `_`. It is a secret, never a variable. As a variable: `PHONES_REGISTRATION`, `open` or `closed`. Unset is `closed`. And `PHONES_ACCOUNT_LOGIN`, `own` (the server keeps the passwords) or `firebase` ([below](#passwords-with-firebase)); it has no default and a deploy without it stops. A deploy also stops when it differs from what the running server has, unless the workflow is run with *switch_account_login* ticked (`ACCOUNT_LOGIN_SWITCH=1` for the script by hand). The script prints the names of the settings, never their values.
+
+A deploy stops when the running server has an invite code and this one would not (`PHONES_REALLY_OPEN=1` says that it is meant), and when registration is `open` with no invite code and not both `PHONES_TERMS_URL` and `PHONES_PRIVACY_URL` (`PHONES_OPEN_WITHOUT_TERMS=1`).
+
+### What a day may cost
+
+Numbers a day, as variables; unset is the number here, `0` turns one off ([what they count](../docs/guides/demo-and-registration.md#what-a-day-may-cost)). Half can happen at once, the rest through the day.
+
+| Variable | Unset | Counts |
+|---|---|---|
+| `PHONES_SIGNUP_DAILY_LIMIT` | 200 | new accounts in all |
+| `PHONES_SIGNUP_NETWORK_DAILY_LIMIT` | 20 | new accounts from one network |
+| `PHONES_SYNC_FULL_DAILY_LIMIT` | 60 | reads of a whole account from its start, for one account |
 
 ### Signing in with Apple and Google
 
@@ -139,7 +151,7 @@ In the GitHub environment `phones`: variables `PHONES_SMTP_HOST`, `PHONES_SMTP_P
 gcloud logging read 'httpRequest.requestUrl:"/account/action"' --project="$PROJECT" --freshness=1h
 ```
 
-**10. THIS OPENS THE SERVER TO EVERYBODY** and is a decision of its own, under *Before the public may come in*. Until then a mailed link opens for nobody but through the proxy. To see once that an account can be made, after opening and with registration `open`: `SMOKE_ACCOUNT=1 ./cloudrun/smoke.sh https://… VERSION`.
+**10. Opening is a decision of its own**, under [Open the server](#open-the-server). Until then a mailed link opens for nobody but through the proxy.
 
 **A call without a key is refused.** Make a second API key restricted to *Identity Toolkit API* only, which goes into no app and no mail. Put it in the secret `phones-firebase-key` as with Apple's key above, let `phones-run` read it, and set the variable `PHONES_FIREBASE_KEY=secret`.
 
@@ -189,8 +201,9 @@ gcloud run services logs read phones --region="$REGION" --project="$PROJECT" --l
 - **`MAIL_DAILY_LIMIT is reached`:** nobody gets a code until the time it names.
 - **`the shared part of MAIL_DAILY_LIMIT is nearly used`** (with Firebase): soon only a place an account has signed in from gets a code. Many of these mean somebody is asking on purpose, or the limit is too low.
 - **`Google takes no more sign-ins for an address`:** Google has locked an address after many wrong passwords. Its owner is told the password is wrong until that ends.
+- **`SIGNUP_DAILY_LIMIT is reached`** (or `SIGNUP_NETWORK_…`, `SYNC_FULL_…`): see [What a day may cost](#what-a-day-may-cost). Many of the first mean somebody is making accounts on purpose.
 - **`finishing deletions`:** a deletion stopped halfway and failed again. It is tried at every start. The person already cannot be found.
-- **Every caller has the same address in the log:** `TRUSTED_PROXIES` is wrong and all people share one limit. *To check* at the first deploy: ask once from a phone network and once from home, and see both addresses.
+- **Every caller has the same address in the log:** `TRUSTED_PROXIES` is wrong and all people share one limit ([Whose address](#whose-address)). *To check* at the first deploy: ask once from a phone network and once from home, and see both addresses.
 - **A new signing secret** signs everybody out, voids every reset code and forgets every limit. Add a version to `phones-jwt-secret` and deploy.
 
 ## Put the database back
@@ -232,11 +245,94 @@ What does not come back: accounts made after the copy, and a password or address
 
 **Rehearse it** with made-up people before the first real one, and note how long each step took: make an account, let a phone send, restore to the minute before the last thing it sent, do steps 3 to 6, and see that the last thing comes back from the phone. Then delete the made-up people and the extra database.
 
-## Before the public may come in
+## An address of our own
 
-Each of these is a decision, not a step to run on the way:
+Firebase Hosting stands in front and sends every path to the service; it keeps no files. The domain is connected to the site in the console. `app.example.com` below stands for ours.
 
-- `gcloud run services add-iam-policy-binding phones --member=allUsers --role=roles/run.invoker` opens it.
-- The app needs an address that we can take elsewhere. Google's own address for the service cannot move.
-- A mail server for reset codes, terms and a privacy policy (`TERMS_URL`, `PRIVACY_URL`), and `protect`.
-- An alarm on the bill. Google has no limit that stops it; what holds it down is two servers at most and the limits on each account.
+```bash
+DRY_RUN=1 ./cloudrun/hosting.sh set   # read it
+./cloudrun/hosting.sh set
+./cloudrun/hosting.sh check
+```
+
+`SITE` names the Hosting site where it is not the project's own name. **Do not use `firebase deploy` for this:** it can make the service public by itself. `hosting.sh back` releases what was there before, `hosting.sh off` takes the site away ("Site Not Found"). Neither touches the address Google gave the service.
+
+What it does to requests:
+
+- **Time.** Hosting gives a request [60 seconds](https://firebase.google.com/docs/hosting/cloud-run). Cloud Run is told the same (`--timeout=60`), so nothing gets shorter. A sync answers a page of at most about 1 MB; an export is the longest answer.
+- **Caching.** Every answer says `no-store` unless it may be kept; `smoke.sh` looks. Hosting puts `Authorization` in [`Vary`](https://firebase.google.com/docs/hosting/manage-cache) besides.
+- **Cookies** are taken off except `__session`. We use none.
+- **Host** is Google's address of the service. The server reads it nowhere: the address in a mailed link is the secret `PHONES_PUBLIC_URL`, which has to be ours. The only redirect the server makes (a slash too many) is relative.
+- **Logs.** Leave Hosting's own request logs off: they would keep the address of the page for a new password, with its code (*to check*: nothing of this is in the exclusion of `setup.sh logs`).
+
+## Open the server
+
+In this order:
+
+1. `./cloudrun/setup.sh protect`. The mail server, the terms and the privacy policy are set (above). An alert on the bill: Google has no limit that stops it.
+2. In the GitHub environment: the secret `PHONES_INVITE_CODE` (`openssl rand -hex 16`), `PHONES_REGISTRATION=open`, and the secret `PHONES_PUBLIC_URL=https://app.example.com`.
+3. Run the deploy workflow. The server is still private.
+4. `./cloudrun/hosting.sh set`, then `check`. Until the next step the address answers 403.
+5. `./cloudrun/setup.sh open`. **This lets everybody on the internet reach the server.** It refuses unless every version that can be asked has an invite code, or `REALLY_OPEN` (`PHONES_REALLY_OPEN=1`, for the day when anybody may make an account).
+6. See that it is right, below.
+7. Do *Whose address* before inviting anybody.
+
+### See that it is right
+
+```bash
+read -rsp 'Invite code: ' INVITE_CODE && echo && export INVITE_CODE
+SMOKE_ACCOUNT=1 ./cloudrun/smoke.sh https://app.example.com main-THE-WHOLE-COMMIT-SHA
+curl -s -w ' %{http_code}\n' https://app.example.com/api/v1/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"nobody@local.test","password":"not a password 1","consent":true}'   # INVITE_CODE_INVALID 403
+unset INVITE_CODE
+./cloudrun/setup.sh check   # says that the service is open to the public
+```
+
+The first makes an account, signs in and deletes it: that also shows that `Authorization` and the body of a `DELETE` get through Hosting. Then ask for a reset mail for an account of your own, see that the link in it is at `app.example.com`, open it, and see that step 9's `gcloud logging read` of `/account/action` prints nothing.
+
+### Whose address
+
+The limits count each caller by address. At Google's address of the service, Cloud Run adds the caller's own at the end of `X-Forwarded-For`, and a forged one before it is passed over. Through Hosting the last one is one of Google's, and **neither Google nor Firebase writes down what stands before it**. So until `PHONES_BEHIND_HOSTING=1`, everybody who comes through Hosting is counted as a few addresses of Google's and shares their limits, but nobody can make one up. Others have seen Hosting send the visitor's address just before its own and drop a forged one; look before relying on it.
+
+1. Find your own public address. Then ask, and read what the server took you for:
+
+   ```bash
+   curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.7' https://app.example.com/api/v1/info
+   gcloud run services logs read phones --region="$REGION" --project="$PROJECT" --limit=20 | grep /api/v1/info
+   ```
+
+   An address of Google's (`142.250…`, `66.249…`) is what is expected here.
+2. Set the variable `PHONES_BEHIND_HOSTING=1`, deploy, and ask again, from home and from a phone network. **Each time the log must show your own address.**
+   - `203.0.113.7`: a caller can make up an address. Take the variable away and deploy.
+   - Still Google's: Hosting uses an address that is not in the list in `deploy.sh`. Look it up in [goog.json](https://www.gstatic.com/ipranges/goog.json); add its range only if it is not in [cloud.json](https://www.gstatic.com/ipranges/cloud.json), which is rented to Google's customers.
+3. The same `curl` at Google's address of the service must show your own too.
+
+What is left: who sends from Google's own addresses (not a rented server; Google's own services) can name another address at Google's address of the service. The limits per account and per day still hold.
+
+### Close it again
+
+```bash
+./cloudrun/setup.sh close
+```
+
+The command takes seconds; Google holds to it [typically after 2 minutes, sometimes 7 or more](https://cloud.google.com/iam/docs/access-change-propagation). **If that is too long**, shut the network too, which closes both addresses:
+
+```bash
+gcloud run services update phones --region="$REGION" --project="$PROJECT" --ingress=internal
+```
+
+*To check:* how long each takes; time them at the first opening. Undo the second with `--ingress=all` before the next deploy, which could not ask its new version. To stop only new accounts, set `PHONES_REGISTRATION=closed` and deploy.
+
+### The first day
+
+```bash
+# who signed up, and who was refused
+gcloud logging read 'resource.labels.service_name="phones" AND httpRequest.requestUrl:"/api/v1/auth/register"' \
+  --project="$PROJECT" --freshness=1d --format='value(timestamp,httpRequest.status)'
+# everything refused or broken, by status
+gcloud logging read 'resource.labels.service_name="phones" AND httpRequest.status>=400' \
+  --project="$PROJECT" --freshness=1d --format='value(httpRequest.status)' | sort | uniq -c
+gcloud logging read 'resource.labels.service_name="phones" AND textPayload:"WARNING"' --project="$PROJECT" --freshness=1d
+```
+
+`201` is a new account, `403` a wrong invite code, `429` a limit, `503` a server busy with other syncs. Cost: the billing reports of the project; under Firestore, *Usage*, the reads and writes of the day; in the Firebase console, what Hosting sent; at the mail service, the mails of the day.

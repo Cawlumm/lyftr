@@ -59,6 +59,15 @@
 
 `PHONES_ONLY=true` leaves accounts, sync and the export of what phones sent, and turns `PHONE_SYNC` on. Everything else is absent and `/info` says none of it. The handler is made with `controllers.NewPhones`, which has no SQLite stores, so a route added there must not use `h.s`; `routes/phones_test.go` holds the list of routes. It refuses `DEMO_MODE` and `REGISTRATION=first-user`, which is what Compose sets when nothing is said, so `REGISTRATION=open` or `closed` goes with it. Started on a database with workouts, it leaves them alone and warns that nobody can see them. The app without its own data cannot use such a server.
 
+### What a day may cost
+
+For a server that anybody can reach. Each is a number a day, counted in the database, half of it at once and the rest spread over the day; unset or `0` is no limit, so a server of one's own has none. `cloudrun/deploy.sh` sets them for the hosted one.
+
+- `SIGNUP_DAILY_LIMIT` new accounts in all, and `SIGNUP_NETWORK_DAILY_LIMIT` from one network (`middleware.Network`). Counted in `mayRegister`, so Apple and Google count too. Beyond it `429 RATE_LIMITED`, and a `WARNING` in the log.
+- `SYNC_FULL_DAILY_LIMIT` visits of one account that read it from its start (a phone that joins, or one that names another `epoch`). An account with nothing in it is not counted.
+
+A server also works on `syncAtOnce` visits at a time and takes 10,000 documents in one ([the guide](sync.md)), and one for phones makes two exports at once. Every answer says `Cache-Control: no-store` unless its handler says otherwise (`middleware.NoStore`).
+
 ### On Firestore
 
 `backend/firestore` is a second side of `accounts.Store` and `phonesync.Store`, for a server that runs on Google. It is only in a program built with `TAGS=firestore sh build.sh`, because its client is larger than the rest of the server, and only used when `FIRESTORE_PROJECT` is set, which needs `PHONES_ONLY=true`. No published image has it.
