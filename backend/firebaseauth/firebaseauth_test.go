@@ -98,6 +98,26 @@ func TestEachCallAndItsRefusals(t *testing.T) {
 	}
 }
 
+// Google takes a token of Apple's once: the app has to ask Apple again after any use of it. The stand-in
+// has to refuse as Google does, or a test passes for a flow that fails for people.
+func TestAnAppleTokenSignsInOnce(t *testing.T) {
+	g := firebasetest.New(t)
+	if g.Emulated {
+		t.Skip("the emulator takes any token, as often as asked")
+	}
+	f := firebaseauth.New(g.Config, g)
+	token := g.Providers.Token("apple", "subject-1", "a@example.com", "nonce", nil)
+	if _, _, err := f.SignInIDP(t.Context(), "apple", token, "nonce"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.SignInIDP(t.Context(), "apple", token, "nonce"); !errors.Is(err, firebaseauth.ErrToken) {
+		t.Fatalf("a second sign-in with the same token: %v, want ErrToken", err)
+	}
+	if _, _, err := f.SignInIDP(t.Context(), "apple", g.Providers.Token("apple", "subject-1", "a@example.com", "nonce-2", nil), "nonce-2"); err != nil {
+		t.Fatalf("a new token: %v", err)
+	}
+}
+
 // As Google, and unlike its emulator, the stand-in takes no token that the provider did not sign.
 func TestABadlySignedTokenIsRefused(t *testing.T) {
 	g := firebasetest.New(t)
