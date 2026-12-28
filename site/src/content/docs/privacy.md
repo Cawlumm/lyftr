@@ -68,7 +68,7 @@ stop abuse, or when the law forces us.
 |---|---|
 | Your account and what you log | Until you delete the account |
 | An entry you change or delete | The old version can stay until a later clean-up, or until you delete the account |
-| Sign-in records and limits | Up to 30 days, then deleted, usually within a day |
+| Sign-in records and limits on wrong tries | Up to 30 days. After that, clearing them can take one more day |
 | Technical logs | 30 days |
 | Backup copies | 14 days |
 
