@@ -140,8 +140,12 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
         const user = token && userStr ? (JSON.parse(userStr) as types.User) : null
         return { user, reachable: !user || !onPhone || (await onPhone.server().hasAddress()) }
       }
+      // This also runs again while the app is open: a sign-in made during the read is not undone by it.
+      const before = get().isAuthenticated
+      const overtaken = () => !before && get().isAuthenticated
       // Null is "cannot say", which is not "no session": nothing is cleared, and the next start reads again.
       const stored = await readTwice(read).catch(() => null)
+      if (overtaken()) return
       const sessionUnread = !stored
       let user = stored?.user ?? null
       // A session with no address can reach nobody: an iPhone's key store outlives the app.
@@ -153,6 +157,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
       if (!session && onPhone) {
         try {
           const { found, signedIn, unclaimed } = await inTime(look(onPhone))
+          if (overtaken()) return
           if (found?.inUse && signedIn) {
             // Before anyone is signed in, so the phone's person is never paired with a server.
             onPhone.server().enterPhone()

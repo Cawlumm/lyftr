@@ -18,6 +18,7 @@ import { useNeedsOnboarding } from '../src/lib/useNeedsOnboarding'
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
 import { usePhoneSync } from '../src/lib/usePhoneSync'
+import { useSessionRetry } from '../src/lib/useSessionRetry'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { afterOnboarding } from '../src/lib/afterOnboarding'
 import { expectRedirectedStack } from '../src/lib/tabStacks'
@@ -133,6 +134,7 @@ export default function RootLayout() {
   useDocumentChrome(mode)
   useOutboxTriggers()
   usePhoneSync()
+  useSessionRetry()
   const [fontsLoaded, fontError] = useFonts({
     Outfit_700Bold,
     Outfit_800ExtraBold,
