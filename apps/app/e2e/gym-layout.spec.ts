@@ -355,7 +355,7 @@ test('keyboard: Minimize, Finish, the heading, How to, the menu; Escape returns 
   // stays open under both.
   await tabTo(page, more)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('menuitem', { name: 'Swap exercise' })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'Warm-up set' })).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByRole('menuitem', { name: 'Discard workout' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -409,7 +409,7 @@ test('in Spanish at 360 the top row fits and nothing scrolls sideways @mobile', 
   await expect(gym.getByTestId('gym-set-of')).toHaveText('Serie 1 de 2')
 
   await button(gym, 'Más opciones').click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Cambiar ejercicio', 'Nota', 'Descanso', 'Superserie con…', 'Quitar este ejercicio', 'Agregar ejercicio', 'Reordenar ejercicios', 'Descartar entrenamiento'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Serie de calentamiento', 'RPE', 'Quitar serie', 'Cambiar ejercicio', 'Nota', 'Descanso', 'Superserie con…', 'Quitar este ejercicio', 'Agregar ejercicio', 'Reordenar ejercicios', 'Descartar entrenamiento'])
   expect(await noHorizontalScroll(page)).toBe(true)
   await page.keyboard.press('Escape')
 

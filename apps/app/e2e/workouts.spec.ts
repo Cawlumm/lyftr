@@ -371,6 +371,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
   test('the plate is the default, and the workout remembers a list', async ({ page }) => {
     await seedGym(page, 'E2E Layout Test', [ex('Bench Press', 'Chest', [set(1)])])
+    // Wide, the list stands beside the plate and there is nothing to switch.
+    await page.setViewportSize({ width: 390, height: 844 })
     await openGym(page)
     await page.getByRole('button', { name: 'Show as a list' }).click()
     expect(await page.evaluate(k => localStorage.getItem(k), LAYOUT_KEY)).toBe('list')
