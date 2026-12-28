@@ -3,9 +3,9 @@ title: Backups & Updates
 description: Back up your Lyftr data (one folder) and update to the latest version safely.
 ---
 
-All of your Lyftr data — workouts, programs, weight, nutrition, exercise photos — lives in **one folder**.
-Backing up is stopping the server for a moment and copying that folder. Updating is pulling the latest
-image. Your data survives both.
+All of your Lyftr data (workouts, programs, weight, food, exercise photos) lives in **one folder**.
+To back up, stop the server for a moment and copy that folder. To update, pull the new images. Your
+data survives both.
 
 ## Where your data lives
 
@@ -95,29 +95,45 @@ with only that file in it, named `lyftr.db`. Never put it beside an old `lyftr.d
 there would come back over it. Exercise photos are in `data-before-restore-…`, so copy the other folders in it
 over too.
 
-If you turned on `PHONE_SYNC`, run this once before anybody uses the app again. It makes every phone
-send what it holds, so that nothing saved after the backup stays on one phone only:
+## Update
 
-```bash
-docker compose exec backend ./lyftr-api sync-restored
-```
-
-## Update to the latest version
+[Back up](#back-up) first. The database is upgraded when the new version starts and only moves
+forward: to go back to an older version you need that copy.
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
-Your data volume is preserved across updates.
+Your data stays.
 
-:::tip[Pin a stable version]
-`latest` is built from `main`: the newest features, and the newest rough edges. For a stable
-target, pin both images to the same released tag in your compose file — `cwlumm/lyftr-backend:<tag>`
-and `cwlumm/lyftr-frontend:<tag>`, with `<tag>` taken from the
-[Releases](https://github.com/Cawlumm/lyftr/releases) page (they look like `vX.Y.Z`).
+### Which version you get
+
+A new install runs the newest release. To choose another version, set `LYFTR_VERSION` in `.env`:
+
+| `LYFTR_VERSION` | What you get |
+|-----|--------------|
+| `stable` (or not set) | The newest release. |
+| A version, such as `v1.0.0` | That release, until you change it. |
+| `latest` | The newest code, ahead of any release. |
+
+Release notes are on the [Releases](https://github.com/Cawlumm/lyftr/releases) page.
+
+:::caution[Installed before December 28, 2026?]
+Your `docker-compose.yml` says `:latest`, so you run the newest code. To follow releases instead,
+wait until a release comes out that is newer than your last update. Then change `:latest` to
+`:stable` in both `image:` lines and update. Do not do it before: your database may already be newer
+than the release.
 :::
 
-:::note
-Back up **before** every update. It takes a few seconds.
-:::
+## With Portainer
+
+The [Portainer stack](../self-hosting/#portainer) keeps its data in a Docker volume, not in a `data`
+folder. To back it up, stop the stack in Portainer and run this on the server:
+
+```bash
+docker volume ls    # find the name that ends in lyftr-data
+docker run --rm -v <that name>:/data -v "$PWD":/backup alpine tar -czf /backup/lyftr-data.tar.gz -C /data .
+```
+
+Then start the stack again. To update, redeploy the stack and pull the images again.
