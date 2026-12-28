@@ -52,6 +52,11 @@ func (e *DocumentError) Error() string {
 	return fmt.Sprintf("phonesync: document refused (%d)", e.Fault)
 }
 
+// LaterError refuses a visit for now.
+type LaterError struct{ Wait time.Duration }
+
+func (e *LaterError) Error() string { return "phonesync: not before " + e.Wait.String() }
+
 // Visit is what a phone sends: where it stands, and what changed on it.
 type Visit struct {
 	Epoch string
@@ -65,6 +70,10 @@ type Server struct {
 	store Store
 	// ReadOnly says an account may receive but not store, such as one whose plan has ended. Nil: none is.
 	ReadOnly func(ctx context.Context, uid int64) (bool, error)
+	// MayRead is asked before parcels are read for an answer, and may refuse; Read is then told how many
+	// were. Nil: nobody counts. What the visit sent is stored by then, and the same lot sent again is known.
+	MayRead func(ctx context.Context, uid int64) error
+	Read    func(ctx context.Context, uid int64, parcels int) error
 
 	tidying sync.Mutex // one at a time: a tidy may hold tens of megabytes
 	mu      sync.Mutex
@@ -132,13 +141,18 @@ func (s *Server) Visit(ctx context.Context, uid int64, v Visit) ([]byte, error) 
 const editedForm = "2006-01-02T15:04:05.000Z"
 
 func (s *Server) check(d json.RawMessage) error {
+	if len(d) > maxDocument {
+		// From its size, and only its head read: readHead would hold all of it several times over.
+		var h head
+		if json.Unmarshal(d, &h) != nil || len(h.UID) > maxUID {
+			return &DocumentError{Fault: Unreadable}
+		}
+		return &DocumentError{UID: h.UID, Fault: TooLarge}
+	}
 	h, ok := readHead(d)
 	bad := func(f Fault) error { return &DocumentError{UID: h.UID, Fault: f} }
 	if !ok || h.UID == "" || !utf8.Valid(d) {
 		return bad(Unreadable)
-	}
-	if len(d) > maxDocument {
-		return bad(TooLarge)
 	}
 	t, err := time.Parse(editedForm, h.Edited)
 	if err != nil || t.Format(editedForm) != h.Edited { // Parse also takes 9:04 and a decimal comma
@@ -225,9 +239,19 @@ func (s *Server) answer(ctx context.Context, uid int64, log Log, after, seen int
 	var parcels []Parcel
 	upTo, more := log.Seq, false
 	if seen > after {
+		if s.MayRead != nil {
+			if err := s.MayRead(ctx, uid); err != nil {
+				return nil, err
+			}
+		}
 		var err error
 		if parcels, err = s.store.Since(ctx, uid, after, seen, pageParcels, pageText); err != nil {
 			return nil, err
+		}
+		if s.Read != nil && len(parcels) > 0 {
+			if err := s.Read(ctx, uid, len(parcels)); err != nil {
+				return nil, err
+			}
 		}
 		if n := len(parcels); n > 0 && parcels[n-1].Seq < seen {
 			upTo, more = parcels[n-1].Seq, true

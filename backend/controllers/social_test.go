@@ -504,3 +504,18 @@ func hashed(nonce string) string {
 	h := sha256.Sum256([]byte(nonce))
 	return hex.EncodeToString(h[:])
 }
+
+// A sign-in that was used already makes no account, and does not count as one.
+func TestARefusedSocialSignUpIsGivenBack(t *testing.T) {
+	p, _ := signIns(t)
+	config.C.SignupDailyLimit = 4 // two at once
+	one := proof(p, "google", "s", "g@example.com")
+	uid := in(t, one, true)
+	code, body := call(t, uid, "delete", map[string]any{"social": proof(p, "google", "s", "g@example.com")})
+	wants(t, "delete", code, body, 200, "")
+	for range 3 {
+		code, body = socialSignIn(t, one)
+		wants(t, "used already", code, body, 401, "SOCIAL_SIGN_IN_INVALID")
+	}
+	in(t, proof(p, "google", "other", "h@example.com"), true)
+}

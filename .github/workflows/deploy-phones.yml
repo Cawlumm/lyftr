@@ -38,6 +38,18 @@ jobs:
       REGION: ${{ secrets.PHONES_REGION }}
       DATABASE: ${{ secrets.PHONES_DATABASE }}
       REGISTRATION: ${{ vars.PHONES_REGISTRATION }}
+      # A secret: who knows it can make an account. REALLY_OPEN=1 says that anybody may.
+      INVITE_CODE: ${{ secrets.PHONES_INVITE_CODE }}
+      REALLY_OPEN: ${{ vars.PHONES_REALLY_OPEN }}
+      # 1 to open registration with no terms and privacy policy to agree to.
+      OPEN_WITHOUT_TERMS: ${{ vars.PHONES_OPEN_WITHOUT_TERMS }}
+      # What one day may cost (RUNBOOK.md, "What a day may cost"). Unset is deploy.sh's own number.
+      SIGNUP_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_DAILY_LIMIT }}
+      SIGNUP_NETWORK_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_NETWORK_DAILY_LIMIT }}
+      SYNC_READ_DAILY_LIMIT: ${{ vars.PHONES_SYNC_READ_DAILY_LIMIT }}
+      EXPORT_DAILY_LIMIT: ${{ vars.PHONES_EXPORT_DAILY_LIMIT }}
+      # 1 once it was seen how Firebase Hosting sends the caller's address (RUNBOOK.md, "Whose address").
+      BEHIND_HOSTING: ${{ vars.PHONES_BEHIND_HOSTING }}
       GOOGLE_CLIENT_IDS: ${{ secrets.PHONES_GOOGLE_CLIENT_IDS }}
       APPLE_CLIENT_IDS: ${{ secrets.PHONES_APPLE_CLIENT_IDS }}
       APPLE_TEAM_ID: ${{ secrets.PHONES_APPLE_TEAM_ID }}

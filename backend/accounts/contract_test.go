@@ -960,3 +960,19 @@ func TestDeletedIdentitiesAreHandedOutside(t *testing.T) {
 		}
 	})
 }
+
+// A use that costs several is refused only when none is left, and then counted whole.
+func TestAUseOfSeveral(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	u := accounts.Use{Limit: accounts.Limit{Name: "x", Burst: 4, Every: time.Hour}, Cost: 3}
+	whole, wait := u.Take(time.Time{}, now)
+	if wait != 0 || whole != now.Add(3*time.Hour) {
+		t.Fatal(whole, wait)
+	}
+	if whole, wait = u.Take(whole, now); wait != 0 || whole != now.Add(6*time.Hour) {
+		t.Fatal("the last may go over:", whole, wait)
+	}
+	if _, wait = u.Take(whole, now); wait == 0 {
+		t.Fatal("and then no more")
+	}
+}

@@ -31,6 +31,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	if err := r.SetTrustedProxies(config.C.TrustedProxies); err != nil {
 		panic("routes: trusted proxies: " + err.Error())
 	}
+	r.Use(middleware.NoStore())
 	r.Use(middleware.MaxBody(middleware.DefaultMaxBody, bodyLimits))
 	r.Use(cors.New(corsConfig()))
 
