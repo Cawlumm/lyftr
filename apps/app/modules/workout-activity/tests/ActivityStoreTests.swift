@@ -418,6 +418,38 @@ struct ActivityStoreTests {
       check(after > before, "26. with something else changed it is a new picture")
     }
 
+    // 27. JavaScript's answer to a press may be told only when the next press wakes the app. It
+    // differs in what native does not patch, and the buttons act on what they acted on: the card
+    // keeps its number, so that press counts. An answer that moves a button is a new picture.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: await s.current()!.drawnSeq)
+      clock.ms += 1000
+      let pressed = await s.current()!.drawnSeq
+      await s.press(kind: "rest_add", sessionId: "s1", renderSeq: pressed)
+      let card = await s.current()!
+      var answer = card
+      answer.seq = nil
+      answer.rev = card.rev + 1
+      answer.stale_at = clock.ms + 900_000
+      await s.publish(answer, ackedSeq: pressed)
+      let held = await s.current()!
+      check(held.drawnSeq == card.drawnSeq && held.stale_at == answer.stale_at, "27. the answer to +15 s keeps the card's number and shows what the app says")
+      let old = await s.press(kind: "rest_add", sessionId: "s1", renderSeq: pressed)
+      check(!old, "27. the button +15 s was pressed on still does not count twice")
+      let skipped = await s.press(kind: "rest_skip", sessionId: "s1", renderSeq: card.drawnSeq)
+      check(skipped, "27. skip on the card drawn after +15 s counts after the app's answer")
+      let after = await s.current()!
+      var moved = after
+      moved.seq = nil
+      moved.current = target("b1")
+      await s.publish(moved, ackedSeq: card.drawnSeq)
+      let other = await s.current()!.drawnSeq
+      check(other > after.drawnSeq, "27. an answer with another set in front is a new picture")
+    }
+
     // 23. The unit the card was written in stays with the snapshot: through a press, a restart
     // of the process and the file, and it goes with the workout.
     do {

@@ -195,7 +195,9 @@ public actor ActivityStore {
     hasPublished = true
     let before = log.count
     log.removeAll { $0.seq <= ackedSeq }
-    if log.count != before { rewriteLog() }
+    // This picture is JavaScript's answer to presses.
+    let answers = log.count != before
+    if answers { rewriteLog() }
     var drawn = next
     // A start of the app that has not read the choice for the end of a rest names none: the one
     // held for this workout stands, so an alert that was switched off is not set again.
@@ -225,6 +227,18 @@ public actor ActivityStore {
         await draw()
         return !log.isEmpty
       }
+      // The answer to a press that native has already drawn. It is never field for field the
+      // same (the stale sentence counts from the new end of the rest), and it may be told only
+      // when the next press wakes the app: with a new number that press did nothing
+      // (simulator run 52175861682, "Skip" after "+15 s"). The buttons still act on what they
+      // acted on, so the card keeps its number and shows what JavaScript says.
+      if answers, Self.sameButtons(drawn, held) {
+        drawn.seq = held.seq
+        snapshot = drawn
+        saveSnapshot()
+        await draw()
+        return !log.isEmpty
+      }
     }
     seq += 1
     drawn.seq = seq
@@ -235,6 +249,13 @@ public actor ActivityStore {
     saveSnapshot()
     await draw()
     return !log.isEmpty
+  }
+
+  /// Whether every button of one card does to the other what it says: the same set for "done",
+  /// the same rest for "+15 s" and "skip", the same tick for "undo".
+  private static func sameButtons(_ a: ActivitySnapshot, _ b: ActivitySnapshot) -> Bool {
+    a.session_id == b.session_id && a.finished == b.finished && a.current?.set_uid == b.current?.set_uid
+      && a.rest?.rest_id == b.rest?.rest_id && a.last_done?.log_id == b.last_done?.log_id
   }
 
   /// No workout is running: nothing to draw, nothing to remember.
