@@ -112,7 +112,7 @@ Do the steps in this order. Each costs nothing and leaves the server private, ex
 **3. Authentication** (in the left menu), *Get started*:
 
 - *Sign-in method*: *Email/Password*, *Enable*. Leave *Email link (passwordless sign-in)* off.
-- *Sign-in method*, *Add new provider*, only those the server will offer: *Google* (*Enable*, a support email; under *Safelist client IDs from external projects* the app's iOS and Android client IDs; note the *Web client ID* under *Web SDK configuration*) and *Apple* (the app's bundle ID).
+- *Sign-in method*, *Add new provider*, only those the server will offer: *Google* (*Enable*, a support email; under *Safelist client IDs from external projects* the app's iOS and Android client IDs; note the *Web client ID* under *Web SDK configuration*) and *Apple* (the app's bundle ID). For Apple, the provider's `clientId` must be the app's bundle ID as well, not only listed in `appleSignInConfig.bundleIds`: with `bundleIds` alone every sign-in with Apple is refused with `audience does not match`. `check-firebase.sh` (next step) reads it and fails where it is not so.
 - *Settings*, *User account linking*: *Create multiple accounts for each identity provider*. Without it a Google sign-in can take over somebody's password account.
 - *Settings*, *User actions*: turn *Email enumeration protection* on. Leave *Enable create (sign-up)* and *Enable delete* on for now.
 - Leave *Templates* as it is: nothing there is used.
@@ -122,10 +122,10 @@ Do the steps in this order. Each costs nothing and leaves the server private, ex
 ```bash
 gcloud iam service-accounts add-iam-policy-binding "phones-run@$PROJECT.iam.gserviceaccount.com" --project="$PROJECT" \
   --member="user:YOUR-ADDRESS" --role=roles/iam.serviceAccountTokenCreator
-PROJECT="$PROJECT" SERVER_ACCOUNT="phones-run@$PROJECT.iam.gserviceaccount.com" OWN_MAIL=1 GOOGLE_AUDIENCE=the-web-client-id ./cloudrun/check-firebase.sh
+PROJECT="$PROJECT" SERVER_ACCOUNT="phones-run@$PROJECT.iam.gserviceaccount.com" OWN_MAIL=1 GOOGLE_AUDIENCE=the-web-client-id APPLE_BUNDLE_ID=the-app-bundle-id ./cloudrun/check-firebase.sh
 ```
 
-`GOOGLE_AUDIENCE=none` without Google sign-in. It makes test users and deletes them. Expected now: steps 1, 2 and 4 `ok`, step 3 `FAIL` (sign-up is still on) and step 5 `FAIL` (the key is still open). If step 1 or 2 is refused, see *A call without a key is refused* at the end of these steps.
+`GOOGLE_AUDIENCE=none` without Google sign-in, `APPLE_BUNDLE_ID=none` without Apple's. It makes test users and deletes them. Expected now: steps 1, 2 and 4 `ok`, step 3 `FAIL` (sign-up is still on) and step 5 `FAIL` (the key is still open). If step 1 or 2 is refused, see *A call without a key is refused* at the end of these steps.
 
 **5. Close the key in the mail.** Our mail holds no key, but Google puts this one into its own links and it counts as public. At `console.cloud.google.com`, *APIs & Services*, *Credentials*, *API keys*, *Browser key (auto created by Firebase)*: under *API restrictions* choose *Restrict key* and only *Firebase Installations API*, *Save*. Do the same with every other key listed. Wait five minutes.
 

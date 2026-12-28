@@ -4,13 +4,15 @@
 # and deletes the user again. It prints no password, token, key, code or address of the project.
 #
 #   PROJECT=… SERVER_ACCOUNT=phones-run@….iam.gserviceaccount.com GOOGLE_AUDIENCE=…|none \
-#     [OWN_MAIL=1] [SIGNUP_STAYS_ON=1] [MAIL_TO=…] check-firebase.sh
+#     APPLE_BUNDLE_ID=…|none [OWN_MAIL=1] [SIGNUP_STAYS_ON=1] [MAIL_TO=…] check-firebase.sh
 #
 # Exit 0: everything was tried and is as it should be. 1: something is wrong. 2: something was not tried.
 #
 # SERVER_ACCOUNT: the calls are made as the server's account, so whoever runs this needs
 # roles/iam.serviceAccountTokenCreator on it. GOOGLE_AUDIENCE: the Web client ID of the Google sign-in
-# method, to try a first sign-in with Google; none if the server will not offer it. SIGNUP_STAYS_ON: set
+# method, to try a first sign-in with Google; none if the server will not offer it. APPLE_BUNDLE_ID: the
+# bundle ID of the iOS app, which the Apple sign-in method must have as its client ID (RUNBOOK.md); none if
+# the server will not offer it. SIGNUP_STAYS_ON: set
 # once it was decided to leave sign-up by clients on (RUNBOOK.md). OWN_MAIL: the server has a mail server and
 # mails the link itself, so where Google's link points does not matter. MAIL_TO: a mailbox you read, to get
 # one mail of Google's at; without it, and with OWN_MAIL, no mail is sent. The settings are read as whoever is
@@ -18,6 +20,7 @@
 set -euo pipefail
 
 : "${PROJECT:?}" "${SERVER_ACCOUNT:?}" "${GOOGLE_AUDIENCE:?the Web client ID, or none}"
+: "${APPLE_BUNDLE_ID:?the bundle ID of the app, or none}"
 for tool in gcloud curl jq; do command -v "$tool" >/dev/null || { echo "needs $tool" >&2; exit 1; }; done
 
 api=https://identitytoolkit.googleapis.com/v1
@@ -113,6 +116,19 @@ case $signup in
       else echo "FAIL  sign-up by clients is on: turn off Authentication > Settings > User actions > Enable create (sign-up)"; failed=1; fi ;;
   *) skip "the setting could not be read ($status): run this signed in to gcloud as the owner of the project" ;;
 esac
+
+# The list of bundle IDs alone is not enough: every sign-in with Apple is then refused with "audience does
+# not match".
+if [[ $APPLE_BUNDLE_ID != none ]]; then
+  status=$(curl -sS -m 20 -o "$work/answer" -w '%{http_code}' -H "@$work/mine" -H "x-goog-user-project: $PROJECT" \
+    "https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT/defaultSupportedIdpConfigs/apple.com")
+  case $status in
+    200) if jq -e --arg id "$APPLE_BUNDLE_ID" '.enabled == true and .clientId == $id' "$work/answer" >/dev/null; then ok "Apple sign-in takes the app's tokens"
+         else echo "FAIL  Apple sign-in must be on, with clientId set to the app's bundle ID (RUNBOOK.md)"; failed=1; fi ;;
+    404) echo "FAIL  Apple sign-in is not set up: add it under Authentication > Sign-in method (RUNBOOK.md)"; failed=1 ;;
+    *) skip "the Apple sign-in method could not be read ($status): run this signed in to gcloud as the owner of the project" ;;
+  esac
+fi
 
 echo "4. A first sign-in with Google, as the server asks for it (sign-up by clients: $signup)"
 if [[ $GOOGLE_AUDIENCE == none ]]; then
