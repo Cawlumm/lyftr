@@ -26,14 +26,17 @@ In both: no ads, no selling of data, no trackers.
 
 ## Accounts on our server
 
-This part is for people who made an account at `account.yellowstapler.com`.
+This part is for people who made an account at `account.yellowstapler.com`. One developer, not a
+company, is responsible for it. Write to **hello@yellowstapler.com**.
+
+You must be 18 or older to have an account.
 
 **What we store:**
 
 | What | Why |
 |---|---|
 | Your email address and when you joined | To run your account |
-| Your password. Google's sign-in service keeps it as a hash, a scrambled form nobody can turn back | To check it is you |
+| Your password. Google's sign-in service keeps it only in a scrambled form, never as you typed it | To check it is you |
 | If you sign in with Google: your ID there and the email address Google gives us | To sign you in |
 | Workouts, programs, your own exercises and notes | To back them up and bring them to your phones |
 | Food diary, saved foods and body weight | The same |
@@ -44,9 +47,10 @@ This part is for people who made an account at `account.yellowstapler.com`.
 What you log can say something about your health. Make an account on our server only if you agree
 that we store it. You can take that back at any time by deleting the account.
 
-**Where it is.** On Google Cloud in the United States. It is encrypted on its way there and on
-Google's disks. It is not end-to-end encrypted: we, and Google as our host, could technically read
-it. We look only to fix a fault, to help when you ask, to stop abuse, or when the law forces us.
+**Where it is.** On Google Cloud in the United States. If you live in another country, your data goes
+there. It is encrypted on its way and on Google's disks. It is not end-to-end encrypted: we, and
+Google as our host, could technically read it. We look only to fix a fault, to help when you ask, to
+stop abuse, or when the law forces us.
 
 **Who else gets something:**
 
@@ -54,6 +58,8 @@ it. We look only to fix a fault, to help when you ask, to stop abuse, or when th
 - **Resend** gets your email address and the message when you ask for a new password.
 - **Open Food Facts** gets the words you search or the barcode you scan, straight from your phone. It
   sees your IP address, not your account.
+- **Your phone's own backup**, by Apple or Google, can hold a copy of what is on your phone. You
+  control that in your phone's settings.
 - **Authorities**, only when the law requires it.
 
 **How long we keep it:**
@@ -66,13 +72,19 @@ it. We look only to fix a fault, to help when you ask, to stop abuse, or when th
 | Technical logs | 30 days |
 | Backup copies | 14 days |
 
-**Delete it:** Settings → **Delete account**. It leaves our database straight away and our backups
-after 14 days. Google can need [about 180 days](https://cloud.google.com/docs/security/deletion) to
-clear its own systems. Signing out deletes nothing.
+**Take a copy:** Settings → Account → **Export and restore**. The file holds what you logged. For your
+account details, write to us.
+
+**Delete it:** Settings → Account → **Delete account**. You confirm with your password, or with Google
+if you sign in with Google. This also clears that phone. Another phone you signed in on can still hold
+a copy.
+
+The account leaves our database straight away and our backups after 14 days. Google can need
+[about 180 days](https://cloud.google.com/docs/security/deletion) to clear its own systems. Signing out deletes nothing.
 
 **Ask us:** you can ask what we have about you, get a copy, correct it or delete it, wherever you
-live. Write to **hello@yellowstapler.com**. We check that it is you and answer within one month. If somebody
-gets at your data without permission, we tell you by email without needless delay.
+live. Write to **hello@yellowstapler.com**. We check that it is you and answer within one month. If
+somebody gets at your data without permission, we tell you by email without needless delay.
 
 ## What the app sends to your own server
 
@@ -138,10 +150,10 @@ in it at any time. The steps are below and on [Delete your account](../delete-ac
 
 ## Delete your account and data
 
-- **In the app or the web app:** Settings → Delete account, then enter your password. The
+- **On your own server, in the app or the web app:** Settings → Delete account, then enter your password. The
   server removes your account, your workouts, programs, food and weight logs, notes, saved
   foods and uploaded pictures straight away. It cannot be undone.
-- **On your own server:** the operator can run `lyftr-api delete-account <email>` (see
+- **On your own server, by the operator:** run `lyftr-api delete-account <email>` (see
   [Delete your account](../delete-account/)).
 - **If you cannot sign in,** ask the operator of your server. For an account on our server, write to
   hello@yellowstapler.com. For the public demo, see below.
@@ -159,7 +171,8 @@ Lyftr is not directed at children. It is meant for people 18 and over.
 
 ## Changes and contact
 
-If this policy changes, the new version goes on this page with a new effective date.
+If this policy changes, the new version goes on this page with a new effective date. If a change
+matters for people with an account on our server, we also write to them by email before it starts.
 
 Questions about your data: **hello@yellowstapler.com**. Do not put personal things in a public issue.
 The code is public, so you can check any claim here at
