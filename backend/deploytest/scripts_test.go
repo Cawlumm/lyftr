@@ -235,11 +235,13 @@ func TestDeployKeepsTheInviteCode(t *testing.T) {
 		deploys bool
 	}{
 		{"the code is gone", nil, false},
-		{"anybody may, on purpose", []string{"REALLY_OPEN=1"}, true},
-		{"nobody makes an account", []string{"REGISTRATION=closed"}, true},
+		{"anybody may, on purpose", []string{"REALLY_OPEN=1", "OPEN_WITHOUT_TERMS=1"}, true},
+		// Also while nobody can: registration is opened again with one variable.
+		{"nobody makes an account", []string{"REGISTRATION=closed"}, false},
 	} {
 		asked, printed := deployed(t, invited, c.env...)
-		if strings.Contains(asked, "gcloud run deploy") != c.deploys || strings.Contains(printed, code) {
+		if strings.Contains(asked, "gcloud run deploy") != c.deploys || strings.Contains(printed, code) ||
+			(!c.deploys && !strings.Contains(printed, "PHONES_INVITE_CODE")) {
 			t.Error(c.name, asked, printed)
 		}
 	}
@@ -251,7 +253,7 @@ func TestDeployBehindHosting(t *testing.T) {
 		set   string
 		trust bool
 	}{{"", false}, {"0", false}, {"1", true}} {
-		asked, printed := deployed(t, ownVersion, "BEHIND_HOSTING="+c.set)
+		asked, printed := deployed(t, ownVersion, "INVITE_CODE="+code, "BEHIND_HOSTING="+c.set)
 		if !strings.Contains(asked, "TRUSTED_PROXIES=169.254.0.0/16") || strings.Contains(asked, ",142.250.0.0/15,") != c.trust {
 			t.Error(c.set, asked, printed)
 		}
@@ -392,6 +394,29 @@ func TestDeploySetsTheDailyLimits(t *testing.T) {
 			if !strings.Contains(asked, w) {
 				t.Error(w, "not in", asked, printed)
 			}
+		}
+	}
+}
+
+// Open to anybody and nothing to agree to is not a thing to get by leaving two settings out.
+func TestDeployAsksForTermsWhereAnybodyMayRegister(t *testing.T) {
+	needs(t, "bash", "jq")
+	terms := []string{"TERMS_URL=https://example.com/terms", "PRIVACY_URL=https://example.com/privacy"}
+	for _, c := range []struct {
+		name    string
+		env     []string
+		deploys bool
+	}{
+		{"open, no terms", nil, false},
+		{"open, half", terms[:1], false},
+		{"open, with both", terms, true},
+		{"only who is invited", []string{"INVITE_CODE=" + code}, true},
+		{"meant", []string{"OPEN_WITHOUT_TERMS=1"}, true},
+		{"closed", []string{"REGISTRATION=closed"}, true},
+	} {
+		asked, printed := deployed(t, ownVersion, c.env...)
+		if strings.Contains(asked, "gcloud run deploy") != c.deploys || (!c.deploys && !strings.Contains(printed, "TERMS_URL")) {
+			t.Error(c.name, asked, printed)
 		}
 	}
 }

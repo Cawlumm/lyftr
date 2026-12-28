@@ -29,6 +29,12 @@ if [ -n "${INVITE_CODE:-}" ]; then
   [[ $INVITE_CODE =~ ^[A-Za-z0-9_-]{16,}$ ]] || die "INVITE_CODE must be 16 or more letters, digits, - or _"
 fi
 
+# Where anybody may make an account, there is something to agree to.
+if [ "$REGISTRATION" = open ] && [ -z "${INVITE_CODE:-}" ] && { [ -z "${TERMS_URL:-}" ] || [ -z "${PRIVACY_URL:-}" ]; } &&
+  ! said_yes "${OPEN_WITHOUT_TERMS:-}"; then
+  die "REGISTRATION=open without TERMS_URL and PRIVACY_URL: set the variables PHONES_TERMS_URL and PHONES_PRIVACY_URL, or the secret PHONES_INVITE_CODE, or the variable PHONES_OPEN_WITHOUT_TERMS=1 if that is wanted"
+fi
+
 # Through Firebase Hosting the last address of X-Forwarded-For is one of Google's and the caller's stands
 # before it. BEHIND_HOSTING has these passed over, which is only for after it was seen to be so
 # (RUNBOOK.md, 'Whose address'). They are Google's own fronts, none of those it rents to its customers
@@ -75,9 +81,8 @@ if ! dry; then
     # Empty for the example page that setup.sh puts there first, which is not our server.
     running=$(jq -r 'if .PHONES_ONLY == "true" then .ACCOUNT_LOGIN // "own" else "" end' <<<"$had")
     # A secret that was deleted or misspelt reads as no invite code, and would let everybody in.
-    if [ -z "${INVITE_CODE:-}" ] && [ "$REGISTRATION" = open ] && ! said_yes "${REALLY_OPEN:-}" &&
-      jq -e '(.INVITE_CODE // "") != ""' <<<"$had" >/dev/null; then
-      die "the running server asks for an invite code and this deploy has none. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 if anybody may make an account"
+    if [ -z "${INVITE_CODE:-}" ] && ! said_yes "${REALLY_OPEN:-}" && jq -e '(.INVITE_CODE // "") != ""' <<<"$had" >/dev/null; then
+      die "the running server has an invite code and this deploy would drop it. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 if it is meant to go"
     fi
     [ -z "$running" ] || [ "$running" = "$ACCOUNT_LOGIN" ] || said_yes "${ACCOUNT_LOGIN_SWITCH:-}" ||
       die "the running server has ACCOUNT_LOGIN=$running and this deploy says $ACCOUNT_LOGIN. Passwords do not move from one to the other (RUNBOOK.md, 'Leaving Firebase'). If it is meant, run the workflow with switch_account_login ticked"

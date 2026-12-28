@@ -41,6 +41,8 @@ jobs:
       # A secret: who knows it can make an account. REALLY_OPEN=1 says that anybody may.
       INVITE_CODE: ${{ secrets.PHONES_INVITE_CODE }}
       REALLY_OPEN: ${{ vars.PHONES_REALLY_OPEN }}
+      # 1 to open registration with no terms and privacy policy to agree to.
+      OPEN_WITHOUT_TERMS: ${{ vars.PHONES_OPEN_WITHOUT_TERMS }}
       # What one day may cost (RUNBOOK.md, "What a day may cost"). Unset is deploy.sh's own number.
       SIGNUP_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_DAILY_LIMIT }}
       SIGNUP_NETWORK_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_NETWORK_DAILY_LIMIT }}
