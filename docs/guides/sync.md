@@ -22,7 +22,8 @@ A document is a JSON object with `uid` (up to 64 characters), `edited_at` in the
 - Store `epoch` and `seq` in the same transaction as the documents they came with.
 - **A new `epoch` means the server was put back from a backup:** mark every document unsent and visit again.
 - An unknown kind of document is kept and never dropped; another phone may have a newer app.
-- Send at most about 800 KB in one visit; the request may be 900 KB, a document 128 KB.
+- Send at most about 800 KB in one visit; the request may be 900 KB, a document 128 KB, and a visit 10,000 documents.
+- The server works on a few visits at a time. A `503` or `429` means later: send the same lot again.
 - A refusal of one document names its `uid` in `params` and stores nothing of that visit. Set that document aside, say so, and send the rest.
 - `402 SUBSCRIPTION_REQUIRED` and `413 SYNC_ACCOUNT_FULL` leave everything on the phone. Visit without `docs` to go on receiving.
 

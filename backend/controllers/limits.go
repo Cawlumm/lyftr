@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
+	"strconv"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -61,6 +63,72 @@ var (
 // newAccount is how long an account is very new.
 const newAccount = 72 * time.Hour
 
+// takeSignup counts a new account against what one network and the whole server may make in a day, or
+// answers for the request and reports false. Accounts cost money for as long as they are there. counted is
+// for giveBack where no account comes of it; the limits of the minute in front of the routes keep the try.
+func (h *Handler) takeSignup(c *gin.Context) (counted []accounts.Use, ok bool) {
+	var spent []accounts.Use
+	for _, l := range []struct {
+		setting, name string
+		a             int
+		by            string
+	}{
+		{"SIGNUP_NETWORK_DAILY_LIMIT", "signup-network", config.C.SignupNetworkDailyLimit, middleware.Network(c)},
+		{"SIGNUP_DAILY_LIMIT", "signup-day", config.C.SignupDailyLimit, ""},
+	} {
+		if l.a == 0 {
+			continue
+		}
+		u := use(dayLimit(l.name, l.a), l.by)
+		wait, err := h.accounts.Take(c.Request.Context(), h.now(), u)
+		if err == nil && wait == 0 {
+			spent = append(spent, u)
+			continue
+		}
+		h.giveBack(c.Request.Context(), spent...)
+		switch {
+		case err == nil:
+			log.Printf("WARNING: %s is reached, no new account for the next %s", l.setting, wait.Round(time.Minute))
+			middleware.Reject(c, wait)
+		case !utils.DBError(c, err):
+			utils.InternalError(c)
+		}
+		return nil, false
+	}
+	return spent, true
+}
+
+// parcelsRead is what was read of an account for its phones today. Reading parcels is what a visit costs,
+// wherever the phone says it stands.
+func parcelsRead(uid int64) accounts.Use {
+	return use(dayLimit("sync-read", config.C.SyncReadDailyLimit), strconv.FormatInt(uid, 10))
+}
+
+// mayReadParcels refuses a visit that would read, once the account has had its day's parcels.
+func (h *Handler) mayReadParcels(ctx context.Context, uid int64) error {
+	if config.C.SyncReadDailyLimit == 0 {
+		return nil
+	}
+	u := parcelsRead(uid)
+	spent, err := h.accounts.Spent(ctx, h.now(), u)
+	if err == nil && spent {
+		log.Printf("WARNING: SYNC_READ_DAILY_LIMIT is reached by user %d", uid)
+		return &phonesync.LaterError{Wait: max(time.Minute, u.Every)}
+	}
+	return err
+}
+
+// readParcels counts what an answer read. The last one of the day may go over.
+func (h *Handler) readParcels(ctx context.Context, uid int64, parcels int) error {
+	if config.C.SyncReadDailyLimit == 0 {
+		return nil
+	}
+	u := parcelsRead(uid)
+	u.Cost = parcels
+	_, err := h.accounts.Take(ctx, h.now(), u)
+	return err
+}
+
 // use is one use of a limit by whoever the parts say. They are stored as a keyed hash: an address or an
 // IP address does not belong in a table of its own.
 func use(l accounts.Limit, by ...string) accounts.Use {
@@ -95,6 +163,9 @@ func (h *Handler) take(c *gin.Context, uses ...accounts.Use) bool {
 
 // giveBack returns uses that turned out not to count. Failing to only makes the limit stricter.
 func (h *Handler) giveBack(ctx context.Context, uses ...accounts.Use) {
+	if len(uses) == 0 {
+		return
+	}
 	if err := h.accounts.GiveBack(context.WithoutCancel(ctx), uses...); err != nil {
 		log.Printf("limits: %v", err)
 	}

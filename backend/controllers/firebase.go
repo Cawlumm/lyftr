@@ -342,21 +342,22 @@ func (h *Handler) changedAtGoogle(c *gin.Context, claims *utils.Claims) bool {
 }
 
 // registerAtGoogle is Register after every rule of this server has been held: only now is Google asked.
-func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, consentAt *time.Time) {
+// It tells whether an account was made.
+func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, consentAt *time.Time) (made bool) {
 	ctx, cancel := googleContext(c)
 	defer cancel()
 	release, err := h.claimAddress(ctx, req.Email)
 	if err != nil {
 		failed(c, err)
-		return
+		return false
 	}
 	defer release()
 	if _, err := h.accounts.ByEmail(ctx, req.Email); err == nil {
 		utils.Fail(c, utils.CodeEmailTaken, nil)
-		return
+		return false
 	} else if !errors.Is(err, accounts.ErrNone) {
 		utils.DBError(c, err)
-		return
+		return false
 	}
 
 	id, err := h.google.Create(ctx, req.Email, req.Password)
@@ -365,15 +366,15 @@ func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, c
 	}
 	if errors.Is(err, firebaseauth.ErrWeak) {
 		utils.Fail(c, utils.CodeValidationFailed, nil)
-		return
+		return false
 	}
 	if errors.Is(err, accounts.ErrEmailTaken) {
 		utils.Fail(c, utils.CodeEmailTaken, nil)
-		return
+		return false
 	}
 	if err != nil {
 		failed(c, err)
-		return
+		return false
 	}
 
 	user, err := h.accounts.Create(ctx, req.Email, accounts.NoPassword(), consentAt, h.passwordWith(id, req.Email))
@@ -384,9 +385,10 @@ func (h *Handler) registerAtGoogle(c *gin.Context, req models.RegisterRequest, c
 		} else {
 			utils.DBError(c, err)
 		}
-		return
+		return false
 	}
 	h.registered(c, user)
+	return true
 }
 
 // dropUser removes a user of Google's that was made for an account that then was not. It stays where the

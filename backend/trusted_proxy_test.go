@@ -4,6 +4,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -52,6 +54,58 @@ func TestClientIPStopsAtLANClientBehindTrustedProxy(t *testing.T) {
 	)
 	if got != "192.168.1.50" {
 		t.Fatalf("ClientIP() = %q, want rightmost untrusted client %q", got, "192.168.1.50")
+	}
+}
+
+// cloudProxies is what cloudrun/deploy.sh trusts on Cloud Run, without and with BEHIND_HOSTING.
+func cloudProxies(t *testing.T) (direct, hosting []string) {
+	t.Helper()
+	b, err := os.ReadFile("../cloudrun/deploy.sh")
+	if os.IsNotExist(err) {
+		t.Skip("NOT TESTED: no cloudrun/ beside the backend")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := regexp.MustCompile(`(?m)^proxies=(\S+)$`).FindStringSubmatch(string(b))
+	more := regexp.MustCompile(`(?m)^  proxies\+=,(\S+)$`).FindAllStringSubmatch(string(b), -1)
+	if first == nil || more == nil {
+		t.Fatal("deploy.sh: no list of proxies")
+	}
+	direct = strings.Split(first[1], ",")
+	hosting = slices.Clone(direct)
+	for _, m := range more {
+		hosting = append(hosting, strings.Split(m[1], ",")...)
+	}
+	return direct, hosting
+}
+
+// Cloud Run's front is the peer, in 169.254.0.0/16, and adds who connected to it at the end. That is the
+// caller, or with Firebase Hosting one of Google's addresses with the caller before it.
+func TestClientIPOnCloudRun(t *testing.T) {
+	direct, hosting := cloudProxies(t)
+	const front = "169.254.1.1:443"
+	for _, c := range []struct {
+		name, forwardedFor, want string
+		trusted                  []string
+	}{
+		{"direct", "203.0.113.5", "203.0.113.5", hosting},
+		{"direct, forged", "198.51.100.9, 203.0.113.5", "203.0.113.5", hosting},
+		{"direct, forged as if through Hosting", "198.51.100.9, 142.250.32.36, 203.0.113.5", "203.0.113.5", hosting},
+		// A rented server at Google is not one of Google's fronts.
+		{"direct from Google Cloud, forged", "198.51.100.9, 34.34.0.5", "34.34.0.5", hosting},
+		{"through Hosting", "203.0.113.5, 142.250.32.36", "203.0.113.5", hosting},
+		{"through Hosting, another of its addresses", "203.0.113.5, 66.249.84.1", "203.0.113.5", hosting},
+		// Whether Hosting drops what the caller sent or adds to it.
+		{"through Hosting, forged", "198.51.100.9, 203.0.113.5, 142.250.32.36", "203.0.113.5", hosting},
+		{"through Hosting, IPv6", "2001:db8::7, 2607:f8b0::1", "2001:db8::7", hosting},
+		// Until BEHIND_HOSTING is set everybody through Hosting has Google's address, and no one can choose.
+		{"through Hosting, not yet trusted", "198.51.100.9, 203.0.113.5, 142.250.32.36", "142.250.32.36", direct},
+		{"direct, not yet trusted", "198.51.100.9, 203.0.113.5", "203.0.113.5", direct},
+	} {
+		if got := clientIPForTest(t, c.trusted, front, c.forwardedFor); got != c.want {
+			t.Errorf("%s: ClientIP() = %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

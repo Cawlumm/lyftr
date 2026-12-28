@@ -3,6 +3,7 @@ package controllers
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -33,6 +34,10 @@ func (h *Handler) ExportData(c *gin.Context) {
 		return
 	}
 	defer done()
+	// An export reads the whole account, so a day has so many.
+	if n := config.C.ExportDailyLimit; n > 0 && !h.take(c, use(dayLimit("export", n), strconv.FormatInt(uid, 10))) {
+		return
+	}
 	// A caller who stops reading would hold a place for good.
 	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(exportTime))
 	// The day in the filename is the account's today, the one question about now that
@@ -67,7 +72,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 	}
 	if !c.Writer.Written() {
 		// Nothing has left the buffer yet, so this can still be an ordinary error response.
-		for _, k := range []string{"Content-Disposition", "Content-Type", "Cache-Control"} {
+		for _, k := range []string{"Content-Disposition", "Content-Type"} {
 			c.Writer.Header().Del(k)
 		}
 		utils.DBError(c, err)
@@ -99,19 +104,23 @@ const (
 	// maxExports is how many exports the server makes at once. Each holds an index of the account's
 	// documents for as long as the caller takes to read.
 	maxExports = 10
-	exportTime = 10 * time.Minute
+	// maxPhonesExports is maxExports of a server for phones only, which runs with little memory: ten
+	// indexes took 177 MB.
+	maxPhonesExports = 2
+	exportTime       = 10 * time.Minute
 )
 
-// exports counts the exports being made: one for an account, maxExports in all.
-type exports struct {
+// places counts what is being done at once, such as exports: one for an account, most in all.
+type places struct {
+	most int
 	mu   sync.Mutex
 	busy map[int64]bool
 }
 
-func (e *exports) begin(uid int64) (done func(), ok bool) {
+func (e *places) begin(uid int64) (done func(), ok bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.busy[uid] || len(e.busy) >= maxExports {
+	if e.busy[uid] || len(e.busy) >= e.most {
 		return nil, false
 	}
 	if e.busy == nil {

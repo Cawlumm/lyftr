@@ -309,3 +309,16 @@ func TestFirestoreNeedsToKnowWhatStandsInFront(t *testing.T) {
 		}
 	}
 }
+
+func TestReadDaily(t *testing.T) {
+	for raw, want := range map[string]int{"": 0, "0": 0, " 200 ": 200} {
+		if n, err := readDaily(raw); n != want || err != nil {
+			t.Error(raw, n, err)
+		}
+	}
+	for _, raw := range []string{"-1", "many", "1.5"} {
+		if _, err := readDaily(raw); err == nil {
+			t.Error("taken:", raw)
+		}
+	}
+}

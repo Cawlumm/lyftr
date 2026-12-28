@@ -8,8 +8,11 @@
 #   ./setup.sh mail                the empty secret for the mail service's password, which the server may read
 #   ./setup.sh protect             point-in-time recovery and a daily copy (these are never free)
 #   ./setup.sh check               look at what is there and say what is wrong
+#   ./setup.sh open                LETS EVERYBODY ON THE INTERNET REACH THE SERVER
+#   ./setup.sh close               takes that back
+#   ./setup.sh back REVISION       send everybody to an earlier version, while public only to a fit one
 #
-# Nothing here opens the service to the public, and no key file is ever made.
+# Nothing but open makes the service public, and no key file is ever made.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib.sh
@@ -77,14 +80,6 @@ logs() {
   local filter="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND httpRequest.requestUrl:\"/account/action\""
   says gcloud logging sinks describe _Default --project="$PROJECT" --flatten=exclusions --filter="exclusions.name=$SERVICE-account-action" --format='value(exclusions.name)' ||
     run gcloud logging sinks update _Default --project="$PROJECT" --add-exclusion="name=$SERVICE-account-action,filter=$filter"
-}
-
-# google sends a JSON body to a Google address as whoever is signed in. The token is not an argument,
-# which every program on the machine could read.
-google() { # METHOD URL BODY
-  printf '+ %s %s\n' "$1" "$2"
-  dry || curl -fsS -X "$1" "$2" -H @<(printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)") \
-    -H "x-goog-user-project: $PROJECT" -H 'Content-Type: application/json' --data "$3"
 }
 
 # rules shuts the door that phones and browsers have to a Firestore database. The server does not come
@@ -175,8 +170,16 @@ check() {
   wrong() { echo "WRONG: $*"; bad=1; }
   [[ $(curl -s -o /dev/null -w '%{http_code}' "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/$DATABASE/documents/people") == 403 ]] ||
     wrong "the database does not turn a stranger away with 403"
-  ! gcloud run services get-iam-policy "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json | grep -Eq 'allUsers|allAuthenticatedUsers' ||
+  local public revisions revision why
+  public=$(public_members)
+  if [ -n "$public" ]; then
     echo "NOTE: the service is open to the public"
+    revisions=$(reachable)
+    for revision in $revisions; do
+      why=$(unfit "$revision")
+      [ -z "$why" ] || wrong "$revision can be asked by everybody and $why"
+    done
+  fi
   # Everybody who can reach the database: the server, and the owners of the project.
   while read -r who role; do
     [[ $who == "serviceAccount:$RUN_AS" && ($role == roles/datastore.user || $role == "projects/$PROJECT/roles/$AUTH_ROLE") ]] || [[ $role == roles/owner && $who == user:* ]] ||
@@ -191,6 +194,58 @@ check() {
   [[ $bad == 0 ]] && echo "nothing wrong found"
 }
 
+# may_open holds open to what was decided, for every version that can be asked (lib.sh, unfit).
+may_open() {
+  local service revisions revision why
+  service=$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json)
+  [ -n "$(serving <<<"$service")" ] || die "no version of the server has the traffic: deploy first"
+  revisions=$(reachable)
+  for revision in $revisions; do
+    why=$(unfit "$revision")
+    [ -z "$why" ] ||
+      die "$revision $why. Set the secret PHONES_INVITE_CODE, or the variable PHONES_REALLY_OPEN=1 to let anybody make an account, and deploy (RUNBOOK.md, 'Open the server')"
+  done
+}
+
+# back sends everybody to an earlier version. While the service is public, only to one that may be.
+back() { # REVISION
+  local revision=${1:?a revision, such as the deploy named} public why
+  if ! dry; then
+    public=$(public_members)
+    if [ -n "$public" ]; then
+      why=$(unfit "$revision")
+      [ -z "$why" ] || die "the service is public and $revision $why. Close it first (setup.sh close), or go back to another one"
+    fi
+  fi
+  run gcloud run services update-traffic "$SERVICE" --region="$REGION" --project="$PROJECT" \
+    --to-revisions="$revision=100" --quiet
+}
+
+open_service() {
+  dry || may_open
+  cat <<EOF
+This opens the server to EVERYBODY on the internet, at our own address and at Google's. Signing in, asking
+for a reset mail and making an account can then be tried by anybody. Who may make an account is what the
+running version says: with an invite code only who has it. To take it back: setup.sh close
+EOF
+  run gcloud run services add-iam-policy-binding "$SERVICE" --region="$REGION" --project="$PROJECT" \
+    --member=allUsers --role=roles/run.invoker --format=none
+}
+
+# close_service takes away every way in that is for no one in particular.
+close_service() {
+  local members='allUsers allAuthenticatedUsers' member
+  if ! dry; then
+    members=$(public_members)
+    [ -n "$members" ] || { echo "the service is private already"; return; }
+  fi
+  for member in $members; do
+    run gcloud run services remove-iam-policy-binding "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --member="$member" --role=roles/run.invoker --format=none
+  done
+  echo "Google takes a few minutes to hold to it (typically 2). If that is too long: RUNBOOK.md, 'Close it again'"
+}
+
 case ${1:-} in
   base) apis; service_accounts; database; rules; secret; images; logs; service; github ;;
   database) database; rules ;;
@@ -199,5 +254,8 @@ case ${1:-} in
   mail) mail_secret ;;
   protect) protect ;;
   check) check ;;
-  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check" ;;
+  open) open_service ;;
+  close) close_service ;;
+  back) back "${2:-}" ;;
+  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check|open|close|back" ;;
 esac
