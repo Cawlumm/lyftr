@@ -36,7 +36,7 @@
 - **Exercises:** over 800 with pictures and instructions, and you can add your own
 - **Food:** meals against your own targets, with search and barcode scanning. You can also turn it off
 - **Progress:** personal bests, trends, body weight and a year in review
-- **Your data:** one file on your server. Export it all as JSON or CSV, import workouts from a CSV
+- **Your data:** one folder on your server. Export it all as JSON or CSV, import workouts from a CSV
 
 Light and dark, lb and kg, English and Spanish. [See the tour](docs/media/tour-phone.mp4).
 
