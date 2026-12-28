@@ -72,7 +72,8 @@ advertising. The server is where it is kept.
 ## Security
 
 Use an `https://` server address. The app also accepts `http://` so it works on a home network,
-and says in Settings when a connection is not encrypted. Over plain HTTP, anyone on the network
+and the Android app says in
+Settings when a connection is not encrypted. Over plain HTTP, anyone on the network
 can read your traffic. See [HTTPS & Reverse Proxy](../https/).
 
 ## Keeping and deleting your data

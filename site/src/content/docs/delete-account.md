@@ -36,6 +36,6 @@ Ask whoever runs it. They hold your data and can delete it with the command abov
 
 The demo at `lyftr-demo.fly.dev` resets to sample data every hour, so anything you add is gone
 by itself. Its shared demo account cannot be deleted. To try deleting an account, create a new
-one with Sign up first.
+one with **Create account** first.
 
 More on what Lyftr does with data is in the [privacy policy](../privacy/#delete-your-account-and-data).

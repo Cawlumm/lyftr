@@ -40,7 +40,7 @@ key, no setup. See [Exercise Library](../exercise-library/).
 ## Which languages does Lyftr support?
 
 English and Spanish, in the app and in the exercise library. More are welcome. To add one, open a
-pull request: see [Translations](https://github.com/Cawlumm/lyftr#translations).
+pull request: see [Translations](https://github.com/Cawlumm/lyftr/blob/main/CONTRIBUTING.md#translations).
 
 ## Which platforms are supported?
 
@@ -55,8 +55,8 @@ Proxmox, and local Mac/Linux/Windows.
 You can export. In the app, **Settings → Take everything out** gives you everything as JSON (workouts,
 programs, weight, food, settings) or your workouts as a CSV with one row per set. The JSON
 is the exact copy of your data; the CSV is lossy (workouts only, durations rounded to the minute).
-Exercise photos are not included. On the server,
-`lyftr-api export --email you@example.com` writes the same files. Your data is also the SQLite file
+Exercise photos are not included. You can also
+[export from the server](/backups/#export-your-data). Your data is also the SQLite file
 itself, which you can open with any SQLite tool.
 
 You can import workout history. **Settings → Bring workouts in** takes a CSV
