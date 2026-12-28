@@ -13,6 +13,7 @@ Settings live in a `.env` file next to your `docker-compose.yml`. After a change
 | `JWT_SECRET` | *required* | Min 32-character secret for signing auth tokens. |
 | `CORS_ORIGIN` | `http://localhost` | Comma-separated allow-list of client origins. Use `*` to allow any (the API is Bearer-token based, no cookies). |
 | `PORT` | `80` | The port you open in the browser. |
+| `LYFTR_VERSION` | `stable` | Which version runs. See [Which version you get](../backups/#which-version-you-get). |
 | `BACKEND_ORIGIN` | `backend:3000` | Docker **service name**:port the frontend proxies `/api` to — not a host IP. Only change the port, to match a custom backend `PORT`. |
 | `REGISTRATION` | `first-user` | Who may create an account: `open`, `first-user`, or `closed`. See below. |
 | `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Only of use on a server you run for other people. |

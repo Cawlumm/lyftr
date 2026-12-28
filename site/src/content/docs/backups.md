@@ -109,16 +109,22 @@ Your data stays.
 
 ### Which version you get
 
-The image tag in your compose file decides it, for both images:
+A new install runs the newest release. To choose another version, set `LYFTR_VERSION` in `.env`:
 
-| Tag | What you get |
+| `LYFTR_VERSION` | What you get |
 |-----|--------------|
-| `stable` | The newest release. |
-| `vX.Y.Z`, such as `v1.0.0` | That release, until you change it. |
-| `latest` | The newest code on `main`, ahead of any release. The downloaded compose file uses this. |
+| `stable` (or not set) | The newest release. |
+| A version, such as `v1.0.0` | That release, until you change it. |
+| `latest` | The newest code, ahead of any release. |
 
-To follow releases only, change `:latest` to `:stable` in `docker-compose.yml`. Release notes are on
-the [Releases](https://github.com/Cawlumm/lyftr/releases) page.
+Release notes are on the [Releases](https://github.com/Cawlumm/lyftr/releases) page.
+
+:::caution[Installed before December 28, 2026?]
+Your `docker-compose.yml` says `:latest`, so you run the newest code. To follow releases instead,
+wait until a release comes out that is newer than your last update. Then change `:latest` to
+`:stable` in both `image:` lines and update. Do not do it before: your database may already be newer
+than the release.
+:::
 
 ## With Portainer
 
