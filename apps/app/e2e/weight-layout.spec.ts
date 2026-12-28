@@ -5,6 +5,7 @@ import { API_BASE } from './config'
 import { cleanupSeed } from './seedHelpers'
 import { blackhole } from './faults'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
+import { daysAgo, localDay, localNoon } from './days'
 
 // The weight screens on wide web. From lg the number, the trend and the figures are on the left
 // and every weigh-in on the right; below it is the phone's single column, with the button pinned
@@ -15,12 +16,7 @@ const NOTE = 'E2E Weight layout'
 const COUNT = 26
 const SIDEBAR = 240
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const dayAgo = (n: number) => {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return { day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, noon: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).toISOString() }
-}
+const dayAgo = (n: number) => ({ day: localDay(daysAgo(n)), noon: localNoon(daysAgo(n)) })
 
 test.beforeAll(async ({ request, workerAuth }) => {
   const headers = { Authorization: `Bearer ${workerAuth.token}` }

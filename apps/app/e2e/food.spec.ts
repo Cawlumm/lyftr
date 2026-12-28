@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { mealRow, openMeal } from './foodHelpers'
+import { localDay, localNoon } from './days'
 
 // The food flows ported from web/e2e/food.spec.ts (C27). The Vite app lived at /food; the
 // Expo app's routes are /nutrition and /nutrition/log (/food/* redirects, see the last test).
@@ -12,11 +13,9 @@ import { mealRow, openMeal } from './foodHelpers'
 // decoding is not covered: whether expo-camera decodes on web is unverified.
 const SEED_PREFIX = 'E2EFood'
 // Local calendar date, the same day the app computes for "today".
-const _now = new Date()
-const _pad = (n: number) => String(n).padStart(2, '0')
-const today = `${_now.getFullYear()}-${_pad(_now.getMonth() + 1)}-${_pad(_now.getDate())}`
+const today = localDay()
 // Local noon -> UTC ISO, the same anchor the app uses for a picked day.
-const todayNoon = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate(), 12, 0, 0, 0).toISOString()
+const todayNoon = localNoon()
 
 type Row = { id: number; name: string }
 

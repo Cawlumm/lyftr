@@ -3,6 +3,7 @@ import { openMeal } from './foodHelpers'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { blackholeUntilSignal, lostResponse } from './faults'
+import { daysAgo, localDay } from './days'
 
 // Weigh-ins and food logs saved with no answer from the server (the sibling of outbox.spec.ts,
 // which does the same for a finished workout): kept on the phone, shown in their list with the
@@ -17,14 +18,8 @@ const FOOD = 'E2E Outbox Food'
 const FOOD_KCAL = 250
 const WEIGHT_NOTE = 'E2E outbox weigh-in'
 // Far from the days other specs seed: a weigh-in is one row per day.
-const WEIGH_DAY = (() => {
-  const d = new Date(Date.now() - 200 * 86400000)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-})()
-const _now = new Date()
-const pad = (n: number) => String(n).padStart(2, '0')
-const today = `${_now.getFullYear()}-${pad(_now.getMonth() + 1)}-${pad(_now.getDate())}`
+const WEIGH_DAY = localDay(daysAgo(200))
+const today = localDay()
 
 let token: string
 const auth = () => ({ Authorization: `Bearer ${token}` })

@@ -5,6 +5,7 @@ import { API_BASE } from './config'
 import { blackhole } from './faults'
 import { mealRow, openMeal } from './foodHelpers'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
+import { localDay, localNoon } from './days'
 
 // The food day and adding food across widths. From lg the day's figure is on the left and its
 // meals on the right; below lg it is the phone's single column. Adding keeps a centred narrow
@@ -13,10 +14,9 @@ const PREFIX = 'E2E Nutrition'
 const COUNT = 14
 const WIDTHS = [320, 390, 768, 1024, 1280, 1920]
 
-const now = new Date()
 const pad = (n: number) => String(n).padStart(2, '0')
-const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-const todayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12).toISOString()
+const today = localDay()
+const todayNoon = localNoon()
 
 test.beforeAll(async ({ request, workerAuth }) => {
   const headers = { Authorization: `Bearer ${workerAuth.token}` }
