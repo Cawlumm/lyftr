@@ -77,6 +77,29 @@ func TestDeployPrintsNoValues(t *testing.T) {
 	}
 }
 
+// The workflow masks what a mail may show of the sender's secret: the bare address and its domain.
+func TestWorkflowMasksTheSender(t *testing.T) {
+	needs(t, "bash")
+	b, err := os.ReadFile(filepath.Join(root, ".github/workflows/deploy-phones.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, step, found := strings.Cut(string(b), "- name: Blot out the sender of the mail\n        run: |\n")
+	if !found {
+		t.Fatal("no such step")
+	}
+	step, _, _ = strings.Cut(step, "\n\n")
+	for _, from := range []string{"Lyftr <no-reply@mail.example.com>", "no-reply@mail.example.com"} {
+		out, err := script(t, nil, []string{"SMTP_FROM=" + from}, "-euo", "pipefail", "-c", step)
+		if err != nil || out != "::add-mask::no-reply@mail.example.com\n::add-mask::mail.example.com\n" {
+			t.Fatal(from, err, out)
+		}
+	}
+	if out, err := script(t, nil, []string{"SMTP_FROM="}, "-euo", "pipefail", "-c", step); err != nil || out != "" {
+		t.Fatal(err, out)
+	}
+}
+
 // running is a gcloud whose service runs a version with these settings.
 func running(env string) map[string]string {
 	return map[string]string{"gcloud": `case "$*" in

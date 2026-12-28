@@ -6,7 +6,7 @@
 SERVICE=phones
 SECRET=phones-jwt-secret
 APPLE_SECRET=phones-apple-key
-MAIL_SECRET=phones-mail-password
+MAIL_SECRET=phones-smtp-password
 REPOSITORY=phones
 AUTH_ROLE=phonesAuth
 FIREBASE_SECRET=phones-firebase-key

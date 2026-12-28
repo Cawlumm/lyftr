@@ -51,12 +51,12 @@ Off until these are there: the app then has no "Forgot password". [The guide](..
 2. The key goes straight into Google's secrets, never to GitHub. This asks for it without showing it:
 
    ```sh
-   read -rs KEY && printf %s "$KEY" | gcloud secrets create phones-mail-password --project="$PROJECT" --replication-policy=automatic --data-file=-; unset KEY
-   gcloud secrets add-iam-policy-binding phones-mail-password --project="$PROJECT" --role=roles/secretmanager.secretAccessor \
+   read -rs KEY && printf %s "$KEY" | gcloud secrets create phones-smtp-password --project="$PROJECT" --replication-policy=automatic --data-file=-; unset KEY
+   gcloud secrets add-iam-policy-binding phones-smtp-password --project="$PROJECT" --role=roles/secretmanager.secretAccessor \
      --member="serviceAccount:phones-run@$PROJECT.iam.gserviceaccount.com"
    ```
 
-3. In the same GitHub environment, `PHONES_SMTP_USER` as a secret, because at some services it is the key itself; and as variables `PHONES_SMTP_HOST`, `PHONES_SMTP_FROM` (`Name <address>`), and `PHONES_SMTP_PORT` if it is not 587.
+3. In the same GitHub environment, as secrets `PHONES_SMTP_USER`, because at some services it is the key itself, and `PHONES_SMTP_FROM` (`Name <address>`), so that the public log does not show it; as variables `PHONES_SMTP_HOST`, and `PHONES_SMTP_PORT` if it is not 587.
 4. Deploy. `/info` says `"password_reset": true`. Ask for a code for an account of your own and use it.
 
 ### Terms and privacy policy
@@ -120,7 +120,7 @@ If step 4 of the script now says a first sign-in with Google is refused: turn *E
 
 **7. Take your permission away:** the command of step 4 with `remove-iam-policy-binding`.
 
-**8. The mail service.** `./cloudrun/setup.sh mail` makes the secret `phones-mail-password`, empty, and lets `phones-run` read it (skip it if the secret was made under *Mail for reset codes* above). Then, at the service chosen below:
+**8. The mail service.** `./cloudrun/setup.sh mail` makes the secret `phones-smtp-password`, empty, and lets `phones-run` read it (skip it if the secret was made under *Mail for reset codes* above). Then, at the service chosen below:
 
 - Make the account. MONEY: the free amount ends somewhere; do not add a card unless you want to pay.
 - Add a domain you own, best a part of it such as `mail.example.com`, and put the records it shows at your DNS host: DKIM, and SPF with an MX for bounces. Add a DMARC record (`_dmarc`, `v=DMARC1; p=none`). Wait until it says verified. MONEY: a domain costs every year, if you have none yet.
@@ -128,10 +128,10 @@ If step 4 of the script now says a first sign-in with Google is refused: turn *E
 - Make a key that may only send. It is the SMTP password. Put it in the secret without it showing on screen or in the shell's history:
 
 ```bash
-read -rsp 'SMTP password: ' P && printf %s "$P" | gcloud secrets versions add phones-mail-password --project="$PROJECT" --data-file=- ; unset P
+read -rsp 'SMTP password: ' P && printf %s "$P" | gcloud secrets versions add phones-smtp-password --project="$PROJECT" --data-file=- ; unset P
 ```
 
-In the GitHub environment `phones`: variables `PHONES_SMTP_HOST`, `PHONES_SMTP_PORT=587`, `PHONES_SMTP_FROM` (`Lyftr <no-reply@mail.example.com>`) and `PHONES_MAIL_DAILY_LIMIT` (the service's daily amount, 100 for Resend's free plan); secret `PHONES_SMTP_USER`. The link in the mail leads to the service's own address; the secret `PHONES_PUBLIC_URL` names another, such as a domain of our own.
+In the GitHub environment `phones`: variables `PHONES_SMTP_HOST`, `PHONES_SMTP_PORT=587` and `PHONES_MAIL_DAILY_LIMIT` (the service's daily amount, 100 for Resend's free plan); secrets `PHONES_SMTP_USER` and `PHONES_SMTP_FROM` (`Lyftr <no-reply@mail.example.com>`). The link in the mail leads to the service's own address; the secret `PHONES_PUBLIC_URL` names another, such as a domain of our own.
 
 **9. Deploy, still private.** In the same environment, as variables: `PHONES_ACCOUNT_LOGIN=firebase` (where the running server has `own`, tick *switch_account_login*) and, if offered, `PHONES_FIREBASE_PROVIDERS=apple,google`. Remove `PHONES_GOOGLE_CLIENT_IDS`. Run the deploy workflow. The server's log says at its start `password mail: this server mails the link`. To try it, `gcloud run services proxy phones --region="$REGION" --project="$PROJECT"` serves it at `http://localhost:8080`: ask for a reset mail (`curl -d '{"email":"you@example.com"}' -H 'Content-Type: application/json' http://localhost:8080/api/v1/auth/password/forgot`, for an account of your own), and open its link with the address before `/account/action` replaced by that one. Look at the mail: the link must not have been rewritten by the mail service. Then see that this prints nothing:
 
