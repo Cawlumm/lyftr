@@ -1,6 +1,7 @@
 services:
   backend:
-    image: cwlumm/lyftr-backend:latest
+    # `stable` is the newest release. LYFTR_VERSION in .env picks another tag.
+    image: cwlumm/lyftr-backend:${LYFTR_VERSION:-stable}
     build: ./backend
     restart: unless-stopped
     # The backend drains in-flight requests for up to 20s on SIGTERM; compose's default 10s would SIGKILL it first.
@@ -54,7 +55,7 @@ services:
       - default
 
   frontend:
-    image: cwlumm/lyftr-frontend:latest
+    image: cwlumm/lyftr-frontend:${LYFTR_VERSION:-stable}
     # The Expo app's web export. Repo root, not ./apps/app — the build installs the npm workspace
     # so it can reach packages/shared. Service name stays `frontend` so the CI bake cache
     # flags match.

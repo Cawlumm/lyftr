@@ -8,7 +8,7 @@ Bug reports, feature requests, and pull requests are welcome. Open an issue befo
 
 ### Prerequisites
 
-- [Go 1.26+](https://go.dev/dl/)
+- [Go 1.26](https://go.dev/dl/) (with Go 1.27 two validation tests fail)
 - [Node.js 22](https://nodejs.org/) (npm 10; with npm 11 the app type-check fails)
 
 ### Backend
@@ -52,17 +52,15 @@ npx expo start --web
 # App at http://localhost:8081, talking to the backend on :3000
 ```
 
-The same app runs natively: `npx expo start` and open it in Expo Go. Native builds go through EAS, never locally (see CLAUDE.md).
+On the sign-in screen, open **Server settings** and set `http://localhost:3000`.
+
+The same app runs on a phone: `npx expo start`, open it in Expo Go and enter your computer's network
+address as the server. Native builds go through EAS, never locally (see CLAUDE.md).
 
 ### Production
 
-Production HTTPS is handled by a reverse proxy (nginx, Caddy, etc.) with a real TLS certificate.
-
-```
-Internet → nginx/Caddy (real TLS cert)
-              ├── /       → apps/app/dist/  (expo export --platform web)
-              └── /api    → localhost:3000
-```
+To run a server for real use, see [Install](https://lyftr-app.pages.dev/self-hosting/) and
+[HTTPS](https://lyftr-app.pages.dev/https/).
 
 ### Screenshots and the film
 
@@ -111,8 +109,7 @@ git merge origin/main
 
 ## Translations
 
-Today you add or fix a language with a pull request. A web tool for translating without Git (like
-Weblate) is planned.
+You add or fix a language with a pull request.
 
 UI strings live in one catalog per language in `packages/shared/src/i18n/locales`, shared
 by every build of the app (web, iOS, Android). `en.json` is the source and the fallback. The languages the app ships
@@ -208,7 +205,11 @@ Use the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md). E
 
 ```bash
 # Backend
-cd backend && go test ./... -timeout 180s
+(cd backend && go test ./... -timeout 180s)
+
+# Lint and types
+(cd backend && go vet ./... && gofmt -l .)
+npm run lint -w @lyftr/mobile && npm run type-check -w @lyftr/mobile
 
 # Frontend unit tests (fast, no servers needed)
 npm run shared:test
@@ -216,8 +217,9 @@ npm run test -w @lyftr/mobile -- --ci --maxWorkers=4
 
 # Frontend E2E: drives the Expo web export served by the nginx compose stack on :8081
 # (not `expo start`, which also uses 8081 -- stop it first). See docs/TESTING.md.
-PORT=8081 docker compose up -d --wait   # needs .env with JWT_SECRET
-cd apps/app && npm run test:e2e
+# .env needs JWT_SECRET and REGISTRATION=open
+PORT=8081 docker compose -f docker-compose.yml -f apps/app/e2e/oedb-stub/compose.yml up -d --wait
+(cd apps/app && npm run test:e2e)
 ```
 
 **Unit (jest) vs E2E (Playwright):** unit-test pure logic, stores, hooks, and
