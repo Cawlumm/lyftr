@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
 import {
-  lengthRuleLabel, newPasswordRules, registrationOpen, resetCodeOf, termsLinks, useTranslation,
+  lengthRuleLabel, newPasswordRules, registrationOpen, resetCodeOf, termsLinks, useTranslation, type SocialProvider,
 } from '@lyftr/shared'
 import { looksLikeEmail } from '../../lib/emailShape'
 import { forgotPassword, resetPassword, useHostedInfo } from '../../lib/hostedAccount'
@@ -106,6 +106,14 @@ export function CreateAccount() {
     social.form.clear()
     enter(create)
   }
+  // The tick is asked for before the provider opens: Apple's token signs in once, so a refusal for
+  // it costs a second sheet.
+  const withProvider = (provider: SocialProvider) => {
+    form.clear()
+    if (terms && !consent) { social.form.clear(); return setWrong('consent') }
+    setWrong(null)
+    social.press(provider)
+  }
   const taken = form.code === 'EMAIL_TAKEN'
   const badInvite = form.code === 'INVITE_CODE_INVALID'
   const signIn = <Way before={t('auth.register.haveAccountShort')} title={t('auth.register.signInLink')} onPress={() => ways.swap('/sign-in', email)} disabled={busy} />
@@ -122,7 +130,7 @@ export function CreateAccount() {
       subtitle={t(adds ? 'account.create.addsSub' : 'account.create.sub')}
       error={wrong === 'consent' ? t('errors.api.codes.CONSENT_REQUIRED') : taken || badInvite ? null : form.said ?? social.form.said}
       primary={{ label: t('auth.register.submit'), busyLabel: t('account.create.busy'), onPress: submit, busy: entering, disabled: !rules.ready || social.busy }}
-      social={<SocialButtons busy={busy} onPress={(p) => { form.clear(); setWrong(null); social.press(p) }} />}
+      social={<SocialButtons busy={busy} onPress={withProvider} />}
       ways={signIn}
     >
       <EmailField value={email} onChangeText={typed(setEmail)} error={wrong === 'email' ? t('auth.validation.emailInvalid') : taken ? form.said : null} />

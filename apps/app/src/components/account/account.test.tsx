@@ -15,6 +15,11 @@ const mockAccount = { signIn: jest.fn(), register: jest.fn(), signOut: jest.fn()
 let mockAskable: string[] = []
 const mockAsk = jest.fn()
 jest.mock('../../lib/socialSignIn', () => ({ get askable() { return mockAskable }, askProvider: (p: string) => mockAsk(p) }))
+// Apple's button is the system's own view, which a test cannot press.
+jest.mock('./AppleButton', () => {
+  const { Pressable, Text } = require('react-native')
+  return { AppleButton: ({ onPress }: { onPress: () => void }) => <Pressable accessibilityRole="button" onPress={onPress}><Text>Continue with Apple</Text></Pressable> }
+})
 jest.mock('expo-font', () => ({ useFonts: () => [true] }))
 jest.mock('../../lib/phoneAccount', () => {
   const { create } = require('zustand')
@@ -602,6 +607,36 @@ describe('with a provider', () => {
     expect(mockAccount.social).toHaveBeenLastCalledWith({ ...proof, consent: true, invite_code: undefined })
     expect(mockAsk).toHaveBeenCalledTimes(1)
     expect(enterPhone).toHaveBeenCalledTimes(1)
+  })
+
+  // Apple's token signs in once: a second sheet is what a refusal after it costs.
+  it.each([['google', 'Continue with Google'], ['apple', 'Continue with Apple']])(
+    'on Create account asks for the tick before %s is opened', async (provider, button) => {
+      mockAskable = [provider]
+      mockInfo = { ...mockInfo, social: [provider] }
+      await render(<CreateAccount />)
+      await press(button)
+      expect(screen.getByText(i18n.t('errors.api.codes.CONSENT_REQUIRED'))).toBeTruthy()
+      expect(mockAsk).not.toHaveBeenCalled()
+      expect(mockAccount.social).not.toHaveBeenCalled()
+      await act(async () => { await fireEvent.press(screen.getByRole('checkbox')) })
+      expect(screen.queryByText(i18n.t('errors.api.codes.CONSENT_REQUIRED'))).toBeNull()
+      await press(button)
+      expect(mockAsk).toHaveBeenCalledTimes(1)
+      expect(mockAccount.social).toHaveBeenCalledWith({ ...proof, consent: true, invite_code: undefined })
+    })
+
+  it('asks for no tick where there are no terms, and none on Sign in', async () => {
+    mockInfo = { ...mockInfo, terms_url: undefined, privacy_url: undefined }
+    const page = await render(<CreateAccount />)
+    await press('Continue with Google')
+    expect(mockAsk).toHaveBeenCalledTimes(1)
+    await page.unmount()
+
+    mockInfo = { ...mockInfo, terms_url: 'https://t.local', privacy_url: 'https://p.local' }
+    await render(<SignIn />)
+    await press('Continue with Google')
+    expect(mockAsk).toHaveBeenCalledTimes(2)
   })
 
   it('an answer given on the form is not asked for again', async () => {
