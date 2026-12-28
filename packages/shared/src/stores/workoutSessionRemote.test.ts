@@ -283,6 +283,18 @@ describe('a press is only acknowledged once it is saved', () => {
     expect(useStore.getState().session!.logged).toHaveLength(1)
     sync.stop()
   })
+
+  it('a press after the workout was let go does not write it back', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1)])
+    const session = store().session!
+    store().letGo()
+    const answer = await store().absorbRemote([{ id: remoteActionId(session.client_id!, 1, 'set_done'), seq: 1, kind: 'set_done', session_id: session.client_id!, set_uid: session.exercises[0].sets[0].uid!, base_rev: 1, at: Date.now() }], { restAfter })
+    await settled()
+    expect(await storage.get(WORKOUT_SESSION_KEY)).toBeNull()
+    expect(await storage.get(REST_KEY)).toBeNull()
+    expect(answer.ackedSeq).toBe(1)
+  })
 })
 
 function rng(seed: number) {

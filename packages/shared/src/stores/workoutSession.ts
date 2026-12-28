@@ -361,8 +361,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     void storage.set(GYM_UI_KEY, JSON.stringify(s))
   }
 
-  // The highest press whose effect is in storage.
+  // The highest press whose effect is in storage, and the workout that was let go after finishing.
   let ackable = 0
+  let finished: string | undefined
 
   let ownerChain: Promise<void> = Promise.resolve()
 
@@ -529,6 +530,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     // A snapshot another account made (an Undo toast left over from before a sign-out) is
     // refused: restoring it would hand that account's workout to whoever is signed in now.
     restoreSession: (snapshot) => {
+      finished = undefined
       const owner = deps.owner?.()
       if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
       const session = { ...snapshot, ...(owner && { owner }), exercises: ensureSetUids(snapshot.exercises) }
@@ -1000,6 +1002,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     },
 
     letGo: () => {
+      finished = get().session?.client_id
       saveLocal(null)
       void storage.remove(GYM_UI_KEY)
       set(CLEARED_REST)
@@ -1016,7 +1019,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
 
     absorbRemote: async (actions, remoteDeps) => {
       const before = get()
-      const result = applyRemoteActions({ session: before.session, rest: runningRestOf(before) }, actions, remoteDeps)
+      // Finished, and only not yet cleared from the screen: a press now must not write it back.
+      const over = !!finished && before.session?.client_id === finished
+      const result = applyRemoteActions(over ? { session: null, rest: null } : { session: before.session, rest: runningRestOf(before) }, actions, remoteDeps)
       const { session, rest } = result.state
       const answer = { outcomes: result.outcomes, ackedSeq: result.ackedSeq }
       if (!session) return answer
