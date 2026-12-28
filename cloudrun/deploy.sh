@@ -15,6 +15,11 @@ image=${1:?an image} version=${2:?a version}
 [[ $image == *@sha256:* ]] || die "the image must be named by its digest"
 DATABASE=${DATABASE:-(default)}
 REGISTRATION=${REGISTRATION:-closed}
+# What one day may cost, where nothing else is said: new accounts in all and from one network, and reads of
+# a whole account from its start by one account. 0 turns one off.
+SIGNUP_DAILY_LIMIT=${SIGNUP_DAILY_LIMIT:-200}
+SIGNUP_NETWORK_DAILY_LIMIT=${SIGNUP_NETWORK_DAILY_LIMIT:-20}
+SYNC_FULL_DAILY_LIMIT=${SYNC_FULL_DAILY_LIMIT:-60}
 accounts
 at=(--region="$REGION" --project="$PROJECT")
 
@@ -48,6 +53,9 @@ settings=(
   # A day. Each renewal wakes the server and writes twice; a token is void at once when its person signs out
   # everywhere or changes the password, however long it lasts.
   JWT_EXPIRY=86400
+  "SIGNUP_DAILY_LIMIT=$SIGNUP_DAILY_LIMIT"
+  "SIGNUP_NETWORK_DAILY_LIMIT=$SIGNUP_NETWORK_DAILY_LIMIT"
+  "SYNC_FULL_DAILY_LIMIT=$SYNC_FULL_DAILY_LIMIT"
   GOMEMLIMIT=200MiB
 )
 # Who keeps the passwords. With firebase, Google does, and Apple and Google sign in through it

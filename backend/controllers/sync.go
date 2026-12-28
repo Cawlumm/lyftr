@@ -74,7 +74,10 @@ func (h *Handler) Sync(c *gin.Context) {
 	news, err := h.sync.Visit(c.Request.Context(), uid, phonesync.Visit{Epoch: req.Epoch, After: req.After, Push: req.Push, Docs: req.Docs})
 	free()
 	var refused *phonesync.DocumentError
+	var later *phonesync.LaterError
 	switch {
+	case errors.As(err, &later):
+		middleware.Reject(c, later.Wait)
 	case errors.As(err, &refused):
 		code := utils.CodeSyncDocumentInvalid
 		switch refused.Fault {

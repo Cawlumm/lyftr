@@ -52,6 +52,11 @@ func (e *DocumentError) Error() string {
 	return fmt.Sprintf("phonesync: document refused (%d)", e.Fault)
 }
 
+// LaterError refuses a visit for now.
+type LaterError struct{ Wait time.Duration }
+
+func (e *LaterError) Error() string { return "phonesync: not before " + e.Wait.String() }
+
 // Visit is what a phone sends: where it stands, and what changed on it.
 type Visit struct {
 	Epoch string
@@ -65,6 +70,9 @@ type Server struct {
 	store Store
 	// ReadOnly says an account may receive but not store, such as one whose plan has ended. Nil: none is.
 	ReadOnly func(ctx context.Context, uid int64) (bool, error)
+	// FromStart is asked before an account is read from its start, and may refuse. Nil: it never does.
+	// What the visit sent is stored by then, and the same lot sent again is known.
+	FromStart func(ctx context.Context, uid int64) error
 
 	tidying sync.Mutex // one at a time: a tidy may hold tens of megabytes
 	mu      sync.Mutex
@@ -124,6 +132,11 @@ func (s *Server) Visit(ctx context.Context, uid int64, v Visit) ([]byte, error) 
 		after = 0
 	} else if len(v.Docs) == 0 && seen <= after {
 		return nil, nil
+	}
+	if after == 0 && seen > 0 && s.FromStart != nil {
+		if err := s.FromStart(ctx, uid); err != nil {
+			return nil, err
+		}
 	}
 	return s.answer(ctx, uid, log, after, seen)
 }

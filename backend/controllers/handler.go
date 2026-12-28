@@ -56,6 +56,7 @@ func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
 		social:     newSocial(config.C),
 		google:     newGoogle(config.C),
 	}
+	h.sync.FromStart = h.readFromStart
 	if h.google != nil {
 		a.OnDelete(h.forgetUser)
 	}

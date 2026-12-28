@@ -123,7 +123,7 @@ func (h *Handler) joinOrCreate(c *gin.Context, req models.SocialSignInRequest, w
 		utils.DBError(c, err)
 		return user, false, false
 	}
-	consentAt, ok := mayRegister(c, open, req.InviteCode, req.Consent)
+	consentAt, ok := h.mayRegister(c, open, req.InviteCode, req.Consent)
 	if !ok || !h.spend(c, who) {
 		return user, false, false
 	}

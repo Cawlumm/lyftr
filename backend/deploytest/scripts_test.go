@@ -377,3 +377,21 @@ case "$*" in *"-D -"*) printf 'Cache-Control: no-store\r\n' ;;
 		t.Fatal(err, out)
 	}
 }
+
+// The hosted server has a daily number for what costs money, also where nobody set one.
+func TestDeploySetsTheDailyLimits(t *testing.T) {
+	needs(t, "bash", "jq")
+	for _, c := range []struct {
+		env, want []string
+	}{
+		{nil, []string{"|SIGNUP_DAILY_LIMIT=200|", "|SIGNUP_NETWORK_DAILY_LIMIT=20|", "|SYNC_FULL_DAILY_LIMIT=60|"}},
+		{[]string{"SIGNUP_DAILY_LIMIT=7", "SIGNUP_NETWORK_DAILY_LIMIT=0"}, []string{"|SIGNUP_DAILY_LIMIT=7|", "|SIGNUP_NETWORK_DAILY_LIMIT=0|"}},
+	} {
+		asked, printed := deployed(t, ownVersion, append(c.env, "INVITE_CODE="+code)...)
+		for _, w := range c.want {
+			if !strings.Contains(asked, w) {
+				t.Error(w, "not in", asked, printed)
+			}
+		}
+	}
+}

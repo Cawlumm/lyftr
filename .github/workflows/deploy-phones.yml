@@ -41,6 +41,10 @@ jobs:
       # A secret: who knows it can make an account. REALLY_OPEN=1 says that anybody may.
       INVITE_CODE: ${{ secrets.PHONES_INVITE_CODE }}
       REALLY_OPEN: ${{ vars.PHONES_REALLY_OPEN }}
+      # What one day may cost (RUNBOOK.md, "What a day may cost"). Unset is deploy.sh's own number.
+      SIGNUP_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_DAILY_LIMIT }}
+      SIGNUP_NETWORK_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_NETWORK_DAILY_LIMIT }}
+      SYNC_FULL_DAILY_LIMIT: ${{ vars.PHONES_SYNC_FULL_DAILY_LIMIT }}
       # 1 once it was seen how Firebase Hosting sends the caller's address (RUNBOOK.md, "Whose address").
       BEHIND_HOSTING: ${{ vars.PHONES_BEHIND_HOSTING }}
       GOOGLE_CLIENT_IDS: ${{ secrets.PHONES_GOOGLE_CLIENT_IDS }}

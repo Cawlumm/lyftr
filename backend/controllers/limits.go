@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
+	"strconv"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -60,6 +62,54 @@ var (
 
 // newAccount is how long an account is very new.
 const newAccount = 72 * time.Hour
+
+// takeSignup counts a new account against what one network and the whole server may make in a day, or
+// answers for the request and reports false. Accounts cost money for as long as they are there.
+func (h *Handler) takeSignup(c *gin.Context) bool {
+	var spent []accounts.Use
+	for _, l := range []struct {
+		setting, name string
+		a             int
+		by            string
+	}{
+		{"SIGNUP_NETWORK_DAILY_LIMIT", "signup-network", config.C.SignupNetworkDailyLimit, middleware.Network(c)},
+		{"SIGNUP_DAILY_LIMIT", "signup-day", config.C.SignupDailyLimit, ""},
+	} {
+		if l.a == 0 {
+			continue
+		}
+		u := use(dayLimit(l.name, l.a), l.by)
+		wait, err := h.accounts.Take(c.Request.Context(), h.now(), u)
+		if err == nil && wait == 0 {
+			spent = append(spent, u)
+			continue
+		}
+		h.giveBack(c.Request.Context(), spent...)
+		switch {
+		case err == nil:
+			log.Printf("WARNING: %s is reached, no new account for the next %s", l.setting, wait.Round(time.Minute))
+			middleware.Reject(c, wait)
+		case !utils.DBError(c, err):
+			utils.InternalError(c)
+		}
+		return false
+	}
+	return true
+}
+
+// readFromStart counts a visit that is answered with an account from its start, the costly kind.
+func (h *Handler) readFromStart(ctx context.Context, uid int64) error {
+	n := config.C.SyncFullDailyLimit
+	if n == 0 {
+		return nil
+	}
+	wait, err := h.accounts.Take(ctx, h.now(), use(dayLimit("sync-start", n), strconv.FormatInt(uid, 10)))
+	if err == nil && wait > 0 {
+		log.Printf("WARNING: SYNC_FULL_DAILY_LIMIT is reached by user %d", uid)
+		return &phonesync.LaterError{Wait: wait}
+	}
+	return err
+}
 
 // use is one use of a limit by whoever the parts say. They are stored as a keyed hash: an address or an
 // IP address does not belong in a table of its own.

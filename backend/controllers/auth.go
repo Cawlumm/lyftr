@@ -53,14 +53,16 @@ func inviteAccepted(want, got string) bool {
 
 // mayRegister holds a new account to what this server asks for, whichever way it is made, and tells when
 // the person agreed to the terms, nil if it has none. It answers itself when something is missing.
-func mayRegister(c *gin.Context, open bool, invite string, consent bool) (consentAt *time.Time, ok bool) {
-	switch asks := config.C.ConsentRequired(); {
+func (h *Handler) mayRegister(c *gin.Context, open bool, invite string, consent bool) (consentAt *time.Time, ok bool) {
+	asks := config.C.ConsentRequired()
+	switch {
 	case !open:
 		utils.Fail(c, utils.CodeRegistrationClosed, nil)
 	case !inviteAccepted(config.C.InviteCode, invite):
 		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
 	case asks && !consent:
 		utils.Fail(c, utils.CodeConsentRequired, nil)
+	case !h.takeSignup(c):
 	case asks:
 		now := time.Now().UTC()
 		return &now, true
@@ -104,7 +106,7 @@ func (h *Handler) Register(c *gin.Context) {
 
 	// Before hashing, for the same reason as the closed check: a wrong code must not be
 	// a free CPU-burn either.
-	consentAt, ok := mayRegister(c, open, req.InviteCode, req.Consent)
+	consentAt, ok := h.mayRegister(c, open, req.InviteCode, req.Consent)
 	if !ok {
 		return
 	}
