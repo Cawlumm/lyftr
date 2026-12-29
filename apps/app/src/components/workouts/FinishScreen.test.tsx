@@ -164,6 +164,17 @@ describe('FinishScreen', () => {
     expect(screen.getByTestId('stack-count')).toHaveTextContent('4 training days')
   })
 
+  it('with less movement stands finished from the first frame, and nothing lands or blinks', async () => {
+    const landed = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, less_motion: true } }))
+    useFinished.getState().set(finished(session([true]), { first: false, trained: ['2026-12-14', '2026-12-16', '2026-12-18'] }))
+    await render(<FinishScreen />)
+    expect(screen.getByTestId('stack-count')).toHaveTextContent('4 training days')
+    await wait(3000)
+    expect(landed).not.toHaveBeenCalled()
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, less_motion: false } }))
+  })
+
   it('a second workout on one day is done, with no plate', async () => {
     useFinished.getState().set(finished(session([true]), { first: false, trained: ['2026-12-21'] }))
     await render(<FinishScreen />)

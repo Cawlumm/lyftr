@@ -112,7 +112,8 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
   const short = height < 700
   const heroH = short ? Math.round(height * 0.25) : Math.min(370, Math.round(height * 0.38))
   const heroW = Math.min(windowWidth - 40, 440)
-  const [landed, setLanded] = useState(!stack?.drops)
+  // With less movement it stands there finished, and so do its words.
+  const [landed, setLanded] = useState(!stack?.drops || less)
   // What it says comes with the plate, and comes also when the plate was stopped on its way.
   useEffect(() => {
     if (landed) return
