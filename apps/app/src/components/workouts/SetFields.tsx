@@ -40,14 +40,14 @@ export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
 // A clock and a distance need more room than a count; the live row's header and cells share this.
 const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1.4, duration: 1.4 }
 export const setColumnFlex = (field: SetField) => LIVE_FLEX[field]
-const FIELD_DECIMALS: Record<'weight' | 'distance' | 'reps', number> = {
+export const FIELD_DECIMALS: Record<'weight' | 'distance' | 'reps', number> = {
   weight: numberRule('weight').decimals ?? 1,
   distance: numberRule('distance').decimals ?? 2,
   reps: 0,
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
-// Only float noise is trimmed (a micro-unit) from the stored meters, never what the person typed: 3.145 km stays 3.145.
+// Only float noise is trimmed (a micro-unit) from the stored meters, not the two decimals the person typed.
 const trimNoise = (n: number) => Math.round(n * 1e6) / 1e6
 
 // A field's value as the canonical text its input buffer holds ('' when unset).

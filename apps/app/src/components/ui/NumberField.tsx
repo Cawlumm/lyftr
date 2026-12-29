@@ -10,6 +10,8 @@ interface Props {
   onChange: (next: string) => unknown
   /** 'numeric' = integers only (reps); 'decimal' allows one decimal point (weight). */
   inputMode?: 'numeric' | 'decimal'
+  /** Maximum digits after the decimal mark; omitted means no cap. */
+  decimals?: number
   placeholder?: string
   disabled?: boolean
   accessibilityLabel?: string
@@ -35,6 +37,7 @@ export function NumberField({
   value,
   onChange,
   inputMode = 'decimal',
+  decimals,
   placeholder,
   disabled,
   accessibilityLabel,
@@ -73,7 +76,7 @@ export function NumberField({
       onChangeText={(raw) => {
         const typed = entered.current ? insertedInto(text, raw) : null
         entered.current = false
-        const v = sanitizeNumericInput(typed ?? raw, inputMode)
+        const v = sanitizeNumericInput(typed ?? raw, inputMode, decimals)
         if (onChange(v) === false) {
           // Nothing in state moved, so nothing would re-render and the native field could
           // keep the refused digit; a render makes it show `text` again.
