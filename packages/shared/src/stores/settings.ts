@@ -49,6 +49,13 @@ export const hasOwnTargets = (s: types.UserSettings): boolean =>
   s.calorie_target !== BASE_DEFAULTS.calorie_target || s.protein_target !== BASE_DEFAULTS.protein_target ||
   s.carb_target !== BASE_DEFAULTS.carb_target || s.fat_target !== BASE_DEFAULTS.fat_target
 
+const TARGETS = ['calorie_target', 'protein_target', 'carb_target', 'fat_target'] as const
+
+/** The targets a person chose, the one rule Home and the food pages read: none for the numbers a new
+ *  account is handed, and a zero is none (a phone starts with four). */
+export const chosenTargets = (s: types.UserSettings): Partial<Record<typeof TARGETS[number], number>> =>
+  hasOwnTargets(s) ? Object.fromEntries(TARGETS.filter((k) => s[k]).map((k) => [k, s[k]])) : {}
+
 // The last settings the server confirmed, kept on the phone so a start on a slow or dead network
 // stands on the person's own values and not on the defaults.
 // They are held per account and server under one key, so sign-out takes all of them.

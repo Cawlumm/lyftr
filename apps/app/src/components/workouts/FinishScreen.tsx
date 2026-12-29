@@ -4,6 +4,7 @@ import { Redirect, router } from 'expo-router'
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { addDays, countParams, formatNumber, lifterStage, sentenceCase, suggestNextDay, todayStr, upcomingDayLabel, useTranslation, type Workout } from '@lyftr/shared'
+import { namedDay } from '../../lib/daySize'
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFinished, type Finished } from '../../lib/finished'
@@ -76,9 +77,7 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
   const from = dayAfter > todayStr() ? dayAfter : todayStr()
   // The plan page counts its days and Home names them: someone new reads both here.
   const newLifter = useSettingsStore((s) => lifterStage(s.settings.experience, finish.first ? 1 : null).newLifter)
-  const numbered = newLifter && finish.nextDayNumber ? t('onboarding.plan.dayNumber', { number: finish.nextDayNumber }) : ''
-  const named = finish.nextDayName ?? ''
-  const nextName = (numbered && named && numbered !== named ? t('workouts.finished.dayNamed', { day: numbered, name: named }) : numbered || named) || t('workouts.finished.nextWorkout')
+  const nextName = (newLifter && finish.nextDayNumber ? namedDay(t, finish.nextDayNumber, finish.nextDayName) : finish.nextDayName) || t('workouts.finished.nextWorkout')
   // Which of the pages after the first workout is up; none before Done.
   const [step, setStep] = useState(-1)
   const { less } = useGymMotion()

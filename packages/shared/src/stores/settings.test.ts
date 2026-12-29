@@ -1,4 +1,4 @@
-import { createSettingsStore } from './settings'
+import { createSettingsStore, chosenTargets } from './settings'
 import { createMemoryStorage } from '../testing/memoryStorage'
 import type { LyftrClient } from '../client'
 import type { UserSettings } from '../types'
@@ -600,3 +600,18 @@ describe('debugReplayOnboarding', () => {
   })
 })
 
+
+describe('chosenTargets', () => {
+  const of = (calorie_target: number, protein_target: number, carb_target = 250, fat_target = 65) =>
+    chosenTargets({ calorie_target, protein_target, carb_target, fat_target } as never)
+
+  it('has none for the numbers a new account is handed, nor for four zeros', () => {
+    expect(of(2000, 150)).toEqual({})
+    expect(of(0, 0, 0, 0)).toEqual({})
+  })
+
+  it('gives what was chosen, and leaves a zero out', () => {
+    expect(of(2400, 180)).toEqual({ calorie_target: 2400, protein_target: 180, carb_target: 250, fat_target: 65 })
+    expect(of(0, 180, 0, 0)).toEqual({ protein_target: 180 })
+  })
+})

@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router'
 import {
   displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
   dayNumber, sessionTitle, todayStr, upcomingDayLabel, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
-  rowOfWorkout, ownServerUrl, type Program,
+  rowOfWorkout, ownServerUrl, chosenTargets, type Program,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, Toast } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
@@ -285,9 +285,10 @@ export function Home() {
   const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings)
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
-  const left = Math.round(settings.calorie_target - food.total_calories)
+  const target = chosenTargets(settings).calorie_target
+  const left = Math.round((target ?? 0) - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
-  const caloriesNote = hasChosenTargets(settings) && settings.calorie_target > 0
+  const caloriesNote = target
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
   // What waits on this phone counts as weighed, so a second one today is asked about.

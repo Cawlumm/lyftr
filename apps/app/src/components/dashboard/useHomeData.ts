@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import {
-  entryDay, hasOwnTargets, isDailyStats,
+  chosenTargets, entryDay, isDailyStats,
   type DailyStats, type Program, type UiMessage, type WeightLog, type Workout,
   todayStr,
-  type UserSettings, type WeeksHeld,
+  type WeeksHeld,
 } from '@lyftr/shared'
 import { client, phoneData, useAuthStore, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
 import { useOnReceived } from '../../lib/received'
@@ -15,10 +15,7 @@ const DEFAULT_FOOD: DailyStats = {
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
-/** hasOwnTargets, where four zeros are none: a phone starts with them, and so does an account made without targets. */
-export const hasChosenTargets = (s: UserSettings) =>
-  hasOwnTargets(s) && !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target)
-
+export const hasChosenTargets = (s: Parameters<typeof chosenTargets>[0]) => Object.keys(chosenTargets(s)).length > 0
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
 

@@ -76,6 +76,13 @@ describe('ServerSection (en-US)', () => {
     expect(screen.queryByRole('button', { name: 'Test & save' })).toBeNull()
   })
 
+  // At 320 an address cut at the end lost its port, the part people get wrong.
+  it('shows the whole address, on as many lines as it takes', async () => {
+    offerCloud({ choice: 'self', serverUrl: OWN })
+    await render(<ServerSection />)
+    expect(screen.getByText(OWN).props.numberOfLines).toBeUndefined()
+  })
+
   it('the other tile asks first, and confirm signs out then switches', async () => {
     offerCloud()
     let choiceAtLogout = ''

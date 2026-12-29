@@ -254,6 +254,24 @@ it('without targets the day has no bowl and no jars, only the figures', async ()
   useAuthStore.setState({ place: 'server' })
 })
 
+// A new account is handed 2,000 by the server: nobody's choice, on Home and here alike.
+it('targets nobody chose are no targets: what was eaten, nothing left, no line', async () => {
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 } }))
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([written('Oats', 420)])
+  const day = await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('kcal eaten')).toBeTruthy())
+  expect(screen.queryByText('kcal left')).toBeNull()
+  expect(screen.queryByTestId('day-bowl', { includeHiddenElements: true })).toBeNull()
+  await fireEvent.press(screen.getByTestId('day-figure'))
+  expect(screen.queryByText(/of 2,000/)).toBeNull()
+  await day.unmount()
+  jest.spyOn(client.foodAPI, 'history').mockResolvedValue([{ date: todayStr(), calories: 640, protein: 40, carbs: 80, fat: 10 }])
+  await render(<FoodOverTime />)
+  await waitFor(() => expect(screen.getByText('Tap a bowl to open its day.')).toBeTruthy())
+  expect(screen.queryByTestId('target-line', { includeHiddenElements: true })).toBeNull()
+  expect(screen.queryByText(/2,000/)).toBeNull()
+})
+
 it('a product with no numbers: the plus opens "write it down" with its name, and nothing is added', async () => {
   jest.spyOn(client.foodAPI, 'search').mockResolvedValue([
     { name: 'Oats blank', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: '100 g', source: 'off', no_numbers: true },
