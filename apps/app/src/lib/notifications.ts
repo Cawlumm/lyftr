@@ -21,8 +21,11 @@ function lib(): Lib {
 
 type Status = Awaited<ReturnType<Lib['getPermissionsAsync']>>
 
+// Android 13 and newer answer "denied" while the question has never been put, so `canAskAgain` is
+// what says whether it can be; after one refusal it still can. `status` goes before `granted`: with
+// the app's notifications switched off the permission may still be held, and asking shows nothing.
 const read = (s: Status): AlertPermission =>
-  s.granted ? 'granted' : s.status === 'undetermined' ? 'undetermined' : 'denied'
+  s.status === 'granted' ? 'granted' : s.canAskAgain && !s.granted ? 'undetermined' : 'denied'
 
 /** How a channel sounds and vibrates is set when it is made and is then the person's. */
 async function makeChannel({ id, name, sound, vibrate }: Channel): Promise<void> {
@@ -56,4 +59,7 @@ export const phoneNotifications: PhoneNotifications = {
   },
   cancel: async (id) => { await lib().cancelScheduledNotificationAsync(id) },
   dismiss: async (id) => { await lib().dismissNotificationAsync(id) },
+  // Android 12 and newer, and off until the person allows it from 14 on. Below 12 always true.
+  exact: async () => (await lib().getExactAlarmPermissionsAsync()).granted,
+  askExact: async () => { await lib().requestExactAlarmPermissionsAsync() },
 }

@@ -7,7 +7,7 @@ import { opensAfterOnboarding } from '../../lib/afterOnboarding'
 import { haptic } from '../../lib/haptics'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useSettingsReady } from '../../lib/useSettingsReady'
-import { restAlertOfferNow, restAlertPhone, useRestAlert } from '../../lib/restAlert'
+import { restAlertExactDue, restAlertOfferNow, restAlertPhone, useRestAlert } from '../../lib/restAlert'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { Sky } from '../ui/Sky'
 import { BuildingStep } from './BuildingStep'
@@ -184,10 +184,12 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
   const openOwnPlan = () => { void ownPlan.run() }
 
   // The button before this page stands where its own do.
-  // Between the plan and the first workout, on an iPhone that has not been asked: the page that
+  // Between the plan and the first workout, on a phone that has not been asked: the page that
   // offers the buzz at the end of a rest. It holds the choice made on the plan ("Start" or "Not
   // now") and carries it out whichever way it is answered, so it blocks nothing.
   const [asking, setAsking] = useState(false)
+  // The day to start once Android's exact alarms have been explained.
+  const [explaining, setExplaining] = useState<{ day: ProgramDay | null } | null>(null)
   const choosing = useRef(false)
   const choose = useCallback(
     async (day: ProgramDay | null) => {
@@ -214,6 +216,10 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
           setAsking(true)
           // Waited for, so the system's question stands over this page and not over the workout.
           await restAlertPhone.ask()
+          if (await restAlertExactDue()) {
+            setExplaining(buzzFor)
+            return
+          }
         }
         await finish(buzzFor.day)
       } finally {
@@ -223,6 +229,12 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
     },
     [buzzFor, finish],
   )
+
+  const explained = () => {
+    if (!explaining) return
+    setExplaining(null)
+    void finish(explaining.day)
+  }
 
   const leavePlan = (day: ProgramDay | null) => { if (!tooSoon()) void choose(day) }
 
@@ -287,7 +299,7 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
         )
       case 'plan':
         if (buzzFor) {
-          return <RestBuzzStep step={frame.step} total={frame.total} busy={asking} onTurnOn={() => void answerBuzz('turn_on')} onNotNow={() => void answerBuzz('not_now')} />
+          return <RestBuzzStep step={frame.step} total={frame.total} busy={asking} onTurnOn={() => void answerBuzz('turn_on')} onNotNow={() => void answerBuzz('not_now')} explaining={explaining !== null} onExplained={explained} />
         }
         return program ? (
           <FirstWorkoutStep

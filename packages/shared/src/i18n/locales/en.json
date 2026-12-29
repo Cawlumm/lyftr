@@ -62,7 +62,10 @@
         "needsOk": "Lyftr needs your permission for this.",
         "blockedTitle": "Notifications are off for Lyftr",
         "blockedText": "Turn them on in your phone's Settings to feel the end of a rest.",
-        "late": "Android may deliver it late."
+        "late": "Android may deliver it late.",
+        "exactTitle": "Alert on time?",
+        "exactWhy": "Allow \"Alarms & reminders\" so Android does not deliver the rest alert late.",
+        "exactAllow": "Allow on-time alerts"
       },
       "restTimer": {
         "label": "Rest timer",

@@ -7,4 +7,6 @@ export const phoneNotifications: PhoneNotifications = {
   schedule: async () => {},
   cancel: async () => {},
   dismiss: async () => {},
+  exact: async () => true,
+  askExact: async () => {},
 }

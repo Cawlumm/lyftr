@@ -26,4 +26,8 @@ export interface PhoneNotifications {
   cancel: (id: string) => Promise<void>
   /** Takes a delivered one off the screen. */
   dismiss: (id: string) => Promise<void>
+  /** Whether a scheduled one arrives on time. */
+  exact: () => Promise<boolean>
+  /** Opens the phone's page where the person allows that. */
+  askExact: () => Promise<void>
 }

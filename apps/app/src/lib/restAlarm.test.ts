@@ -79,6 +79,18 @@ it('takes a late one that has not come yet off when the app is opened', async ()
   jest.useRealTimers()
 })
 
+// An alarm already set stays as it was made: exact alarms allowed mid-rest need it set again.
+it('sets a running rest again when the app is back in front', async () => {
+  const listened = jest.mocked(AppState.addEventListener).mock.calls
+  const toState = listened[listened.length - 1][1]
+  rest({ restEndsAt: end() })
+  await settled()
+  jest.clearAllMocks()
+  toState('active')
+  await settled()
+  expect(phone.schedule).toHaveBeenCalledTimes(1)
+})
+
 it('takes a delivered one off when the next rest starts', async () => {
   rest({ restEndsAt: end() })
   await settled()

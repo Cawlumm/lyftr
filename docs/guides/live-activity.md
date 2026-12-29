@@ -318,14 +318,27 @@ takes it off, whether it has arrived or not.
   are in the app's language.
 - A notification with neither `sound` nor `vibrate` in its content is marked silent by the library
   whatever the channel says, so both are set on the content too.
-- **It may be late.** The app declares no exact-alarm permission, so the library uses
-  `setAndAllowWhileIdle`: never early, and Android 12 and newer promise only "within one hour",
-  more under battery saver or Doze. Settings says so. Exact delivery needs `SCHEDULE_EXACT_ALARM`
-  (the person switches it on under "Alarms & reminders"; not granted on a fresh install from
-  Android 14) or `USE_EXACT_ALARM` (granted by itself, but Play allows it to alarm, timer and
-  calendar apps). Neither is added without the owner's yes.
+- **On time needs "Alarms & reminders".** `app.json` declares `SCHEDULE_EXACT_ALARM`. The person
+  allows it on Android's own page; it is not granted on a fresh install from Android 14, and below
+  Android 12 nothing is asked. Allowed, the library uses `setExactAndAllowWhileIdle`. Not allowed,
+  `setAndAllowWhileIdle`: never early, and late (20 to 66 s measured on an API 36 emulator for
+  rests of 60 and 90 s; Android promises only "within one hour", more under battery saver or Doze).
+  `USE_EXACT_ALARM` is not declared: Play allows it to alarm, timer and calendar apps. The
+  library's `alarmClock` delivery is not used: it puts an alarm icon in the status bar.
   https://developer.android.com/develop/background-work/services/alarms
   https://support.google.com/googleplay/android-developer/answer/16558241
+- **The page is explained and opened once by itself** (`restAlertExactDue`): after "Turn on" at
+  the end of setup or in Settings, or on switching the choice back from Off, and only with
+  notifications allowed and no workout running. The offer at the first rest does not ask. Until
+  it is allowed, Settings says the alert may come late and has a button to the page.
+- **Allowed mid-rest**, the running alarm is set again, exact, when the app is back in front.
+  **Withdrawn**, Android stops the app and drops its exact alarms: the alert of a rest then running
+  is set again, inexact, only when the app is next opened.
+- **What Android says about the permission.** From 13 on the library answers "denied" for a phone
+  never asked, so `canAskAgain` decides between the question and "Open Settings"
+  (`lib/notifications.ts`). A refusal in the system's dialog leaves one more question; a second
+  one leaves only Settings, and so does closing the first dialog without an answer (the library
+  cannot tell that from a final no).
 
 ## One place for notifications
 
