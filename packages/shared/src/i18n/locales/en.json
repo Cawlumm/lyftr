@@ -1371,17 +1371,14 @@
       "minutesUnit": "min"
     },
     "start": {
-      "title": "Start workout",
-      "inProgress": "Workout in progress",
+      "title": "Start a workout",
       "resume": "Resume",
       "discard": "Discard",
-      "quick": "Quick start",
-      "quickHint": "Start blank, add exercises as you go",
-      "fromProgram": "Start from program",
+      "createFirst": "Create your first program",
+      "next": "Next",
+      "addDays": "Add days to {{name}}",
       "loadingPrograms": "Loading programs…",
-      "noPrograms": "No programs yet",
-      "createFirst": "Create your first program →",
-      "noDays": "No days yet"
+      "noPrograms": "No programs yet"
     },
     "form": {
       "errors": {

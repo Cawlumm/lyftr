@@ -1412,17 +1412,14 @@
       "minutesUnit": "min"
     },
     "start": {
-      "title": "Empezar entrenamiento",
-      "inProgress": "Entrenamiento en curso",
+      "title": "Empezar un entreno",
       "resume": "Continuar",
       "discard": "Descartar",
-      "quick": "Inicio rápido",
-      "quickHint": "Empieza en blanco y agrega ejercicios sobre la marcha",
-      "fromProgram": "Empezar desde un programa",
+      "createFirst": "Crea tu primer programa",
+      "next": "Siguiente",
+      "addDays": "Agregar días a {{name}}",
       "loadingPrograms": "Cargando programas…",
-      "noPrograms": "Aún no hay programas",
-      "createFirst": "Crea tu primer programa →",
-      "noDays": "Aún no hay días"
+      "noPrograms": "Aún no hay programas"
     },
     "form": {
       "errors": {
