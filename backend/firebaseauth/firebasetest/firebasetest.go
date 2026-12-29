@@ -45,6 +45,8 @@ type Google struct {
 	// the stand-in's
 	users map[string]*user
 	codes map[string]string // code to address
+	// spent are the tokens of Apple's that signed somebody in: Google takes each once.
+	spent map[string]bool
 	next  int
 }
 
@@ -61,7 +63,7 @@ func New(t *testing.T) *Google {
 	t.Helper()
 	g := &Google{
 		Config: firebaseauth.Config{Project: Project, Emulator: os.Getenv("FIREBASE_AUTH_EMULATOR_HOST")},
-		users:  map[string]*user{}, codes: map[string]string{}, failAt: map[string]string{},
+		users:  map[string]*user{}, codes: map[string]string{}, spent: map[string]bool{}, failAt: map[string]string{},
 		before: map[string]func(*http.Request){}, lost: map[string]bool{},
 		Providers: socialtest.New(t),
 	}
@@ -317,6 +319,12 @@ func (g *Google) stand(m, email, password, id, code, newPassword, postBody strin
 		sub, _ := claims["sub"].(string)
 		address, _ := claims["email"].(string)
 		provider := form.Get("providerId")
+		if provider == "apple.com" {
+			if g.spent[form.Get("id_token")] {
+				return 400, "MISSING_OR_INVALID_NONCE : Duplicate credential received. Please try again with a new credential."
+			}
+			g.spent[form.Get("id_token")] = true
+		}
 		for id, u := range g.users {
 			if u.provider == provider && u.subject == sub {
 				return 200, map[string]any{"localId": id}

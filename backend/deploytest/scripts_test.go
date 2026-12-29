@@ -180,10 +180,50 @@ printf 200
 		{"tells which addresses exist", off + "," + duplicates, false},
 	} {
 		out, err := script(t, map[string]string{"gcloud": gcloud, "curl": curl},
-			[]string{"PROJECT=the-project", "SERVER_ACCOUNT=a@example.com", "GOOGLE_AUDIENCE=none", "OWN_MAIL=1", "SETTINGS={" + c.settings + "}"},
+			[]string{"PROJECT=the-project", "SERVER_ACCOUNT=a@example.com", "GOOGLE_AUDIENCE=none", "APPLE_BUNDLE_ID=none", "OWN_MAIL=1", "SETTINGS={" + c.settings + "}"},
 			"cloudrun/check-firebase.sh")
 		if (err == nil) != c.good {
 			t.Error(c.name, err, out)
+		}
+	}
+}
+
+// Apple's sign-in is refused ("audience does not match") unless the provider's client id is the app's
+// bundle id: the list of bundle ids alone is not enough.
+func TestCheckFirebaseReadsAppleSignIn(t *testing.T) {
+	needs(t, "bash", "jq", "curl")
+	gcloud := `echo 0123456789012345678901234567890123456789012345678901234567890123`
+	curl := `out= url= status=200
+while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift ;; https://*) url=$1 ;; esac; shift; done
+case $url in
+  */defaultSupportedIdpConfigs/apple.com) printf '%s' "$APPLE" >"$out"; [ -n "$APPLE" ] || status=404 ;;
+  */admin/v2/*) echo '{"client":{"permissions":{"disabledUserSignup":true}},"signIn":{"allowDuplicateEmails":true},"emailPrivacyConfig":{"enableImprovedEmailPrivacy":true}}' >"$out" ;;
+  *accounts:sendOobCode) echo '{"oobLink":"https://x.example.com/account/action?oobCode=abc"}' >"$out" ;;
+  *accounts:lookup) echo '{"users":[{"passwordUpdatedAt":1}]}' >"$out" ;;
+  *) echo '{"localId":"u1"}' >"$out" ;;
+esac
+printf $status
+`
+	const ids = `"appleSignInConfig":{"bundleIds":["com.example.app"]}`
+	for _, c := range []struct {
+		name, bundle, apple string
+		good                bool
+	}{
+		{"client id is the bundle id", "com.example.app", `{"enabled":true,"clientId":"com.example.app",` + ids + `}`, true},
+		{"bundle ids alone", "com.example.app", `{"enabled":true,` + ids + `}`, false},
+		{"another client id", "com.example.app", `{"enabled":true,"clientId":"com.example.web",` + ids + `}`, false},
+		{"switched off", "com.example.app", `{"clientId":"com.example.app",` + ids + `}`, false},
+		{"never set up", "com.example.app", "", false},
+		{"not offered", "none", "", true},
+	} {
+		out, err := script(t, map[string]string{"gcloud": gcloud, "curl": curl},
+			[]string{"PROJECT=the-project", "SERVER_ACCOUNT=a@example.com", "GOOGLE_AUDIENCE=none", "APPLE_BUNDLE_ID=" + c.bundle, "OWN_MAIL=1", "APPLE=" + c.apple},
+			"cloudrun/check-firebase.sh")
+		if (err == nil) != c.good {
+			t.Error(c.name, err, out)
+		}
+		if strings.Contains(out, "the-project") {
+			t.Error(c.name, "names the project", out)
 		}
 	}
 }
