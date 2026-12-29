@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://github.com/Cawlumm/lyftr/releases/latest"><img src="https://img.shields.io/github/v/release/Cawlumm/lyftr?label=release&color=1f9fb8" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1f9fb8" alt="AGPL-3.0 license" /></a>
+  <a href="https://github.com/Cawlumm/lyftr/stargazers"><img src="https://img.shields.io/github/stars/Cawlumm/lyftr?label=stars&color=1f9fb8" alt="Stars on GitHub" /></a>
 </p>
 
 <table>
@@ -76,7 +77,8 @@ Bug reports, ideas, [translations](CONTRIBUTING.md#translations) and pull reques
 [CONTRIBUTING.md](CONTRIBUTING.md). Exercises come from
 [open-exercise-db](https://github.com/Cawlumm/open-exercise-db), so fix a wrong one there.
 
-If you like Lyftr, tell a friend or [sponsor it](https://github.com/sponsors/Cawlumm).
+If you like Lyftr, give it a star so other people can find it, tell a friend, or
+[sponsor it](https://github.com/sponsors/Cawlumm).
 
 ## License
 
