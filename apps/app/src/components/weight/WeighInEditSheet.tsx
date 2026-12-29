@@ -48,7 +48,7 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
     const moved = date !== entryDay(entry)
     // No answer throws, and nothing is moved: the other one would be gone unasked.
     if (moved && !confirmed) {
-      const first = await weighInOn(date, entry.id)
+      const first = await weighInOn(date, { except: entry.id })
       if (first) { setTaken(first); return }
     }
     await client.weightAPI.update(entry.id, {
@@ -83,6 +83,8 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
 
   const done = () => {
     if (!log || save.busy || remove.busy) return
+    // Closing over the question is "Keep the first one": saving again would only ask it again.
+    if (taken) { onClose(); return }
     const changed = resolveWeightLbs(weight.text, log.weight, unit) !== log.weight || date !== entryDay(log) || notes.trim() !== (log.notes ?? '')
     // A second press after a refusal leaves it as it was.
     if (!known || !changed || save.error || rejected !== null) { onClose(); return }
@@ -95,7 +97,7 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
   const danger = semanticInk[isDark ? 'dark' : 'light'].error
   const error = rejected === null ? save.error || remove.error : weightError(rejected, unit)
   return (
-    <Sheet open={!!log} onClose={orAway(pad, done)} haptic="selection" labelledBy={titleId}>
+    <Sheet open={!!log} onClose={taken ? done : orAway(pad, done)} haptic="selection" labelledBy={titleId}>
       {!known ? <UnitQuestion titleId={titleId} /> : log && taken ? (
         <WeighInAgain
           titleId={titleId}

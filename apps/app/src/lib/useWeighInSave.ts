@@ -8,6 +8,9 @@ import { replaceWeighIn, weighInOn } from './weighIn'
 // no answer from the server, today is saved like any other unless this phone knows it is taken:
 // logging without a connection stays one press. Another day is said to be unchecked first.
 
+/** How long a press waits for the look at a day: a weigh-in is one press. */
+const LOOK_WAIT_MS = 2000
+
 export interface WeighInDraft {
   day: string
   lbs: number
@@ -48,7 +51,7 @@ export function useWeighInSave({ onDone, failed }: {
   const look = useAsyncAction(async (draft: WeighInDraft, shown?: WeightLog | null) => {
     let first: WeightLog | null | undefined
     try {
-      first = shown && entryDay(shown) === draft.day ? shown : await weighInOn(draft.day)
+      first = shown && entryDay(shown) === draft.day ? shown : await weighInOn(draft.day, { wait: LOOK_WAIT_MS })
     } catch {
       first = draft.day === todayStr() ? undefined : null
     }
@@ -65,7 +68,6 @@ export function useWeighInSave({ onDone, failed }: {
       const { first, draft } = question
       void (first && first.id >= 0 ? over.run(first, draft) : save.run(draft))
     },
-    cancel: () => { save.reset(); over.reset(); setQuestion(null) },
     busy: look.busy || save.busy || over.busy,
     error: save.error || over.error,
     reset: () => { save.reset(); over.reset(); setQuestion(null) },

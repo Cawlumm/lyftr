@@ -59,7 +59,7 @@ beforeEach(async () => {
   save = jest.spyOn(client.weightAPI, 'log').mockImplementation((async (data: object) => ({ id: 99, ...data })) as never)
   update = jest.spyOn(client.weightAPI, 'update').mockImplementation((async (id: number, data: object) => ({ id, ...data })) as never)
 })
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks() })
 
 const settle = () => act(async () => { await new Promise((next) => setTimeout(next, 0)) })
 const press = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })); await settle() }
@@ -162,6 +162,28 @@ describe('the quick weigh-in', () => {
     expect(view.queued).toHaveBeenCalled()
   })
 
+  const back = async (title: string) => { await fireEvent(screen.getByText(title), 'requestClose'); await settle() }
+
+  it('back on "already" keeps the first and closes', async () => {
+    server = [log(6, today, 190)]
+    const view = await quick(log(5, older, 180))
+    await press('Save')
+    await back('You already did today')
+    expect(view.close).toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('back on "could not check" saves nothing', async () => {
+    offline()
+    const view = await quick(log(5, older, 180))
+    await backDate(taken)
+    await press('Save')
+    await back('Could not check that day')
+    expect(view.close).toHaveBeenCalled()
+    expect(useLogOutbox.getState().entries).toHaveLength(0)
+  })
+
   it('with no answer, Cancel saves nothing and leaves the sheet', async () => {
     offline()
     const view = await quick(log(5, older, 180))
@@ -193,6 +215,33 @@ describe('a weigh-in moved to another day', () => {
     expect(update).not.toHaveBeenCalled()
     await press('Keep the first one')
     expect(update).not.toHaveBeenCalled()
+    expect(view.close).toHaveBeenCalled()
+  })
+
+  it('back on the question closes like keeping the first, and does not ask again', async () => {
+    server = [log(4, taken, 190)]
+    const view = await edit()
+    await press('Done')
+    const looks = jest.mocked(client.weightAPI.list).mock.calls.length
+    await fireEvent(screen.getByText('That day already has a weigh-in'), 'requestClose')
+    await settle()
+    expect(view.close).toHaveBeenCalled()
+    expect(jest.mocked(client.weightAPI.list).mock.calls).toHaveLength(looks)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('waits longer than a press does before giving up on the day', async () => {
+    let answer: (rows: WeightLog[]) => void = () => {}
+    const view = await edit()
+    jest.spyOn(client.weightAPI, 'list').mockImplementation(() => new Promise((done) => { answer = done }) as never)
+    jest.useFakeTimers()
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
+    await act(async () => { await jest.advanceTimersByTimeAsync(5000) })
+    expect(screen.queryByText(apiErrorMessage(new Error('timeout'), i18n.t('common.saveFailed')))).toBeNull()
+    jest.useRealTimers()
+    await act(async () => { answer([]) })
+    await settle()
+    expect(update).toHaveBeenCalledTimes(1)
     expect(view.close).toHaveBeenCalled()
   })
 
@@ -232,6 +281,41 @@ describe('the weight page', () => {
     await press('Log 180.0 lb')
     expect(screen.getByText('You already did today')).toBeTruthy()
     expect(save).not.toHaveBeenCalled()
+  })
+
+  const removeToday = async () => {
+    jest.spyOn(client.weightAPI, 'delete').mockImplementation((async (id: number) => { server = server.filter((l) => l.id !== id) }) as never)
+    server = [log(6, today, 190), log(5, older, 180)]
+    await render(<Weight />)
+    await settle()
+    await fireEvent.press(screen.getByRole('button', { name: /^190\.0 lb, [A-Z]/ }))
+    await press('Remove 190.0 lb')
+    await act(async () => { await new Promise((r) => setTimeout(r, 900)) })
+  }
+
+  it('asks when Undo would take the place of a weigh-in made since', async () => {
+    await removeToday()
+    server = [log(8, today, 185), ...server]
+    await press('Undo')
+    expect(screen.getByText('You already did today')).toBeTruthy()
+    expect(save).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('keeps an Undo pressed while Log is saving, and then asks about it', async () => {
+    let answer = () => {}
+    save.mockImplementationOnce(((data: object) => new Promise((done) => {
+      answer = () => { const made = { id: 9, ...data } as WeightLog; server = [made, ...server]; done(made) }
+    })) as never)
+    await removeToday()
+    await fireEvent.press(screen.getByRole('button', { name: /^Log 1/ }))
+    await settle()
+    await press('Undo')
+    expect(save).toHaveBeenCalledTimes(1)
+    await act(async () => { answer() })
+    await settle()
+    expect(screen.getByText('You already did today')).toBeTruthy()
+    expect(save).toHaveBeenCalledTimes(1)
   })
 
   it('asks before a refused one is sent again onto a taken day', async () => {

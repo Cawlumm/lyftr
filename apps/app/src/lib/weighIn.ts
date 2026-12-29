@@ -1,9 +1,6 @@
 import { dayToInstant, entryDay, relativeDayLabel, daysBetween, latestWeighIn, mergePendingWeights, todayStr, formatDay, type WeightLog } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 
-/** How long a press waits for the look at a day. */
-const LOOK_WAIT_MS = 2000
-
 /** The second weigh-in of a day, taken for the first one: the entry keeps its place. */
 export const replaceWeighIn = (old: WeightLog, lbs: number, notes: string) =>
   client.weightAPI.update(old.id, { weight: lbs, notes: notes.trim() || (old.notes ?? ''), logged_at: dayToInstant(entryDay(old), old.logged_at) })
@@ -16,15 +13,21 @@ const waitingFor = (day: string) => {
 
 /**
  * The weigh-in a day holds, whether or not it is on screen: what waits on this phone for it (id -1),
- * else the server's row other than `except`. Rejects when the server gave no answer in time.
+ * else the server's row other than `except`. Rejects when the server gave no answer, or none within
+ * `wait` ms where one is given; without it the client's own limit is the only one.
  */
-export async function weighInOn(day: string, except?: number): Promise<WeightLog | undefined> {
+export async function weighInOn(day: string, { except, wait }: { except?: number; wait?: number } = {}): Promise<WeightLog | undefined> {
   const waiting = latestWeighIn(waitingFor(day), undefined)
   if (waiting) return waiting
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), LOOK_WAIT_MS) })
-  const rows = await Promise.race([client.weightAPI.list({ from: day, to: day, limit: 2 }), late]).finally(() => clearTimeout(timer))
+  const asked = client.weightAPI.list({ from: day, to: day, limit: 2 })
+  const rows = await (wait === undefined ? asked : within(asked, wait))
   return (rows ?? []).find((l) => l.id !== except && entryDay(l) === day)
+}
+
+const within = <T>(answer: Promise<T>, ms: number) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms) })
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer))
 }
 
 /** Takes away what waits for a day, so it is not uploaded over a weigh-in moved there since. */

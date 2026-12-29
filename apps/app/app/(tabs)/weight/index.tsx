@@ -212,8 +212,16 @@ export default function Weight() {
     setRejected(null)
     void log.add({ day: todayStr(), lbs: weight.toLbs() }, today)
   }
-  // A removed weigh-in goes back as it was, at its own day and time.
-  const undo = (entry: WeightLog) => { void log.add({ day: entryDay(entry), lbs: entry.weight, notes: entry.notes, at: entry.logged_at }, today) }
+  // A removed weigh-in goes back as it was, at its own day and time. Its turn comes after a save or
+  // a question already under way: the Undo press is not lost, and it looks at the day they leave.
+  const [putBack, setPutBack] = useState<WeightLog[]>([])
+  const undo = (entry: WeightLog) => setPutBack((waiting) => [...waiting, entry])
+  useEffect(() => {
+    const [entry, ...rest] = putBack
+    if (!entry || log.busy || log.question) return
+    setPutBack(rest)
+    void log.add({ day: entryDay(entry), lbs: entry.weight, notes: entry.notes, at: entry.logged_at }, today)
+  }, [putBack, log.busy, log.question]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const editPending = (e: WeightOutboxEntry) => {
     fill(e.payload.weight)
@@ -369,7 +377,7 @@ export default function Weight() {
         onSuccess={() => { void refreshAll() }}
         onQueued={() => setQueuedToast(true)}
       />
-      <Sheet open={log.question != null} onClose={log.cancel} labelledBy="weigh-again" width="sm">
+      <Sheet open={log.question != null} onClose={log.reset} labelledBy="weigh-again" width="sm">
         {log.question ? (
           <WeighInAgain
             titleId="weigh-again"
@@ -378,7 +386,7 @@ export default function Weight() {
             busy={log.busy}
             error={log.error}
             onReplace={log.confirm}
-            onKeep={log.cancel}
+            onKeep={log.reset}
           />
         ) : null}
       </Sheet>

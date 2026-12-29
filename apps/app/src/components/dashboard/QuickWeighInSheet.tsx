@@ -118,7 +118,7 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
           error={save.error}
           onReplace={save.confirm}
           // Keeping the first ends it; with no first to keep, back to what was typed.
-          onKeep={save.question.first ? onClose : save.cancel}
+          onKeep={save.question.first ? onClose : save.reset}
         />
       ) : (
         <>
