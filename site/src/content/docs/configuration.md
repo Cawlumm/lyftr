@@ -15,6 +15,7 @@ Settings live in a `.env` file next to your `docker-compose.yml`. After a change
 | `PORT` | `80` | The port you open in the browser. |
 | `LYFTR_VERSION` | `stable` | Which version runs. See [Which version you get](../backups/#which-version-you-get). |
 | `BACKEND_ORIGIN` | `backend:3000` | Docker **service name**:port the frontend proxies `/api` to — not a host IP. Only change the port, to match a custom backend `PORT`. |
+| `OUTER_PROXY_ADDRESSES` | unset | The web container's setting. IPs/CIDRs of your own reverse proxy in front of it, comma-separated. Its `X-Forwarded-For` then names the visitor. See [HTTPS](../https/#tell-lyftr-your-proxys-address). |
 | `REGISTRATION` | `first-user` | Who may create an account: `open`, `first-user`, or `closed`. See below. |
 | `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Only of use on a server you run for other people. |
 | `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
@@ -43,6 +44,10 @@ of the people using it.
 The Compose file gives its own web container the fixed address `172.28.0.10` and trusts only that.
 If `172.28.0.0/16` clashes with your network, change the subnet, that address and `TRUSTED_PROXIES`
 in `docker-compose.yml` together. Use `none` if nothing stands in front of the backend.
+
+A reverse proxy of your own stands one step further out, in front of the web container. Do not add it
+to `TRUSTED_PROXIES`: the web container replaces `X-Forwarded-For` before the backend sees it. Name it in
+[`OUTER_PROXY_ADDRESSES`](../https/#tell-lyftr-your-proxys-address) instead.
 
 :::caution[Do not trust whole networks]
 Never set `192.168.0.0/16`, `10.0.0.0/8`, `0.0.0.0/0` or `::/0`. A person inside a trusted range can

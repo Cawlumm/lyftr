@@ -42,6 +42,7 @@ services:
     restart: unless-stopped
     environment:
       - BACKEND_ORIGIN=backend:3000
+      - OUTER_PROXY_ADDRESSES=${OUTER_PROXY_ADDRESSES:-}
     ports:
       - "${HTTP_PORT:-8080}:80"
     depends_on:

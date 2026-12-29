@@ -44,10 +44,8 @@ server {
 }
 ```
 
-Lyftr's own nginx overwrites `X-Forwarded-For` with the connecting address, and so should yours
-(`$remote_addr`, as above) so a client cannot choose its own address. If your proxy does not run on
-the same host or Docker network as Lyftr, set `TRUSTED_PROXIES` to its address (see
-[Configuration](../configuration/)).
+Write `X-Forwarded-For` as above (`$remote_addr`), so a visitor cannot choose their own address,
+and [tell Lyftr your proxy's address](#tell-lyftr-your-proxys-address).
 
 Importing a workout history or restoring an account from its export sends a file of up to 20 MB and
 can run for a couple of minutes, so a proxy
@@ -59,6 +57,151 @@ Then issue a certificate with [Certbot](https://certbot.eff.org):
 ```bash
 sudo certbot --nginx -d lyftr.example.com
 ```
+
+## Tell Lyftr your proxy's address
+
+Do this with every proxy. Lyftr limits sign-in attempts per address. Behind a proxy, every request
+comes from the proxy, so all your users share one address and one limit: a few wrong passwords by
+anyone can lock everyone out for a while.
+
+`OUTER_PROXY_ADDRESSES` in `.env` names your proxy. Lyftr's web container then takes the visitor's
+address from the `X-Forwarded-For` header your proxy sends, and only on requests from that address.
+`TRUSTED_PROXIES` is a different setting and stays as it is.
+
+### Find the address
+
+The address to name is the one Lyftr's web container sees, which is often not the proxy's address on
+your network. So read it from the log. Before you set anything, open Lyftr through your proxy, then:
+
+```bash
+docker compose logs --tail 20 frontend
+```
+
+The first field of a request line is the address. Ignore the `127.0.0.1` lines, which are the
+container checking itself. Set it and restart:
+
+```bash
+OUTER_PROXY_ADDRESSES=172.28.0.1
+```
+
+```bash
+docker compose up -d
+```
+
+Open Lyftr from your phone on mobile data. The log line must now show the phone's public address.
+If the value cannot be used, the web container does not start, and
+`docker compose logs frontend` says which entry is wrong.
+
+:::caution[Check that visitors differ before you name anything]
+Some Docker setups hide every address: rootless Docker, Docker Desktop (Windows and macOS), and IPv6
+visitors to a Docker network without IPv6. There, every visitor shows as the Docker gateway (such as
+`172.28.0.1`), with or without your proxy. Naming the gateway then lets **any visitor who reaches the
+port** choose their own address and get around the sign-in limit.
+
+So name the gateway only if nothing but your proxy can reach the port (see below). Otherwise open
+Lyftr directly, without the proxy, from two devices: if the log shows the same address for both,
+Docker is hiding them.
+:::
+
+### Proxy on the same host (Caddy or nginx installed on the server)
+
+Publish Lyftr on the loopback address, so that only programs on this server can reach it:
+
+```bash
+PORT=127.0.0.1:8080
+OUTER_PROXY_ADDRESSES=172.28.0.1
+```
+
+`172.28.0.1` is the gateway of the Compose network, which is how the web container usually sees a
+program on the host. Use the address from your log if it differs. Keep the proxy pointed at
+`localhost:8080`. (The Portainer stack calls the first setting `HTTP_PORT`.)
+
+### Proxy on another machine
+
+Name that machine's address as the log shows it, for example:
+
+```bash
+OUTER_PROXY_ADDRESSES=192.168.1.20
+```
+
+Allow the Lyftr port in that machine only, or in your firewall, if you can. Other visitors cannot
+set their address either way.
+
+### Proxy in a container (Traefik, Caddy)
+
+Put the proxy on Lyftr's network with a fixed address, and name that address. With Caddy in a
+`docker-compose.override.yml` beside Lyftr's file:
+
+```yaml
+services:
+  caddy:
+    image: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy-data:/data
+    networks:
+      lyftr:
+        ipv4_address: 172.28.0.20
+
+volumes:
+  caddy-data:
+```
+
+```caddyfile
+lyftr.example.com {
+    reverse_proxy frontend:80
+}
+```
+
+```bash
+OUTER_PROXY_ADDRESSES=172.28.0.20
+PORT=127.0.0.1:8080
+```
+
+A Traefik that runs from a file of its own joins the network the same way. The network is named after
+Lyftr's folder, usually `lyftr_lyftr` (`docker network ls`):
+
+```yaml
+# Traefik's compose file
+services:
+  traefik:
+    networks:
+      lyftr_lyftr:
+        ipv4_address: 172.28.0.20
+
+networks:
+  lyftr_lyftr:
+    external: true
+```
+
+```yaml
+# docker-compose.override.yml beside Lyftr's file
+services:
+  frontend:
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=lyftr_lyftr
+      - traefik.http.routers.lyftr.rule=Host(`lyftr.example.com`)
+      - traefik.http.routers.lyftr.tls.certresolver=letsencrypt
+      - traefik.http.services.lyftr.loadbalancer.server.port=80
+```
+
+`letsencrypt` is the name of the certificate resolver in your Traefik setup.
+
+### More than one proxy
+
+With something in front of your proxy too, such as a CDN or a tunnel, name every one of them,
+comma-separated. Each must add to the header rather than replace it: in nginx,
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` on the inner one. Caddy and Traefik
+replace the header from senders they do not know, so list the outer service in their trusted proxy
+setting.
+
+Name proxies only, never a range that your users are in. Lyftr refuses ranges that cover large parts
+of the internet, such as `0.0.0.0/0`.
 
 ## LAN-only? Get a real certificate anyway (recommended)
 
