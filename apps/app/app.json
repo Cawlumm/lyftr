@@ -86,6 +86,7 @@
       "expo-font",
       "@bacons/apple-targets",
       "@react-native-community/datetimepicker",
+      ["expo-notifications", { "enableRemoteNotifications": false }],
       [
         "expo-localization",
         {

@@ -61,7 +61,8 @@
         "off": "Off",
         "needsOk": "Lyftr needs your permission for this.",
         "blockedTitle": "Notifications are off for Lyftr",
-        "blockedText": "Turn them on in iPhone Settings to feel the end of a rest."
+        "blockedText": "Turn them on in your phone's Settings to feel the end of a rest.",
+        "late": "Android may deliver it late."
       },
       "restTimer": {
         "label": "Rest timer",

@@ -263,16 +263,10 @@ follows a press on the card with JavaScript asleep exactly as it follows the app
 discarding remove it. Every call also takes a delivered alert off the screen. There is no timer
 of our own and no second copy of the end.
 
-Android has the same one-alert rule through `expo-notifications`. The app uses separate high-
-importance channels for vibration and sound, removes the previous Lyftr request before every
-change, and schedules the new request from the store's absolute end timestamp. Android may still
-delay delivery under device power-saving policies, so the lock-screen behavior needs a real-device
-check.
-
 - **With the app open there is only the haptic.** `RestOverHaptic` in `WorkoutSessionLayer`, which
-  is mounted over every screen of the app, fires `haptic.restOver()`. The system shows no banner
-  with the app in front, because the app sets no presentation for notifications. A library that
-  installs a notification delegate would change that: check this again if one is added.
+  is mounted over every screen of the app, fires `haptic.restOver()`. Nothing is shown with the app
+  in front: see "One place for notifications" below for why that still holds with a library that
+  installs a notification delegate.
 - **With the app away it is a vibration, not a noise.** Outside the app iOS lets an app vibrate
   the phone only through a notification, and a notification vibrates as part of its sound. So the
   default names a sound file that holds silence (`lyftr-rest-silent.wav`, written by
@@ -297,8 +291,7 @@ check.
   (`RestBuzzOffer`). Someone who set up before the page existed meets it at their first rest.
   Once the system's question has been answered neither appears. Neither blocks: the setup page
   carries out the choice made on the plan whichever way it is answered. Native never asks by
-  itself. Android asks the same question through the local-notification permission and the web
-  keeps its current no-alert behavior.
+  itself. The web has no alert, and both are skipped there.
 - It is marked time-sensitive. That breaks through a Focus only in a build that has the
   entitlement `com.apple.developer.usernotifications.time-sensitive`, which `app.config.js` adds
   when the build's environment has `LYFTR_TIME_SENSITIVE=1`. EAS's pages list it among the
@@ -309,6 +302,50 @@ check.
   through silence (AlarmKit) is not built.
 - `activity-alarm.json`, beside the snapshot, is what the system held after the last change, read
   back from it. Nothing outside the app can ask the system, so the simulator proof reads this.
+
+## The alert on Android
+
+`lib/restAlarm.ts`, through expo-notifications, under the same name `lyftr.rest-end`. The rule is
+the iPhone's: the end of the rest is the only clock (the session store's `restEndsAt`, which the
+snapshot's `rest.ends_at` is made from), and the choice is the same Vibrate / With sound / Off.
+A tick sets it, "+15 s" moves it, skip, pause, undo, finishing and discarding remove it. It is
+JavaScript, which is enough here: Android has no lock screen card, so a rest only changes while
+the app runs. A rest that runs out with the app away leaves its alert to arrive; opening the app
+takes it off, whether it has arrived or not.
+
+- Two channels, `lyftr.rest-vibrate` and `lyftr.rest-sound`: Android fixes a channel's sound when
+  it is made, and from then on it is the person's to change in the phone's settings. Their names
+  are in the app's language.
+- A notification with neither `sound` nor `vibrate` in its content is marked silent by the library
+  whatever the channel says, so both are set on the content too.
+- **It may be late.** The app declares no exact-alarm permission, so the library uses
+  `setAndAllowWhileIdle`: never early, and Android 12 and newer promise only "within one hour",
+  more under battery saver or Doze. Settings says so. Exact delivery needs `SCHEDULE_EXACT_ALARM`
+  (the person switches it on under "Alarms & reminders"; not granted on a fresh install from
+  Android 14) or `USE_EXACT_ALARM` (granted by itself, but Play allows it to alarm, timer and
+  calendar apps). Neither is added without the owner's yes.
+  https://developer.android.com/develop/background-work/services/alarms
+  https://support.google.com/googleplay/android-developer/answer/16558241
+
+## One place for notifications
+
+`lib/notifications.ts` (with a `.web.ts` twin) is the only file that imports expo-notifications,
+and only Android calls it. The iPhone's rest alert stays native, because `+15 s` and Skip on the
+lock screen move or remove it while JavaScript sleeps. The library's native half is still in the
+iPhone app and shares its `UNUserNotificationCenter`:
+
+- The library's `NotificationCenterManager` makes itself the centre's delegate at launch.
+  `RestAlarm.swift` sets no delegate and no categories, and it only adds and removes requests
+  under its own name, so neither side replaces anything of the other's.
+- With no JavaScript handler the delegate answers `willPresent` with `[]`, and Android presents
+  nothing in front: the same as before the library.
+- **Importing the library installs a default handler that shows banner, list and sound.**
+  `lib/notifications.ts` takes it off with `setNotificationHandler(null)` as it loads it. Never set
+  a handler of ours that answers "nothing": after 3 s without an answer the library shows the
+  notification. `notifications.test.ts` holds it.
+- Push is off: the config plugin in `app.json` has `enableRemoteNotifications: false`, which keeps
+  `aps-environment` out of the entitlements (without the option, prebuild adds it). The option
+  exists from expo-notifications 58.1; `notifications.test.ts` holds the setting.
 
 ## Build switches
 

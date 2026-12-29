@@ -61,7 +61,8 @@
         "off": "Nada",
         "needsOk": "Lyftr necesita tu permiso para esto.",
         "blockedTitle": "Las notificaciones de Lyftr están desactivadas",
-        "blockedText": "Actívalas en los Ajustes del iPhone para notar el final de un descanso."
+        "blockedText": "Actívalas en los Ajustes del teléfono para sentir el final de un descanso.",
+        "late": "Android puede entregarlo con retraso."
       },
       "restTimer": {
         "label": "Temporizador de descanso",

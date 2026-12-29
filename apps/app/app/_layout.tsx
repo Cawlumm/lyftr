@@ -25,7 +25,8 @@ import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
 import { startWorkoutActivity } from '../src/lib/workoutActivity'
-import { startRestAlertNotifications, useRestAlert } from '../src/lib/restAlert'
+import { startRestAlarm } from '../src/lib/restAlarm'
+import { useRestAlert } from '../src/lib/restAlert'
 import { startActivitySample } from '../src/lib/workoutActivitySample'
 import { phoneOffered, useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
@@ -179,12 +180,13 @@ export default function RootLayout() {
     // What the phone does at the end of a rest, and whether that was offered: device-level.
     void useRestAlert.getState().hydrate()
     const stopActivity = startWorkoutActivity()
-    const stopRestAlerts = startRestAlertNotifications()
     const stopSample = startActivitySample()
+    // Android's alert at the end of a rest; the iPhone's is native.
+    const stopRestAlarm = startRestAlarm()
     return () => {
       stopActivity?.()
-      stopRestAlerts?.()
       stopSample?.()
+      stopRestAlarm?.()
     }
   }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydrateLogOutbox, hydratePrefs])
 

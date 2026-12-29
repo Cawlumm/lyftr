@@ -86,7 +86,6 @@ module.exports = ({ config }) => {
     version,
     plugins: [
       ...(config.plugins ?? []),
-      'expo-notifications',
       ...(apple ? [] : ['./plugins/withoutAppleSignIn']),
       ...(archs ? [['expo-build-properties', { android: { buildArchs: archs } }]] : []),
     ],
