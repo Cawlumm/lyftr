@@ -109,7 +109,7 @@ test('keyboard: change the day with the arrows and the date field', async ({ pag
   const prev = page.getByRole('button', { name: 'Previous day' })
   const next = page.getByRole('button', { name: 'Next day' })
   const title = page.getByRole('heading', { level: 1 })
-  await expect(next).toHaveCount(0)
+  await expect(next).toBeDisabled()
   await expect(title).toHaveText('Today')
   await prev.focus()
   await page.keyboard.press('Enter')

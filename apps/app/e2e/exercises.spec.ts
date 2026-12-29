@@ -86,7 +86,7 @@ test.describe('Exercise Detail', () => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
     await page.getByRole('link', { name: /^See all \d+ workouts?$/ }).click()
     await expect(page).toHaveURL(new RegExp(`/workouts/exercise/${exerciseId}/workouts$`))
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Workouts with')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Every time')
   })
 
   // The stub publishes two pictures for every exercise, as the catalog does.

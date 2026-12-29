@@ -86,7 +86,7 @@ test.describe('Food', () => {
 
   test('the day before has none of today, and only it has a way on', async ({ page }) => {
     await expect(mealRow(page, 'breakfast').getByText(new RegExp(SEED_PREFIX))).toBeVisible()
-    await expect(button(page, 'Next day')).toHaveCount(0)
+    await expect(button(page, 'Next day')).toBeDisabled()
     await button(page, 'Previous day').click()
     await expect(page.getByRole('heading', { name: 'Yesterday' })).toBeVisible()
     await expect(page.getByText(`${SEED_PREFIX}-breakfast`).locator('visible=true').and(page.getByTestId('food-entry'))).toHaveCount(0)
