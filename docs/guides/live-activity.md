@@ -263,6 +263,12 @@ follows a press on the card with JavaScript asleep exactly as it follows the app
 discarding remove it. Every call also takes a delivered alert off the screen. There is no timer
 of our own and no second copy of the end.
 
+Android has the same one-alert rule through `expo-notifications`. The app uses separate high-
+importance channels for vibration and sound, removes the previous Lyftr request before every
+change, and schedules the new request from the store's absolute end timestamp. Android may still
+delay delivery under device power-saving policies, so the lock-screen behavior needs a real-device
+check.
+
 - **With the app open there is only the haptic.** `RestOverHaptic` in `WorkoutSessionLayer`, which
   is mounted over every screen of the app, fires `haptic.restOver()`. The system shows no banner
   with the app in front, because the app sets no presentation for notifications. A library that
@@ -291,7 +297,8 @@ of our own and no second copy of the end.
   (`RestBuzzOffer`). Someone who set up before the page existed meets it at their first rest.
   Once the system's question has been answered neither appears. Neither blocks: the setup page
   carries out the choice made on the plan whichever way it is answered. Native never asks by
-  itself. iPhone only: on Android and the web there is no alert yet, and both are skipped.
+  itself. Android asks the same question through the local-notification permission and the web
+  keeps its current no-alert behavior.
 - It is marked time-sensitive. That breaks through a Focus only in a build that has the
   entitlement `com.apple.developer.usernotifications.time-sensitive`, which `app.config.js` adds
   when the build's environment has `LYFTR_TIME_SENSITIVE=1`. EAS's pages list it among the

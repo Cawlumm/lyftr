@@ -3,6 +3,14 @@ import { AppState, Platform } from 'react-native'
 import { createRestAlertStore, restAlertOfferDue, type AlertPermission } from '@lyftr/shared'
 import { WorkoutActivity } from '../../modules/workout-activity'
 import { storage } from './storage'
+import { useWorkoutSession } from './lyftr'
+import {
+  askRestAlertNotificationPermission,
+  restAlertNotificationPermission,
+  restAlertNotificationsSupported,
+  syncRestAlertNotification,
+  stopRestAlertNotifications,
+} from './restAlertNotifications'
 
 // The buzz at the end of a rest with the app away: the person's choice and the two offers (kept on
 // the phone), and the phone's own permission. The rules are in @lyftr/shared (stores/restAlert);
@@ -18,22 +26,57 @@ let previewAnswer: AlertPermission = PREVIEW === 'denied' ? 'denied' : 'undeterm
 const native = () => (Platform.OS === 'ios' && WorkoutActivity?.isSupported() ? WorkoutActivity : null)
 
 export const restAlertPhone = {
-  /** An iPhone build with the native half. Android and the web have no alert yet. */
-  supported: (): boolean => !!native() || !!PREVIEW,
+  /** Native iOS Live Activity or Android local notifications. The web keeps its current behavior. */
+  supported: (): boolean => !!native() || (Platform.OS === 'android' && restAlertNotificationsSupported()) || !!PREVIEW,
   permission: async (): Promise<AlertPermission> => {
     const module = native()
+    if (!module && Platform.OS === 'android') return restAlertNotificationPermission().catch(() => 'denied' as const)
     if (!module) return PREVIEW ? previewAnswer : 'denied'
     return module.alertPermission().catch(() => 'denied' as const)
   },
   /** The system's question. Only "Turn on" calls it. */
   ask: async (): Promise<boolean> => {
     const module = native()
+    if (!module && Platform.OS === 'android') {
+      return askRestAlertNotificationPermission().then((yes) => {
+        if (yes) {
+          const state = useWorkoutSession.getState()
+          syncRestAlertNotification({
+            restEndsAt: state.restEndsAt,
+            restPausedRemainingMs: state.restPausedRemainingMs,
+            mode: useRestAlert.getState().mode,
+          })
+        }
+        return yes
+      }).catch(() => false)
+    }
     if (!module) {
       if (PREVIEW) previewAnswer = 'granted'
       return !!PREVIEW
     }
     return module.askAlertPermission().catch(() => false)
   },
+}
+
+/** Keep Android's one local notification aligned with the persisted rest state. */
+export function startRestAlertNotifications(): (() => void) | null {
+  if (Platform.OS !== 'android') return null
+  const sync = () => {
+    const state = useWorkoutSession.getState()
+    syncRestAlertNotification({
+      restEndsAt: state.restEndsAt,
+      restPausedRemainingMs: state.restPausedRemainingMs,
+      mode: useRestAlert.getState().mode,
+    })
+  }
+  const workout = useWorkoutSession.subscribe(() => sync())
+  const alert = useRestAlert.subscribe(() => sync())
+  sync()
+  return () => {
+    workout()
+    alert()
+    stopRestAlertNotifications()
+  }
 }
 
 /** Whether the offer is due at this place, as the phone stands now. */
