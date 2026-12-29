@@ -114,7 +114,7 @@ interface NumberProps {
   padId?: string
   /** Under UnitLock: read only as well, for a keyboard that gets to it some other way. */
   locked: boolean
-  /** A weight added to the body's own: none is a dash, not something to fill in. */
+  /** A weight added to the body's own: none is +0, not something to fill in. */
   added: boolean
 }
 
@@ -178,7 +178,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
   const text = field === 'distance' && unit ? distance : valueText(field, value, unit)
   const typed = usePadText(pad, padId, field === 'duration' ? String(value.duration ?? '') : text)
   const at = usePadState(pad, (s) => s.at === padId)
-  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' && (!unit || added) ? '–' : '0')
+  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' && !unit ? '–' : field === 'weight' && added ? '+0' : '0')
   const label = t(({ weight: 'gym.labels.weight', reps: 'gym.labels.reps', distance: 'gym.labels.distance', duration: 'gym.labels.time' } as const)[field])
   // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
