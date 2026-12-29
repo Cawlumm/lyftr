@@ -1,4 +1,4 @@
-import { createPad } from './pad'
+import { createPad } from './padState'
 
 it('starts a number over when it is tapped again', () => {
   let value = '190'

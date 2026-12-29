@@ -1,7 +1,7 @@
 import { useReducer, useRef, type Ref } from 'react'
 import { Platform, TextInput, type StyleProp, type TextInputInstance, type TextStyle } from 'react-native'
 import { NO_KEYBOARD } from './Pad'
-import { decimalMark } from './numberLine'
+import { decimalMark } from './numberRule'
 import { insertedInto, sanitizeNumericInput, useNumericText } from '@lyftr/shared'
 
 interface Props {

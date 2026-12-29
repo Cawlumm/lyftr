@@ -181,6 +181,21 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('log food', async ({ page }) => { await check(page, '/nutrition/log') })
   test('weight entry', async ({ page }) => { await check(page, `/weight/${weightId}`) })
 
+  // A menu lies over the page, so its entries are measured on their own: scanned with the page,
+  // they would count as overlapping the controls under them.
+  test('menu entries', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/workouts/${workoutId}`)
+    await page.getByRole('button', { name: 'More for this workout', exact: true }).click()
+    const entries = page.getByRole('menuitem')
+    await expect(entries.first()).toBeVisible()
+    const small = await entries.evaluateAll((els, min) => els
+      .map((el) => ({ name: el.textContent, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.width < min - 0.5 || r.height < min - 0.5)
+      .map(({ name, r }) => `${name} ${Math.round(r.width)}x${Math.round(r.height)}`), MIN)
+    expect(small, `menu entries under ${MIN}x${MIN}`).toEqual([])
+  })
+
   // The signed-out screens, the welcome screen's two buttons and the folded server row included.
   test.describe('signed out', () => {
     test.use({ storageState: { cookies: [], origins: [] } })

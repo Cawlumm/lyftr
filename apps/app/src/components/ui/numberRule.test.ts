@@ -1,5 +1,5 @@
 import { i18n } from '@lyftr/shared'
-import { numberRule, showValue, stepValue, typeKey } from './numberLine'
+import { numberRule, showValue, stepValue, typeKey } from './numberRule'
 
 const type = (keys: string[], mode: 'numeric' | 'decimal' | 'clock', from = '185') =>
   keys.reduce((value, key, i) => typeKey(value, key, i === 0, mode), from)
@@ -29,7 +29,7 @@ describe('number line rules', () => {
   })
 
   it('reads typed digits as a clock', () => {
-    // The digits are kept as typed; pad.ts turns them into seconds.
+    // The digits are kept as typed; padState.ts turns them into seconds.
     expect(type(['9', '0', '5'], 'clock')).toBe('905')
     expect(type(['1', '3', '0', 'del'], 'clock')).toBe('13')
     expect(showValue('120', 'clock')).toBe('2:00')

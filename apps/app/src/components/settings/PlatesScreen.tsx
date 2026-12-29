@@ -5,7 +5,7 @@ import { formatNumber, plateArt, platesFor, uiMessage, useTranslation, weightSho
 import { AppText, ErrorState, Icon, Muted, SettingsRow, Toast, interactive } from '../ui'
 import { Check } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
-import { numberRule } from '../ui/numberLine'
+import { numberRule } from '../ui/numberRule'
 import { orAway, PadFoot, usePad, useFoot } from '../ui/Pad'
 import { Sheet, SheetHead } from '../ui/Sheet'
 import { LOAD } from '../progress/liftArt'

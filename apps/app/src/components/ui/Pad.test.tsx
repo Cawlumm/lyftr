@@ -3,7 +3,7 @@ import * as RN from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { NumberLine } from './NumberLine'
 import { keyUnder } from './NumberKeys'
-import { numberRule } from './numberLine'
+import { numberRule } from './numberRule'
 import { orAway, PadFoot, usePad } from './Pad'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
