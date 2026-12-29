@@ -64,7 +64,7 @@ export function LiftStage({ lift, plates, all = [] }: { lift: Lift; plates: Plat
   if (!bestPicture(lift.of)) return null
   return (
     <View {...HIDDEN} testID="lift-stage" pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: ROW.tall.box, overflow: 'hidden' }}>
-      {width && bar ? <SlidingBar draw={{ kind: 'bar', on, all: [...every, on] }} width={width} size={ROW.tall} z={barScale([...every, on], width, ROW.tall)} /> : null}
+      {width && bar ? <SlidingBar steady draw={{ kind: 'bar', on, all: [...every, on] }} width={width} size={ROW.tall} z={barScale([...every, on], width, ROW.tall)} /> : null}
       {shapes ? <Shapes shapes={shapes} /> : null}
     </View>
   )
