@@ -21,7 +21,8 @@ export function AnswerChips({ answers, onChange }: { answers: Answers; onChange:
     equipment: answers.equipment,
   }
   return (
-    <View className="flex-row flex-wrap gap-2">
+    // Wrapped, not a sideways row: on a narrow phone nothing showed there were more.
+    <View testID="answer-chips" className="flex-row flex-wrap gap-2">
       {QUESTIONS.map((step) => {
         const words = answerWords(t, step, taken)
         return (

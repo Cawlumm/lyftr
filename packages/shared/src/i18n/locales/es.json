@@ -100,7 +100,7 @@
         "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",
         "shareTitle": "Tu exportación de Lyftr",
         "saved": "Guardado {{name}}",
-        "takeOut": "Llevarme todo"
+        "takeOut": "Exportar datos"
       },
       "import": {
         "busy": "Leyendo tu archivo",
@@ -291,7 +291,7 @@
           "busy": "Importando…"
         },
         "bring": {
-          "title": "Traer entrenos",
+          "title": "Importar entrenos",
           "subtitle": "Desde un archivo CSV con una fila por serie.",
           "skipped": "Lo que ya está aquí se salta",
           "skippedHint": "Puedes hacerlo dos veces sin duplicados.",
@@ -313,10 +313,10 @@
     },
     "server": {
       "title": "Servidor",
-      "footnote": "El backend autoalojado al que se conecta esta app. Deja la URL en blanco para usar el predeterminado.",
+      "footnote": "El servidor al que se conecta esta app. Deja la dirección en blanco para usar el predeterminado.",
       "backend": {
-        "label": "Backend",
-        "default": "Backend predeterminado"
+        "label": "Dirección",
+        "default": "Servidor predeterminado"
       },
       "url": {
         "label": "URL del servidor",
@@ -389,7 +389,8 @@
       "title": "Comida",
       "track": "Mostrar comida",
       "hidden": "Oculta en todas partes. No se borra nada.",
-      "targets": "Metas diarias"
+      "targets": "Metas diarias",
+      "noTarget": "Sin definir"
     },
     "look": {
       "title": "Apariencia",
@@ -823,9 +824,9 @@
         "certificateUntrustedIos": "Este dispositivo no confía en el certificado del servidor. La mejor solución: dale al servidor un certificado real — un proxy inverso puede emitir uno para un nombre de host de red local sin abrir puertos. O instala tu propia CA como perfil y actívala en Ajustes → General → Información → Ajustes de confianza de los certificados, con lo que todas las apps del dispositivo confiarán en ella, no solo Lyftr.",
         "hostnameMismatch": "El certificado del servidor no cubre esta dirección. Vuelve a emitirlo con este nombre de host o esta IP en el Nombre alternativo del sujeto (SAN) del certificado.",
         "timeout": "El servidor no respondió a tiempo. Revisa que esté en marcha y accesible desde este dispositivo.",
-        "unreachable": "No se pudo conectar con el servidor. Revisa la URL y que el backend esté en marcha.",
+        "unreachable": "No se pudo conectar con el servidor. Revisa tu conexión y la dirección del servidor.",
+        "unknown": "No se puede conectar con el servidor. Revisa tu conexión y la dirección del servidor.",
         "unknownWeb": "No se puede conectar con el servidor. Revisa la URL, que el backend esté en marcha y que permita el origen de esta app (CORS).",
-        "unknownNative": "No se puede conectar con el servidor. Revisa la URL y que el backend esté en marcha y accesible desde este dispositivo.",
         "withDetail": "{{message}} ({{detail}})"
       }
     },
@@ -954,8 +955,8 @@
       "same": "Más o menos como hace una semana",
       "averageNote": "La línea es la media de 7 días; los puntos, cada día.",
       "chartLabel": "Media de 7 días, de {{from}} el {{start}} a {{to}} el {{end}}",
-      "todayMark": "hoy, {{weight}}",
-      "dayMark": "{{day}}, {{weight}}",
+      "todayMark": "media de 7 días {{weight}}",
+      "dayMark": "{{day}}, media {{weight}}",
       "range": {
         "month": "Mes",
         "quarter": "3 meses",
@@ -990,7 +991,8 @@
       "removed": "{{weight}} {{unit}} quitado",
       "undo": "Deshacer",
       "keepFirst": "Dejar el primero",
-      "first": "La primera"
+      "first": "La primera",
+      "quarterShort": "3 m"
     }
   },
   "programs": {
@@ -1120,7 +1122,8 @@
       "ready_many": "Listo para más en {{count}} ejercicios",
       "workouts_many": "{{count}} entrenos",
       "restShort": "Descanso",
-      "best": "Una nueva marca"
+      "best": "Una nueva marca",
+      "startWorkout": "Empezar entreno"
     },
     "new": {
       "numbered": "Programa {{n}}",
@@ -1166,7 +1169,7 @@
       "breakfast": "Desayuno",
       "lunch": "Almuerzo",
       "dinner": "Cena",
-      "snacks": "Snacks"
+      "snacks": "Tentempiés"
     },
     "macro": {
       "protein": "Proteína",
@@ -1229,7 +1232,7 @@
         "breakfast": "Copiar el desayuno a hoy",
         "lunch": "Copiar el almuerzo a hoy",
         "dinner": "Copiar la cena a hoy",
-        "snacks": "Copiar los snacks a hoy"
+        "snacks": "Copiar los tentempiés a hoy"
       },
       "gramsProtein": "g de proteína",
       "gramsCarbs": "g de carbos",
@@ -1250,7 +1253,7 @@
         "breakfast": "Añadir más al desayuno",
         "lunch": "Añadir más al almuerzo",
         "dinner": "Añadir más a la cena",
-        "snacks": "Añadir más a los snacks"
+        "snacks": "Añadir más a los tentempiés"
       },
       "copyToToday": "Copiar a hoy"
     },
@@ -1261,7 +1264,7 @@
         "breakfast": "Añadir al desayuno",
         "lunch": "Añadir al almuerzo",
         "dinner": "Añadir a la cena",
-        "snacks": "Añadir a los snacks"
+        "snacks": "Añadir a los tentempiés"
       },
       "take": "Elegir {{name}}",
       "list": {
@@ -1319,7 +1322,7 @@
       "refused_many": "{{count}} no se aceptaron",
       "done": "Listo, {{kcal}} kcal añadidas",
       "all": "Toda tu comida",
-      "allHint": "Favoritos, ayer, anotada a mano",
+      "allHint": "Favoritos, ayer, los tuyos",
       "notHere": "¿No está? Créala",
       "figures": "{{kcal}} kcal, {{protein}} de proteína",
       "allFigures": "Todas las cifras",
@@ -1954,9 +1957,9 @@
       "show_one": "Ver {{count}}",
       "show_many": "Ver {{count}}",
       "show_other": "Ver {{count}}",
-      "showMore_one": "Ver {{count}}+",
-      "showMore_many": "Ver {{count}}+",
-      "showMore_other": "Ver {{count}}+",
+      "showMore_one": "Ver resultados",
+      "showMore_many": "Ver resultados",
+      "showMore_other": "Ver resultados",
       "oneMuscle": "Un músculo de {{part}}",
       "onlyMine": "Solo mis ejercicios",
       "yoursMark": "Tuyo",
@@ -2004,7 +2007,6 @@
       "muscles": "Músculos",
       "howTo": "Cómo se hace",
       "also": "también {{list}}",
-      "showMuscles": "Ver los músculos",
       "addTo": "Añadir a {{day}}",
       "added": "Añadido a {{day}}",
       "addFailed": "No se pudo añadir a tu programa",
@@ -2094,7 +2096,7 @@
         "record": "Marca"
       },
       "list": {
-        "title": "Entrenamientos con {{name}}",
+        "title": "Cada vez",
         "loadMore": "Cargar más"
       },
       "empty": {
@@ -2396,10 +2398,7 @@
     "line": {
       "kcal": "kcal",
       "left": "quedan {{amount}}",
-      "over": "{{amount}} de más",
-      "down": "−{{amount}} en 7 días",
-      "up": "+{{amount}} en 7 días",
-      "noChange": "Sin cambios en 7 días"
+      "over": "{{amount}} de más"
     },
     "missing": {
       "programs": "No llegaron tus programas",
@@ -2433,7 +2432,7 @@
   "yearReview": {
     "title": "Resumen del año",
     "bannerTitle": "Tu {{year}} en Lyftr está listo",
-    "bannerBody": "Siete páginas, un disco por cada entreno",
+    "bannerBody": "Un disco por cada entreno",
     "dismiss": "Ocultar",
     "close": "Cerrar",
     "prev": "Tarjeta anterior",
@@ -2539,7 +2538,8 @@
       "more_many": "Registra {{count}} más para desbloquear tu resumen.",
       "more_other": "Registra {{count}} más para desbloquear tu resumen.",
       "closed": "Un resumen necesita al menos {{min}} entrenamientos en el año.",
-      "start": "Empezar un entreno"
+      "start": "Empezar un entreno",
+      "none": "Tu año empieza con un entreno."
     },
     "sheet": {
       "title": "Comparte tu año",
@@ -2727,7 +2727,6 @@
     },
     "plan": {
       "title": "Tu plan está listo",
-      "subtitle": "Toca una respuesta para cambiarla.",
       "changeAnswer": "{{answer}}. Cambiar esta respuesta",
       "dayNumber": "Día {{number}}",
       "size": "{{exercises}}, unos {{minutes}} min",
@@ -2932,7 +2931,8 @@
     "count_one": "{{count}} entreno",
     "count_other": "{{count}} entrenos",
     "count_many": "{{count}} entrenos",
-    "weekInMonth": "{{from}} al {{to}} de {{month}}"
+    "weekInMonth": "{{from}} al {{to}} de {{month}}",
+    "legendOther": "Otros"
   },
   "pad": {
     "next": "Siguiente: {{name}}",

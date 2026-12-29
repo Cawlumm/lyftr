@@ -10,7 +10,15 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
 
+// What each block of the page was told about its own start.
+const mockStarts: { at: number; delay?: number; fadeMs?: number }[] = []
+jest.mock('../ui/Arrive', () => {
+  const real = jest.requireActual('../ui/Arrive')
+  return { ...real, Arrive: (props: { at: number; delay?: number; fadeMs?: number; children: unknown }) => { mockStarts.push(props); return require('react').createElement(real.Arrive, props) } }
+})
+
 import { Text } from 'react-native'
+import { LayerContext, type Layer } from '../ui/Arrive'
 import { OnboardingStep } from './OnboardingStep'
 
 const flat = (style: unknown): Record<string, unknown> => Object.assign({}, ...[style].flat(3).filter(Boolean))
@@ -76,5 +84,24 @@ describe('OnboardingStep', () => {
   it('Skip is a 44px target', async () => {
     await render(<OnboardingStep {...base} onSkip={jest.fn()}><Text>x</Text></OnboardingStep>)
     expect(flat(screen.getByRole('button', { name: 'Skip' }).props.style).minHeight).toBeGreaterThanOrEqual(44)
+  })
+})
+
+// An answer flies to the bar across the top of the next question.
+describe('the next question', () => {
+  const moving: Layer = { leaving: false, dir: 1, quiet: false, arrives: true, delay: 0, keepsChrome: true }
+  const headingStart = async (layer: Layer, step: number | undefined) => {
+    mockStarts.length = 0
+    await render(<LayerContext.Provider value={layer}><OnboardingStep {...base} step={step}><Text>x</Text></OnboardingStep></LayerContext.Provider>)
+    return mockStarts.find((p) => p.at === 0)
+  }
+
+  it('waits with its words until the flight has landed, then fades them in', async () => {
+    expect(await headingStart(moving, 2)).toMatchObject({ delay: 420, fadeMs: 180 })
+  })
+
+  it('does not wait where nothing was answered, or where no question is counted', async () => {
+    expect((await headingStart({ ...moving, quiet: true }, 2))?.delay).toBeUndefined()
+    expect((await headingStart(moving, undefined))?.delay).toBeUndefined()
   })
 })

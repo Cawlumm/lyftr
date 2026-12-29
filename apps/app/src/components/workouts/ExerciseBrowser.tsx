@@ -290,7 +290,7 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
               // "No exercises found" is only true if we heard back; on a failed fetch it would
               // read as an empty catalogue rather than a connection that dropped.
               listError ? (
-                <ErrorState title={t('exercises.picker.loadFailed')} message={listError} onRetry={retryList} />
+                <ErrorState size="page" title={t('exercises.picker.loadFailed')} message={listError} onRetry={retryList} />
               ) : hasMyGroup ? <View /> : nothingFound ? (
                 <View className="gap-1">
                   <Pressable

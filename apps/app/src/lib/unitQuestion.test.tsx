@@ -255,3 +255,11 @@ it('a set typed as kg reads the same after a restart that finds the account in l
   expect(reads(screen.getByLabelText(WEIGHT_FIELD))).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
 })
+
+it('does not put the question over a page that failed to load', async () => {
+  jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
+  jest.spyOn(client.weightAPI, 'stats').mockRejectedValue(new Error('down'))
+  await render(<Weight />)
+  await act(async () => { await new Promise((r) => setTimeout(r, ASK_AFTER_MS + 300)) })
+  expect(screen.queryByText(QUESTION)).toBeNull()
+})

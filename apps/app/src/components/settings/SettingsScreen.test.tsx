@@ -43,9 +43,17 @@ describe('Settings: tracking food', () => {
     expect(tabs.result.current).toEqual(['home', 'train', 'progress'])
   })
 
-  it.each([['server', '0 kcal'], ['phone', 'Not set']] as const)('a 0 target on a %s reads "%s"', async (place, shown) => {
+  const handed = { calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65, targets_chosen: undefined as boolean | undefined }
+  it.each([
+    ['server', 'numbers nobody chose', { ...handed, targets_chosen: false }, 'Not set'],
+    ['server', 'the same numbers, saved', { ...handed, targets_chosen: true }, '2,000 kcal'],
+    ['server', 'an older server that does not say', handed, '2,000 kcal'],
+    ['server', 'a 0', { ...handed, calorie_target: 0 }, 'Not set'],
+    ['phone', 'a 0', { ...handed, calorie_target: 0 }, 'Not set'],
+    ['phone', 'typed numbers', handed, '2,000 kcal'],
+  ] as const)('targets on a %s with %s read right', async (place, _what, targets, shown) => {
     useAuthStore.setState({ place })
-    useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 0, display_name: 'Sam' } }))
+    useSettingsStore.setState((s) => ({ settings: { ...s.settings, ...targets, display_name: 'Sam' } }))
     await render(<SettingsScreen />)
     expect(screen.getByText(shown)).toBeTruthy()
     useAuthStore.setState({ place: 'server' })
@@ -130,4 +138,13 @@ describe('Plates and bar', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     expect(screen.getByText("Couldn't load your plates")).toBeTruthy()
   })
+})
+
+it('dates someone from their first workout where that is before their account', async () => {
+  useAuthStore.setState({ place: 'server', user: { id: 7, email: 'a@b.c', created_at: '2026-12-20T12:00:00Z' } as never })
+  const summaries = jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([{ id: 2, day: '2026-11-30' }, { id: 1, day: '2026-11-17' }] as never)
+  await render(<SettingsScreen />)
+  await act(async () => {})
+  expect(screen.getByText('With Lyftr since November 2026')).toBeTruthy()
+  summaries.mockRestore()
 })

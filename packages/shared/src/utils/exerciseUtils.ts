@@ -340,4 +340,4 @@ export function howToSteps(steps: readonly string[], custom = false): HowToStep[
  * A catalogue name as a list has room for it: the grip that is the usual one is left unsaid
  * ("Barbell Bench Press - Medium Grip"). Other grips stay: they are another lift.
  */
-export const shortExerciseName = (name: string): string => name.replace(/ - Medium Grip$/i, '')
+export const shortExerciseName = (name: string): string => name.replace(/ - (Medium Grip|agarre medio)$/i, '')

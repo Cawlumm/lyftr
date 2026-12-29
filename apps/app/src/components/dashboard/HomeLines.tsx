@@ -3,6 +3,7 @@ import { AppText, Button, Icon, interactive, linkProps } from '../ui'
 import { ChevronRight, Plus, type LucideIcon } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
+import { Notice } from '../ui/Notice'
 
 // One figure on one line: what it is, how it stands, and the quick way to add to it.
 export function FigureLine({ value, unit, note, label, href, onOpen, add }: {
@@ -62,10 +63,5 @@ export function TrackLine({ icon, title, onPress }: { icon: LucideIcon; title: s
 
 /** One part of the page that did not come, said where it would have been. */
 export function MissingLine({ text, retry, onRetry }: { text: string; retry: string; onRetry: () => void }) {
-  return (
-    <View role="alert" className="my-1.5 min-h-[60px] flex-row items-center gap-3 rounded-[20px] border border-surface-border bg-surface-raised py-1 pl-4 pr-1">
-      <AppText variant="bodySemibold" className="min-w-0 flex-1">{text}</AppText>
-      <Button size="sm" variant="ghost" title={retry} onPress={onRetry} />
-    </View>
-  )
+  return <Notice alert className="my-1.5 min-h-[60px]" title={text} action={{ label: retry, onPress: onRetry }} />
 }

@@ -10,15 +10,14 @@ import { Arrive, LayerContext, type Layer } from './ui/Arrive'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H } from './ui/brand'
 import { scrollBleed } from './ui/ContentColumn'
 import { HIDDEN } from './ui/hidden'
-import { IconButton } from './ui/IconButton'
-import { ArrowLeft } from './ui/icons'
+import { BackButton } from './ui/BackButton'
 import { KeyboardAvoid } from './ui/KeyboardAvoid'
 import { AppText } from './ui/Typography'
 
-// The buddy holds a key up in the top corner, whole, in the row beside the brand mark: his feet end
-// above the title and his hand at the column's edge, so he is never cut off or under text.
+// The buddy holds a key up in the top corner, whole, clear of the top of the screen and of the text:
+// the title and the line under it keep his column free.
 const BUDDY_H = 92
-const BUDDY_FEET_Y = 98
+const BUDDY_FEET_Y = 122
 const BUDDY = BUDDY_H / MASCOT_FIGURE_H
 // He lands waving and then holds up the key. The two pictures stand on the same feet, and the key's
 // right edge is the one that stops at the column.
@@ -85,15 +84,7 @@ export function AuthStack({ heading, subtitle, onBack, children }: { heading: st
           >
             <CornerBuddy />
             <View className="gap-2 pt-8">
-              <View className="-ml-2 self-start">
-                <IconButton
-                  icon={ArrowLeft}
-                  label={t('common.goBack')}
-                  variant="ghost"
-                  size="md"
-                  onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.navigate('/welcome')))}
-                />
-              </View>
+              <BackButton label={t('common.goBack')} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.navigate('/welcome')))} />
               <Arrive at={0}>
                 {/* Room for the buddy beside the title. */}
                 <View className="mt-4 gap-2 pr-[104px]">

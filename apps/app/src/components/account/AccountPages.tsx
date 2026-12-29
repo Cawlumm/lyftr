@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { TextInputInstance } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import {
   lengthRuleLabel, newPasswordRules, registrationOpen, resetCodeOf, termsLinks, useTranslation, type SocialProvider,
@@ -80,6 +81,8 @@ export function CreateAccount() {
   const adds = useAuthStore((s) => s.phoneData)
   // Made once: when only what follows failed, the next try signs in to it.
   const made = useRef('')
+  const emailBox = useRef<TextInputInstance>(null)
+  const passwordBox = useRef<TextInputInstance>(null)
   const { enter, form, busy: entering, question } = useEnter()
   const { asked: asksInvite } = useInviteAsked(info, form.code, askAgain)
   const social = useSocial({ consent: terms ? consent : undefined, invite_code: asksInvite ? invite.trim() || undefined : undefined })
@@ -99,7 +102,8 @@ export function CreateAccount() {
   const rules = newPasswordRules({ password, confirm: password })
   const typed = <T,>(set: (v: T) => void) => (v: T) => { form.clear(); social.form.clear(); setWrong(null); set(v) }
   const submit = () => {
-    if (!looksLikeEmail(email)) return setWrong('email')
+    if (!looksLikeEmail(email)) { emailBox.current?.focus(); return setWrong('email') }
+    if (!rules.ready) return passwordBox.current?.focus()
     if (asksInvite && !invite.trim()) return setWrong('invite')
     if (terms && !consent) return setWrong('consent')
     setWrong(null)
@@ -129,12 +133,12 @@ export function CreateAccount() {
       title={t('auth.register.heading')}
       subtitle={t(adds ? 'account.create.addsSub' : 'account.create.sub')}
       error={wrong === 'consent' ? t('errors.api.codes.CONSENT_REQUIRED') : taken || badInvite ? null : form.said ?? social.form.said}
-      primary={{ label: t('auth.register.submit'), busyLabel: t('account.create.busy'), onPress: submit, busy: entering, disabled: !rules.ready || social.busy }}
+      primary={{ label: t('auth.register.submit'), busyLabel: t('account.create.busy'), onPress: submit, busy: entering, disabled: social.busy }}
       social={<SocialButtons busy={busy} onPress={withProvider} />}
       ways={signIn}
     >
-      <EmailField value={email} onChangeText={typed(setEmail)} error={wrong === 'email' ? t('auth.validation.emailInvalid') : taken ? form.said : null} />
-      <PasswordField id="account-new-password" label={t('auth.field.password')} value={password} onChangeText={typed(setPassword)} textContentType="newPassword">
+      <EmailField ref={emailBox} value={email} onChangeText={typed(setEmail)} error={wrong === 'email' ? t('auth.validation.emailInvalid') : taken ? form.said : null} />
+      <PasswordField ref={passwordBox} id="account-new-password" label={t('auth.field.password')} value={password} onChangeText={typed(setPassword)} textContentType="newPassword">
         <PasswordRule state={rules.length}>{lengthRuleLabel(password)}</PasswordRule>
       </PasswordField>
       {asksInvite ? (
@@ -164,6 +168,8 @@ export function ForgotPassword() {
   // The code works once: after that only the sign-in is tried again.
   const [reset, setReset] = useState(false)
   const mail = useAsk()
+  const codeBox = useRef<TextInputInstance>(null)
+  const newBox = useRef<TextInputInstance>(null)
   const spent = useRef(false)
   // A provider's sign-in that led here is joined to the account with the new password.
   const joins = useRef(ways.joins ? takeWaiting() : null)
@@ -229,10 +235,15 @@ export function ForgotPassword() {
       onBack={toEmail}
       error={badCode ? null : form.said ?? mail.said}
       hint={again ? t('account.forgot.sentAgain') : null}
-      primary={{ label: t('account.forgot.submit'), busyLabel: t('account.signIn.busy'), onPress: () => enter(save), busy, disabled: !rules.ready || resetCodeOf(code).length < 6 }}
+      primary={{ label: t('account.forgot.submit'), busyLabel: t('account.signIn.busy'), onPress: () => {
+        if (resetCodeOf(code).length < 6) return codeBox.current?.focus()
+        if (!rules.ready) return newBox.current?.focus()
+        enter(save)
+      }, busy }}
       ways={<Way title={t('account.forgot.again')} onPress={() => { form.clear(); void send() }} disabled={busy || mail.busy} />}
     >
       <FormField
+        ref={codeBox}
         label={t('account.forgot.code')}
         value={code}
         onChangeText={typed(setCode)}
@@ -245,7 +256,7 @@ export function ForgotPassword() {
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
       />
-      <PasswordField id="account-new-password" label={t('settings.account.password.new')} value={password} onChangeText={typed(setPassword)} textContentType="newPassword">
+      <PasswordField ref={newBox} id="account-new-password" label={t('settings.account.password.new')} value={password} onChangeText={typed(setPassword)} textContentType="newPassword">
         <PasswordRule state={rules.length}>{lengthRuleLabel(password)}</PasswordRule>
       </PasswordField>
       {question}
@@ -269,6 +280,7 @@ export function SetPassword() {
   const [password, setPassword] = useState('')
   const form = useAsk()
   const rules = newPasswordRules({ password, confirm: password })
+  const passwordBox = useRef<TextInputInstance>(null)
   const save = () => form.run(async () => {
     const social = await askProvider(proof!)
     if (!social) return
@@ -287,9 +299,9 @@ export function SetPassword() {
       title={t('account.setPassword.title')}
       subtitle={t('account.setPassword.sub', { provider: t(`account.social.names.${proof}`) })}
       error={form.said}
-      primary={{ label: t('account.setPassword.submit', { provider: t(`account.social.names.${proof}`) }), onPress: () => { void save() }, busy: form.busy, disabled: !rules.ready }}
+      primary={{ label: t('account.setPassword.submit', { provider: t(`account.social.names.${proof}`) }), onPress: () => { if (rules.ready) void save(); else passwordBox.current?.focus() }, busy: form.busy }}
     >
-      <PasswordField id="account-first-password" label={t('settings.account.password.new')} value={password} onChangeText={(v) => { form.clear(); setPassword(v) }} textContentType="newPassword">
+      <PasswordField ref={passwordBox} id="account-first-password" label={t('settings.account.password.new')} value={password} onChangeText={(v) => { form.clear(); setPassword(v) }} textContentType="newPassword">
         <PasswordRule state={rules.length}>{lengthRuleLabel(password)}</PasswordRule>
       </PasswordField>
     </Form>

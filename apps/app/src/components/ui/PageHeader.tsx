@@ -1,7 +1,6 @@
 import { ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
-import { ArrowLeft } from './icons'
-import { IconButton } from './IconButton'
+import { BackButton } from './BackButton'
 import { AppText } from './Typography'
 
 interface Props {
@@ -33,9 +32,7 @@ export function PageHeader({ title, titleLines, subtitle, action, back }: Props)
     return (
       <View>
         <View testID="back-row" className="min-h-11 flex-row items-center justify-between gap-3 pt-2">
-          <View className="-ml-2">
-            <IconButton icon={ArrowLeft} label={back.label} onPress={back.onPress} variant="ghost" size="md" />
-          </View>
+          <BackButton label={back.label} onPress={back.onPress} />
           {action ? <View className="flex-row items-center">{action}</View> : null}
         </View>
         {heading || line ? <View className="mt-2">{heading}{line}</View> : null}

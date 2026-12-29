@@ -1,6 +1,6 @@
 import { Pressable, Text, View, useWindowDimensions } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { hasEquipmentToShow, lastSetFor, lastTimeWords, useTranslation, weightShort, type Exercise } from '@lyftr/shared'
+import { shortExerciseName, hasEquipmentToShow, lastSetFor, lastTimeWords, useTranslation, weightShort, type Exercise } from '@lyftr/shared'
 import { useLastTimes } from '../../lib/useLastTime'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { AppText, Sheet } from '../ui'
@@ -35,7 +35,7 @@ export function HowToSheet({ exercise, action, onAction, onClose }: {
         <LinearGradient pointerEvents="none" colors={[MOTION_SKY[isDark ? 'dark' : 'light'].fade[0], `${MOTION_SKY[isDark ? 'dark' : 'light'].fade[0]}00`]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }} />
         <View className="flex-row items-center gap-3 px-5 pb-1">
           <View className="flex-1">
-            <View nativeID="how-to-sheet"><AppText variant="heading" numberOfLines={2}>{exercise.name}</AppText></View>
+            <View nativeID="how-to-sheet"><AppText variant="heading" numberOfLines={2}>{shortExerciseName(exercise.name)}</AppText></View>
             <AppText variant="caption" color="secondary">{facts}</AppText>
           </View>
           <Pressable onPress={onClose} accessibilityRole={WEB_BUTTON} className="min-h-11 min-w-14 items-end justify-center active:opacity-60">

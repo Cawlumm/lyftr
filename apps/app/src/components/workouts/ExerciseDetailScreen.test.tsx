@@ -493,3 +493,14 @@ describe('ExerciseDetailScreen tracking type', () => {
     expect(screen.queryByRole('button', { name: 'Exercise actions' })).toBeNull()
   })
 })
+
+describe('ExerciseDetailScreen name', () => {
+  it('is the short one in the title, with the full one once under it, and no little figure', async () => {
+    jest.spyOn(client.exerciseAPI, 'get').mockResolvedValue({ ...base, name: 'Barbell Bench Press - Medium Grip' })
+    mockHistory()
+    await render(<ExerciseDetailScreen backFallback="/workouts" />)
+    expect(await screen.findByText('Barbell Bench Press')).toBeTruthy()
+    expect(screen.getAllByText('Barbell Bench Press - Medium Grip')).toHaveLength(1)
+    expect(screen.queryByTestId('small-figure')).toBeNull()
+  })
+})

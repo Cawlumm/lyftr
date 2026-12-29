@@ -137,7 +137,7 @@ func DemoData(db *sql.DB, primer CatalogPrimer) {
 }
 
 func buildDemoData(q querier, userID int64, now time.Time) error {
-	if _, err := q.Exec(`UPDATE user_settings SET weight_unit = 'lbs', calorie_target = 2400, protein_target = 175,
+	if _, err := q.Exec(`UPDATE user_settings SET weight_unit = 'lbs', targets_chosen = 1, calorie_target = 2400, protein_target = 175,
 		carb_target = 260, fat_target = 75, timezone = ?, goal = 'build_muscle', days_per_week = ?,
 		experience = 'some', equipment = '["barbell","dumbbell","machine","cable"]' WHERE user_id = ?`,
 		demoZone, demoDaysPerWeek, userID); err != nil {

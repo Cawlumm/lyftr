@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { View } from 'react-native'
-import { workoutTitle, useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
+import { shortExerciseName, workoutTitle, useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
 import { DateInput, Sheet, SheetHead } from '../../ui'
 import { NumberLine } from '../../ui/NumberLine'
 import { numberRule, type NumberRule } from '../../ui/numberLine'
@@ -51,7 +51,7 @@ function TextForm({ open, field, at, workout, onClose, onChange, onExercise }: F
     <TextSheet
       open={open}
       title={field === 'name' ? t('workouts.form.name') : t('common.notes')}
-      sub={exercise?.exercise?.name}
+      sub={shortExerciseName(exercise?.exercise?.name ?? '')}
       value={field === 'name' ? workoutTitle(workout) : (at ? exercise?.notes : workout.notes) ?? ''}
       required={field === 'name' ? t('workouts.form.errors.nameRequired') : undefined}
       multiline={field === 'note'}
@@ -116,7 +116,7 @@ function RestForm({ open, at, workout, onClose, onExercise }: FormProps & { at: 
   }
   return (
     <Sheet open={open} onClose={orAway(pad, done)} labelledBy={titleId}>
-      <SheetHead title={t('workouts.page.restTitle')} sub={exercise?.exercise?.name} titleId={titleId} onClose={typing ? undefined : done} closeLabel={t('common.done')} />
+      <SheetHead title={t('workouts.page.restTitle')} sub={shortExerciseName(exercise?.exercise?.name ?? '')} titleId={titleId} onClose={typing ? undefined : done} closeLabel={t('common.done')} />
       <NumberLine
         rule={REST}
         value={seconds}

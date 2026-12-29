@@ -423,3 +423,7 @@ it('leaves the usual grip unsaid, and only that one', () => {
   expect(shortExerciseName('Barbell Bench Press - Medium Grip')).toBe('Barbell Bench Press')
   expect(shortExerciseName('Barbell Bench Press - Wide Grip')).toBe('Barbell Bench Press - Wide Grip')
 })
+
+test('the Spanish name of the plain grip is as short as the English one', () => {
+  expect(shortExerciseName('Press de banca con barra - agarre medio')).toBe('Press de banca con barra')
+})

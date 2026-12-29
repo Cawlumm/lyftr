@@ -139,11 +139,12 @@ it('and not on a server, whose account keeps it', async () => {
   expect(update).not.toHaveBeenCalled()
 })
 
-it('a server account with 0 is read against 2,000, as before', async () => {
+it('a server account with 0 has no target either: no 2,000 stands in', async () => {
   useAuthStore.setState({ place: 'server' })
   jest.spyOn(client.foodAPI, 'list').mockResolvedValue([{ ...oats, id: 3, logged_at: new Date().toISOString(), logged_on: todayStr() }])
   await render(<FoodDay />)
-  await waitFor(() => expect(screen.getByText('1,580')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('kcal eaten')).toBeTruthy())
+  expect(screen.queryByText('1,580')).toBeNull()
 })
 
 it('on a server a packet eaten before is still looked up', async () => {

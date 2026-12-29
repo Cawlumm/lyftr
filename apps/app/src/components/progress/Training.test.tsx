@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { addDays, i18n, todayStr, type ExerciseBests, type Workout } from '@lyftr/shared'
 import { Platform } from 'react-native'
-import { client, useBests, useSettingsStore } from '../../lib/lyftr'
+import { client, useAuthStore, useBests, useSettingsStore } from '../../lib/lyftr'
 import { Training } from './Training'
 import * as shareImage from '../yearReview/shareImage'
 import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
@@ -85,7 +85,7 @@ it('opens the picture of the bars, with a switch for the weights', async () => {
   await page([trained(1, 190)])
   await waitFor(() => expect(screen.getByLabelText('Share your bars')).toBeTruthy())
   await fireEvent.press(screen.getByLabelText('Share your bars'))
-  expect(screen.getByLabelText(/My bars, .*, Bench Press 190 × 8/)).toBeTruthy()
+  expect(screen.getByLabelText(/My bars, .*, Bench Press 190 lb × 8/)).toBeTruthy()
   // Hiding takes every number off the picture; the plates stay.
   await fireEvent(screen.getByRole('switch', { name: 'Hide numbers' }), 'valueChange', true)
   expect(screen.getByLabelText(/^My bars, [A-Za-z]+ \d{4}, Bench Press$/)).toBeTruthy()
@@ -136,4 +136,13 @@ it('gives the numbers on the rack room: the name gives way, never the reps', asy
   const value = screen.getByTestId('lift-value')
   expect(value.props.className.split(' ')).toEqual(expect.arrayContaining(['shrink-0', 'grow', 'text-right']))
   expect(value.props.textBreakStrategy).toBe('simple')
+})
+
+it('fails like the other whole pages do', async () => {
+  // An account nothing was read for yet.
+  useAuthStore.setState({ user: { id: 99 } as never })
+  jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('down'))
+  await render(<Training />)
+  await act(async () => {})
+  expect(screen.getByRole('heading', { name: "Couldn't load your workouts" })).toBeTruthy()
 })

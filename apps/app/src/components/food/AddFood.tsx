@@ -8,12 +8,13 @@ import {
   type UiMessage, uiMessage,
 } from '@lyftr/shared'
 import {
-  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
+  AppText, BackButton, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
   Toast,
 } from '../ui'
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode, Search } from '../ui/icons'
+import { AlertCircle, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode, Search } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
+import { Notice } from '../ui/Notice'
 import { BarcodeScanner, cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { BarcodeLookup } from '../nutrition/BarcodeLookup'
 import { MEALS, mealLabel } from '../nutrition/nutritionMeta'
@@ -304,16 +305,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   }
   const failedSearch = (icon: typeof Plus, title: string, body: string, act?: { title: string; onPress: () => void }) => {
     const IconFor = icon
-    return (
-      <View role="alert" className="flex-row items-center gap-3 rounded-[20px] border border-surface-border bg-surface-raised py-2 pl-4 pr-1">
-        <IconFor size={20} color={accent} />
-        <View className="min-w-0 flex-1">
-          <AppText variant="bodySemibold">{title}</AppText>
-          <AppText variant="caption">{body}</AppText>
-        </View>
-        {act ? <Button size="sm" variant="ghost" title={act.title} onPress={act.onPress} /> : null}
-      </View>
-    )
+    return <Notice alert icon={<IconFor size={20} color={accent} />} title={title} text={body} action={act ? { label: act.title, onPress: act.onPress } : undefined} />
   }
   const star = sheet ? entryToResult(sheet.food as FoodLog) : null
   const own = sheet ? kept.own.find((f) => key(f) === key(sheet.food)) : undefined
@@ -341,7 +333,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
               {/* The meal is the page's title to the eye; this is its name. */}
               <AppText variant="title" headingLevel={1} style={SR_ONLY}>{t('food.day.addFood')}</AppText>
               <View className="min-h-12 flex-row items-center gap-1 pt-1">
-                <View className="-ml-2"><IconButton icon={ArrowLeft} label={t('common.goBack')} onPress={done} variant="ghost" size="md" /></View>
+                <BackButton label={t('common.goBack')} onPress={done} />
                 <Menu
                   label={`${t(`food.add.addTo.${meal}`)}, ${t('food.entry.meal')}`}
                   title={t('food.entry.meal')}

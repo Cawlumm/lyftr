@@ -13,13 +13,15 @@ export function LittleDataCard({ review }: { review: YearReview }) {
   return (
     <View className="flex-1 items-center justify-center gap-4 px-2 pb-10">
       <Image source={BRAND_IMAGES.mascotParty} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
-      <AppText variant="heading" headingLevel={2} className="text-center">{t('yearReview.little.title')}</AppText>
-      <AppText variant="body" color="secondary" className="text-center">
-        {t('yearReview.little.logged', { count: review.workouts, year: String(review.year) })}{' '}
-        {open
-          ? t('yearReview.little.more', { count: left })
-          : t('yearReview.little.closed', { min: review.min_workouts })}
-      </AppText>
+      <AppText variant="heading" headingLevel={2} className="text-center">{t(review.workouts ? 'yearReview.little.title' : 'yearReview.little.none')}</AppText>
+      {review.workouts ? (
+        <AppText variant="body" color="secondary" className="text-center">
+          {t('yearReview.little.logged', { count: review.workouts, year: String(review.year) })}{' '}
+          {open
+            ? t('yearReview.little.more', { count: left })
+            : t('yearReview.little.closed', { min: review.min_workouts })}
+        </AppText>
+      ) : null}
       {open ? <Button size="pill" title={t('yearReview.little.start')} onPress={() => router.replace('/workouts/start')} className="self-stretch" /> : null}
     </View>
   )

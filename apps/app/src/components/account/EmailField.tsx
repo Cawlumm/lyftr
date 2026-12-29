@@ -1,11 +1,13 @@
-import { Platform } from 'react-native'
+import type { Ref } from 'react'
+import { Platform, type TextInputInstance } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { FormField } from '../ui'
 
-export function EmailField({ value, onChangeText, error }: { value: string; onChangeText: (typed: string) => void; error?: string | null }) {
+export function EmailField({ value, onChangeText, error, ref }: { value: string; onChangeText: (typed: string) => void; error?: string | null; ref?: Ref<TextInputInstance> }) {
   const { t } = useTranslation()
   return (
     <FormField
+      ref={ref}
       id="account-email"
       label={t('auth.field.email')}
       value={value}

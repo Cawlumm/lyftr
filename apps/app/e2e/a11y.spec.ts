@@ -156,8 +156,8 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
       })),
     })).id
 
-    // 182 then 180: a loss, so the delta renders green.
-    for (const [daysAgo, weight] of [[1, 182], [0, 180]]) {
+    // A week ago 183, then 182 and 180: Home says how this week compares with the one before.
+    for (const [daysAgo, weight] of [[8, 183], [1, 182], [0, 180]]) {
       await post('/weight', { weight, logged_at: new Date(Date.now() - daysAgo * 86400000).toISOString() })
     }
     for (const meal of MEALS) {
@@ -178,7 +178,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
       path: () => '/',
       ready: async page => {
         await expect(page.getByTestId('week-row')).toBeVisible()
-        await expect(page.getByText(/in 7 days/).first()).toBeVisible()
+        await expect(page.getByText(/than a week ago/).first()).toBeVisible()
       },
     },
     '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText(/ lifted, /)).toBeVisible() } },

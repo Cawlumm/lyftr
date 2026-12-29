@@ -20,12 +20,11 @@ interface Props {
 // The one button that logs a set. One size and one place in every state; only its words change.
 export function MainButton({ label, say, small, onPress, hold, quiet }: Props) {
   const { t } = useTranslation()
-  const { isDark, colors, brand } = useTheme()
+  const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const seconds = useRunningSeconds(hold?.since, hold?.base)
   const words = hold ? t(hold.target && seconds >= hold.target ? 'gym.plate.held' : 'gym.plate.stopAt', { time: formatDuration(seconds) }) : label
   const height = fontScale > 1.3 ? 78 : small ? 58 : 62
-  const fill = isDark ? brand.cyan : colors.txPrimary
   return (
     <Pressable
       testID="gym-main-button"
@@ -33,10 +32,10 @@ export function MainButton({ label, say, small, onPress, hold, quiet }: Props) {
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={hold ? words : say ?? words}
       className="w-full items-center justify-center rounded-full px-3 active:opacity-80"
-      style={{ height, borderWidth: 2, borderColor: fill, backgroundColor: quiet ? 'transparent' : fill }}
+      style={{ height, borderWidth: 2, borderColor: colors.cta, backgroundColor: quiet ? 'transparent' : colors.cta }}
     >
       {/* Smaller on the narrowest phones: "entrenamiento" was cut off. */}
-      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className={`text-center font-display leading-[23px] ${width < 360 ? 'text-[17px]' : 'text-[19px]'}`} style={{ color: quiet ? colors.txPrimary : colors.txInverse, fontVariant: ['tabular-nums'] }}>
+      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className={`text-center font-display leading-[23px] ${width < 360 ? 'text-[17px]' : 'text-[19px]'}`} style={{ color: quiet ? colors.txPrimary : colors.ctaInk, fontVariant: ['tabular-nums'] }}>
         {words}
       </Text>
     </Pressable>

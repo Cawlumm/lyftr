@@ -10,7 +10,7 @@ describe('nutritionMeta', () => {
 
   it('labels every meal in Spanish after a language switch', async () => {
     await i18n.changeLanguage('es')
-    expect(MEALS.map(mealLabel)).toEqual(['Desayuno', 'Almuerzo', 'Cena', 'Snacks'])
+    expect(MEALS.map(mealLabel)).toEqual(['Desayuno', 'Almuerzo', 'Cena', 'Tentempiés'])
   })
 
   it('renders an unknown meal blank, not as its catalog key', () => {

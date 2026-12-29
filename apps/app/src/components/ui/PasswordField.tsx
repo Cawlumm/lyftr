@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useState } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View, type TextInputInstance } from 'react-native'
 import { Check, Eye, EyeOff, X } from './icons'
 import { useTranslation, type RuleState } from '@lyftr/shared'
 import { semanticInk } from '../../theme/theme'
@@ -39,6 +39,7 @@ interface Props {
   /** DOM id on web (native ignores it); the e2e specs and password managers key off it. */
   id?: string
   error?: string | null
+  ref?: Ref<TextInputInstance>
   /** Rule rows rendered under the field. */
   children?: ReactNode
 }
@@ -58,7 +59,7 @@ const AUTOCOMPLETE = {
 //
 // No Caps Lock warning here, unlike web: a soft keyboard shows its own shift state, and
 // React Native surfaces no modifier state to read anyway.
-export function PasswordField({ id, label, value, onChangeText, textContentType, error, children }: Props) {
+export function PasswordField({ id, label, value, onChangeText, textContentType, error, ref, children }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [visible, setVisible] = useState(false)
@@ -67,6 +68,7 @@ export function PasswordField({ id, label, value, onChangeText, textContentType,
   return (
     <View className="gap-1.5">
       <Field
+        ref={ref}
         label={label}
         value={value}
         onChangeText={onChangeText}

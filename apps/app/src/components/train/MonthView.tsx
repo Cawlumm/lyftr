@@ -18,6 +18,9 @@ const CELL = { flex: 1, minWidth: 0, height: 62 } as const
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
 // "Push A" and "Push B" are one day in the legend; any other two names are two.
+// More names than this fill the screen before the month starts.
+const LEGEND_NAMES = 3
+
 export const legendName = (name: string) => name.trim().replace(/\s+[AB]$/i, '')
 
 // Weeks of seven, the last one filled up. A row each: seven widths of a seventh, rounded to an
@@ -121,12 +124,13 @@ export function MonthView({ header, bottom }: { header: React.ReactNode; bottom:
         <View className="w-full max-w-[620px]">
           {legend.size > 1 ? (
             <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-1">
-              {[...legend].map(([name, colour]) => (
-                <View key={name} className="flex-row items-center gap-1.5">
+              {[...legend].slice(0, LEGEND_NAMES).map(([name, colour]) => (
+                <View key={name} className="max-w-full flex-row items-center gap-1.5">
                   <Image source={DISCS[colour]} style={{ width: 20, height: 20 }} />
-                  <AppText variant="bodySemibold" className="text-[14px]">{name}</AppText>
+                  <AppText variant="bodySemibold" numberOfLines={1} className="shrink text-[14px]">{name}</AppText>
                 </View>
               ))}
+              {legend.size > LEGEND_NAMES ? <AppText variant="caption">{t('history.legendOther')}</AppText> : null}
             </View>
           ) : null}
           {months.map((m) => <Month key={m} month={m} rows={rows} colourOf={colourOf} />)}

@@ -3,8 +3,8 @@ import { displayWeight, formatNumber, useTranslation, weightShort, type WeightLo
 import { BRAND_IMAGES } from '../ui/brand'
 import { HIDDEN } from '../ui/hidden'
 import { AppText } from '../ui/Typography'
-import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
+import { Notice } from '../ui/Notice'
 import { interactive } from '../ui/interaction'
 import type { LucideIcon } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
@@ -46,18 +46,9 @@ export function FirstWeighIn() {
 }
 
 /** Something to know about the figures: what waits, what did not come. */
-export function WeightNote({ icon, title, text, action }: { icon?: LucideIcon; title: string; text: string; action?: { label: string; onPress: () => void } }) {
+export function WeightNote({ icon, title, text, action }: { icon?: LucideIcon; title: string; text?: string; action?: { label: string; onPress: () => void } }) {
   const { colors } = useTheme()
-  return (
-    <View accessibilityLiveRegion="polite" className="mt-3 flex-row items-center gap-3 rounded-2xl border border-surface-border bg-surface-raised px-4 py-2">
-      {icon ? <Icon icon={icon} size="lg" color={colors.txSecondary} /> : null}
-      <View className="min-w-0 flex-1">
-        <AppText variant="bodySemibold">{title}</AppText>
-        <AppText variant="caption">{text}</AppText>
-      </View>
-      {action ? <Button size="sm" variant="ghost" title={action.label} onPress={action.onPress} /> : null}
-    </View>
-  )
+  return <Notice className="mt-3" icon={icon ? <Icon icon={icon} size="lg" color={colors.txSecondary} /> : null} title={title} text={text} action={action} />
 }
 
 /** Lowest, average and highest of the range. */
@@ -69,9 +60,9 @@ export function WeightTrio({ values, unit }: { values: readonly number[]; unit: 
     ['highest', Math.max(...values)],
   ] as const
   return (
-    <View className="flex-row flex-wrap">
+    <View className="flex-row">
       {figures.map(([key, lbs]) => (
-        <View key={key} className="min-w-[96px] flex-1 items-center">
+        <View key={key} className="min-w-0 flex-1 items-center">
           <AppText variant="heading" role={undefined} style={{ fontVariant: ['tabular-nums'] }}>{formatNumber(displayWeight(lbs, unit), { fixed: true })}</AppText>
           <AppText variant="caption">{t(`weight.page.${key}`)}</AppText>
         </View>

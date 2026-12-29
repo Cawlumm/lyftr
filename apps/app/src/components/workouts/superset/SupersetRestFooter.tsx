@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { useTranslation } from '@lyftr/shared'
+import { shortExerciseName, useTranslation } from '@lyftr/shared'
 import { AppText } from '../../ui'
 import { Icon } from '../../ui/Icon'
 import { Timer } from '../../ui/icons'
@@ -22,8 +22,8 @@ export function SupersetRestFooter({ rest, afterName, nextRound, colorIndex }: S
   const { t } = useTranslation()
   const c = useGroupColors(colorIndex)
   const label = nextRound
-    ? t('workouts.superset.restThen', { rest, name: afterName, n: nextRound })
-    : t('workouts.superset.restThenLast', { rest, name: afterName })
+    ? t('workouts.superset.restThen', { rest, name: shortExerciseName(afterName), n: nextRound })
+    : t('workouts.superset.restThenLast', { rest, name: shortExerciseName(afterName) })
   return (
     <View className="flex-row items-center justify-end border-t border-surface-border bg-surface-base px-3.5 py-2">
       <View

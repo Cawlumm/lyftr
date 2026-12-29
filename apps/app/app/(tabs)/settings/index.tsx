@@ -37,6 +37,7 @@ import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, 
 import { serverHost } from '../../../src/lib/pendingUploads'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
+import { useFirstDay } from '../../../src/components/settings/useFirstDay'
 import { LockScreenTimerRow } from '../../../src/components/settings/LockScreenTimerRow'
 import { RestAlertRow } from '../../../src/components/settings/RestAlertRow'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
@@ -50,6 +51,7 @@ import { InlineRow, LookPicker, RestChips } from '../../../src/components/settin
 import { appVersion } from '../../../src/lib/appVersion'
 import { Trash2 } from '../../../src/components/ui/icons'
 import { useOnPhone } from '../../../src/lib/onPhone'
+import { useChosenTargets } from '../../../src/components/food/useTargets'
 import { PhoneData, useAccount } from '../../../src/components/settings/PhoneData'
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
@@ -70,6 +72,7 @@ export default function SettingsScreen() {
   const { t } = useTranslation()
   // No account and no server: no email, password or sign-out, and a group for the data itself.
   const onPhone = useOnPhone()
+  const targets = useChosenTargets()
   const account = useAccount()
   const preference = useLanguageStore((s) => s.preference)
   const setPreference = useLanguageStore((s) => s.setPreference)
@@ -177,6 +180,7 @@ export default function SettingsScreen() {
 
   const unitShown = assumedUnit && (!loaded || settingsLoadFailed) ? assumedUnit : settings.weight_unit
   const ready = loaded && !settingsLoadFailed
+  const firstDay = useFirstDay(user?.created_at)
   const host = serverUrl ? serverHost(serverUrl) : t('settings.server.backend.default')
   const year = yearReview(serverInfo) ? recapYearFor(todayStr()).year : null
 
@@ -200,7 +204,7 @@ export default function SettingsScreen() {
               <NamePlate name={onPhone && !settings.display_name ? t('auth.welcome.logoLabel') : name} size={64} />
               <View className="min-w-0 flex-1">
                 <AppText variant="title" numberOfLines={2}>{t('settings.title')}</AppText>
-                {onPhone && account ? null : <Muted>{t(onPhone ? 'settings.phone.since' : 'settings.account.since', { when: memberSince(user?.created_at) })}</Muted>}
+                {onPhone && account ? null : <Muted>{t(onPhone ? 'settings.phone.since' : 'settings.account.since', { when: memberSince(firstDay ? `${firstDay}T12:00:00Z` : user?.created_at) })}</Muted>}
               </View>
             </View>
           </View>
@@ -281,8 +285,8 @@ export default function SettingsScreen() {
             ) : settings.food_hidden ? null : (
               <SettingsRow
                 label={t('settings.food.targets')}
-                value={onPhone && !settings.calorie_target ? t('settings.phone.noName')
-                  : `${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
+                value={targets.calorie_target == null ? t('settings.food.noTarget')
+                  : `${formatNumber(targets.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
                 divider
                 chevron
                 onPress={() => setTargetsOpen(true)}

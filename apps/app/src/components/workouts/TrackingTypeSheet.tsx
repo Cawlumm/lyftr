@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { apiErrorMessage, trackingTypeOf, useTranslation, type Exercise, type TrackingType } from '@lyftr/shared'
+import { shortExerciseName, apiErrorMessage, trackingTypeOf, useTranslation, type Exercise, type TrackingType } from '@lyftr/shared'
 import { Timer } from '../ui/icons'
 import { AppText, ConfirmSheet, IconTileGroup } from '../ui'
 import { interactive, TOUCH_MIN } from '../ui/interaction'
@@ -46,7 +46,7 @@ export function TrackingTypeSheet({ exercise, open, onClose, onChanged }: Props)
       open={open}
       icon={Timer}
       title={t('exercises.tracking.sheetTitle')}
-      message={exercise.name}
+      message={shortExerciseName(exercise.name)}
       confirmLabel={t('common.save')}
       busyLabel={t('common.saving')}
       busy={busy}

@@ -180,7 +180,7 @@ func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string, keep acco
 	return int(v), err
 }
 
-const settingsColumns = `user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment, plates_lbs, plates_kg, food_hidden, less_motion`
+const settingsColumns = `user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment, plates_lbs, plates_kg, food_hidden, less_motion, targets_chosen`
 
 const userSettingsSelect = `SELECT ` + settingsColumns + ` FROM user_settings`
 
@@ -192,7 +192,7 @@ func scanSettings(row rowScanner) (models.UserSettings, error) {
 	var st models.UserSettings
 	var equipment, lbs, kg string
 	if err := row.Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget,
-		&st.Timezone, &st.DisplayName, &st.OnboardedAt, &st.Goal, &st.DaysPerWeek, &st.Experience, &equipment, &lbs, &kg, &st.FoodHidden, &st.LessMotion); err != nil {
+		&st.Timezone, &st.DisplayName, &st.OnboardedAt, &st.Goal, &st.DaysPerWeek, &st.Experience, &equipment, &lbs, &kg, &st.FoodHidden, &st.LessMotion, &st.TargetsChosen); err != nil {
 		return models.UserSettings{}, err
 	}
 	st.Equipment = []string{}
@@ -270,6 +270,8 @@ func upsertSettings(q interface {
 		now := time.Now().UTC().Format(time.RFC3339)
 		doneAt = &now
 	}
+	// Saving any target is choosing, also the number already there.
+	chosen := req.CalorieTarget != nil || req.ProteinTarget != nil || req.CarbTarget != nil || req.FatTarget != nil
 	lbs, err := storedPlates(req.PlatesLbs)
 	if err != nil {
 		return models.UserSettings{}, err
@@ -280,7 +282,7 @@ func upsertSettings(q interface {
 	}
 	return scanSettings(q.QueryRow(
 		`INSERT INTO user_settings (`+settingsColumns+`)
-		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, 0), COALESCE(?, 0))
+		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, 0), COALESCE(?, 0), ?)
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   weight_unit    = COALESCE(?, user_settings.weight_unit),
 		   calorie_target = COALESCE(?, user_settings.calorie_target),
@@ -297,7 +299,8 @@ func upsertSettings(q interface {
 		   plates_lbs     = COALESCE(?, user_settings.plates_lbs),
 		   plates_kg      = COALESCE(?, user_settings.plates_kg),
 		   food_hidden    = COALESCE(?, user_settings.food_hidden),
-		   less_motion    = COALESCE(?, user_settings.less_motion)
+		   less_motion    = COALESCE(?, user_settings.less_motion),
+		   targets_chosen = MAX(user_settings.targets_chosen, ?)
 		 RETURNING `+settingsColumns,
 		uid,
 		req.WeightUnit, d.WeightUnit,
@@ -312,9 +315,9 @@ func upsertSettings(q interface {
 		req.DaysPerWeek, d.DaysPerWeek,
 		req.Experience, d.Experience,
 		equipment, "[]",
-		lbs, kg, req.FoodHidden, req.LessMotion,
+		lbs, kg, req.FoodHidden, req.LessMotion, chosen,
 		req.WeightUnit, req.CalorieTarget, req.ProteinTarget, req.CarbTarget, req.FatTarget, req.Timezone, req.DisplayName,
-		doneAt, req.Goal, req.DaysPerWeek, req.Experience, equipment, lbs, kg, req.FoodHidden, req.LessMotion,
+		doneAt, req.Goal, req.DaysPerWeek, req.Experience, equipment, lbs, kg, req.FoodHidden, req.LessMotion, chosen,
 	))
 }
 

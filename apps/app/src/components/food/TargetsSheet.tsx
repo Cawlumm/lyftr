@@ -23,11 +23,14 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [values, setValues] = useState<Partial<Record<Key, string>>>({})
   const pad = usePad(KEYS)
   const typing = useFoot(pad).away
-  const value = (k: Key) => values[k] ?? String(settings[k] ?? 0)
+  // Numbers nobody chose are not filled in, so any number typed is saved, the handed one too.
+  const unchosen = settings.targets_chosen === false
+  const value = (k: Key) => values[k] ?? (unchosen ? '' : String(settings[k] ?? 0))
   const save = useAsyncAction(async () => {
     const patch = Object.fromEntries(Object.entries(values)
+      .filter(([, v]) => v !== '')
       .map(([k, v]) => [k, Math.round(Number(v))])
-      .filter(([k, v]) => Number.isFinite(v) && (v as number) >= (onPhone ? 0 : 1) && v !== settings[k as Key]))
+      .filter(([k, v]) => Number.isFinite(v) && (v as number) >= (onPhone ? 0 : 1) && (unchosen || v !== settings[k as Key])))
     if (Object.keys(patch).length) await useSettingsStore.getState().update(patch)
     onClose()
   }, t('common.saveFailed'))
@@ -65,7 +68,7 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
           />
         ))}
         <View className="px-[22px] pt-2">
-          {unread ? null : <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>}
+          {unread || (unchosen && !fromMacros) ? null : <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>}
           {onPhone && !unread ? <AppText variant="caption">{t('food.phone.noTarget')}</AppText> : null}
           {save.error ? <AppText variant="caption" color="error" accessibilityRole="alert">{save.error}</AppText> : null}
         </View>

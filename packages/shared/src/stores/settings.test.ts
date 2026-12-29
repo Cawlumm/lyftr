@@ -1,4 +1,4 @@
-import { createSettingsStore } from './settings'
+import { createSettingsStore, chosenTargets } from './settings'
 import { createMemoryStorage } from '../testing/memoryStorage'
 import type { LyftrClient } from '../client'
 import type { UserSettings } from '../types'
@@ -600,3 +600,51 @@ describe('debugReplayOnboarding', () => {
   })
 })
 
+
+describe('chosenTargets', () => {
+  const handed = { calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 }
+  const of = (over: object) => chosenTargets({ ...handed, ...over } as never)
+
+  it('has none where nobody has saved a target', () => {
+    expect(of({ targets_chosen: false })).toEqual({})
+    expect(of({ targets_chosen: false, calorie_target: 2400 })).toEqual({})
+  })
+
+  it('has the numbers where one was saved, and where a server is older and does not say', () => {
+    expect(of({ targets_chosen: true })).toEqual(handed)
+    expect(of({})).toEqual(handed)
+  })
+
+  it('leaves a zero out', () => {
+    expect(of({ calorie_target: 0, carb_target: 0, fat_target: 0 })).toEqual({ protein_target: 150 })
+    expect(of({ calorie_target: 0, protein_target: 0, carb_target: 0, fat_target: 0 })).toEqual({})
+  })
+})
+
+describe('settings store: whether targets were chosen', () => {
+  const store = () => {
+    const client = {
+      userAPI: {
+        getSettings: async () => serverSettings({ targets_chosen: false }),
+        // As the server answers: the flag comes with any target, saved or not.
+        updateSettings: async (patch: Partial<UserSettings>) => serverSettings({ targets_chosen: true, ...patch }),
+      },
+    } as unknown as LyftrClient
+    return createSettingsStore(client, createMemoryStorage())
+  }
+
+  it('takes it from the answer to a saved target', async () => {
+    const s = store()
+    await s.getState().fetch()
+    expect(s.getState().settings.targets_chosen).toBe(false)
+    await s.getState().update({ calorie_target: 2000 })
+    expect(s.getState().settings.targets_chosen).toBe(true)
+  })
+
+  it('leaves it alone when something else is saved', async () => {
+    const s = store()
+    await s.getState().fetch()
+    await s.getState().update({ weight_unit: 'kg' })
+    expect(s.getState().settings.targets_chosen).toBe(false)
+  })
+})

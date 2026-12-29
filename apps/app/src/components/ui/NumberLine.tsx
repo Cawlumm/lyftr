@@ -23,6 +23,8 @@ const DIGIT = 0.62
 const FRAME_AIR = 13
 // What stays clear between a long unit and the minus or plus.
 const UNIT_AIR = 8
+// Smaller than this beside its unit, a number is given the whole line and the unit goes under it.
+const LEAST = 24
 
 /** A thing the number stands in the window of, such as a scale: its picture at the size shown,
  *  where the window is, and how far down it the minus and plus sit. */
@@ -65,9 +67,11 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
   const { t } = useTranslation()
   const { colors, isDark, accent } = useTheme()
   const { fontScale } = useWindowDimensions()
-  // Large text: the unit goes under the number, which stays in the middle.
+  // Latched: under the number the unit measures differently, and must not come back up.
+  const [crowded, setCrowded] = useState(false)
+  // Large text or a long unit: the unit goes under the number, which stays in the middle.
   // In a window there is no room under it: the unit stays beside.
-  const stacked = fontScale >= 1.6 && !frame
+  const stacked = (fontScale >= 1.6 || crowded) && !frame
   const ownKeys = useOwnKeys()
   const [room, setRoom] = useState(0)
   const [unitWidth, setUnitWidth] = useState(0)
@@ -96,6 +100,7 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
   const text = locked ? '–' : !typing ? (none ? empty : read) : drawn ? (typed === '' || (typed == null && none) ? '' : typedText) : fieldText
   const shown = text
   const framed = !!frame
+  if (!frame && !stacked && room > 0 && unitWidth > 0 && room - unitWidth * 2 - UNIT_AIR * 2 < Math.max(3, shown.length) * DIGIT * LEAST) setCrowded(true)
   // A window has a frame for the unit to run into.
   const free = room - (stacked ? 0 : unitWidth * 2) - (framed ? FRAME_AIR * 2 : stacked ? 0 : UNIT_AIR * 2)
   const fit = room > 0 && free > 0 ? Math.min(size, Math.floor(free / (Math.max(1, shown.length) * DIGIT))) : size
@@ -236,7 +241,7 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
             </View>
           </View>
         ) : (
-          <View className="min-w-0 flex-1" onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+          <View testID="number-room" className="min-w-0 flex-1" onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
             {typing ? axis : number}
           </View>
         )}
