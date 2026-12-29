@@ -1752,6 +1752,7 @@
     },
     "menu": {
       "more": "Más opciones",
+      "effort": "Esfuerzo (RPE)",
       "addExercise": "Agregar ejercicio",
       "subtitle": "{{name}} · {{sets}}",
       "warmupOff": "Pasar a serie normal"

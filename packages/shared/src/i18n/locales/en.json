@@ -1696,6 +1696,7 @@
     },
     "menu": {
       "more": "More options",
+      "effort": "Effort (RPE)",
       "addExercise": "Add exercise",
       "subtitle": "{{name}} · {{sets}}",
       "warmupOff": "Make it a working set"

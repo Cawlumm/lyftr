@@ -451,7 +451,8 @@ export function GymModeWorkout() {
         : session.exercises.length > 1
           ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { take(); setSupersetOpen(true) } }]
           : []),
-      { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(i) },
+      // The bin is for the whole workout only.
+      { label: t('gym.removeExercise'), icon: Minus, onSelect: () => removeAt(i) },
     ]
   }
   const requests: ListRequests = {
@@ -487,7 +488,7 @@ export function GymModeWorkout() {
   const openSet = !listOnly && face === activeIdx && ex && !ex.sets[shownIdx]?.completed ? ex.sets[shownIdx] : undefined
   const setItems: MenuItem[] = openSet ? [
     { label: openSet.is_warmup ? t('gym.menu.warmupOff') : t('workouts.set.warmupToggle'), icon: Flame, onSelect: () => { haptic.select(); setWarmup(activeIdx, shownIdx, !openSet.is_warmup) } },
-    { label: openSet.rpe ? `${t('workouts.set.rpe')} ${openSet.rpe}` : t('workouts.set.rpe'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
+    { label: openSet.rpe ? `${t('gym.menu.effort')} ${openSet.rpe}` : t('gym.menu.effort'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
     ...(ex.sets.length > 1
       ? [{ label: t('workouts.form.removeSet'), icon: Minus, onSelect: () => { haptic.tap(); announce(t('gym.set.removed', { set: setOrdinalLabel(t, setOrdinals(ex.sets)[shownIdx]) })); removeSet(activeIdx, shownIdx) } }]
       : []),

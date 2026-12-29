@@ -151,7 +151,7 @@ describe('top bar', () => {
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     // The set's rows, the exercise's, then the workout's; what is on the screen already is not said again.
-    const labels = ['Warm-up set', 'RPE', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
+    const labels = ['Warm-up set', 'Effort (RPE)', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
     for (const l of ['All exercises', 'Add set', 'Set options']) expect(screen.queryByText(l)).toBeNull()
     expect(screen.getAllByTestId('action-group')).toHaveLength(3)
@@ -300,7 +300,7 @@ describe('top bar', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     expect(screen.getByText('Warm-up set')).toBeTruthy()
     expect(screen.getByText('Remove set')).toBeTruthy()
-    await fireEvent.press(screen.getByText('RPE'))
+    await fireEvent.press(screen.getByText('Effort (RPE)'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(screen.getByRole('switch', { name: 'Warm-up set' })).toBeTruthy()
     const before = names()
