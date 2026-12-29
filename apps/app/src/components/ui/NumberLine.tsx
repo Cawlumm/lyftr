@@ -11,7 +11,7 @@ import { swallowEscapeKeyup } from './overlay'
 import { useOwnKeys, usePadState, usePadText, type ScreenPad } from './Pad'
 import { useDurationText } from './useDurationText'
 import { RollingDigits } from './RollingDigits'
-import { decimalMark, showValue, stepValue, type NumberRule } from './numberLine'
+import { decimalMark, showValue, stepValue, type NumberRule } from './numberRule'
 import { SHEET_SOFT } from './sheetColors'
 
 // Hold to run on: the wait before it starts, the pace, and the pace once it has gone a while.

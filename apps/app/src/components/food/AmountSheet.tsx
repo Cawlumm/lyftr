@@ -8,7 +8,7 @@ import {
 import { AppText, DateInput, interactive, SegmentedControl, Sheet, SheetHead } from '../ui'
 import { ChevronDown, ChevronUp, Star, Trash2 } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
-import { numberRule } from '../ui/numberLine'
+import { numberRule } from '../ui/numberRule'
 import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { RoundButton } from '../ui/RoundButton'
 import { SHEET_SOFT } from '../ui/sheetColors'

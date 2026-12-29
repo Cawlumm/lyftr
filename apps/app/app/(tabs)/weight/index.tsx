@@ -12,7 +12,7 @@ import { AppText, Button, Screen, scrollBleed, SegmentedControl, Skeleton, Toast
 import { CloudOff } from '../../../src/components/ui/icons'
 import { useRemoval, RemovableRow } from '../../../src/components/ui/RemovableRow'
 import { NumberLine } from '../../../src/components/ui/NumberLine'
-import { numberRule } from '../../../src/components/ui/numberLine'
+import { numberRule } from '../../../src/components/ui/numberRule'
 import { ProgressHeader } from '../../../src/components/shell/TabHeader'
 import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'

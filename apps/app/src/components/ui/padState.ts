@@ -1,7 +1,7 @@
 import type { ViewInstance } from 'react-native'
 import { durationDigitsToSeconds } from '@lyftr/shared'
 import { createStore } from 'zustand/vanilla'
-import { typeKey, type NumberRule } from './numberLine'
+import { typeKey, type NumberRule } from './numberRule'
 
 // The one number pad's state: which number is being typed, what it reads, and whether the next key
 // replaces it. Screens give it their fields; none keeps a copy of this.
@@ -9,7 +9,7 @@ import { typeKey, type NumberRule } from './numberLine'
 export interface PadField {
   /** How it is typed and where it stops. */
   rule: Pick<NumberRule, 'mode' | 'max' | 'decimals'>
-  /** As numberLine keeps it: canonical, '' when there is no number. */
+  /** As numberRule keeps it: canonical, '' when there is no number. */
   value: string
   /** Return false to refuse. */
   set: (next: string) => unknown

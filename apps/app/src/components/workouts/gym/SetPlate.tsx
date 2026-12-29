@@ -3,7 +3,7 @@ import { AccessibilityInfo, Image, Platform, Pressable, Text, TextInput, View, u
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField } from '../../ui'
-import { decimalMark } from '../../ui/numberLine'
+import { decimalMark } from '../../ui/numberRule'
 import { NO_KEYBOARD } from '../../ui/Pad'
 import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
 import { Timer, TimerOff } from '../../ui/icons'
