@@ -11,6 +11,10 @@ Before you start:
 
 Before you open the pull request:
 
+- Break the code on purpose and see your new test fail. A test that repeats the code, or only checks that something
+  renders, is sent back.
+- Take out what the issue did not ask for: renames, reformatting, helpers used once, comments that repeat the code.
+- Describe in a few plain sentences what was wrong and how you checked it.
 - Run the checks for what you touched (`CLAUDE.md`, "Run and check") and say which ones you ran. Never skip or weaken a
   failing test.
 - Fill in the pull request form, with how AI was used. The person who opens it has read the whole change.

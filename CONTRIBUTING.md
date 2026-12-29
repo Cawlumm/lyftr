@@ -30,6 +30,10 @@ for others who are new.
 **Stuck?** Ask on the issue or on [Discord](https://discord.gg/hfFWsrebQA). A question early saves
 everyone a rewrite.
 
+**What gets merged.** Changes that someone using or running Lyftr would notice, or that protect what they
+logged. A test is worth adding when it fails once the code it covers is wrong. Please leave out renames,
+reformatting and tidying the issue did not ask for.
+
 **Using AI.** That is fine. The pull request asks how much it helped: run and test the change yourself,
 and be ready to explain it in your own words. [`AGENTS.md`](AGENTS.md) is there for your tool to read.
 
