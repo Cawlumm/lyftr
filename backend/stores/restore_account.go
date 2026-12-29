@@ -62,6 +62,13 @@ func (r *restorer) settings(raw json.RawMessage) error {
 	if _, err := upsertSettings(r.tx, r.uid, req); err != nil {
 		return err
 	}
+	// Targets that were handed out there, not chosen, are not a choice here either. A file from
+	// before the field had its numbers shown: saving them above keeps them so.
+	if string(fields["targets_chosen"]) == "false" {
+		if _, err := r.tx.Exec(`UPDATE user_settings SET targets_chosen = 0 WHERE user_id = ?`, r.uid); err != nil {
+			return err
+		}
+	}
 	// Who finished the first-run questions there is not asked them again here.
 	var done string
 	if json.Unmarshal(fields["onboarded_at"], &done) == nil {

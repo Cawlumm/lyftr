@@ -185,6 +185,7 @@ type ExportSettings struct {
 	PlatesKg      models.PlateSet `json:"plates_kg"`
 	FoodHidden    bool            `json:"food_hidden"`
 	LessMotion    bool            `json:"less_motion"`
+	TargetsChosen bool            `json:"targets_chosen"`
 }
 
 // ExportMeta is what the caller knows that the database does not.
@@ -415,7 +416,7 @@ func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
 	}
 	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName,
 		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment,
-		st.PlatesLbs, st.PlatesKg, st.FoodHidden, st.LessMotion}, nil
+		st.PlatesLbs, st.PlatesKg, st.FoodHidden, st.LessMotion, st.TargetsChosen}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are

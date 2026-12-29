@@ -1,4 +1,5 @@
 import { existsSync } from 'fs'
+import { checkedSettings } from './settings'
 import { switchBackend, type Backend, type Phone } from '../backend'
 import { createClient } from '../client'
 import { i18n } from '../i18n'
@@ -215,6 +216,13 @@ describe('settings', () => {
     expect(after).not.toHaveProperty('rest_enabled')
     expect(await api.userAPI.getSettings()).toEqual(after)
     expect((await api.userAPI.updateSettings({ onboarding_done: false, display_name: '' }))).toMatchObject({ onboarded_at: NOW, display_name: '' })
+  })
+
+  it('marks targets chosen when one is saved, and keeps what a file says', async () => {
+    const { api } = await started()
+    expect(await api.userAPI.updateSettings({ weight_unit: 'kg' })).not.toHaveProperty('targets_chosen')
+    expect(await api.userAPI.updateSettings({ protein_target: 150 })).toMatchObject({ targets_chosen: true })
+    expect(checkedSettings({ targets_chosen: false })).toEqual({ targets_chosen: false })
   })
 
   it('keeps plates as the server does: largest first, each size once', async () => {

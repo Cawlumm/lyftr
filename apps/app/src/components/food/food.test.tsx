@@ -10,6 +10,7 @@ import { FoodDay } from './FoodDay'
 import { TargetsSheet } from './TargetsSheet'
 
 let mockParams: Record<string, string> = {}
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true, setParams: jest.fn(), dismissTo: jest.fn() },
   useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]),
@@ -37,7 +38,7 @@ beforeEach(async () => {
   useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
   useLogOutbox.setState({ entries: [] })
   await i18n.changeLanguage('en')
-  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 160 }, loaded: true, fetch: async () => {} }))
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 160, targets_chosen: undefined }, loaded: true, fetch: async () => {} }))
   useFoodNotice.getState().clear()
   keep()
   jest.spyOn(client.foodAPI, 'list').mockResolvedValue([])
@@ -256,7 +257,7 @@ it('without targets the day has no bowl and no jars, only the figures', async ()
 
 // A new account is handed 2,000 by the server: nobody's choice, on Home and here alike.
 it('targets nobody chose are no targets: what was eaten, nothing left, no line', async () => {
-  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 } }))
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65, targets_chosen: false } }))
   jest.spyOn(client.foodAPI, 'list').mockResolvedValue([written('Oats', 420)])
   const day = await render(<FoodDay />)
   await waitFor(() => expect(screen.getByText('kcal eaten')).toBeTruthy())
@@ -270,6 +271,22 @@ it('targets nobody chose are no targets: what was eaten, nothing left, no line',
   await waitFor(() => expect(screen.getByText('Tap a bowl to open its day.')).toBeTruthy())
   expect(screen.queryByTestId('target-line', { includeHiddenElements: true })).toBeNull()
   expect(screen.queryByText(/2,000/)).toBeNull()
+})
+
+// The sheet of an account that chose nothing is empty, so the handed number can be typed and is saved.
+it('with no targets chosen the sheet opens empty, and typing 2000 saves it', async () => {
+  const update = jest.fn(async () => {})
+  const before = useSettingsStore.getState()
+  useSettingsStore.setState((s) => ({ update, settings: { ...s.settings, calorie_target: 2000, protein_target: 150, targets_chosen: false } }))
+  await render(<TargetsSheet open onClose={jest.fn()} />)
+  expect(screen.queryByText('2,000')).toBeNull()
+  expect(screen.queryByText(/add up to/i)).toBeNull()
+  await fireEvent.press(screen.getByLabelText(/^Calories, .*Type it$/))
+  for (const key of ['2', '0', '0', '0']) await fireEvent.press(screen.getByRole('button', { name: key }))
+  await fireEvent.press(screen.getByTestId('pad-away'))
+  await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
+  expect(update).toHaveBeenCalledWith({ calorie_target: 2000 })
+  useSettingsStore.setState({ update: before.update, settings: before.settings })
 })
 
 it('a product with no numbers: the plus opens "write it down" with its name, and nothing is added', async () => {

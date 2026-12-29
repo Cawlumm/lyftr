@@ -602,21 +602,49 @@ describe('debugReplayOnboarding', () => {
 
 
 describe('chosenTargets', () => {
-  const of = (calorie_target: number, protein_target: number, carb_target = 250, fat_target = 65) =>
-    chosenTargets({ calorie_target, protein_target, carb_target, fat_target } as never)
+  const handed = { calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 }
+  const of = (over: object) => chosenTargets({ ...handed, ...over } as never)
 
-  it('has none for the numbers a new account is handed, nor for four zeros', () => {
-    expect(of(2000, 150)).toEqual({})
-    expect(of(0, 0, 0, 0)).toEqual({})
+  it('has none where nobody has saved a target', () => {
+    expect(of({ targets_chosen: false })).toEqual({})
+    expect(of({ targets_chosen: false, calorie_target: 2400 })).toEqual({})
   })
 
-  it('takes the same numbers as chosen on a phone, which starts with none', () => {
-    const handed = { calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 }
-    expect(chosenTargets(handed as never, true)).toEqual(handed)
+  it('has the numbers where one was saved, and where a server is older and does not say', () => {
+    expect(of({ targets_chosen: true })).toEqual(handed)
+    expect(of({})).toEqual(handed)
   })
 
-  it('gives what was chosen, and leaves a zero out', () => {
-    expect(of(2400, 180)).toEqual({ calorie_target: 2400, protein_target: 180, carb_target: 250, fat_target: 65 })
-    expect(of(0, 180, 0, 0)).toEqual({ protein_target: 180 })
+  it('leaves a zero out', () => {
+    expect(of({ calorie_target: 0, carb_target: 0, fat_target: 0 })).toEqual({ protein_target: 150 })
+    expect(of({ calorie_target: 0, protein_target: 0, carb_target: 0, fat_target: 0 })).toEqual({})
+  })
+})
+
+describe('settings store: whether targets were chosen', () => {
+  const store = () => {
+    const client = {
+      userAPI: {
+        getSettings: async () => serverSettings({ targets_chosen: false }),
+        // As the server answers: the flag comes with any target, saved or not.
+        updateSettings: async (patch: Partial<UserSettings>) => serverSettings({ targets_chosen: true, ...patch }),
+      },
+    } as unknown as LyftrClient
+    return createSettingsStore(client, createMemoryStorage())
+  }
+
+  it('takes it from the answer to a saved target', async () => {
+    const s = store()
+    await s.getState().fetch()
+    expect(s.getState().settings.targets_chosen).toBe(false)
+    await s.getState().update({ calorie_target: 2000 })
+    expect(s.getState().settings.targets_chosen).toBe(true)
+  })
+
+  it('leaves it alone when something else is saved', async () => {
+    const s = store()
+    await s.getState().fetch()
+    await s.getState().update({ weight_unit: 'kg' })
+    expect(s.getState().settings.targets_chosen).toBe(false)
   })
 })

@@ -214,6 +214,13 @@ describe.each(['server', 'phone'] as const)('an account on the %s', (place) => {
   })
 })
 
+it.each([['nobody chose it', false, 0], ['saved', true, 1], ['an older server', undefined, 1]] as const)('a 2,000 target, %s: what is left is said %s times', async (_what, targets_chosen, times) => {
+  settings({ calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65, targets_chosen })
+  server()
+  await home()
+  expect(screen.queryAllByText('360 left')).toHaveLength(times)
+})
+
 it('one weigh-in is no week to say anything of', async () => {
   server()
   jest.spyOn(client.weightAPI, 'list').mockResolvedValue([{ id: 1, weight: 182, logged_at: `${todayStr()}T08:00:00Z`, logged_on: todayStr() }] as never)

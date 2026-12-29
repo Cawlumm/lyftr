@@ -6,10 +6,9 @@ import { useSettingsStore } from '../../lib/lyftr'
 export function useChosenTargets() {
   const onPhone = useOnPhone()
   const settings = useSettingsStore((s) => s.settings)
-  // Before the phone's settings are read, and over a failed read, the figures are not known to be anybody's.
-  const loaded = useSettingsStore((s) => s.loaded)
+  // Over a failed read the phone's figures are not known to be anybody's.
   const unread = useSettingsStore((s) => s.loadFailed)
-  return onPhone && unread ? {} : chosenTargets(settings, onPhone && loaded)
+  return onPhone && unread ? {} : chosenTargets(settings)
 }
 
 /** The day's targets as the food pages show them: undefined where none was chosen. */

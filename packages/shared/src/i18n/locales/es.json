@@ -390,7 +390,7 @@
       "track": "Mostrar comida",
       "hidden": "Oculta en todas partes. No se borra nada.",
       "targets": "Metas diarias",
-      "noTarget": "Sin poner"
+      "noTarget": "Sin definir"
     },
     "look": {
       "title": "Apariencia",
@@ -826,6 +826,7 @@
         "timeout": "El servidor no respondió a tiempo. Revisa que esté en marcha y accesible desde este dispositivo.",
         "unreachable": "No se pudo conectar con el servidor. Revisa tu conexión y la dirección del servidor.",
         "unknown": "No se puede conectar con el servidor. Revisa tu conexión y la dirección del servidor.",
+        "unknownWeb": "No se puede conectar con el servidor. Revisa la URL, que el backend esté en marcha y que permita el origen de esta app (CORS).",
         "withDetail": "{{message}} ({{detail}})"
       }
     },
@@ -991,7 +992,7 @@
       "undo": "Deshacer",
       "keepFirst": "Dejar el primero",
       "first": "La primera",
-      "quarterShort": "3 mes"
+      "quarterShort": "3 m"
     }
   },
   "programs": {

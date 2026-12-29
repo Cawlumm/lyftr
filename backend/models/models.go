@@ -28,6 +28,9 @@ type UserSettings struct {
 	ProteinTarget int    `json:"protein_target" db:"protein_target"`
 	CarbTarget    int    `json:"carb_target" db:"carb_target"`
 	FatTarget     int    `json:"fat_target" db:"fat_target"`
+	// TargetsChosen says a person saved a target, whatever the number. False is an account still
+	// on what it was handed. Set by the server only.
+	TargetsChosen bool `json:"targets_chosen" db:"targets_chosen"`
 	// IANA zone name (e.g. "America/New_York"). The server buckets day-scoped data
 	// — food diary, daily macros, nutrition history — against this, so a client
 	// asking for "2026-08-07" gets that user's local day rather than the UTC day.

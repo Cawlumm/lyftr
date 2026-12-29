@@ -140,6 +140,18 @@ describe('networkFailureMessage', () => {
     expect(msg).toContain('brand new platform error')
   })
 
+  // A browser names no reason for a refused origin: somebody running their own server has only this to go on.
+  it('names CORS in a browser', () => {
+    const g = globalThis as { document?: unknown }
+    g.document = {}
+    try {
+      expect(networkFailureMessage({ message: 'Network Error', request: {} }, 'full')).toBe(en.errors.network.full.unknownWeb)
+      expect(en.errors.network.full.unknownWeb).toMatch(/CORS/)
+    } finally {
+      delete g.document
+    }
+  })
+
   it('says where to look when the platform gives no reason', () => {
     expect(networkFailureMessage({ message: 'Network Error', request: {} }, 'full')).toBe(en.errors.network.full.unknown)
   })
@@ -149,8 +161,9 @@ describe('networkFailureMessage', () => {
 describe('what a person is told', () => {
   const values = (node: unknown): string[] => (typeof node === 'string' ? [node] : Object.values(node as object).flatMap(values))
 
-  it('has no CORS and no backend in any language', () => {
-    expect(values([en, es]).filter((s) => /\bCORS\b|back-?end/i.test(s))).toEqual([])
+  it('has no CORS and no backend in any language, but for the browser that cannot reach a server', () => {
+    const web = [en.errors.network.full.unknownWeb, es.errors.network.full.unknownWeb]
+    expect(values([en, es]).filter((s) => /\bCORS\b|back-?end/i.test(s) && !web.includes(s))).toEqual([])
   })
 })
 

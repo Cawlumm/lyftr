@@ -15,7 +15,7 @@ const DEFAULT_FOOD: DailyStats = {
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
-const hasChosenTargets = () => Object.keys(chosenTargets(useSettingsStore.getState().settings, useAuthStore.getState().place === 'phone' && useSettingsStore.getState().loaded)).length > 0
+const hasChosenTargets = () => Object.keys(chosenTargets(useSettingsStore.getState().settings)).length > 0
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
 

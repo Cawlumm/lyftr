@@ -796,6 +796,7 @@
         "timeout": "The server didn't respond in time. Check that it's running and reachable from this device.",
         "unreachable": "Couldn't connect to the server. Check your connection and the server address.",
         "unknown": "Can't reach the server. Check your connection and the server address.",
+        "unknownWeb": "Can't reach the server. Check the URL, that the backend is running, and that it allows this app's origin (CORS).",
         "withDetail": "{{message}} ({{detail}})"
       }
     },
