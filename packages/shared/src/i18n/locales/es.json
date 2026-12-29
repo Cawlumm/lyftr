@@ -389,7 +389,8 @@
       "title": "Comida",
       "track": "Mostrar comida",
       "hidden": "Oculta en todas partes. No se borra nada.",
-      "targets": "Metas diarias"
+      "targets": "Metas diarias",
+      "noTarget": "Sin poner"
     },
     "look": {
       "title": "Apariencia",

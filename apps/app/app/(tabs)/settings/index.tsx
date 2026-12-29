@@ -51,6 +51,7 @@ import { InlineRow, LookPicker, RestChips } from '../../../src/components/settin
 import { appVersion } from '../../../src/lib/appVersion'
 import { Trash2 } from '../../../src/components/ui/icons'
 import { useOnPhone } from '../../../src/lib/onPhone'
+import { useChosenTargets } from '../../../src/components/food/useTargets'
 import { PhoneData, useAccount } from '../../../src/components/settings/PhoneData'
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
@@ -71,6 +72,7 @@ export default function SettingsScreen() {
   const { t } = useTranslation()
   // No account and no server: no email, password or sign-out, and a group for the data itself.
   const onPhone = useOnPhone()
+  const targets = useChosenTargets()
   const account = useAccount()
   const preference = useLanguageStore((s) => s.preference)
   const setPreference = useLanguageStore((s) => s.setPreference)
@@ -283,8 +285,8 @@ export default function SettingsScreen() {
             ) : settings.food_hidden ? null : (
               <SettingsRow
                 label={t('settings.food.targets')}
-                value={onPhone && !settings.calorie_target ? t('settings.phone.noName')
-                  : `${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
+                value={targets.calorie_target == null ? t('settings.food.noTarget')
+                  : `${formatNumber(targets.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
                 divider
                 chevron
                 onPress={() => setTargetsOpen(true)}

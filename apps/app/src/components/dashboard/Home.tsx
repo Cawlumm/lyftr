@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router'
 import {
   displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
   dayNumber, sessionTitle, todayStr, upcomingDayLabel, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
-  rowOfWorkout, ownServerUrl, chosenTargets, type Program,
+  rowOfWorkout, ownServerUrl, type Program,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, Toast } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
@@ -45,7 +45,8 @@ import { WeeksLine, weeksOf } from '../stack/WeeksLine'
 import { platesOf, useOlderDays } from '../stack/useStack'
 import { STACK_MOTION, WEEK_DROP } from '../../theme/lyftrMotion'
 import { useBuildPlan } from './useBuildPlan'
-import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
+import { hasFood, useHomeData } from './useHomeData'
+import { useChosenTargets } from '../food/useTargets'
 import { useArriving } from './useArriving'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, nextWhen, WEEK_WORKOUTS } from './week'
@@ -179,6 +180,7 @@ export function Home() {
   const hosted = useServerStore((s) => s.cloudOffered && s.choice !== 'self' && !ownServerUrl(s))
   const { accent, colors } = useTheme()
   const data = useHomeData()
+  const chosen = useChosenTargets()
   const { now, workouts, programs, food, ateLately, weightLogs, missing } = data
   const barInset = useTabBarInset()
   const settings = useSettingsStore((s) => s.settings)
@@ -282,10 +284,10 @@ export function Home() {
   }
 
   const foodHidden = !!settings.food_hidden
-  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings)
+  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || Object.keys(chosen).length > 0
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
-  const target = chosenTargets(settings).calorie_target
+  const target = chosen.calorie_target
   const left = Math.round((target ?? 0) - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
   const caloriesNote = target

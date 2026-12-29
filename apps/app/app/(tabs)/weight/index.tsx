@@ -252,6 +252,8 @@ export default function Weight() {
 
   const failed = seriesFailed || listError != null
   const empty = rows.length === 0 && !failed
+  // Nothing came and nothing waits here: there is no number to stand the scale on.
+  const lost = failed && !latest && !refused
   const week = weekLine(logs ?? [], shown, t)
   const loggable = known && parseFloat(weight.text) > 0 && !log.busy
   const error = rejected != null ? weightError(rejected, unit) : log.error || undo.error
@@ -264,7 +266,7 @@ export default function Weight() {
         <Button variant="ghost" title={t('common.cancel')} onPress={cancelRetry} />
       </View>
     </View>
-  ) : empty || !known ? (
+  ) : lost && !known ? null : lost || empty || !known ? (
     <Button size="pill" title={t('weight.page.enter')} onPress={() => setSheet({ typing: true })} />
   ) : today ? (
     // Quiet, on a ground of its own: the rows scroll under it.
@@ -280,7 +282,7 @@ export default function Weight() {
   const rule = numberRule('bodyweight', { unit, recent })
   const top = (
     <View className="gap-1">
-      {empty ? <FirstWeighIn /> : today && !refused ? (
+      {lost ? null : empty ? <FirstWeighIn /> : today && !refused ? (
         <SaidWeight
           log={today}
           unit={shown}
@@ -325,7 +327,7 @@ export default function Weight() {
       {missing}
       {top}
       {pending ? <WeightNote icon={CloudOff} title={words.weighIn} text={words.weighInSub} /> : null}
-      {failed ? <WeightNote title={t('weight.page.missing')} text={t('weight.page.missingSub')} action={{ label: t('common.tryAgain'), onPress: retryAll }} /> : null}
+      {failed ? <WeightNote title={t('weight.page.missing')} text={lost && !known ? undefined : t('weight.page.missingSub')} action={{ label: t('common.tryAgain'), onPress: retryAll }} /> : null}
       {week ? (
         <View className="mt-4 items-center">
           <AppText variant="subheading" role={undefined} className="text-center text-[18px] leading-[24px]">{week}</AppText>

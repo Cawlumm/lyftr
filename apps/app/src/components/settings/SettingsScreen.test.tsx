@@ -43,9 +43,17 @@ describe('Settings: tracking food', () => {
     expect(tabs.result.current).toEqual(['home', 'train', 'progress'])
   })
 
-  it.each([['server', '0 kcal'], ['phone', 'Not set']] as const)('a 0 target on a %s reads "%s"', async (place, shown) => {
+  const handed = { calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 }
+  it.each([
+    ['server', 'the numbers a new account is handed', handed, 'Not set'],
+    ['server', 'a 0', { ...handed, calorie_target: 0 }, 'Not set'],
+    ['server', 'a chosen one', { ...handed, calorie_target: 2400 }, '2,400 kcal'],
+    ['phone', 'a 0', { ...handed, calorie_target: 0 }, 'Not set'],
+    // A phone starts with none, so these four were typed.
+    ['phone', 'the same numbers, typed', handed, '2,000 kcal'],
+  ] as const)('targets on a %s with %s read right', async (place, _what, targets, shown) => {
     useAuthStore.setState({ place })
-    useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 0, display_name: 'Sam' } }))
+    useSettingsStore.setState((s) => ({ settings: { ...s.settings, ...targets, display_name: 'Sam' } }))
     await render(<SettingsScreen />)
     expect(screen.getByText(shown)).toBeTruthy()
     useAuthStore.setState({ place: 'server' })

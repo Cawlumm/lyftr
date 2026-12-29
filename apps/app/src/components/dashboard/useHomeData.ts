@@ -15,7 +15,7 @@ const DEFAULT_FOOD: DailyStats = {
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
-export const hasChosenTargets = (s: Parameters<typeof chosenTargets>[0]) => Object.keys(chosenTargets(s)).length > 0
+const hasChosenTargets = () => Object.keys(chosenTargets(useSettingsStore.getState().settings, useAuthStore.getState().place === 'phone' && useSettingsStore.getState().loaded)).length > 0
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
 
@@ -72,7 +72,7 @@ export function useHomeData() {
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))
         .catch((err) => { note('food', err); return DEFAULT_FOOD })
         .then(async (fs): Promise<[DailyStats, boolean]> => {
-          if (hasFood(fs) || hasChosenTargets(useSettingsStore.getState().settings)) return [fs, true]
+          if (hasFood(fs) || hasChosenTargets()) return [fs, true]
           // A failed read is not "never logs food".
           return [fs, await client.foodAPI.history(90).then((h) => rows(h).length > 0).catch(() => true)]
         }),

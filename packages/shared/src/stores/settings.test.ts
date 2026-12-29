@@ -610,6 +610,11 @@ describe('chosenTargets', () => {
     expect(of(0, 0, 0, 0)).toEqual({})
   })
 
+  it('takes the same numbers as chosen on a phone, which starts with none', () => {
+    const handed = { calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65 }
+    expect(chosenTargets(handed as never, true)).toEqual(handed)
+  })
+
   it('gives what was chosen, and leaves a zero out', () => {
     expect(of(2400, 180)).toEqual({ calorie_target: 2400, protein_target: 180, carb_target: 250, fat_target: 65 })
     expect(of(0, 180, 0, 0)).toEqual({ protein_target: 180 })

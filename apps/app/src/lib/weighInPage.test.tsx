@@ -139,3 +139,26 @@ it('a linked weigh-in that did not come can be asked for again; one that is gone
   expect(get).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
 })
+
+const none = () => jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
+
+it('with nothing loaded shows the one notice: no empty scale, no "Log 0.0 lb"', async () => {
+  none()
+  await render(<Weight />)
+  await act(async () => {})
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.queryByLabelText('weight, lb')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Log / })).toBeNull()
+  // A number can still be typed and kept.
+  expect(screen.getByRole('button', { name: 'Enter my weight' })).toBeTruthy()
+})
+
+it('with nothing loaded and no known unit offers no logging', async () => {
+  useSettingsStore.setState({ loaded: true, loadFailed: true })
+  none()
+  await render(<Weight />)
+  await act(async () => {})
+  expect(screen.queryByRole('button', { name: 'Enter my weight' })).toBeNull()
+  expect(screen.queryByText('You can still log.')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+})

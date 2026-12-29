@@ -265,3 +265,10 @@ it.each([
   expect(screen.queryAllByRole('button', { name: 'Server settings' })).toHaveLength(times)
   useServerStore.setState(was)
 })
+
+it.each([[320, false], [390, true]])('at %ipx the words stand beside the figure: %s', async (width, beside) => {
+  jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 })
+  server()
+  await home()
+  expect(/\bflex-row\b/.test(screen.getByTestId('home-tower').props.className)).toBe(beside)
+})

@@ -364,7 +364,8 @@
       "title": "Food",
       "track": "Show food",
       "hidden": "Hidden everywhere. Nothing is deleted.",
-      "targets": "Daily targets"
+      "targets": "Daily targets",
+      "noTarget": "Not set"
     },
     "look": {
       "title": "Appearance",

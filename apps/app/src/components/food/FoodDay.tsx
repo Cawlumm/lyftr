@@ -13,6 +13,7 @@ import { BRAND_IMAGES } from '../ui/brand'
 import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, Copy, ScanBarcode } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
 import { RoundButton } from '../ui/RoundButton'
+import { Notice } from '../ui/Notice'
 import { MEALS } from '../nutrition/nutritionMeta'
 import { cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { useTabBarInset } from '../shell/barLayout'
@@ -206,15 +207,13 @@ export function FoodDay() {
   const top = (
     <View className="gap-2">
       {error ? (
-        <View role="alert" className="flex-row items-center gap-3 rounded-[20px] border border-surface-border bg-surface-raised py-2 pl-4 pr-1">
-          <CloudOff size={20} color={accent} />
-          <View className="min-w-0 flex-1">
-            <AppText variant="bodySemibold">{t('food.diary.loadFailed')}</AppText>
-            <AppText variant="caption">{uiMessage(error)}</AppText>
-            <AppText variant="caption">{t('food.day.offlineHint')}</AppText>
-          </View>
-          <Button size="sm" variant="ghost" title={t('common.tryAgain')} onPress={() => { void reload() }} />
-        </View>
+        <Notice
+          alert
+          icon={<CloudOff size={20} color={accent} />}
+          title={t('food.diary.loadFailed')}
+          text={[uiMessage(error), t('food.day.offlineHint')]}
+          action={{ label: t('common.tryAgain'), onPress: () => { void reload() } }}
+        />
       ) : null}
       {nothingYet ? (
         <View className="flex-row items-center gap-3 py-2">
