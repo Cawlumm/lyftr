@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -79,7 +80,10 @@ func runExport(args []string) int {
 	if format == "csv" {
 		err = s.Export.WriteWorkoutsCSV(w, u.ID)
 	} else {
-		err = s.Export.WriteJSON(w, u.ID, stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()})
+		meta := stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()}
+		if meta.Identities, err = s.Accounts.Identities(context.Background(), u.ID); err == nil {
+			err = s.Export.WriteJSON(w, u.ID, meta)
+		}
 	}
 	if file != nil {
 		if cerr := file.Close(); err == nil {

@@ -1,0 +1,103 @@
+---
+title: Self-Hosting
+description: Run your own Lyftr instance with Docker Compose, on a VPS, Raspberry Pi, or NAS.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Lyftr runs anywhere Docker does. You do not need the source code or a build.
+
+## Quick start
+
+Two downloads, one edit and two commands.
+
+<Steps>
+
+1. **Get the two files**
+
+   In an empty folder, download the compose file and the settings template:
+
+   ```bash
+   curl -o docker-compose.yml https://raw.githubusercontent.com/Cawlumm/lyftr/main/docker-compose.yml
+   curl -o .env https://raw.githubusercontent.com/Cawlumm/lyftr/main/.env.example
+   ```
+
+2. **Set the secret**
+
+   Open `.env` and set `JWT_SECRET` to a long random string (32 characters or more). It signs every
+   login, and Lyftr will not start without it. `openssl rand -hex 32` makes one.
+
+3. **Pull the images and start**
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+4. **Make your account**
+
+   Open `http://localhost` in your browser. On a VPS, use your server's address instead.
+
+</Steps>
+
+With the standard settings, only the first account can be made, so sign up right away. Then
+[close sign-up](../configuration/#locking-down-registration).
+
+:::tip[Exercise library]
+On its first start Lyftr downloads **800+ exercises** from open-exercise-db, with no key and no
+setup. See [Exercise Library](../exercise-library/).
+:::
+
+## What you are running
+
+The compose file starts two containers:
+
+| Service | Image | What it does |
+|---------|-------|--------------|
+| `backend` | `cwlumm/lyftr-backend` | The Go API. Keeps your data in `./data`: a SQLite file and your photos. Reachable only on the Docker network. |
+| `frontend` | `cwlumm/lyftr-frontend` | nginx serving the Lyftr web app and proxying `/api` to the backend. The only published port (`PORT`, default 80). |
+
+The web app is the same app as the Android one. Everything you log is in `./data` next to your
+compose file. See [Backups and updates](../backups/).
+
+## Where it runs
+
+The images are published for `amd64`, `arm64` and `armv7`, so it runs on:
+
+- **Raspberry Pi 4** (2 GB RAM, arm64 image)
+- **A VPS** — Hetzner (the Arm CAX line included), DigitalOcean Droplet, Oracle Free Tier
+- **Synology NAS** via Docker (Container Manager)
+- **Proxmox LXC** with Docker installed
+- **Local machine** — Mac, Linux, Windows (WSL2)
+
+Single SQLite file, minimal RAM, no external database.
+
+## Portainer
+
+1. In Portainer, open **Settings → App Templates**, set the URL to this and save:
+
+   ```
+   https://raw.githubusercontent.com/Cawlumm/lyftr/main/deploy/portainer/templates.json
+   ```
+
+2. Under **App Templates**, choose **Lyftr**.
+3. Fill in **JWT secret** (`openssl rand -hex 32` makes one) and deploy.
+4. Open your server on port **8080** and create your account.
+
+The [stack](https://github.com/Cawlumm/lyftr/blob/main/deploy/portainer/docker-compose.yml) differs
+from the steps above:
+
+- Data is in the `lyftr-data` volume. See [how to back it up](../backups/#with-portainer).
+- Only the first account can be made, unless you choose otherwise under **Registration**.
+- It uses the `stable` image tag, which follows releases. Set **Image tag** to a version such as
+  `v1.0.0` to stay on one.
+
+Where these pages say `docker compose exec backend`, use `docker exec -it <backend container name>`.
+
+## Next steps
+
+- [HTTPS and reverse proxy](../https/): reach it safely from anywhere.
+- [Configuration](../configuration/): the settings in `.env`.
+- [Backups and updates](../backups/)
+- [Mobile app](../mobile/): the Android app.
+- [Troubleshooting](../troubleshooting/)

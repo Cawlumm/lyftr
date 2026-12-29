@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'fs'
-import { join, sep } from 'path'
+import { join, relative, sep } from 'path'
 
 // Shared by the structural guards (authNavigation, semanticColor, numericFields). They all
 // need to walk the app's source and read it without comments, and they had a copy each —
@@ -8,6 +8,9 @@ import { join, sep } from 'path'
 
 const MOBILE = join(__dirname, '..', '..')
 const SKIP = new Set(['node_modules', '.expo', 'android', 'ios', 'dist'])
+
+// As the guards name a file: from the app, with forward slashes.
+const named = (p: string) => relative(MOBILE, p).split(sep).join('/')
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -31,12 +34,19 @@ const withoutComments = (src: string): string =>
     .filter((l) => !l.trim().startsWith('*'))
     .join('\n')
 
-/** Files whose code (not comments) matches any of `patterns`, repo-relative. */
-export const offenders = (patterns: RegExp[], allowed: Set<string> = new Set()): string[] =>
-  [...walk(join(MOBILE, 'src')), ...walk(join(MOBILE, 'app'))]
+/** A file's code, comments stripped, by its path relative to the app. */
+export const codeOf = (path: string): string => withoutComments(readFileSync(join(MOBILE, path), 'utf8'))
+
+/** Every source file under `dir` (relative to the app), tests left out. */
+export const sourcesIn = (dir: string): string[] => walk(join(MOBILE, dir)).map(named)
+
+/** Files whose code (not comments) matches any of `patterns`, repo-relative. Looks in the app's
+ *  source unless `dirs`, relative to the app, names other places. */
+export const offenders = (patterns: RegExp[], allowed: Set<string> = new Set(), dirs: string[] = ['src', 'app']): string[] =>
+  dirs.flatMap((d) => walk(join(MOBILE, d)))
     .filter((p) => {
       const code = withoutComments(readFileSync(p, 'utf8'))
       return patterns.some((re) => re.test(code))
     })
-    .map((p) => p.slice(MOBILE.length + 1).split(sep).join('/'))
+    .map(named)
     .filter((p) => !allowed.has(p))

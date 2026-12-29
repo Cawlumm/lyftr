@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/url"
@@ -10,15 +11,18 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Cawlumm/lyftr-backend/firebaseauth"
+	"github.com/Cawlumm/lyftr-backend/mail"
 	"github.com/Cawlumm/lyftr-backend/oedb"
+	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
 	Port       string
-	DBType     string // "sqlite" or "postgres"
+	DBType     string // only SQLite exists; see DBTypeWarning
 	DBPath     string // sqlite only
-	DBHost     string // postgres only
+	DBHost     string // read, never used
 	DBPort     string
 	DBName     string
 	DBUser     string
@@ -52,6 +56,41 @@ type Config struct {
 	// consent and records when it was given.
 	TermsURL   string
 	PrivacyURL string
+
+	// PhoneSync lets the phones of one account keep each other in step through this server
+	// (POST /api/v1/sync). Off by default.
+	PhoneSync bool
+	// PhonesOnly leaves of the API what a phone with its own data needs, accounts and sync, and nothing
+	// else. It turns PhoneSync on. Off by default.
+	PhonesOnly bool
+	// FirestoreProject is the Google project whose Firestore holds the accounts, instead of SQLite. Only
+	// with PhonesOnly, and only in a program built with the tag firestore. Unset means SQLite.
+	FirestoreProject string
+	// FirestoreDatabase is the database in it, which has another name after a restore.
+	FirestoreDatabase string
+
+	// AccountLogin is who keeps the passwords: LoginOwn, this server, or LoginFirebase, Google's Firebase
+	// Authentication. Only the second has the two fields after it.
+	AccountLogin string
+	Firebase     firebaseauth.Config
+	// FirebaseProviders is which of Apple and Google people can sign in with through Firebase.
+	FirebaseProviders []string
+
+	// Social is whether people can sign in with Apple or Google. Off by default.
+	Social social.Config
+
+	// Mail is the operator's mail server, for sending a code to somebody who lost their password. Unset
+	// means none, and the reset-password command is the way back in.
+	Mail mail.Config
+	// MailDailyLimit is how many messages may leave in a day.
+	MailDailyLimit int
+	// What one day may cost, counted in the database. Each is off at 0, which unset is: SIGNUP_DAILY_LIMIT new
+	// accounts in all, SIGNUP_NETWORK_DAILY_LIMIT from one network (middleware.Network), and for one account
+	// SYNC_READ_DAILY_LIMIT parcels read for its phones and EXPORT_DAILY_LIMIT exports.
+	SignupDailyLimit, SignupNetworkDailyLimit, SyncReadDailyLimit, ExportDailyLimit int
+	// PublicURL is where people reach this server, for the link that it mails itself (ACCOUNT_LOGIN=firebase
+	// with a mail server). No path and no slash at the end.
+	PublicURL string
 }
 
 // MinInviteCodeLength is the shortest INVITE_CODE accepted: a guessable code is worse than none.
@@ -152,6 +191,10 @@ func Load() {
 		PrivacyURL: strings.TrimSpace(os.Getenv("PRIVACY_URL")),
 	}
 
+	if w := DBTypeWarning(C.DBType, C.DBPath); w != "" {
+		log.Print(w)
+	}
+
 	C.TrustedProxies = ResolveTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
 	if C.Env == "production" && strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")) == "" {
 		log.Print(UnsetTrustedProxiesNotice)
@@ -181,6 +224,47 @@ func Load() {
 	}
 
 	if err := ValidateAccessOptions(C.InviteCode, C.TermsURL, C.PrivacyURL); err != nil {
+		log.Fatal(err)
+	}
+
+	if C.PhoneSync, err = parseSwitch(os.Getenv("PHONE_SYNC")); err != nil {
+		log.Fatalf("PHONE_SYNC: %v", err)
+	}
+
+	if C.PhonesOnly, err = parseSwitch(os.Getenv("PHONES_ONLY")); err != nil {
+		log.Fatalf("PHONES_ONLY: %v", err)
+	}
+	C.FirestoreProject, C.FirestoreDatabase = os.Getenv("FIRESTORE_PROJECT"), getEnv("FIRESTORE_DATABASE", "(default)")
+	if C.FirestoreProject != "" {
+		if err := checkFirestore(C.PhonesOnly, os.Getenv("TRUSTED_PROXIES")); err != nil {
+			log.Fatal(err)
+		}
+	}
+	if C.PhonesOnly {
+		C.PhoneSync = true
+		if err := checkPhonesOnly(C); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	if C.Social, err = social.Read(os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+
+	if C.Mail, C.MailDailyLimit, err = readMail(os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+
+	for _, l := range []struct {
+		name string
+		to   *int
+	}{{"SIGNUP_DAILY_LIMIT", &C.SignupDailyLimit}, {"SIGNUP_NETWORK_DAILY_LIMIT", &C.SignupNetworkDailyLimit}, {"SYNC_READ_DAILY_LIMIT", &C.SyncReadDailyLimit}, {"EXPORT_DAILY_LIMIT", &C.ExportDailyLimit}} {
+		if *l.to, err = readDaily(os.Getenv(l.name)); err != nil {
+			log.Fatalf("%s: %v", l.name, err)
+		}
+	}
+
+	if err := readLogin(C, os.Getenv); err != nil {
 		log.Fatal(err)
 	}
 
@@ -255,6 +339,15 @@ func JWTSecretWarning(env, secret string) string {
 	return fmt.Sprintf("WARNING: JWT_SECRET is %d bytes; use at least %d random bytes (openssl rand -hex 32)", len(secret), MinJWTSecretBytes)
 }
 
+// DBTypeWarning flags a DB_TYPE that asks for something other than SQLite. A warning rather than
+// a refusal: such a server has been keeping its data in SQLite all along, and must go on starting.
+func DBTypeWarning(dbType, dbPath string) string {
+	if strings.EqualFold(dbType, "sqlite") {
+		return ""
+	}
+	return fmt.Sprintf("WARNING: DB_TYPE=%q is not supported. Lyftr stores its data in SQLite only, in %s. Remove DB_TYPE or set it to sqlite.", dbType, dbPath)
+}
+
 // ConsentRequired reports whether registration asks for consent to the terms.
 func (c *Config) ConsentRequired() bool { return c.TermsURL != "" && c.PrivacyURL != "" }
 
@@ -308,6 +401,155 @@ func splitList(raw string) []string {
 		}
 	}
 	return out
+}
+
+// readDaily reads a number a day. Unset and 0 are no limit; anything else that is not a number above 0
+// is an error, so that a typo does not leave the server without one.
+func readDaily(raw string) (int, error) {
+	if raw = strings.TrimSpace(raw); raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%q is not a number a day", raw)
+	}
+	return n, nil
+}
+
+// readMail reads the SMTP settings. Anything half set is an error, never quietly no mail.
+func readMail(env func(string) string) (mail.Config, int, error) {
+	get := func(key, fallback string) string {
+		if v := strings.TrimSpace(env(key)); v != "" {
+			return v
+		}
+		return fallback
+	}
+	port := get("SMTP_PORT", "587")
+	security := string(mail.StartTLS)
+	if port == "465" { // where TLS starts with the connection
+		security = string(mail.TLS)
+	}
+	c := mail.Config{
+		Host: get("SMTP_HOST", ""), Port: port, User: get("SMTP_USER", ""), Password: env("SMTP_PASSWORD"),
+		From: get("SMTP_FROM", ""), Security: mail.Security(strings.ToLower(get("SMTP_SECURITY", security))),
+	}
+	limit, err := strconv.Atoi(get("MAIL_DAILY_LIMIT", "200"))
+	if err != nil || limit < 1 {
+		return c, 0, fmt.Errorf("MAIL_DAILY_LIMIT must be a number above 0")
+	}
+	return c, limit, c.Validate()
+}
+
+const (
+	LoginOwn      = "own"
+	LoginFirebase = "firebase"
+)
+
+// UsesFirebase reports whether Google keeps the passwords.
+func (c *Config) UsesFirebase() bool { return c.AccountLogin == LoginFirebase }
+
+// SocialProviders are those people can sign in with: in own mode the ones this server checks itself.
+func (c *Config) SocialProviders() []string {
+	if c.UsesFirebase() {
+		return append([]string{}, c.FirebaseProviders...)
+	}
+	return c.Social.Providers()
+}
+
+// readLogin reads ACCOUNT_LOGIN and what goes with firebase, after the settings it refuses beside it.
+func readLogin(c *Config, env func(string) string) error {
+	get := func(key string) string { return strings.TrimSpace(env(key)) }
+	switch c.AccountLogin = get("ACCOUNT_LOGIN"); c.AccountLogin {
+	case "":
+		c.AccountLogin = LoginOwn
+		return nil
+	case LoginOwn:
+		return nil
+	case LoginFirebase:
+	default:
+		return fmt.Errorf("ACCOUNT_LOGIN must be own or firebase, got %q", c.AccountLogin)
+	}
+	c.Firebase = firebaseauth.Config{Project: get("FIREBASE_PROJECT"), APIKey: get("FIREBASE_API_KEY"), Emulator: get("FIREBASE_AUTH_EMULATOR_HOST")}
+	c.FirebaseProviders = splitList(env("FIREBASE_PROVIDERS"))
+	slices.Sort(c.FirebaseProviders)
+	c.FirebaseProviders = slices.Compact(c.FirebaseProviders)
+	if c.Firebase.Project == "" {
+		return errors.New("ACCOUNT_LOGIN=firebase needs FIREBASE_PROJECT")
+	}
+	// The emulator takes anybody for the owner of the project.
+	if c.Firebase.Emulator != "" && c.Env == "production" {
+		return errors.New("FIREBASE_AUTH_EMULATOR_HOST is for tests, not for ENV=production")
+	}
+	for _, p := range c.FirebaseProviders {
+		if p != social.Apple && p != social.Google {
+			return fmt.Errorf("FIREBASE_PROVIDERS takes apple and google, got %q", p)
+		}
+	}
+	switch {
+	// With a mail server the link is ours to mail, and it needs the address of this one.
+	case get("SMTP_HOST") != "" && get("PUBLIC_URL") == "":
+		return errors.New("ACCOUNT_LOGIN=firebase with SMTP_HOST needs PUBLIC_URL, the address people reach this server at")
+	case get("SMTP_HOST") == "" && get("PUBLIC_URL") != "":
+		return errors.New("PUBLIC_URL goes with SMTP_HOST: without a mail server Google mails its own link")
+	case len(c.Social.GoogleClients) > 0:
+		return errors.New("ACCOUNT_LOGIN=firebase: Google sign-in is set up in Firebase (FIREBASE_PROVIDERS=google), unset GOOGLE_CLIENT_IDS")
+	case c.Registration == RegistrationFirstUser:
+		return errors.New("ACCOUNT_LOGIN=firebase needs REGISTRATION open or closed, not first-user")
+	case c.DemoMode:
+		return errors.New("ACCOUNT_LOGIN=firebase and DEMO_MODE cannot both be on: Google does not know the demo account")
+	// Without Apple's key an account could be deleted and Apple not told.
+	case slices.Contains(c.FirebaseProviders, social.Apple) && c.Social.AppleKey == nil:
+		return errors.New("FIREBASE_PROVIDERS=apple needs APPLE_CLIENT_IDS, APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY")
+	}
+	if raw := get("PUBLIC_URL"); raw != "" {
+		u, err := url.Parse(strings.TrimSuffix(raw, "/"))
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			return errors.New("PUBLIC_URL must be an address such as https://example.com, with nothing after the host")
+		}
+		if u.Scheme != "https" && c.Env == "production" {
+			return errors.New("PUBLIC_URL must be https: the link holds the code that sets a password")
+		}
+		c.PublicURL = u.Scheme + "://" + u.Host
+	}
+	return nil
+}
+
+// checkPhonesOnly refuses what a server for phones only does not have.
+func checkPhonesOnly(c *Config) error {
+	if c.DemoMode {
+		return fmt.Errorf("PHONES_ONLY and DEMO_MODE cannot both be on: the demo account has its workouts on the server")
+	}
+	if c.Registration == RegistrationFirstUser {
+		return fmt.Errorf("PHONES_ONLY needs REGISTRATION open or closed, not first-user")
+	}
+	return nil
+}
+
+// checkFirestore refuses what a server on Google must not leave out.
+func checkFirestore(phonesOnly bool, proxies string) error {
+	if !phonesOnly {
+		return errors.New("FIRESTORE_PROJECT needs PHONES_ONLY=true: everything else is kept in SQLite")
+	}
+	// Google's own front is in none of the ranges that are trusted when nothing is set. Every caller would
+	// have its address, and all people would share one limit.
+	if strings.TrimSpace(proxies) == "" {
+		return errors.New("FIRESTORE_PROJECT needs TRUSTED_PROXIES: the addresses of whatever stands in front (Cloud Run: 169.254.0.0/16)")
+	}
+	return nil
+}
+
+// parseSwitch reads a setting that is off when unset. A value it cannot read is an error, so that a
+// typo does not leave a feature silently off.
+func parseSwitch(raw string) (bool, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false, nil
+	}
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("must be true or false, got %q", raw)
+	}
+	return v, nil
 }
 
 // getEnvBool reads a boolean env var via strconv.ParseBool — the same spellings the

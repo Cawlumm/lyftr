@@ -1,18 +1,21 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useState } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View, type TextInputInstance } from 'react-native'
 import { Check, Eye, EyeOff, X } from './icons'
 import { useTranslation, type RuleState } from '@lyftr/shared'
+import { semanticInk } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 import { Field } from './Field'
+import { PRESS, touchTarget } from './interaction'
 import { AppText } from './Typography'
 
 // One rule, shown while typing. Mirrors web's `Rule` in web/src/components/ui/PasswordField —
 // same three states, same colours, and the state itself comes from the shared
 // newPasswordRules so the two apps cannot disagree about what passes.
 export function PasswordRule({ state, children }: { state: RuleState; children: ReactNode }) {
-  const { colors, brand } = useTheme()
-  const color = state === 'ok' ? brand.success : state === 'bad' ? brand.error : colors.txMuted
+  const { colors, isDark } = useTheme()
+  const ink = semanticInk[isDark ? 'dark' : 'light']
+  const color = state === 'ok' ? ink.success : state === 'bad' ? ink.error : colors.txMuted
 
   return (
     <View className="flex-row items-center gap-1.5">
@@ -35,6 +38,8 @@ interface Props {
   textContentType: 'password' | 'newPassword'
   /** DOM id on web (native ignores it); the e2e specs and password managers key off it. */
   id?: string
+  error?: string | null
+  ref?: Ref<TextInputInstance>
   /** Rule rows rendered under the field. */
   children?: ReactNode
 }
@@ -54,17 +59,20 @@ const AUTOCOMPLETE = {
 //
 // No Caps Lock warning here, unlike web: a soft keyboard shows its own shift state, and
 // React Native surfaces no modifier state to read anyway.
-export function PasswordField({ id, label, value, onChangeText, textContentType, children }: Props) {
+export function PasswordField({ id, label, value, onChangeText, textContentType, error, ref, children }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [visible, setVisible] = useState(false)
+  const eye = touchTarget(18, 18)
 
   return (
     <View className="gap-1.5">
       <Field
+        ref={ref}
         label={label}
         value={value}
         onChangeText={onChangeText}
+        error={error}
         secureTextEntry={!visible}
         // A password is never optional where one is asked for.
         required
@@ -80,13 +88,18 @@ export function PasswordField({ id, label, value, onChangeText, textContentType,
         rightSlot={
           <Pressable
             onPress={() => setVisible((v) => !v)}
-            hitSlop={10}
+            className={`${eye.outer} ${PRESS.control}`}
+            // Field leaves 8 px before its slot; the pad reaches 13 px, so trim the left margin
+            // to keep the hit box off the input (e2e/touch-targets: no overlapping hit areas).
+            style={{ ...eye.style, marginLeft: -(eye.style.paddingHorizontal - 8) }}
             accessibilityRole="button"
             accessibilityLabel={t(visible ? 'common.password.hide' : 'common.password.show', { label: label.toLowerCase() })}
           >
-            {visible
-              ? <EyeOff size={18} color={colors.txMuted} strokeWidth={2} />
-              : <Eye size={18} color={colors.txMuted} strokeWidth={2} />}
+            <View className={eye.inner}>
+              {visible
+                ? <EyeOff size={18} color={colors.txMuted} strokeWidth={2} />
+                : <Eye size={18} color={colors.txMuted} strokeWidth={2} />}
+            </View>
           </Pressable>
         }
       />

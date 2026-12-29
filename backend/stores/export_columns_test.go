@@ -33,24 +33,32 @@ func TestExportCoversEveryColumnOfTheStructTables(t *testing.T) {
 	}{
 		{"user_settings", ExportSettings{}, map[string]string{"user_id": "the caller's own id"}},
 		{"workouts", ExportWorkout{}, map[string]string{
-			"user_id":             "the caller's own id",
-			"program_day_dropped": "bookkeeping for a program day that was deleted",
-			"import_key":          "server-side duplicate detection for the importer",
-			"client_id":           "server-side duplicate detection for a retried save",
+			"user_id":    "the caller's own id",
+			"import_key": "server-side duplicate detection for the importer",
+			"client_id":  "server-side duplicate detection for a retried save",
+			"old_uid":    "bookkeeping for a restore",
 		}},
 		{"workout_exercises", ExportWorkoutExercise{}, map[string]string{"id": "server row id", "workout_id": parentKey, "exercise_id": "written as the exercise ref"}},
-		{"sets", ExportSet{}, map[string]string{"id": "server row id", "workout_exercise_id": parentKey}},
-		{"programs", ExportProgram{}, map[string]string{"user_id": "the caller's own id"}},
-		{"program_days", ExportProgramDay{}, map[string]string{"program_id": parentKey}},
+		{"sets", ExportSet{}, map[string]string{"id": "server row id", "workout_exercise_id": parentKey, "client_id": "server-side duplicate detection for a retried add"}},
+		{"programs", ExportProgram{}, map[string]string{
+			"user_id":   "the caller's own id",
+			"client_id": "server-side duplicate detection for a retried starter plan",
+			"old_uid":   "bookkeeping for a restore",
+		}},
+		{"program_days", ExportProgramDay{}, map[string]string{"program_id": parentKey, "client_id": "server-side duplicate detection for a retried add",
+			"removed_at": "removed rows are left out of the file"}},
 		{"program_exercises", ExportProgramExercise{}, map[string]string{
 			"id": "server row id", "program_id": parentKey, "program_day_id": parentKey, "exercise_id": "written as the exercise ref",
+			"client_id":  "server-side duplicate detection for a retried add",
+			"removed_at": "removed rows are left out of the file", "removed_with": "bookkeeping for a restore",
 		}},
-		{"program_sets", ExportProgramSet{}, map[string]string{"id": "server row id", "program_exercise_id": parentKey}},
+		{"program_sets", ExportProgramSet{}, map[string]string{"id": "server row id", "program_exercise_id": parentKey,
+			"first_weight": "which workouts say the weight; the weight itself is exported", "first_reps": "with first_weight"}},
 		{"exercise_tracking_overrides", ExportTrackingOverride{}, map[string]string{
 			"user_id": "the caller's own id", "exercise_id": "written as the exercise ref",
 		}},
 		{"exercises", ExportCustomExercise{}, map[string]string{
-			"owner_user_id": "the caller's own id", "oedb_id": catalogOnly, "slug": catalogOnly, "image_url": catalogOnly, "video_url": catalogOnly,
+			"owner_user_id": "the caller's own id", "oedb_id": catalogOnly, "slug": catalogOnly, "image_url": catalogOnly, "image_url_end": catalogOnly, "video_url": catalogOnly,
 			"upstream_missing_at": catalogOnly, "photo_id": "an uploaded picture, not row data",
 		}},
 	}

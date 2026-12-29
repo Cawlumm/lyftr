@@ -115,7 +115,10 @@ wait_healthy
 pass "GET /health through nginx returns 200"
 [ "$(http_code GET /api/v1/info)" = "200" ] || fail "GET /api/v1/info did not return 200"
 pass "GET /api/v1/info answers"
-if docker exec "$CURRENT" ps 2>/dev/null | grep -q '[c]rond'; then
+# Captured first for the same reason as the boot log below: piped, a crond that is found can fail the
+# pipeline and read as absent.
+procs="$(docker exec "$CURRENT" ps)" || fail "could not list the container's processes"
+if grep -q '[c]rond' <<<"$procs"; then
   fail "crond is running in the container"
 fi
 pass "no crond running"
@@ -150,7 +153,10 @@ pass "deleted the database and everything else on the data volume"
 
 start_detached second "${VOLUMES[@]}" "${BASE_ENV[@]}"
 wait_healthy
-docker logs "$CURRENT" 2>&1 | grep -q 'restored /app/data/lyftr.db from the replica' || fail "second boot did not restore from the replica"
+# Read the whole log first: piped into grep -q under pipefail, a match ends grep early, docker logs
+# dies of SIGPIPE on its next line, and a restore that happened is reported as missing.
+boot_log="$(docker logs "$CURRENT" 2>&1)"
+grep -q 'restored /app/data/lyftr.db from the replica' <<<"$boot_log" || fail "second boot did not restore from the replica"
 pass "second boot (no ALLOW_FRESH_DB) restored the database"
 code="$(http_code POST /api/v1/auth/login "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")"
 [ "$code" = "200" ] || fail "the registered user could not log in after the restore (HTTP $code)"

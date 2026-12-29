@@ -32,6 +32,16 @@ describe('ConfirmSheet', () => {
     expect(screen.getByText('"PPL" will be permanently deleted.')).toBeTruthy()
   })
 
+  // With the keyboard up on a small phone the body scrolls, and the answer must not scroll with it.
+  it('keeps the buttons and the failure outside what scrolls', async () => {
+    await render(<ConfirmSheet {...props} error="No connection" onConfirm={jest.fn()} onCancel={jest.fn()}><Text>a field</Text></ConfirmSheet>)
+    const scrolls = (node: ReturnType<typeof screen.getByText>): boolean =>
+      !!node.parent && (/ScrollView/.test(String(node.parent.type)) || scrolls(node.parent))
+    expect(scrolls(screen.getByText('a field'))).toBe(true)
+    expect(scrolls(screen.getByText('No connection'))).toBe(false)
+    expect(scrolls(screen.getByRole('button', { name: 'Cancel' }))).toBe(false)
+  })
+
   it('says what is about to happen and offers both ways out', async () => {
     await render(<ConfirmSheet {...props} onConfirm={jest.fn()} onCancel={jest.fn()} />)
     expect(screen.getByText('"PPL" will be permanently deleted.')).toBeTruthy()

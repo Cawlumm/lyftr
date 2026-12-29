@@ -92,7 +92,7 @@ func (s *Stores) CreateWorkoutWithProgression(uid int64, req models.CreateWorkou
 			log.Printf("[workouts/progress] uid=%d: savepoint: %v", uid, spErr)
 			return spErr
 		}
-		p, pErr := progressRoutineTx(tx, uid, req, priors)
+		p, pErr := progressRoutineTx(tx, uid, wid, req, priors)
 		if pErr != nil {
 			log.Printf("[workouts/progress] uid=%d: %v", uid, pErr)
 			if _, rbErr := tx.Exec("ROLLBACK TO SAVEPOINT suggest_targets"); rbErr != nil {
@@ -156,14 +156,17 @@ func snapshotPRsTx(tx *sql.Tx, uid int64, req models.CreateWorkoutRequest) map[i
 // all-time PRs, and returns a summary for the finish toast (nil if nothing staged or
 // the workout wasn't from a routine). Only sets carrying a program_set_id count; the
 // store enforces ownership.
-func progressRoutineTx(tx *sql.Tx, uid int64, req models.CreateWorkoutRequest, priors map[int64]*ExercisePR) (*models.ProgressionResult, error) {
+func progressRoutineTx(tx *sql.Tx, uid, wid int64, req models.CreateWorkoutRequest, priors map[int64]*ExercisePR) (*models.ProgressionResult, error) {
 	if req.ProgramID == nil {
 		return nil, nil
 	}
 	const eps = 1e-6
 	var inputs []ProgressInput
+	times := map[int64]int{}
 	for _, ex := range req.Exercises {
-		for _, st := range ex.Sets {
+		nth := times[ex.ExerciseID]
+		times[ex.ExerciseID]++
+		for pos, st := range ex.Sets {
 			if st.ProgramSetID == nil || st.IsWarmup {
 				continue
 			}
@@ -176,6 +179,7 @@ func progressRoutineTx(tx *sql.Tx, uid int64, req models.CreateWorkoutRequest, p
 				Weight:       st.Weight,
 				Reps:         st.Reps,
 				IsPR:         isPR,
+				At:           liftedAt{Workout: wid, Exercise: ex.ExerciseID, Nth: nth, Pos: pos},
 			})
 		}
 	}

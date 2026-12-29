@@ -250,6 +250,17 @@ func (s *ExerciseStore) syncCatalog(ctx context.Context) (int, error) {
 	return s.syncCatalogWith(ctx, false)
 }
 
+// FirstSyncRunning reports that the catalogue is being filled for the first time, so what it
+// lacks now it may hold in a minute.
+func (s *ExerciseStore) FirstSyncRunning() bool {
+	if !s.syncing.Load() {
+		return false
+	}
+	var synced bool
+	err := s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM catalog_sync WHERE last_synced_at IS NOT NULL)`).Scan(&synced)
+	return err == nil && !synced
+}
+
 // syncCatalogWith is syncCatalog with the shrink guard optionally lifted for this pass.
 func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) (_ int, err error) {
 	if s.snapshot == nil {

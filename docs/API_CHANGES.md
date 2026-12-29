@@ -20,6 +20,143 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Exports and syncs one at a time, and daily limits
+
+`GET /export` and `POST /sync` take one request per account at a time, and a server only a few exports at once. Another one gets `429 RATE_LIMITED` with `Retry-After`; a `POST /sync` that waits too long for a busy server gets `503 DATABASE_BUSY` with `Retry-After`. Send the same request again after that time.
+
+Off unless set: `SIGNUP_DAILY_LIMIT`, `SIGNUP_NETWORK_DAILY_LIMIT`, `SYNC_READ_DAILY_LIMIT` and `EXPORT_DAILY_LIMIT`. Once the day's share is used, sign-up, sync or export answers the same `429`.
+
+## Workouts: a short form of the list (additive)
+
+`GET /workouts?short=N` answers up to N workouts (1,000 at most; `offset` and `q` as before, `limit` is not read) with only what training is counted from: `{"workouts": [{"id", "name", "started_at", "tz_offset_minutes"?, "exercises"?: [{"exercise_id", "sets"?: [{"reps"?, "weight"?, "is_warmup"?}]}]}], "exercises": [{"id", "name", "catalog_name"?, "muscle_group", "equipment", "is_custom", "tracking_type"}]}`, each exercise once. A number left out is 0, and `is_warmup` left out is false. Without `short`, or with one that is not a number from 1, the list is as it was. An older server ignores `short` and answers `limit` whole workouts, so send both and look at the shape of the answer.
+
+## Signing in with Apple or Google (additive, off by default)
+
+With `GOOGLE_CLIENT_IDS` or `APPLE_CLIENT_IDS` set: `POST /auth/social` `{"provider": "apple"|"google", "id_token", "nonce", "consent"?, "invite_code"?, "password"?}` answers like a sign-in plus `"created"`. The provider gets the SHA-256 of `nonce` in small hex, this route the nonce itself (32 to 200 characters). `409 SOCIAL_ACCOUNT_EXISTS` with `params.methods` means the address has an account; send the same request with its `password` to join them. Where `methods` has no `"password"`, one must be set by mail first, or the person signs in with the provider it names; if that is the one they just used, only the mail helps. Also `401 SOCIAL_SIGN_IN_INVALID`, `422 SOCIAL_EMAIL_MISSING`, `503 SOCIAL_PROVIDER_UNREACHABLE`, `404 SOCIAL_NOT_OFFERED`, and the refusals of `/auth/register`.
+
+`PUT /me/password`, `PUT /me/email` and `DELETE /me` take `"social": {"provider", "id_token", "nonce", "authorization_code"?}` in the place of `current_password`: a sign-in of the last 10 minutes, once. `403 SOCIAL_OTHER_ACCOUNT` if it is somebody else's. A new password takes away every linked sign-in with another address than the account's, except the one used for the change. `DELETE /me` answers `"apple_revoked"` for an account that had Apple. New for everybody: `GET /me/sign-in` answers `{"password": bool, "social": [{"provider", "email", "added_at"}]}`, `GET /info` has `"social": []`, and the JSON export has `linked_sign_ins`.
+
+## Sign out everywhere, and a server for phones only (additive)
+
+`DELETE /me/sessions` ends every session of the caller, the one that asks too, and answers `200 {"signed_out": true}`. With `PHONES_ONLY=true` the server has only accounts, sync and the export of what phones sent; everything else answers `404`. The user in the answer to `PUT /me/email` now has the right `is_admin`. Limits on signing in no longer start again with the server. All addresses of one IPv6 connection (a /64) count as one. `POST /auth/logout` ends every refresh token of that sign-in, not only the one sent.
+
+## Password reset by mail (additive, off without a mail server)
+
+With `SMTP_HOST` set: `POST /auth/password/forgot` `{"email"}` answers `200 {"requested": true}` for every address, and `POST /auth/password/reset` `{"email", "code", "new_password"}` answers `200 {"reset": true}` or `400 RESET_CODE_INVALID`. Both answer `429` with `Retry-After` when asked too often. The code is ten letters and digits, written `ABCDE-12345`; small letters, spaces and a missing dash are fine. A reset ends every session. `GET /info`: `"password_reset": true`.
+
+## Sync between phones (additive, off by default)
+
+With `PHONE_SYNC=true`: `POST /api/v1/sync` (docs/guides/sync.md has the request, the answer and the rules), `"phone_sync": true` in `GET /info`, and `./lyftr-api sync-restored` to run after restoring a backup. The JSON export gains `phone_documents`, empty where nothing was synced.
+
+## Photo upload: a lower pixel limit and a busy answer
+
+`PUT /exercises/:id/photo` refuses a photo over 26 megapixels (was 40) with `413 PHOTO_TOO_LARGE`. The app resizes
+to 1600 px before sending, so only other clients can reach the limit. A progressive or CMYK JPEG or a 16-bit PNG,
+which take far more memory to decode, is refused over 13 megapixels, and a progressive CMYK JPEG over 6.5. One photo is decoded at a time; an upload
+that waits 10 seconds for its turn gets `503 PHOTO_BUSY` with `Retry-After` and can be sent again.
+
+## Food search and barcode answer calories for kilojoule-only products (fix)
+
+`GET /food/search` and `GET /food/barcode/:code`: a product that gives its energy only in kilojoules now answers `calories` (kJ / 4.184, one decimal) where it answered `0`, and a figure the database holds as text no longer fails the whole answer with `INTERNAL_ERROR`. Shapes are unchanged.
+
+## Restore an account from its export; lasting ids everywhere (additive)
+
+`POST /api/v1/restore` takes a JSON export (`GET /export`, `schema_version` 1) as its body, up to 20 MB, and adds to the caller's account what it does not hold. Nothing is overwritten or removed, it is one transaction, and no suggestion or record is made. Rows are matched by id, else by name and time when they also say the same, else by the id an export from before ids would give them (worked out from the row's number and creation time, so it counts only if the rows also agree: a workout's start time and its name or content, a food's time, a program's name or content, a weigh-in's day, a favourite's or own food's name and brand). A row matched this way or by content is remembered, so deleting it here keeps it deleted. What was deleted on this server stays deleted unless the request says `?bring_back_deleted=true`, which adds it and forgets the deletion. It answers `{"counts": {"workouts": {"added", "unchanged", "deleted", "refused", "zeroed"}, ...}, "refusals": [{"kind", "uid"?, "name"?, "reason"}], "created_exercises", "settings"}`, with a count for each of `custom_exercises`, `tracking_overrides`, `programs`, `workouts`, `weight_logs`, `food_logs`, `saved_foods` and `own_foods`. `zeroed` is how many of the added rows held a negative number, which is stored as 0 (a weigh-in of 0 or less is still refused). `reason` is `invalid`, `too_large`, `unknown_exercise`, `day_taken` (the account's weigh-in for that day stays), `name_taken`, `custom_exercise_limit` or `duplicate_id` (the row carries the id of another row of the file that says something else; error code `RESTORE_DUPLICATE_ID` holds the words for it); the first 1000 refusals are named. `settings` is `applied` (the account held no data), `kept` or `absent`. A body that is not an export is `400 RESTORE_NOT_EXPORT` (or `BODY_NOT_JSON`), over 20 MB or too many rows `413 RESTORE_TOO_LARGE`, a file naming catalogue exercises (by id, or by a name its own exercise list does not hold) before the server has loaded its catalogue `503 RESTORE_CATALOG_NOT_READY`, a second restore on the server while one runs `429`, the demo account `403`. The file has one minute to arrive. A reverse proxy of your own has to allow a 21 MB body on this path. `GET /info`: `"account_restore": true`.
+
+### Known limits
+
+- `POST /workouts` accepts negative numbers; a restore stores them as 0.
+- Deletions made before the upgrade left no mark unless the row had a `client_id`, so an older file brings those rows back.
+- A server that has not loaded a catalogue accepts no file that names catalogue exercises.
+- One restore runs at a time and may take 60 s to arrive, with no per-account limit. The database has one connection, so a very large file (100,000 food rows) holds it for over 10 s. A hosted service needs a per-account limit first.
+- Saving a whole workout (`PUT`) replaces its exercises and sets, so their `uid`s change; the workout's stays. Anything that syncs must expect that.
+- The id an older file would give a row is kept where the file was restored, not exported. An export of that server, restored into a third one, does not carry it there. An older file restored into the third one then finds only rows unchanged in name, time and content: an edited row is added a second time, and one deleted on the second server comes back.
+- A row can be added twice when an older file this server has not restored before meets a row changed too much to agree: a workout whose start time changed, or both its name and content; a program renamed and changed; a food moved to another time; a weigh-in moved to another day; a favourite or own food renamed.
+- A custom exercise refused as `duplicate_id` is not made: workouts and programs naming its id go to the first exercise with that id.
+- A row can go missing when two accounts are restored into one, an older file is among them, and two different rows have the same row number, creation second and start time (and name or content; for foods the logged time alone). The second is counted `unchanged`.
+- What was deleted is recognised in an older file by the row number, creation second and start or logged time (a program: number and creation second only). Another account's row that shares them is counted `deleted` (`?bring_back_deleted=true` adds it), and a row retimed and then deleted comes back from a file this server has not restored before.
+
+The JSON export gains `made_by`, a `uid` on every workout, program, weigh-in, food and their parts, `program_uid`, `program_day_uid` and `program_day_dropped` on workouts, and `merged_into` on a custom exercise merged into a catalogue one. Its `schema_version` stays 1. Every exercise the API sends gains `uid`: the catalogue's id, or a custom exercise's `custom_uuid`.
+
+## Exercises: the English name beside a translated one (additive)
+
+Where an exercise's `name` is sent in another language, `catalog_name` holds the English one: on exercises, also inside workouts and programs, in `GET /stats/bests` and in the year review's records, the last two with `is_custom` as well. It is left out when `name` is the English name.
+
+## Exercise list: your own history first, and a body part (additive)
+
+`GET /exercises?yours=true` lists only what the caller has logged or made (non-archived), the last logged first; a search orders as usual. `muscle_group` may be a comma-separated list and matches any of them. `GET /info`: `"exercise_yours": true` for both.
+
+## Best sets, workout summaries and program rounds (additive)
+
+`GET /api/v1/stats/bests?date=YYYY-MM-DD` (the reader's today; without it the account's zone decides) answers `{"user_id", "date", "exercises"}`, one for every exercise with a working set that has reps: `{"exercise_id", "name", "equipment", "bodyweight", "best_set", "heaviest", "now"?, "ago_4"?, "ago_12"?, "ago_52"?, "sets_4", "sets_12", "sets_52"}`, each set `{"weight", "reps", "day"}` as lifted. Best is the exercise page's Best set; weights and estimates within 0.005 are the same. `now` is of the 28 days up to `date`; `ago_N` of the 28 days around the day N weeks before (14 before it to 13 after); `sets_N` counts the last N weeks. `GET /info`: `"best_sets": true`.
+
+`GET /api/v1/workouts/summaries?from&to&q&before&before_id&limit&offset` (days inclusive, both optional, by each workout's own day; a bad one is `400 INVALID_FROM_DATE` or `INVALID_TO_DATE`; limit 50; above 400 is 400) lists, newest first, `{"id", "name", "day", "duration", "program_id"?, "program_day_id"?, "exercises": [{"exercise_id", "sets"}], "volume_lbs", "cardio_seconds"?, "cardio_meters"?, "bests": [{"exercise_id", "name", "set_id", "weight", "reps"}]}`. `q` matches the name as `GET /workouts` does. For the next page send `before_id` and `before`, the last workout's id and day (`before` stands in if that workout is deleted; alone it means earlier days). `cardio_seconds` and `cardio_meters` are the time and distance of distance work (a `distance_time` exercise, or any set with a distance); a timed hold is not in them, only in `exercises`. `GET /api/v1/workouts/:id/summary` is one of them, and is what to ask after finishing a workout, not `/stats/bests`, which reads the whole history. `bests` is at most one set an exercise: the workout's Best set when it beats that of every earlier workout; the first workout of an exercise has none, and editing, adding or deleting an older workout changes the answer. `GET /info`: `"workout_summaries": true`.
+
+`GET /api/v1/programs/:id/rounds?offset&limit` (limit 12; above 52 is 52) answers `{"rounds": [{"began", "current", "workouts": [{"workout_id", "program_day_id", "day"}]}], "more"}`, newest round first, its workouts oldest first. A round ends where `done_day_ids` says it does, over the days as they are ordered now; a program with one workout day has a round for each time it is done. A removed or resting day keeps its place in finished rounds; a day cleared for good (30 days after removal) no longer marks where rounds end. `GET /info`: `"program_rounds": true`.
+
+## Settings: plates, hidden food, less motion (additive)
+
+`GET` and `PUT /settings` gain `plates_lbs` and `plates_kg` (`{"bar": 45, "sizes": [45, 35, 25, 10, 5, 2.5]}`, in that unit), `food_hidden` and `less_motion`. An account that never set them reads the standard sets and `false`. As with every setting, a field not sent is left alone; a plate set is replaced whole, kept largest first with each size once (bar 0 to 200, up to 20 sizes above 0). Hiding food deletes nothing. The JSON export's `settings` gains the four. `GET /info` advertises `"synced_preferences": true`.
+
+## Workouts: change one part of a finished workout (additive)
+
+| Request | Body | Answer |
+|---|---|---|
+| `PATCH /workouts/:id` | `{"name"?, "notes"?, "duration"?, "started_at"?, "tz_offset_minutes"?}` | the workout without `exercises` |
+| `POST /workouts/:id/exercises/:exId/sets` | `{"client_id"?, "set_number"?, "reps", "weight", "duration", "distance", "rpe", "is_warmup"}` | `{"workout_id", "workout_exercise_id", "sets"}` |
+| `PATCH /workouts/:id/sets/:setId` | the set fields to change | the same |
+| `DELETE /workouts/:id/sets/:setId` | | the same; `workout_exercise_id` 0 when already gone |
+
+`:exId` is the workout exercise's `id`, not `exercise_id`. A missing workout is `404 WORKOUT_NOT_FOUND`, a missing exercise or set `404 ENTRY_NOT_FOUND`, past 500 sets `422 TOO_MANY_WORKOUT_SETS`. A `name` sent is trimmed and may not be blank; `tz_offset_minutes` without `started_at` is ignored. A `client_id` already used or removed adds nothing. The exercise stays when its last set goes. Changes do not rewrite weight suggestions a program already holds from the workout. `PUT /workouts/:id` works as before. `GET /info` advertises `"workout_edits": true`.
+
+## Food search: brands without their prefix, `no_numbers`; history gains `fiber` (additive)
+
+`GET /food/search` and `/food/barcode/:code` take OpenFoodFacts' language prefix off brands (`xx:quaker` is `quaker`). A product with no energy, protein, carbohydrate or fat figure at all carries `"no_numbers": true`; one that says 0 does not. Each `GET /food/history` point gains `fiber`.
+
+## Food: what is usually eaten, own foods, local hour (additive)
+
+`GET /api/v1/food/usual?date=YYYY-MM-DD&hour=0-23` (the reader's day and hour; without them the account's zone decides) answers `{"user_id", "date", "hour", "usual", "yesterday", "own"}`. `usual` is up to 8 foods eaten within two hours of that hour in the last 42 days, by each entry's own local time (an entry at exactly noon, which is what an app stamps when it knows only the day, goes by its meal), most days first, each with the amount last logged. `yesterday` is that day's entries. `own` is up to 50 foods written by hand, each with an `id`. A food is `{"name", "brand", "meal", "calories", "protein", "carbs", "fat", "fiber", "servings", "serving_size", "serving_quantity", "serving_unit", "barcode", "image_url"}`, the fields of a new entry. `POST` and `PATCH /food` take `"own": true` to keep a food as the account's own, and `tz_offset_minutes`; without it the account's zone gives the offset. A later entry of the same name and brand without a barcode brings the own food up to its amount; an edit does so only with `"own": true`. An edit that does not move `logged_at` keeps the entry's offset. Entries logged before the upgrade get the account zone's offset once. `DELETE /food/own/:id` forgets an own food (`404 SAVED_FOOD_NOT_FOUND` when gone). The JSON export gains `own_foods`. `GET /info` advertises `"usual_food": true`.
+
+## `GET /api/v1/stats/progress` (additive)
+
+`?date=YYYY-MM-DD` (the reader's today; without it the account's zone decides; a bad one is `400 INVALID_DATE`). Answers `{"weeks", "lifts_4", "lifts_12", "lifts_52"}`. `weeks` is 52 Monday-based weeks, oldest first (`sets` and `muscles` count every set but warm-ups, timed ones too, and leave distance exercises out; `volume_lbs` counts sets with reps): `{"start", "workouts", "sets", "volume_lbs", "duration_seconds", "muscles": {"chest": 12}}`, each workout placed by its own recorded day; Each `lifts_*` is up to 6 exercises done most in that many weeks: `{"exercise_id", "name", "workouts", "start", "now", "points": [{"day", "est_1rm"}]}`, the estimate being the one the exercise pages use; bodyweight exercises have none. `GET /info` advertises `"training_progress": true`.
+
+## Programs: change one part at a time, and `done_day_ids` (additive)
+
+New requests change one part of a program and leave every other day, exercise and set with the id it had. `PUT /programs/:id` works as before.
+
+| Request | Body |
+|---|---|
+| `PATCH /programs/:id` | `{"name"?, "notes"?}` |
+| `PUT /programs/:id/day-order` | `{"ids": [dayId]}`; days not listed follow |
+| `POST /programs/:id/days` | `{"client_id"?, "name"?, "is_rest_day"?, "position"?, "copy_of"?}` |
+| `PATCH /programs/:id/days/:dayId` | `{"name"?, "is_rest_day"?}`; a rest day keeps its exercises, hidden |
+| `DELETE /programs/:id/days/:dayId` | |
+| `POST /programs/:id/days/:dayId/restore` | |
+| `POST /programs/:id/days/:dayId/exercises` | `{"position"?, "exercises": [{"client_id"?, "exercise_id", "notes"?, "rest_seconds"?, "sets"?}]}` |
+| `PATCH /programs/:id/days/:dayId/exercises/:exId` | `{"exercise_id"?, "notes"?, "rest_seconds"?, "sets"?}`; `sets` is the whole list, `{"id"?, "target_reps", "target_weight", "target_duration", "target_distance"}` |
+| `DELETE /programs/:id/days/:dayId/exercises/:exId` | |
+| `POST /programs/:id/days/:dayId/exercises/:exId/restore` | |
+| `PUT /programs/:id/days/:dayId/order` | `{"exercises": [{"id", "superset_group"}]}`; exercises not listed follow |
+
+Each answers `{"program_id", "name", "notes", "current_day_index", "done_day_ids", "day_ids", "days"}`, where `days` holds only the changed days. A missing program is `404 PROGRAM_NOT_FOUND`, a missing day or exercise row `404 ENTRY_NOT_FOUND`; removing what is already gone answers `200`. A `client_id` already used, or one whose row was removed, adds nothing. A removed day or exercise is left out of every read, export and count and can be restored for 30 days, with its ids, place, superset, waiting suggestions and, for a day, the workouts trained on it; the first change to the program after that clears it for good. A `name` sent is trimmed and may not be blank (`422 REQUIRED`). Two changes to the same field leave the later one; changes to different rows or fields keep both. A set named by `id` keeps the targets not sent. Changing a set's targets clears its waiting suggestion; swapping the exercise gives the row new sets, carried over only when both exercises have the same tracking type (else `sets` is required, `422 REQUIRED`). Every program read now carries `done_day_ids`, the days trained in the current round, and days and exercises added this way carry their `client_id`. `GET /info` advertises `"program_edits": true`.
+
+## `GET /api/v1/exercises/last-sets` (additive)
+
+The working sets of each exercise's most recent workout, for every exercise the caller has logged: `{"user_id": 1, "exercises": [{"exercise_id", "workout_id", "started_at", "tz_offset_minutes", "sets": [{"reps", "weight", "duration", "distance"}]}]}`. Weight is in lbs, duration in seconds, distance in meters. Warm-up sets are left out.
+## Exercises: `image_url_end` (additive)
+
+A catalog exercise now keeps its second picture, the end of the movement, as `image_url_end`. It is on
+exercise reads and lists, on one workout or program read on its own, and on a listed program's due day.
+Custom exercises have none, and the field is absent when empty. An existing install fills it with a
+catalog sync that runs at the first start after the upgrade.
+
+## Licence: MIT to AGPL-3.0 or later
+
+Not an API change; it is here so the next release's notes carry it. Running Lyftr on your own server
+stays free and nothing about it changes. Anyone who offers a modified version to others has to offer
+its source. Versions released under MIT stay MIT. The name and artwork are covered by `BRAND.md`.
+
 ## `POST /api/v1/auth/register`, `GET /api/v1/info` — optional invite code and consent (additive, off by default)
 
 Only on a server started with `INVITE_CODE` and/or `TERMS_URL` + `PRIVACY_URL`; with none of them
@@ -190,7 +327,7 @@ New, all protected:
   (JPEG, PNG or WebP, decided by decoding, not by the part's `Content-Type`). `200` with the exercise. The route's
   body cap is 10 MB (the default is 1 MB). The server re-encodes to JPEG (quality 85, long edge at most 1600,
   never scaled up, transparency flattened on white), which drops EXIF and GPS, and makes a 192 px thumbnail.
-  `422 PHOTO_INVALID` (not a readable image, or no `photo` field), `413 PHOTO_TOO_LARGE` (over 10 MB, over 40
+  `422 PHOTO_INVALID` (not a readable image, or no `photo` field), `413 PHOTO_TOO_LARGE` (over 10 MB, over 26
   megapixels or a side over 12,000 px; refused from the header before decoding), `403 EXERCISE_NOT_CUSTOM`,
   `404 EXERCISE_NOT_FOUND`. A replace changes `photo_id` and deletes the old files.
 - `DELETE /exercises/:id/photo`: removes the photo; idempotent `200` with the exercise.

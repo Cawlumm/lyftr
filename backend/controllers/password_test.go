@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
@@ -200,7 +201,7 @@ func TestChangePasswordConcurrentLoserConflicts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hash: %v", err)
 	}
-	if _, err := th.s.User.ChangePassword(uid, staleHash, newHash); err == nil {
+	if _, err := th.s.User.ChangePassword(uid, staleHash, newHash, accounts.Identity{}); err == nil {
 		t.Fatal("stale-hash change succeeded, want ErrPasswordChanged")
 	}
 	if !utils.CheckPassword("newpassword456", storedHash(t, uid)) {
@@ -359,10 +360,10 @@ func TestPasswordWritesRefuseAnEmptyHash(t *testing.T) {
 	uid, _ := registerAndLogin(t, "empty@example.com", "password123")
 	before := storedHash(t, uid)
 
-	if _, err := th.s.User.ChangePassword(uid, before, ""); !errors.Is(err, stores.ErrEmptyHash) {
+	if _, err := th.s.User.ChangePassword(uid, before, "", accounts.Identity{}); !errors.Is(err, accounts.ErrEmptyHash) {
 		t.Errorf("ChangePassword with an empty hash: err = %v, want ErrEmptyHash", err)
 	}
-	if _, err := th.s.User.ResetPassword("empty@example.com", ""); !errors.Is(err, stores.ErrEmptyHash) {
+	if _, err := th.s.User.ResetPassword("empty@example.com", ""); !errors.Is(err, accounts.ErrEmptyHash) {
 		t.Errorf("ResetPassword with an empty hash: err = %v, want ErrEmptyHash", err)
 	}
 	if storedHash(t, uid) != before {

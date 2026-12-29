@@ -49,15 +49,6 @@ func GenerateTokenPair(userID int64, email string, tokenVersion int) (access, re
 	return
 }
 
-// RefreshGrace is how long a refresh token that has already been rotated may be presented
-// again and still be served rather than treated as theft. It covers the one honest cause of
-// a repeat, a response lost after the server committed (a dropped connection, a client
-// killed mid-write), and nothing a thief could use at leisure. It is minutes, not seconds:
-// the client's request timeout is 20s, and an app killed or offline between the server's
-// commit and its own storage write only retries when it is reopened, which takes longer
-// than the few seconds that would be left. Reuse past it signs every device out.
-const RefreshGrace = 10 * time.Minute
-
 // SessionTokens is a freshly minted pair plus what the server must remember about the
 // refresh half.
 type SessionTokens struct {
@@ -74,15 +65,16 @@ func GenerateSession(userID int64, email string, tokenVersion int) (SessionToken
 	if expiry == 0 {
 		expiry = 3600
 	}
-	access, err := generateToken(userID, email, "access", tokenVersion, time.Duration(expiry)*time.Second, "")
-	if err != nil {
-		return SessionTokens{}, err
-	}
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return SessionTokens{}, err
 	}
 	id := hex.EncodeToString(raw)
+	// The access token has the id too: it tells which refresh token it was made with (controllers.spare).
+	access, err := generateToken(userID, email, "access", tokenVersion, time.Duration(expiry)*time.Second, id)
+	if err != nil {
+		return SessionTokens{}, err
+	}
 	const life = 30 * 24 * time.Hour
 	refresh, err := generateToken(userID, email, "refresh", tokenVersion, life, id)
 	if err != nil {

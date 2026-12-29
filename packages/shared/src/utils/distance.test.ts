@@ -1,4 +1,4 @@
-import { metersToDisplay, displayToMeters, distanceUnitLabel, distanceUnitOf, defaultDistanceUnit, formatDistance, parseDistanceInput } from './distance'
+import { metersToDisplay, displayToMeters, distanceUnitLabel, distanceUnitOf, defaultDistanceUnit, distanceUnitFromSettings, formatDistance, parseDistanceInput } from './distance'
 
 describe('distance', () => {
   it('metersToDisplay/displayToMeters round-trip km and mi', () => {
@@ -34,6 +34,15 @@ describe('distance', () => {
     expect(distanceUnitLabel('kg')).toBe('km')
     expect(distanceUnitLabel('lbs')).toBe('mi')
     expect(distanceUnitLabel('lb')).toBe('mi')
+    expect(distanceUnitFromSettings({ distance_unit: 'mi', weight_unit: 'kg' })).toBe('mi')
+    expect(distanceUnitFromSettings({ weight_unit: 'kg' })).toBe('km')
+  })
+
+  it('an unknown unit shows no distance unit', () => {
+    expect(distanceUnitOf('')).toBe('')
+    expect(defaultDistanceUnit('')).toBe('')
+    expect(distanceUnitLabel('')).toBe('')
+    expect(formatDistance(5000, '')).toBe('')
   })
 
   it('formatDistance shows at most two decimals', () => {

@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { View } from 'react-native'
 import { router } from 'expo-router'
 import { useAsyncAction, useTranslation, displayName, MAX_DISPLAY_NAME_LEN } from '@lyftr/shared'
-import { AppText, Card, FormField, FormPage, Muted, useDiscardGuard } from '../../../src/components/ui'
+import { AppText, FormField, FormPage, Muted, useDiscardGuard } from '../../../src/components/ui'
 import { useAuthStore, useSettingsStore } from '../../../src/lib/lyftr'
+import { useOnPhone } from '../../../src/lib/onPhone'
 
 // Returns to Settings with no confirmation, and that is the rule rather than an
 // exception: a save is confirmed in proportion to its CONSEQUENCE, not to the shape of
@@ -19,13 +21,11 @@ import { useAuthStore, useSettingsStore } from '../../../src/lib/lyftr'
 // these three screens it most resembles.
 function NameField({ value, onChange, onSubmit, placeholder }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string }) {
   const { t } = useTranslation()
+  const onPhone = useOnPhone()
   return (
-    <Card className="gap-4">
-      {/* No visible label — the header says "Name" above — but it still needs an accessible
-          one, or a screen reader announces only the email placeholder, as if that were the
-          current value. */}
+    <View className="gap-2">
       <FormField
-        accessibilityLabel={t('settings.account.name.label')}
+        label={t('settings.account.name.label')}
         placeholder={placeholder}
         value={value}
         onChangeText={onChange}
@@ -36,14 +36,15 @@ function NameField({ value, onChange, onSubmit, placeholder }: { value: string; 
         returnKeyType="done"
         onSubmitEditing={onSubmit}
       />
-      <Muted className="text-xs">{t('settings.account.name.emptyHint')}</Muted>
-    </Card>
+      <Muted className="text-xs">{t(onPhone ? 'settings.phone.nameHint' : 'settings.account.name.emptyHint')}</Muted>
+    </View>
   )
 }
 
 export default function ChangeNameScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
+  const onPhone = useOnPhone()
   const settings = useSettingsStore((s) => s.settings)
   const updateSettings = useSettingsStore((s) => s.update)
 
@@ -73,7 +74,7 @@ export default function ChangeNameScreen() {
       <NameField
         value={name}
         onChange={setName}
-        placeholder={displayName('', user?.email)}
+        placeholder={onPhone ? '' : displayName('', user?.email)}
         onSubmit={() => { if (!save.busy && changed) void save.run() }}
       />
     </FormPage>

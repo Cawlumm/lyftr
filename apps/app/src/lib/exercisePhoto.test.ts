@@ -1,7 +1,7 @@
 import { pickExercisePhoto, PHOTO_LONG_EDGE, PHOTO_QUALITY } from './exercisePhoto'
 
 const mockPicker = {
-  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: false })),
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchImageLibraryAsync: jest.fn(),
   launchCameraAsync: jest.fn(),
@@ -29,6 +29,12 @@ describe('pickExercisePhoto', () => {
     expect(mockPicker.launchImageLibraryAsync).toHaveBeenCalledWith(expect.objectContaining({ quality: 1 }))
   })
 
+  it('asks for no photo library permission: the system picker needs none', async () => {
+    mockPicker.launchImageLibraryAsync.mockResolvedValue(picked)
+    expect((await pickExercisePhoto('library')).status).toBe('picked')
+    expect(mockPicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled()
+  })
+
   it('decodes straight to the upload size and saves a JPEG, freeing the native images', async () => {
     mockPicker.launchCameraAsync.mockResolvedValue(picked)
     const out = await pickExercisePhoto('camera')
@@ -52,7 +58,7 @@ describe('pickExercisePhoto', () => {
     mockPicker.launchImageLibraryAsync.mockResolvedValue({ canceled: true, assets: null })
     expect(await pickExercisePhoto('library')).toEqual({ status: 'cancelled' })
     mockPicker.requestCameraPermissionsAsync.mockResolvedValueOnce({ granted: false })
-    expect(await pickExercisePhoto('camera')).toEqual({ status: 'denied', source: 'camera' })
+    expect(await pickExercisePhoto('camera')).toEqual({ status: 'denied' })
     expect(mockManipulate).not.toHaveBeenCalled()
   })
 })

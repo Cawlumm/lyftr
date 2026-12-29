@@ -1,0 +1,1 @@
+(()=>{let s;try{s=localStorage.getItem('starlight-theme')}catch{}const r=document.documentElement;r.dataset.theme=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.classList.add('js')})()

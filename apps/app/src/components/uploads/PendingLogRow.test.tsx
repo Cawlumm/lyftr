@@ -2,7 +2,7 @@ import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, type FoodOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
 import { PendingLogRow } from './PendingLogRow'
-import { useAuthStore, useLogOutbox, useServerStore } from '../../lib/lyftr'
+import { useAuthStore, useLogOutbox, useServerStore, useSettingsStore } from '../../lib/lyftr'
 import { countUploads, useUploadCounts } from '../../lib/pendingUploads'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() } }))
@@ -41,6 +41,8 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
   useServerStore.setState({ serverUrl: '' })
   useLogOutbox.setState({ entries: [] })
+  // Loaded, so weights read in the account's own unit.
+  useSettingsStore.setState({ loaded: true, loadFailed: false })
 })
 
 describe('PendingLogRow', () => {
@@ -82,9 +84,9 @@ describe('PendingLogRow', () => {
 
   it('a weigh-in draws as a weight row with the same menu', async () => {
     await render(<PendingLogRow entry={weight()} onEdit={jest.fn()} />)
-    expect(screen.getByText('175 lb')).toBeTruthy()
+    expect(screen.getByText('175.0 lb')).toBeTruthy()
     expect(screen.getByTestId('weight-status-pending', { includeHiddenElements: true })).toBeTruthy()
-    await fireEvent.press(screen.getByRole('button', { name: /175 lb, .*, Not uploaded/ }))
+    await fireEvent.press(screen.getByRole('button', { name: /175\.0 lb, .*, Not uploaded/ }))
     expect(await screen.findByText('Upload now')).toBeTruthy()
   })
 

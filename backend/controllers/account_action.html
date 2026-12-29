@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Lyftr</title>
+<style nonce="__NONCE__">
+/* The app's colours: apps/app/global.css and components/ui/objects/hues.ts. */
+:root { color-scheme: light dark;
+  --sky: #A9D8F7; --haze: #D6ECFB; --base: #F8FAFC; --field: #FFFFFF; --line: #DDE5EE; --ink: #0F172A; --soft: #475569;
+  --cta: #0F172A; --on-cta: #FFFFFF; --focus: #007A96; --bad: #B91C1C; }
+@media (prefers-color-scheme: dark) { :root {
+  --sky: #14305A; --haze: #112448; --base: #070D1A; --field: #0D1629; --line: #1F2C45; --ink: #F1F5F9; --soft: #A6B4C9;
+  --cta: #38D8FB; --on-cta: #0F172A; --focus: #0ECEF7; --bad: #F87171; } }
+html { background: var(--base); }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; font: 500 1rem/1.5 system-ui, -apple-system, sans-serif; color: var(--ink);
+  background: linear-gradient(var(--sky), var(--haze) 35%, var(--base) 65%) no-repeat; }
+main { box-sizing: border-box; max-width: 26rem; margin: 0 auto; padding: 1.5rem 1.25rem 2rem; }
+header { display: flex; justify-content: space-between; align-items: center; min-height: 6.5rem; }
+.name { margin: 0; color: var(--ink); font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+header img { width: 6.5rem; height: 6.5rem; }
+h1 { margin: .75rem 0 .5rem; font-size: 1.875rem; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; overflow-wrap: break-word; }
+h1:focus { outline: none; }
+p { margin: 0 0 1rem; color: var(--soft); overflow-wrap: anywhere; }
+label { display: block; font-weight: 700; margin: 1.25rem 0 .375rem; }
+input[type=password], input[type=text] { box-sizing: border-box; width: 100%; min-height: 56px; font: inherit; padding: .5rem 1.25rem;
+  color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 20px; }
+input[aria-invalid=true] { border-color: var(--bad); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#rule, #error { margin: .375rem 0 0; font-size: .875rem; }
+#error { color: var(--bad); }
+#error:empty { display: none; }
+.show { display: flex; align-items: center; gap: .625rem; min-height: 44px; margin: .5rem 0 0; font-weight: 500; }
+.show input { width: 1.25rem; height: 1.25rem; accent-color: var(--focus); }
+.pill { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; margin-top: 1rem;
+  padding: .5rem 1.25rem; font: inherit; font-weight: 700; text-decoration: none; text-align: center;
+  color: var(--on-cta); background: var(--cta); border: 0; border-radius: 999px; cursor: pointer; }
+.pill:disabled { opacity: .5; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<header><p class="name">Lyftr</p><img src="/account/mascot-key.webp" alt="" width="104" height="104"></header>
+<h1 id="title" tabindex="-1"></h1>
+<p id="said" role="status" aria-live="polite"></p>
+<form id="form" novalidate hidden>
+<label id="label" for="password"></label>
+<input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="rule error" required>
+<p id="rule"></p>
+<p id="error" role="alert"></p>
+<label class="show" for="show"><input id="show" type="checkbox"><span id="showText"></span></label>
+<button id="save" class="pill" type="submit"></button>
+</form>
+<button id="again" class="pill" type="button" hidden></button>
+<a id="open" class="pill" href="lyftr://" hidden></a>
+<noscript><p>Turn on JavaScript to set a new password.<br>Activa JavaScript para crear una contraseña nueva.</p></noscript>
+</main>
+<script nonce="__NONCE__">
+(function () {
+  var words = {
+    en: { title: 'Set a new password', who: 'New password for {email}', wait: 'Checking your link…', label: 'New password',
+      rule: 'At least 8 characters.', show: 'Show password', save: 'Save', again: 'Try again', open: 'Open Lyftr',
+      doneTitle: 'Password changed', done: 'Every device is signed out. Open Lyftr and sign in with your new password.',
+      badTitle: "This link doesn't work", bad: 'It was used already or has run out. Ask for a new link in the app.',
+      short: 'Use at least 8 characters.', long: 'That password is too long.',
+      weak: "That password isn't accepted. Choose another.", many: 'Too many tries. Wait a moment and try again.',
+      failed: "That didn't work. Try again in a moment.", offline: 'No connection. Check it and try again.' },
+    es: { title: 'Crea una contraseña nueva', who: 'Contraseña nueva para {email}', wait: 'Comprobando tu enlace…', label: 'Contraseña nueva',
+      rule: 'Al menos 8 caracteres.', show: 'Mostrar contraseña', save: 'Guardar', again: 'Volver a probar', open: 'Abrir Lyftr',
+      doneTitle: 'Contraseña cambiada', done: 'Se ha cerrado la sesión en todos los dispositivos. Abre Lyftr e inicia sesión con tu contraseña nueva.',
+      badTitle: 'Este enlace no funciona', bad: 'Ya se ha usado o ha caducado. Pide un enlace nuevo en la app.',
+      short: 'Usa al menos 8 caracteres.', long: 'Esa contraseña es demasiado larga.',
+      weak: 'Esa contraseña no se acepta. Elige otra.', many: 'Demasiados intentos. Espera un momento y vuelve a probar.',
+      failed: 'No ha funcionado. Inténtalo de nuevo en un momento.', offline: 'Sin conexión. Compruébala y vuelve a probar.' }
+  };
+  // The link's parts are taken out of the address and the history at once. They stay with this one entry,
+  // so that the page still has them when it is loaded again.
+  var kept = history.state || {};
+  var query = new URLSearchParams(location.search);
+  if (query.get('oobCode')) kept = { code: query.get('oobCode'), mode: query.get('mode'), lang: query.get('lang') };
+  history.replaceState(kept, '', location.pathname);
+  var lang = String(kept.lang || query.get('lang') || navigator.language || '').slice(0, 2).toLowerCase();
+  if (!words[lang]) lang = 'en';
+  var t = words[lang];
+  var $ = function (id) { return document.getElementById(id); };
+  var heading = function (text) { $('title').textContent = text; document.title = text + ' · Lyftr'; };
+  var say = function (text) { $('said').textContent = text; };
+  var wrong = function (text) {
+    $('error').textContent = text;
+    $('rule').hidden = !!text;
+    $('password').setAttribute('aria-invalid', text ? 'true' : 'false');
+  };
+  // What is left when the link has nothing more to do.
+  var end = function (title, text) {
+    heading(title); say(text);
+    $('form').hidden = true; $('again').hidden = true; $('open').hidden = false;
+    $('title').focus();
+  };
+  var done = function () { history.replaceState({ done: true, lang: lang }, '', location.pathname); end(t.doneTitle, t.done); };
+  var broken = function () { end(t.badTitle, t.bad); };
+  var post = function (path, body) {
+    // Not AbortSignal.timeout: older browsers do not have it.
+    var stop = new AbortController();
+    var late = setTimeout(function () { stop.abort(); }, 20000);
+    return fetch('/api/v1/auth/password/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: stop.signal
+    }).then(function (answer) {
+      return answer.json().catch(function () { return {}; }).then(function (got) {
+        return { ok: answer.ok, status: answer.status, id: got.code, data: got.data || {} };
+      });
+    }).finally(function () { clearTimeout(late); });
+  };
+  var trouble = function (answer) { return answer.status === 429 ? t.many : t.failed; };
+
+  document.documentElement.lang = lang;
+  $('label').textContent = t.label;
+  $('rule').textContent = t.rule;
+  $('showText').textContent = t.show;
+  $('save').textContent = t.save;
+  $('again').textContent = t.again;
+  $('open').textContent = t.open;
+  if (kept.done) { done(); return; }
+  if (kept.mode !== 'resetPassword' || !kept.code) { broken(); return; }
+
+  // Whether the link still works, and whose it is, before anybody types.
+  var check = function () {
+    heading(t.title); say(t.wait);
+    $('again').hidden = true;
+    var failed = function (text) { say(text); $('again').hidden = false; };
+    post('reset/check', { code: kept.code }).then(function (answer) {
+      if (answer.id === 'RESET_CODE_INVALID') { broken(); return; }
+      if (!answer.ok) { failed(trouble(answer)); return; }
+      say(answer.data.email ? t.who.replace('{email}', answer.data.email) : '');
+      $('form').hidden = false;
+    }).catch(function () { failed(t.offline); });
+  };
+  $('again').addEventListener('click', check);
+  $('show').addEventListener('change', function () { $('password').type = this.checked ? 'text' : 'password'; });
+  $('password').addEventListener('input', function () { wrong(''); });
+  $('form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var password = $('password').value;
+    wrong('');
+    if (Array.from(password).length < 8) { wrong(t.short); $('password').focus(); return; }
+    $('save').disabled = true;
+    post('reset', { code: kept.code, new_password: password }).then(function (answer) {
+      $('save').disabled = false;
+      if (answer.ok) { done(); return; }
+      if (answer.id === 'RESET_CODE_INVALID') { broken(); return; }
+      wrong(answer.id === 'PASSWORD_TOO_LONG' ? t.long : answer.id === 'VALIDATION_FAILED' ? t.weak : trouble(answer));
+    }).catch(function () { $('save').disabled = false; wrong(t.offline); });
+  });
+  check();
+})();
+</script>
+</body>
+</html>

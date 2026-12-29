@@ -10,7 +10,7 @@ import {
   type UiMessage,
 } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, SettingsGroup, SettingsRow } from '../ui'
-import { Library, RefreshCw } from '../ui/icons'
+import { RefreshCw } from '../ui/icons'
 import { client } from '../../lib/lyftr'
 
 // The exercise library's admin controls, ported from the Vite Settings page. Web only, as the
@@ -76,7 +76,6 @@ export function ExerciseCacheAdmin() {
   return (
     <SettingsGroup title={t('settings.library.title')} footnote={t('settings.library.footnote')}>
       <SettingsRow
-        icon={Library}
         label={t('settings.library.database.label')}
         description={t('settings.library.database.description')}
         value={status

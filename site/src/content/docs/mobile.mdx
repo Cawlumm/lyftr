@@ -1,0 +1,58 @@
+---
+title: Mobile App
+description: Install the Lyftr Android app, point it at your self-hosted server, and track workouts from your phone.
+---
+
+import Shot from '../../components/Shot.astro';
+
+The Android app is the same app your server shows in the browser, connected to **your** server. It
+can scan barcodes and keep the screen on without HTTPS; a browser cannot.
+
+<Shot class="docshot" name="workout-phone" width={780} height={1688} alt="A workout on a phone: one set on a weight plate, finished plates on the bar" />
+
+## Android
+
+1. Download the latest signed APK from the
+   [Releases](https://github.com/Cawlumm/lyftr/releases) page.
+2. Open the `.apk` on your phone and allow **"install from unknown sources"** if prompted.
+3. Open Lyftr and tap **Get started**, or **I already have an account**.
+4. Under **Server settings**, enter your server's address, tap **Test & save**, then create your
+   account or sign in.
+
+:::note[Side-loaded builds don't auto-update]
+For a new release, download it and install it over the old one, or let Obtainium do it (below).
+:::
+
+### Install with Obtainium
+
+[Obtainium](https://obtainium.imranr.dev) installs apps straight from their GitHub releases and
+tells you when a new one is out, so you get updates without a store.
+
+1. Install Obtainium, then tap **Add app**.
+2. Under **App source URL**, enter `https://github.com/Cawlumm/lyftr` and tap **Add**.
+3. If you also want beta releases, turn on **Include prereleases** in the app's additional
+   options.
+4. Install it, and Obtainium keeps it current from then on.
+
+The release asset is the signed APK, named like `lyftr-vX.Y.Z.apk`.
+
+## The server address
+
+The app needs an address the phone can reach.
+
+- **Use `https://`** with a real name. It works from anywhere. See [HTTPS and reverse proxy](../https/),
+  also for a server that stays on your home network.
+- **`localhost` will not work**: on a phone it means the phone.
+- With your own CA, install it on the phone first.
+- To change the address later, open **Settings** and tap your server under **Server**.
+
+`http://192.168.1.10` also works, but nothing is encrypted and others on that network can take over
+your sign-in. **Settings** then says **not encrypted**. See
+[what plain HTTP costs you](../https/#private-ca--self-signed-certificates).
+
+If it does not connect, see [Troubleshooting](../troubleshooting/#the-phone-or-another-device-cannot-connect).
+
+## iPhone
+
+There is no iPhone app yet. Open your server's address in Safari and use Lyftr there. **Share → Add
+to Home Screen** gives it its own icon. An app in Apple's store is planned.

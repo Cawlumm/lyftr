@@ -79,6 +79,41 @@ describe('defaultServerUrl', () => {
   })
 })
 
+describe('demoUrl', () => {
+  const OWN = 'http://192.168.1.10:3000'
+  const make = (store: StorageAdapter) => {
+    const client = createClient(store, { demoUrl: 'https://demo.example.com' })
+    const bases: string[] = []
+    client.api.defaults.adapter = async (config: any) => {
+      bases.push(config.baseURL)
+      return { data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    return { client, bases }
+  }
+
+  it('goes to the demo while the flag is set, and back to the stored server after', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, OWN)
+    const { client, bases } = make(store)
+    await store.set(STORAGE_KEYS.demo, '1')
+    await client.api.get('/x')
+    await store.remove(STORAGE_KEYS.demo)
+    await client.api.get('/x')
+    expect(bases).toEqual(['https://demo.example.com/api/v1', `${OWN}/api/v1`])
+  })
+
+  it('a sign-out made on the demo goes to the demo, though the flag goes right after', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, OWN)
+    await store.set(STORAGE_KEYS.demo, '1')
+    const { client, bases } = make(store)
+    const pending = client.authAPI.logout('r')
+    await store.remove(STORAGE_KEYS.demo)
+    await pending
+    expect(bases).toEqual(['https://demo.example.com/api/v1'])
+  })
+})
+
 describe('foodAPI day windowing', () => {
   it('list sends only the day — the server buckets it in the user timezone', async () => {
     const { client, calls } = captureClient()
@@ -109,6 +144,34 @@ describe('foodAPI day windowing', () => {
 // derives a new instant in this zone and wants this zone's offset; a screen that
 // resends the timestamp it loaded must keep the offset that instant was recorded with,
 // or an edit that never touched the date moves the workout's day.
+describe('the short list of workouts', () => {
+  const answering = (data: unknown) => {
+    const client = createClient(memStorage())
+    client.api.defaults.adapter = async (config: any) => ({ data: { data }, status: 200, statusText: 'OK', headers: {}, config })
+    return client.workoutAPI.list({ limit: 100, short: 1000 })
+  }
+
+  it('comes back as workouts, each exercise in its rows', async () => {
+    const press = { id: 7, name: 'Press', muscle_group: 'chest', equipment: 'barbell', tracking_type: 'weight_reps' }
+    expect(await answering({
+      workouts: [
+        { id: 2, name: 'B', started_at: '2026-07-02T10:00:00Z', tz_offset_minutes: -240, exercises: [{ exercise_id: 7, sets: [{ reps: 5, weight: 100 }] }, { exercise_id: 7 }] },
+        { id: 1, name: 'A', started_at: '2026-07-01T10:00:00Z' },
+      ],
+      exercises: [press],
+    })).toEqual([
+      { id: 2, name: 'B', started_at: '2026-07-02T10:00:00Z', tz_offset_minutes: -240, exercises: [{ exercise_id: 7, exercise: press, sets: [{ reps: 5, weight: 100 }] }, { exercise_id: 7, exercise: press }] },
+      { id: 1, name: 'A', started_at: '2026-07-01T10:00:00Z', exercises: [] },
+    ])
+  })
+
+  it('is left alone where the server answers whole workouts, or nothing', async () => {
+    const whole = [{ id: 1, name: 'A', exercises: [] }]
+    expect(await answering(whole)).toBe(whole)
+    expect(await answering(null)).toBeNull()
+  })
+})
+
 describe('workoutAPI tz_offset_minutes', () => {
   const captureBody = () => {
     const calls: Array<{ url?: string; body: any }> = []
@@ -301,9 +364,9 @@ describe('list timeouts scale with the requested limit', () => {
     return { client, seen }
   }
 
-  it('gives the dashboard 84-workout fetch the bulk bound, not 20s', async () => {
+  it('gives the 100-workout fetch of Progress the bulk bound, not 20s', async () => {
     const { client, seen } = timeoutClient()
-    await client.workoutAPI.list({ limit: 84 })
+    await client.workoutAPI.list({ limit: 100 })
     expect(seen[0].timeout).toBe(60000)
   })
 
@@ -1002,6 +1065,25 @@ describe('apiErrorMessage — server codes', () => {
       expect(await store.get(STORAGE_KEYS.refresh)).toBe('live-refresh')
     })
 
+    // The sheet or the page was open while the access token ran out. The password was never looked at.
+    it.each([
+      ['a new password', (c: ReturnType<typeof createClient>) => c.userAPI.changePassword({ current_password: 'a', new_password: 'bbbbbbbb' })],
+      ['a new address', (c: ReturnType<typeof createClient>) => c.userAPI.changeEmail({ current_password: 'a', email: 'b@x.com' })],
+      ['deleting the account', (c: ReturnType<typeof createClient>) => c.userAPI.deleteAccount('a')],
+    ])('%s with a token that ran out gets a new one and goes through', async (_name, ask) => {
+      const { client, store, wasSignedOut, refreshCount } = setup(401, {}, async (config) => (
+        { data: { data: { token: 'fresh', refresh_token: 'fresh-refresh' } }, status: 200, statusText: 'OK', headers: {}, config }
+      ))
+      await signedIn(store)
+      client.api.defaults.adapter = async (config: any) => {
+        if (config.headers.Authorization !== 'Bearer fresh') throw httpError(401, config, { code: 'SESSION_INVALID', error: 'x' })
+        return { data: { data: { token: 't', refresh_token: 'r', user: { id: 1 }, deleted: true } }, status: 200, statusText: 'OK', headers: {}, config }
+      }
+      await ask(client)
+      expect(refreshCount()).toBe(1)
+      expect(wasSignedOut()).toBe(false)
+    })
+
     it('logout posts the refresh token to /auth/logout and a failure never triggers a refresh', async () => {
       const { client, store, wasSignedOut, refreshCount } = setup(401, { code: 'SESSION_INVALID', error: 'x' }, async () => ({}))
       await signedIn(store)
@@ -1057,6 +1139,12 @@ describe('getLocale adds locale to the endpoints that answer in the reader langu
     expect(seen[0].params).toMatchObject({ q: 'sent', page: 2, limit: 50, locale: 'es' })
     expect(seen[1].url).toBe('/workouts/7')
     expect(seen[1].params).toEqual({ locale: 'es' })
+  })
+
+  it('leaves the URL of "last time" as written: it answers with numbers only', async () => {
+    const { client, seen } = localizedClient(() => 'es')
+    await client.exerciseAPI.lastSets()
+    expect(seen[0]).toEqual({ url: '/exercises/last-sets', params: undefined })
   })
 
   // Open Food Facts names a product in the language it was entered in; the server asks
@@ -1290,5 +1378,177 @@ describe('onReachable', () => {
     const failing = jest.fn()
     await clientWith(failing, 500).workoutAPI.list().catch(() => {})
     expect(failing).not.toHaveBeenCalled()
+  })
+})
+
+describe('programAPI.createStarter', () => {
+  const body = { client_id: 'c1', goal: 'build_muscle' as const, days_per_week: 3, experience: 'new' as const, equipment: ['barbell'] }
+  const run = async (status: number) => {
+    const seen: Array<{ url?: string; method?: string; data?: string }> = []
+    const client = createClient(memStorage())
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push({ url: config.url, method: config.method, data: config.data })
+      return { data: { data: { id: 7, name: 'Starter plan', days: [] } }, status, statusText: '', headers: {}, config }
+    }
+    const program = await client.programAPI.createStarter(body)
+    return { program, seen }
+  }
+
+  it('posts the answers to /programs/starter and unwraps the Program', async () => {
+    const { program, seen } = await run(201)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({ url: '/programs/starter', method: 'post' })
+    expect(JSON.parse(seen[0].data as string)).toEqual(body)
+    expect(program).toMatchObject({ id: 7, name: 'Starter plan' })
+  })
+
+  it('a replay (200) resolves to the same shape as a new one (201)', async () => {
+    expect((await run(200)).program).toEqual((await run(201)).program)
+  })
+})
+
+describe('onHistoryChanged', () => {
+  it('fires for writes that change what was logged, and no others', async () => {
+    const heard = jest.fn()
+    const client = createClient(memStorage(), { onHistoryChanged: heard })
+    client.api.defaults.adapter = async (config: any) => ({ data: { data: [] }, status: 200, statusText: '', headers: {}, config })
+    await client.workoutAPI.list()
+    await client.api.post('/import/preview')
+    await client.api.put('/settings')
+    await client.exerciseAPI.lastSets()
+    expect(heard).not.toHaveBeenCalled()
+    await client.workoutAPI.create({})
+    await client.workoutAPI.update(1, {})
+    await client.workoutAPI.delete(1)
+    await client.api.post('/import')
+    await client.api.post('/exercises/3/merge')
+    expect(heard.mock.calls).toEqual([[undefined], [1], [1], [undefined], [undefined]])
+  })
+})
+
+// Records what a client sends; every answer is an empty success.
+const recording = () => {
+  const seen: Array<{ method?: string; url?: string; data?: unknown; params?: unknown }> = []
+  const client = createClient(memStorage())
+  client.api.defaults.adapter = async (config: any) => {
+    seen.push({ method: config.method, url: config.url, data: config.data ? JSON.parse(config.data) : undefined, params: config.params })
+    return { data: { data: { ok: true } }, status: 200, statusText: '', headers: {}, config }
+  }
+  return { client, seen }
+}
+
+describe('programAPI one-part edits', () => {
+  it('sends each change to its own route', async () => {
+    const { client, seen } = recording()
+    const p = client.programAPI
+    await p.updateInfo(1, { name: 'N' })
+    await p.orderDays(1, [3, 2])
+    await p.addDay(1, { client_id: 'c', copy_of: 2 })
+    await p.updateDay(1, 2, { is_rest_day: true })
+    await p.removeDay(1, 2)
+    await p.addExercises(1, 2, { exercises: [{ exercise_id: 5 }] })
+    await p.updateExercise(1, 2, 3, { sets: [{ id: 4, target_reps: 8 }] })
+    await p.removeExercise(1, 2, 3)
+    await p.orderExercises(1, 2, [{ id: 3, superset_group: null }])
+    await p.restoreDay(1, 2)
+    await p.restoreExercise(1, 2, 3)
+    expect(seen.map((s) => [s.method, s.url, s.data])).toEqual([
+      ['patch', '/programs/1', { name: 'N' }],
+      ['put', '/programs/1/day-order', { ids: [3, 2] }],
+      ['post', '/programs/1/days', { client_id: 'c', copy_of: 2 }],
+      ['patch', '/programs/1/days/2', { is_rest_day: true }],
+      ['delete', '/programs/1/days/2', undefined],
+      ['post', '/programs/1/days/2/exercises', { exercises: [{ exercise_id: 5 }] }],
+      ['patch', '/programs/1/days/2/exercises/3', { sets: [{ id: 4, target_reps: 8 }] }],
+      ['delete', '/programs/1/days/2/exercises/3', undefined],
+      ['put', '/programs/1/days/2/order', { exercises: [{ id: 3, superset_group: null }] }],
+      ['post', '/programs/1/days/2/restore', undefined],
+      ['post', '/programs/1/days/2/exercises/3/restore', undefined],
+    ])
+  })
+})
+
+describe('statsAPI.progress', () => {
+  it('reads /stats/progress for the day given, with the reader\'s language', async () => {
+    const seen: any[] = []
+    const client = createClient(memStorage(), { getLocale: () => 'es' })
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push([config.url, config.params])
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    await client.statsAPI.progress('2026-05-01')
+    expect(seen).toEqual([['/stats/progress', { date: '2026-05-01', locale: 'es' }]])
+  })
+})
+
+describe('foodAPI usual and own foods', () => {
+  it('reads for the day and hour given, removes an own food, and files an entry with its offset', async () => {
+    const { client, seen } = recording()
+    await client.foodAPI.usual('2026-05-10', 8)
+    await client.foodAPI.deleteOwn(4)
+    await client.foodAPI.log({ name: 'Rice', meal: 'lunch', own: true, logged_at: '2026-05-10T12:00:00Z', logged_on: '2026-05-10', tz_offset_minutes: 0 })
+    await client.foodAPI.log({ name: 'Rice', meal: 'lunch', logged_at: '2026-05-10T12:00:00Z' })
+    expect(seen.map((s) => [s.method, s.url, s.params])).toEqual([
+      ['get', '/food/usual', { date: '2026-05-10', hour: 8 }],
+      ['delete', '/food/own/4', undefined],
+      ['post', '/food', undefined],
+      ['post', '/food', undefined],
+    ])
+    expect(seen[2].data).toMatchObject({ own: true, tz_offset_minutes: 0 })
+    expect((seen[3].data as any).tz_offset_minutes).toBe(-new Date('2026-05-10T12:00:00Z').getTimezoneOffset())
+  })
+})
+
+describe('workoutAPI one-part edits', () => {
+  it('sends each change to its own route and counts as a change to history', async () => {
+    const heard = jest.fn()
+    const seen: any[] = []
+    const client = createClient(memStorage(), { onHistoryChanged: heard })
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push([config.method, config.url, config.data ? JSON.parse(config.data) : undefined])
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    const w = client.workoutAPI
+    await w.updateInfo(7, { started_at: '2026-05-01T12:00:00Z' })
+    await w.updateInfo(7, { name: 'N' })
+    await w.addSet(7, 3, { reps: 5 })
+    await w.updateSet(7, 9, { weight: 100 })
+    await w.removeSet(7, 9)
+    expect(seen).toEqual([
+      ['patch', '/workouts/7', { started_at: '2026-05-01T12:00:00Z', tz_offset_minutes: -new Date('2026-05-01T12:00:00Z').getTimezoneOffset() }],
+      ['patch', '/workouts/7', { name: 'N' }],
+      ['post', '/workouts/7/exercises/3/sets', { reps: 5 }],
+      ['patch', '/workouts/7/sets/9', { weight: 100 }],
+      ['delete', '/workouts/7/sets/9', undefined],
+    ])
+    expect(heard.mock.calls).toEqual([[7], [7], [7], [7], [7]])
+  })
+})
+
+describe('bests, summaries and rounds', () => {
+  it('reads each from its own route', async () => {
+    const { client, seen } = recording()
+    await client.statsAPI.bests('2026-06-30')
+    await client.workoutAPI.summaries({ from: '2026-06-01', to: '2026-06-30', limit: 400 })
+    await client.workoutAPI.summary(7)
+    await client.programAPI.rounds(3, { offset: 12 })
+    expect(seen.map((s) => [s.method, s.url, s.params])).toEqual([
+      ['get', '/stats/bests', { date: '2026-06-30' }],
+      ['get', '/workouts/summaries', { from: '2026-06-01', to: '2026-06-30', limit: 400 }],
+      ['get', '/workouts/7/summary', undefined],
+      ['get', '/programs/3/rounds', { offset: 12 }],
+    ])
+  })
+
+  it('asks for exercise names in the reader\'s language', async () => {
+    const urls: any[] = []
+    const client = createClient(memStorage(), { getLocale: () => 'es' })
+    client.api.defaults.adapter = async (config: any) => {
+      urls.push(config.params)
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    await client.statsAPI.bests()
+    await client.workoutAPI.summaries()
+    expect(urls).toEqual([{ locale: 'es' }, { locale: 'es' }])
   })
 })

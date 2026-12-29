@@ -51,6 +51,15 @@ const slugOf = (raw: string | undefined | null): string => (raw ?? '').trim().to
 
 const isOneOf = <T extends string>(list: readonly T[], s: string): s is T => (list as readonly string[]).includes(s)
 
+// What a custom exercise may hold, as the server checks it: backend/models (CreateExerciseRequest,
+// steps.go) and backend/stores/exercise_custom.go (MaxCustomExercises). Counted in characters.
+export const MAX_SECONDARY_MUSCLES = 10
+export const MAX_STEPS = 30
+export const MAX_STEP_LENGTH = 300
+export const MAX_STEPS_TEXT = 2000
+/** One person's cap on custom exercises that are not archived. */
+export const MAX_CUSTOM_EXERCISES = 500
+
 export function equipmentLabel(raw: string | undefined | null): string {
   const slug = slugOf(raw)
   return isOneOf(EQUIPMENT_SLUGS, slug) ? i18n.t(`exercises.equipment.${slug}`) : (raw ?? '')
@@ -274,3 +283,61 @@ export function exerciseSteps(e: { instructions?: string[] | null; description?:
   if (e.instructions) return e.instructions
   return e.is_custom ? textLines(e.description) : instructionSteps(e.description)
 }
+
+const PREVIEW_CHARS = 200
+// "(Note: For the purposes of this discussion ...)": the catalog's asides about its own text.
+const ASIDE = /([.!?]?) ?\((?:note|nota)\b[^()]*\)\.?/gi
+// A sentence with the space after it. The next one has to start like one, so "20 cm. wide" is not a break.
+const SENTENCE = /.*?[.!?]["\u201d)]*(?:\s+(?=[A-ZÁÉÍÓÚÜÑ¿¡])|$)|.+$/gsu
+
+// The start of a step, for a preview: its first sentences, as many as fit and always at least one
+// whole, without the catalog's asides. The step itself is where the rest is.
+export function previewStep(step: string): string {
+  const sentences = step.replace(/\s+/g, ' ').replace(ASIDE, (aside: string, end: string) => end || (aside.endsWith('.') ? '.' : '')).trim().match(SENTENCE) ?? []
+  let out = ''
+  for (const s of sentences) {
+    if (out && (out + s).trimEnd().length > PREVIEW_CHARS) break
+    out += s
+  }
+  return out.trimEnd()
+}
+
+// The catalog's "and again" sentence: the set's own numbers say how many.
+const REPEAT = / ?Repeat for the recommended amount of repetitions\.| ?Repite el número de repeticiones recomendado\./gi
+const ASIDE_START = /\s\(?(?=(?:Tip|Note|Consejo|Nota): )/
+const TIP = /(?:Tip|Consejo): ([\s\S]*?[.!])(?=\s|\)|$)/
+const TIP_CHARS = 125
+
+export interface HowToStep {
+  /** What is shown folded: the step's first sentence. */
+  first: string
+  /** What one tap adds, a paragraph each; empty when the first sentence is the whole step. */
+  more: string[]
+  /** A short tip written inside the step, on one line under it; only the exercise's first has one. */
+  tip?: string
+}
+
+// The steps as How to shows them. A custom exercise's lines are its owner's, shown whole.
+export function howToSteps(steps: readonly string[], custom = false): HowToStep[] {
+  if (custom) return steps.map((first) => ({ first, more: [] }))
+  let tipped = false
+  return steps.flatMap((raw) => {
+    const step = raw.replace(/\s+/g, ' ').replace(REPEAT, '').trim()
+    if (!step) return []
+    const mark = step.search(ASIDE_START)
+    const body = mark > 0 ? step.slice(0, mark) : step
+    const aside = mark > 0 ? step.slice(mark).replace(/^\s\(?/, '').replace(/\)\.?$/, '') : ''
+    const first = (body.match(SENTENCE)?.[0] ?? body).trimEnd()
+    const more = [body.slice(first.length).trim(), aside].filter(Boolean)
+    const tip = tipped ? undefined : step.match(TIP)?.[1]
+    if (!tip || tip.length >= TIP_CHARS) return [{ first, more }]
+    tipped = true
+    return [{ first, more, tip: tip.charAt(0).toLocaleUpperCase() + tip.slice(1) }]
+  })
+}
+
+/**
+ * A catalogue name as a list has room for it: the grip that is the usual one is left unsaid
+ * ("Barbell Bench Press - Medium Grip"). Other grips stay: they are another lift.
+ */
+export const shortExerciseName = (name: string): string => name.replace(/ - (Medium Grip|agarre medio)$/i, '')

@@ -172,20 +172,9 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
 
-      # A cold Gradle build re-downloads the whole Android dependency graph (~10 min of
-      # the run). The lockfile keys it: native deps only change when they do.
-      - name: Cache Gradle
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          # Keyed on the lockfile alone. app.json used to be in here, but RELEASING.md has
-          # you bump expo.version before every tag — so the release build, the one run that
-          # most needs the cache, was guaranteed to miss and then save a fresh multi-hundred-MB
-          # entry against the repo's cache budget. The app version doesn't affect the graph.
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: gradle-${{ runner.os }}-
+      # No Gradle cache here. A tag's cache can only be read by runs of that same tag, so no
+      # release build ever hit it (0 of 8), and at 1.6 GB it pushed main's image layers out of
+      # the repo's 10 GB.
 
       # The tag is the version, for every platform — #77 unified the namespace, and this
       # is what comparable self-hosted projects do (Immich tags v3.1.0 and its mobile app
@@ -285,8 +274,10 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: ${{ steps.ver.outputs.name }}
-          make_latest: false # everything currently ships as a prerelease; revisit once a stable tag lands
-          prerelease: true # Android betas ship as prereleases (like the web betas)
+          # The tag decides: vX.Y.Z is a release and becomes "latest"; a suffix (-beta.N) makes a
+          # prerelease, which never does.
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           # append_body — this release is shared with the web/backend notes (one tag, one
           # release now). Whichever of "gh release create" (manual notes) or this job runs
@@ -297,5 +288,4 @@ jobs:
             Download `${{ steps.ver.outputs.name }}` below. On your phone, open it and
             allow "install from unknown sources" if prompted.
 
-            > iOS is distributed via TestFlight / the App Store (Apple doesn't allow
-            > side-loading), so it isn't attached here.
+            > There is no iPhone app yet: open your server in the iPhone's browser.

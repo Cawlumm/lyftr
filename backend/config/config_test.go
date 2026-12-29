@@ -193,6 +193,17 @@ func TestJWTSecretWarning(t *testing.T) {
 	}
 }
 
+func TestDBTypeWarning(t *testing.T) {
+	if w := DBTypeWarning("postgres", "./data/lyftr.db"); !strings.Contains(w, `"postgres"`) || !strings.Contains(w, "./data/lyftr.db") {
+		t.Errorf("DBTypeWarning(postgres) = %q, want one naming the value and the SQLite file", w)
+	}
+	for _, v := range []string{"sqlite", "SQLite"} {
+		if w := DBTypeWarning(v, "x.db"); w != "" {
+			t.Errorf("DBTypeWarning(%q) = %q, want none", v, w)
+		}
+	}
+}
+
 func TestValidateAccessOptions(t *testing.T) {
 	const code = "0123456789abcdef"
 	cases := []struct {
@@ -268,5 +279,46 @@ func TestUnsetTrustedProxiesWarnsOnlyInProduction(t *testing.T) {
 	}
 	if out := run("development", ""); strings.Contains(out, UnsetTrustedProxiesNotice) {
 		t.Error("warned in development")
+	}
+}
+
+func TestPhonesOnlyRefusesWhatItDoesNotHave(t *testing.T) {
+	for name, c := range map[string]struct {
+		c  Config
+		ok bool
+	}{
+		"open":       {Config{Registration: RegistrationOpen}, true},
+		"closed":     {Config{Registration: RegistrationClosed}, true},
+		"first user": {Config{Registration: RegistrationFirstUser}, false},
+		"demo":       {Config{Registration: RegistrationOpen, DemoMode: true}, false},
+	} {
+		if err := checkPhonesOnly(&c.c); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestFirestoreNeedsToKnowWhatStandsInFront(t *testing.T) {
+	for _, c := range []struct {
+		phones  bool
+		proxies string
+		ok      bool
+	}{{true, "169.254.0.0/16", true}, {true, "none", true}, {true, " ", false}, {false, "169.254.0.0/16", false}} {
+		if err := checkFirestore(c.phones, c.proxies); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}
+
+func TestReadDaily(t *testing.T) {
+	for raw, want := range map[string]int{"": 0, "0": 0, " 200 ": 200} {
+		if n, err := readDaily(raw); n != want || err != nil {
+			t.Error(raw, n, err)
+		}
+	}
+	for _, raw := range []string{"-1", "many", "1.5"} {
+		if _, err := readDaily(raw); err == nil {
+			t.Error("taken:", raw)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package stores
 
 import (
 	"bufio"
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
@@ -13,8 +14,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
 // ExportSchemaVersion is bumped when the JSON export changes in a way a reader of the
@@ -39,6 +42,7 @@ type ExportExerciseRef struct {
 }
 
 type ExportSet struct {
+	UID       string  `json:"uid,omitempty"`
 	SetNumber int     `json:"set_number"`
 	Reps      int     `json:"reps"`
 	Weight    float64 `json:"weight"`
@@ -49,6 +53,7 @@ type ExportSet struct {
 }
 
 type ExportWorkoutExercise struct {
+	UID           string            `json:"uid,omitempty"`
 	Exercise      ExportExerciseRef `json:"exercise"`
 	OrderIndex    int               `json:"order_index"`
 	Notes         string            `json:"notes"`
@@ -61,20 +66,40 @@ type ExportWorkoutExercise struct {
 	Sets         []ExportSet `json:"sets"`
 }
 
+// ExportOffer is what a phone's workout says of a program's set (packages/shared/src/phone/offers.ts).
+// From marks a first weight: the plan had none, and the phone never wrote it into the program. A
+// server's export has none of these.
+type ExportOffer struct {
+	Set    string          `json:"set"`
+	At     string          `json:"at"`
+	Weight float64         `json:"weight"`
+	Reps   int             `json:"reps"`
+	From   json.RawMessage `json:"from,omitempty"`
+}
+
 type ExportWorkout struct {
-	ID              int64                   `json:"id"`
-	Name            string                  `json:"name"`
-	Notes           string                  `json:"notes"`
-	Duration        int                     `json:"duration"`
-	StartedAt       time.Time               `json:"started_at"`
-	TZOffsetMinutes *int                    `json:"tz_offset_minutes"`
-	CreatedAt       time.Time               `json:"created_at"`
-	ProgramID       *int64                  `json:"program_id"`
-	ProgramDayID    *int64                  `json:"program_day_id"`
-	Exercises       []ExportWorkoutExercise `json:"exercises"`
+	ID              int64     `json:"id"`
+	UID             string    `json:"uid,omitempty"`
+	Name            string    `json:"name"`
+	Notes           string    `json:"notes"`
+	Duration        int       `json:"duration"`
+	StartedAt       time.Time `json:"started_at"`
+	TZOffsetMinutes *int      `json:"tz_offset_minutes"`
+	CreatedAt       time.Time `json:"created_at"`
+	ProgramID       *int64    `json:"program_id"`
+	ProgramDayID    *int64    `json:"program_day_id"`
+	// The links by the ids that travel; the numbers above mean something on one server only.
+	ProgramUID    string `json:"program_uid,omitempty"`
+	ProgramDayUID string `json:"program_day_uid,omitempty"`
+	// Set when an edit of the program removed the day this was logged under, which the
+	// due-day tracker reads differently from a workout that never had a day.
+	ProgramDayDropped bool                    `json:"program_day_dropped,omitempty"`
+	Exercises         []ExportWorkoutExercise `json:"exercises"`
+	Offers            []ExportOffer           `json:"offers,omitempty"`
 }
 
 type ExportProgramSet struct {
+	UID             string   `json:"uid,omitempty"`
 	SetNumber       int      `json:"set_number"`
 	TargetReps      int      `json:"target_reps"`
 	TargetWeight    float64  `json:"target_weight"`
@@ -83,9 +108,12 @@ type ExportProgramSet struct {
 	SuggestedIsPR   bool     `json:"suggested_is_pr"`
 	TargetDuration  int      `json:"target_duration"`
 	TargetDistance  float64  `json:"target_distance"`
+	// Taken away by hand: no workout fills it in again.
+	WeightCleared bool `json:"weight_cleared,omitempty"`
 }
 
 type ExportProgramExercise struct {
+	UID           string             `json:"uid,omitempty"`
 	Exercise      ExportExerciseRef  `json:"exercise"`
 	OrderIndex    int                `json:"order_index"`
 	Notes         string             `json:"notes"`
@@ -95,6 +123,7 @@ type ExportProgramExercise struct {
 }
 
 type ExportProgramDay struct {
+	UID        string                  `json:"uid,omitempty"`
 	ID         int64                   `json:"id"`
 	OrderIndex int                     `json:"order_index"`
 	Name       string                  `json:"name"`
@@ -103,6 +132,7 @@ type ExportProgramDay struct {
 }
 
 type ExportProgram struct {
+	UID       string             `json:"uid,omitempty"`
 	ID        int64              `json:"id"`
 	Name      string             `json:"name"`
 	Notes     string             `json:"notes"`
@@ -126,7 +156,10 @@ type ExportCustomExercise struct {
 	Instructions     json.RawMessage `json:"instructions"`
 	ArchivedAt       *time.Time      `json:"archived_at"`
 	MergedIntoID     *int64          `json:"merged_into_id"`
-	CreatedAt        *time.Time      `json:"created_at"`
+	// Set when the exercise was merged into a catalogue one, which the number above cannot name
+	// on another server.
+	MergedInto *ExportExerciseRef `json:"merged_into,omitempty"`
+	CreatedAt  *time.Time         `json:"created_at"`
 }
 
 // ExportTrackingOverride is the caller's own choice of how a catalog exercise is tracked.
@@ -136,20 +169,32 @@ type ExportTrackingOverride struct {
 }
 
 type ExportSettings struct {
-	WeightUnit    string `json:"weight_unit"`
-	DistanceUnit  string `json:"distance_unit"`
-	CalorieTarget int    `json:"calorie_target"`
-	ProteinTarget int    `json:"protein_target"`
-	CarbTarget    int    `json:"carb_target"`
-	FatTarget     int    `json:"fat_target"`
-	Timezone      string `json:"timezone"`
-	DisplayName   string `json:"display_name"`
+	WeightUnit    string          `json:"weight_unit"`
+	DistanceUnit  string          `json:"distance_unit"`
+	CalorieTarget int             `json:"calorie_target"`
+	ProteinTarget int             `json:"protein_target"`
+	CarbTarget    int             `json:"carb_target"`
+	FatTarget     int             `json:"fat_target"`
+	Timezone      string          `json:"timezone"`
+	DisplayName   string          `json:"display_name"`
+	OnboardedAt   *string         `json:"onboarded_at"`
+	Goal          string          `json:"goal"`
+	DaysPerWeek   int             `json:"days_per_week"`
+	Experience    string          `json:"experience"`
+	Equipment     []string        `json:"equipment"`
+	PlatesLbs     models.PlateSet `json:"plates_lbs"`
+	PlatesKg      models.PlateSet `json:"plates_kg"`
+	FoodHidden    bool            `json:"food_hidden"`
+	LessMotion    bool            `json:"less_motion"`
+	TargetsChosen bool            `json:"targets_chosen"`
 }
 
 // ExportMeta is what the caller knows that the database does not.
 type ExportMeta struct {
 	AppVersion string
 	Now        time.Time
+	// Identities are the account's, see accounts.Identity.
+	Identities []accounts.Identity
 }
 
 // ExportTableKeys says where each user-owned table lands in the JSON export. A table with an
@@ -167,22 +212,32 @@ var ExportTableKeys = map[string]string{
 	"weight_logs":       "weight_logs",
 	"food_logs":         "food_logs",
 	"saved_foods":       "saved_foods",
+	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
+	"sync_parcels":      "phone_documents",
+	"social_identities": "linked_sign_ins",
 
 	"exercise_tracking_overrides": "tracking_overrides",
 }
 
 // ExportOmitted lists the tables the export leaves out, with why.
 var ExportOmitted = map[string]string{
+	"gone_identities":            "what is left to remove at Google of accounts that are gone",
 	"users":                      "the account itself: credentials and tokens stay on the server",
+	"sync_logs":                  "server bookkeeping: how far the account's phones are",
+	"reset_codes":                "credentials, not data the account holds",
+	"limits":                     "server bookkeeping: how often somebody tried to sign in, for a few hours",
 	"refresh_tokens":             "credentials, not data the account holds",
 	"active_sessions":            "a workout in progress: a client-shaped draft that is saved as a workout when finished",
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
 	"deleted_log_client_ids":     "server bookkeeping: ids of deleted food and weight entries, so a late retry cannot re-create one",
+	"deleted_uids":               "server bookkeeping: ids of deleted entries, so a restore does not bring them back",
+	"restore_aliases":            "server bookkeeping: ids a restore found already held, so deleting stays deleted",
 	"exercise_translations":      "catalog text, not the account's",
 	"catalog_sync":               "server bookkeeping for the shared catalog",
 	"migration_flags":            "server bookkeeping",
 	"sqlite_sequence":            "SQLite's own counter",
+	"first_weight_links":         "server bookkeeping: which workouts say a weight the plan had none of; the weight itself is in the program",
 }
 
 func exportUnits() map[string]string {
@@ -270,9 +325,7 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 	d := newJSONDoc(w)
 	steps := []func() error{
 		d.open,
-		func() error { return d.value("schema_version", ExportSchemaVersion) },
-		func() error { return d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)) },
-		func() error { return d.value("app_version", meta.AppVersion) },
+		func() error { return d.head(meta) },
 		func() error { return d.value("units", exportUnits()) },
 		func() error { return d.value("settings", settings) },
 		func() error {
@@ -304,6 +357,12 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.array("saved_foods", s.flatRows("saved_foods", uid))
 		},
+		func() error {
+			return d.array("own_foods", s.flatRows("own_foods", uid))
+		},
+		func() error {
+			return d.phoneDocuments(context.Background(), uid, phonesync.NewServer(NewSyncStore(s.db)))
+		},
 		d.close,
 	}
 	for _, step := range steps {
@@ -314,18 +373,51 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 	return nil
 }
 
+// WritePhonesJSON is WriteJSON for a server for phones only, where an account holds nothing but what its
+// phones sent.
+func WritePhonesJSON(ctx context.Context, w io.Writer, uid int64, sync *phonesync.Server, meta ExportMeta) error {
+	d := newJSONDoc(w)
+	for _, step := range []func() error{
+		d.open,
+		func() error { return d.head(meta) },
+		func() error { return d.phoneDocuments(ctx, uid, sync) },
+		d.close,
+	} {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d *jsonDoc) head(meta ExportMeta) error {
+	return errors.Join(
+		d.value("schema_version", ExportSchemaVersion),
+		d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)),
+		d.value("app_version", meta.AppVersion),
+		d.value("made_by", "server"),
+		d.value("linked_sign_ins", append([]accounts.Identity{}, meta.Identities...)))
+}
+
+// phoneDocuments is what the account's phones hold and sent here, as they sent it: the last version of
+// each document, and the mark of each one that was deleted.
+func (d *jsonDoc) phoneDocuments(ctx context.Context, uid int64, sync *phonesync.Server) error {
+	return d.array("phone_documents", func(emit func(any) error) error {
+		return sync.Current(ctx, uid, func(doc json.RawMessage) error { return emit(doc) })
+	})
+}
+
 func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
-	var st models.UserSettings
-	err := s.db.QueryRow(`SELECT user_id, weight_unit, distance_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name
-		FROM user_settings WHERE user_id = ?`, uid).
-		Scan(&st.UserID, &st.WeightUnit, &st.DistanceUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
+	st, err := scanSettings(s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid))
 	if errors.Is(err, sql.ErrNoRows) {
 		st, err = models.DefaultUserSettings(uid), nil
 	}
 	if err != nil {
 		return ExportSettings{}, err
 	}
-	return ExportSettings{st.WeightUnit, st.DistanceUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName}, nil
+	return ExportSettings{st.WeightUnit, st.DistanceUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName,
+		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment,
+		st.PlatesLbs, st.PlatesKg, st.FoodHidden, st.LessMotion, st.TargetsChosen}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are
@@ -338,7 +430,7 @@ var exportBufferSize = 32 << 10
 
 // flatRows dumps a table that has no children by its columns, whatever they are, so a column
 // added to it is exported without anyone remembering to. user_id is the caller's own and adds
-// nothing to the file. Rows are read a page at a time by id, and written with no cursor open.
+// nothing to the file, and old_uid is bookkeeping of a restore. Rows are read a page at a time by id, and written with no cursor open.
 func (s *ExportStore) flatRows(table string, uid int64) func(emit func(any) error) error {
 	return func(emit func(any) error) error {
 		after := int64(0)
@@ -382,7 +474,7 @@ func (s *ExportStore) flatPage(table string, uid, after int64) ([]map[string]any
 		}
 		row := make(map[string]any, len(cols))
 		for i, c := range cols {
-			if c == "user_id" {
+			if c == "user_id" || c == "old_uid" {
 				continue
 			}
 			if b, ok := vals[i].([]byte); ok {
@@ -404,9 +496,11 @@ func rawJSONOr(s sql.NullString, fallback string) json.RawMessage {
 }
 
 func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise) error) error {
-	rows, err := s.db.Query(`SELECT id, COALESCE(custom_uuid, ''), name, muscle_group, secondary_muscles, category, equipment,
-		tracking_type, description, instructions, archived_at, merged_into_id, created_at
-		FROM exercises WHERE owner_user_id = ? ORDER BY id`, uid)
+	rows, err := s.db.Query(`SELECT e.id, COALESCE(e.custom_uuid, ''), e.name, e.muscle_group, e.secondary_muscles, e.category, e.equipment,
+		e.tracking_type, e.description, e.instructions, e.archived_at, e.merged_into_id, e.created_at,
+		t.id, t.name, COALESCE(t.oedb_id, ''), COALESCE(t.slug, '')
+		FROM exercises e LEFT JOIN exercises t ON t.id = e.merged_into_id AND t.owner_user_id IS NULL
+		WHERE e.owner_user_id = ? ORDER BY e.id`, uid)
 	if err != nil {
 		return err
 	}
@@ -416,9 +510,11 @@ func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise
 		var e ExportCustomExercise
 		var sec, ins sql.NullString
 		var archived, created sql.NullTime
-		var merged sql.NullInt64
+		var merged, intoID sql.NullInt64
+		var intoName, intoOedb, intoSlug sql.NullString
 		if err := rows.Scan(&e.ID, &e.CustomUUID, &e.Name, &e.MuscleGroup, &sec, &e.Category, &e.Equipment,
-			&e.TrackingType, &e.Description, &ins, &archived, &merged, &created); err != nil {
+			&e.TrackingType, &e.Description, &ins, &archived, &merged, &created,
+			&intoID, &intoName, &intoOedb, &intoSlug); err != nil {
 			return err
 		}
 		e.SecondaryMuscles = rawJSONOr(sec, "[]")
@@ -431,6 +527,9 @@ func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise
 		}
 		if merged.Valid {
 			e.MergedIntoID = &merged.Int64
+		}
+		if intoID.Valid {
+			e.MergedInto = &ExportExerciseRef{ID: intoID.Int64, Name: intoName.String, OedbID: intoOedb.String, Slug: intoSlug.String}
 		}
 		all = append(all, e)
 	}
@@ -540,11 +639,13 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 	}
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(workoutOwnerSQL)
 	rows, err := s.db.Query(`SELECT w.id, w.name, w.notes, w.duration, w.started_at, w.tz_offset_minutes, w.created_at,
-			w.program_id, w.program_day_id,
-			we.id, we.order_index, we.notes, we.rest_seconds, we.superset_group,
+			w.program_id, w.program_day_id, COALESCE(w.uid, ''), COALESCE(p.uid, ''), COALESCE(pd.uid, ''), w.program_day_dropped,
+			we.id, we.order_index, we.notes, we.rest_seconds, we.superset_group, we.uid,
 			e.id, e.name, e.oedb_id, e.slug, e.custom_uuid, `+trackCols+`,
-			st.set_number, st.reps, st.weight, st.duration, st.distance, st.rpe, st.is_warmup
+			st.set_number, st.reps, st.weight, st.duration, st.distance, st.rpe, st.is_warmup, st.uid
 		FROM workouts w
+		LEFT JOIN programs p ON p.id = w.program_id AND p.user_id = w.user_id
+		LEFT JOIN program_days pd ON pd.id = w.program_day_id AND pd.program_id = p.id
 		LEFT JOIN workout_exercises we ON we.workout_id = w.id
 		LEFT JOIN exercises e ON e.id = we.exercise_id`+trackJoin+`
 		LEFT JOIN sets st ON st.workout_exercise_id = we.id
@@ -561,13 +662,14 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 	for rows.Next() {
 		var w ExportWorkout
 		var tz, progID, dayID, weID, weOrder, weRest, weSuper, exID sql.NullInt64
-		var weNotes, exName, oedb, slug, uuid, tracking sql.NullString
+		var weNotes, weUID, setUID, exName, oedb, slug, uuid, tracking sql.NullString
 		var overridden sql.NullBool
 		var setNum, reps, dur, warm sql.NullInt64
 		var weight, dist, rpe sql.NullFloat64
 		if err := rows.Scan(&w.ID, &w.Name, &w.Notes, &w.Duration, &w.StartedAt, &tz, &w.CreatedAt, &progID, &dayID,
-			&weID, &weOrder, &weNotes, &weRest, &weSuper, &exID, &exName, &oedb, &slug, &uuid, &tracking, &overridden,
-			&setNum, &reps, &weight, &dur, &dist, &rpe, &warm); err != nil {
+			&w.UID, &w.ProgramUID, &w.ProgramDayUID, &w.ProgramDayDropped,
+			&weID, &weOrder, &weNotes, &weRest, &weSuper, &weUID, &exID, &exName, &oedb, &slug, &uuid, &tracking, &overridden,
+			&setNum, &reps, &weight, &dur, &dist, &rpe, &warm, &setUID); err != nil {
 			return nil, err
 		}
 		if cur == nil || cur.ID != w.ID {
@@ -583,6 +685,7 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 		}
 		if weID.Int64 != curWE {
 			cur.Exercises = append(cur.Exercises, ExportWorkoutExercise{
+				UID:           weUID.String,
 				Exercise:      ExportExerciseRef{ID: exID.Int64, Name: exName.String, OedbID: oedb.String, Slug: slug.String, CustomUUID: uuid.String},
 				OrderIndex:    int(weOrder.Int64),
 				Notes:         weNotes.String,
@@ -596,6 +699,7 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 		if setNum.Valid {
 			ex := &cur.Exercises[len(cur.Exercises)-1]
 			ex.Sets = append(ex.Sets, ExportSet{
+				UID:       setUID.String,
 				SetNumber: int(setNum.Int64), Reps: int(reps.Int64), Weight: weight.Float64,
 				Duration: int(dur.Int64), Distance: dist.Float64, RPE: rpe.Float64, IsWarmup: warm.Int64 != 0,
 			})
@@ -605,14 +709,14 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 }
 
 func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) error {
-	rows, err := s.db.Query(`SELECT id, name, notes, created_at FROM programs WHERE user_id = ? ORDER BY id`, uid)
+	rows, err := s.db.Query(`SELECT id, name, notes, created_at, COALESCE(uid, '') FROM programs WHERE user_id = ? ORDER BY id`, uid)
 	if err != nil {
 		return err
 	}
 	var programs []*ExportProgram
 	for rows.Next() {
 		var p ExportProgram
-		if err := rows.Scan(&p.ID, &p.Name, &p.Notes, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Notes, &p.CreatedAt, &p.UID); err != nil {
 			rows.Close()
 			return err
 		}
@@ -635,7 +739,7 @@ func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) erro
 }
 
 func (s *ExportStore) loadProgram(p *ExportProgram) error {
-	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index, id`, p.ID)
+	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name, COALESCE(uid, '') FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index, id`, p.ID)
 	if err != nil {
 		return err
 	}
@@ -643,7 +747,7 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 	for drows.Next() {
 		var d ExportProgramDay
 		var rest int
-		if err := drows.Scan(&d.ID, &d.OrderIndex, &rest, &d.Name); err != nil {
+		if err := drows.Scan(&d.ID, &d.OrderIndex, &rest, &d.Name, &d.UID); err != nil {
 			drows.Close()
 			return err
 		}
@@ -660,11 +764,11 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 	rows, err := s.db.Query(`SELECT pe.id, pe.program_day_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
 			e.id, e.name, e.oedb_id, e.slug, e.custom_uuid,
 			ps.set_number, ps.target_reps, ps.target_weight, ps.suggested_weight, ps.suggested_reps, ps.suggested_is_pr,
-			ps.target_duration, ps.target_distance
+			ps.target_duration, ps.target_distance, COALESCE(pe.uid, ''), COALESCE(ps.uid, ''), COALESCE(ps.weight_cleared, 0)
 		FROM program_exercises pe
 		JOIN exercises e ON e.id = pe.exercise_id
 		LEFT JOIN program_sets ps ON ps.program_exercise_id = pe.id
-		WHERE pe.program_id = ?
+		WHERE pe.program_id = ? AND `+liveProgramExercise+`
 		ORDER BY pe.program_day_id, pe.order_index, pe.id, ps.set_number, ps.id`, p.ID)
 	if err != nil {
 		return err
@@ -678,10 +782,12 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 		var notes, oedb, slug, uuid sql.NullString
 		var ref ExportExerciseRef
 		var weight, sugWeight, targetDist sql.NullFloat64
+		var peUID, psUID string
+		var cleared bool
 		var targetDur sql.NullInt64
 		if err := rows.Scan(&peID, &dayID, &order, &notes, &rest, &superset,
 			&ref.ID, &ref.Name, &oedb, &slug, &uuid,
-			&setNum, &reps, &weight, &sugWeight, &sugReps, &sugPR, &targetDur, &targetDist); err != nil {
+			&setNum, &reps, &weight, &sugWeight, &sugReps, &sugPR, &targetDur, &targetDist, &peUID, &psUID, &cleared); err != nil {
 			return err
 		}
 		ref.OedbID, ref.Slug, ref.CustomUUID = oedb.String, slug.String, uuid.String
@@ -694,14 +800,15 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 				}
 			}
 			*list = append(*list, ExportProgramExercise{
+				UID:      peUID,
 				Exercise: ref, OrderIndex: int(order), Notes: notes.String, RestSeconds: int(rest),
 				SupersetGroup: nullIntPtr(superset), Sets: []ExportProgramSet{},
 			})
 		}
 		if setNum.Valid {
 			ex := &(*list)[len(*list)-1]
-			set := ExportProgramSet{SetNumber: int(setNum.Int64), TargetReps: int(reps.Int64), TargetWeight: weight.Float64, SuggestedIsPR: sugPR.Int64 != 0,
-				TargetDuration: int(targetDur.Int64), TargetDistance: targetDist.Float64}
+			set := ExportProgramSet{UID: psUID, SetNumber: int(setNum.Int64), TargetReps: int(reps.Int64), TargetWeight: weight.Float64, SuggestedIsPR: sugPR.Int64 != 0,
+				TargetDuration: int(targetDur.Int64), TargetDistance: targetDist.Float64, WeightCleared: cleared}
 			if sugWeight.Valid {
 				v := sugWeight.Float64
 				set.SuggestedWeight = &v

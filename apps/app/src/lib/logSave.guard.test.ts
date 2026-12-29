@@ -10,7 +10,7 @@ it('only the log outbox binding calls weightAPI.log and foodAPI.log', () => {
 
 it('the screens save through saveLog', () => {
   const callers = offenders([/saveWeightLog\(/, /saveFoodLog\(/])
-  for (const re of [/weight[\\/]index\.tsx$/, /QuickWeighInSheet\.tsx$/, /nutrition[\\/]log\.tsx$/]) {
+  for (const re of [/weight[\\/]index\.tsx$/, /QuickWeighInSheet\.tsx$/, /lib[\\/]addFood\.ts$/]) {
     expect(callers.some((p) => re.test(p))).toBe(true)
   }
 })

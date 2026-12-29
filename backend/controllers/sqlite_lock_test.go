@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
@@ -96,5 +97,67 @@ func TestDBErrorClassifiers(t *testing.T) {
 	}
 	if utils.IsLocked(err) {
 		t.Errorf("IsLocked(%v) = true, want false", err)
+	}
+}
+
+// connectDB opens a fresh database with db.Connect, so the test runs on production's
+// connection settings, and returns a second connection like Litestream's to the same file.
+func connectDB(t *testing.T) *sql.DB {
+	t.Helper()
+	setRegistration(t, config.RegistrationOpen)
+	config.C.DBPath = filepath.Join(t.TempDir(), "connect.db")
+	db.Connect()
+	th = NewHandler(stores.New(db.DB))
+	other, err := sql.Open("sqlite", config.C.DBPath+"?_pragma=busy_timeout(5000)&_txlock=immediate")
+	if err != nil {
+		t.Fatalf("open second connection: %v", err)
+	}
+	t.Cleanup(func() { other.Close(); db.DB.Close() })
+	return other
+}
+
+// Registration reads and then writes in one transaction. A transaction that only takes the
+// write lock at its first write is refused at once if another process holds it, without
+// waiting for busy_timeout: the 503 seen a second after a start.
+func TestRegister_waitsForAnotherWriter(t *testing.T) {
+	other := connectDB(t)
+	tx, err := other.Begin()
+	if err != nil {
+		t.Fatalf("take the write lock: %v", err)
+	}
+	released := make(chan struct{})
+	go func() {
+		defer close(released)
+		time.Sleep(200 * time.Millisecond)
+		tx.Rollback()
+	}()
+	defer func() { <-released }()
+
+	c, w := newContext(0, http.MethodPost, "/api/v1/auth/register",
+		map[string]string{"email": "new@example.com", "password": "password123"})
+	th.Register(c)
+
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status %d, want 201: %s", w.Code, w.Body.String())
+	}
+}
+
+// A read-only transaction does not queue for the write lock.
+func TestCheckOwned_doesNotWaitForAWriter(t *testing.T) {
+	other := connectDB(t)
+	uid := createTestUser(t)
+	ex := newCustomID(t, uid, "Sled Push")
+	tx, err := other.Begin()
+	if err != nil {
+		t.Fatalf("take the write lock: %v", err)
+	}
+	defer tx.Rollback()
+
+	start := time.Now()
+	if err := th.s.Exercise.CheckOwned(uid, ex); err != nil {
+		t.Fatalf("CheckOwned under another writer: %v", err)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("waited %s for the write lock", took)
 	}
 }

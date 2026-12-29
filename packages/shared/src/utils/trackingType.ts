@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import trackingTypes from './trackingTypes.json'
 import { formatNumber } from './number'
-import { displayWeight } from './weight'
+import { displayWeight, weightShort } from './weight'
 import { metersToDisplay, distanceUnitLabel } from './distance'
 import { fmtClock } from './workoutSets'
 import { formatDuration } from './duration'
@@ -39,6 +39,11 @@ const INPUTS: Record<TrackingType, SetInputs> = {
 
 export const setInputs = (type: TrackingType): SetInputs => INPUTS[type]
 
+// Whether a set of this exercise is normally done with a load, so a missing weight is worth asking
+// for. Some floor exercises are typed weight_reps: they show the field, and it may stay empty.
+export const needsWeight = (exercise?: { tracking_type?: string; equipment?: string } | null): boolean =>
+  setInputs(trackingTypeOf(exercise)).weight && !['body-only', 'none'].includes(exercise?.equipment ?? '')
+
 export interface SetValues {
   reps?: number | null
   weight?: number | null
@@ -70,9 +75,9 @@ export function isSetLogged(set: SetValues, type: TrackingType): boolean {
 // What useTranslation().t is, so callers pass it as is. A bare (key) => string fits too.
 type Translate = TFunction | ((key: string, opts?: Record<string, unknown>) => string)
 
-// Pace as m:ss per km or mi; empty when either side is 0.
+// Pace as m:ss per km or mi; empty when either side is 0, or the unit is not known yet.
 export function paceLabel(distanceM: number, durationS: number, distanceUnit: string): string {
-  if (!(distanceM > 0) || !(durationS > 0)) return ''
+  if (!(distanceM > 0) || !(durationS > 0) || distanceUnit === '') return ''
   const unit = distanceUnitLabel(distanceUnit)
   return `${fmtClock(Math.round(durationS / metersToDisplay(distanceM, distanceUnit)))} /${unit}`
 }
@@ -91,14 +96,35 @@ function formatSetFields(set: SetValues, opts: { unit: string; distanceUnit?: st
   const weight = set.weight ?? 0
   const duration = set.duration ?? 0
   const distance = set.distance ?? 0
-  const w = () => `${formatNumber(displayWeight(weight, unit))} ${unit}`
+  const w = () => `${formatNumber(displayWeight(weight, unit))} ${weightShort(unit)}`.trim()
   if (distance > 0) {
-    const d = `${formatNumber(metersToDisplay(distance, distanceUnit), { decimals: 2 })} ${distanceUnitLabel(distanceUnit)}`
+    const d = `${formatNumber(metersToDisplay(distance, distanceUnit), { decimals: 2 })} ${distanceUnitLabel(distanceUnit)}`.trim()
     return duration > 0 ? `${d} · ${formatDuration(duration)}` : d
   }
   if (duration > 0) return weight > 0 ? `${w()} · ${formatDuration(duration)}` : formatDuration(duration)
-  if (reps >= 1) return weight > 0 ? `${w()} × ${reps}` : `${reps} × ${t('weight.bodyweightShort')}`
+  // No weight is "none noted", not "bodyweight": a barbell set without one would read as a lie.
+  if (reps >= 1) return weight > 0 ? `${w()} × ${reps}` : (t('common.count.reps', { count: reps }) as string)
   return '—'
+}
+
+export interface TargetValues {
+  target_reps?: number
+  target_weight?: number
+  target_duration?: number
+  target_distance?: number
+}
+
+// A planned set, by the same rules as a logged one. A hold is asked for in seconds ("20s"), as a
+// person would say it, not as a clock.
+export function formatTarget(set: TargetValues, opts: { unit: string; distanceUnit?: string; t: Translate }): string {
+  const { target_reps: reps, target_weight: weight, target_duration: duration, target_distance: distance } = set
+  const load = weight ? `${formatNumber(displayWeight(weight, opts.unit))} ${weightShort(opts.unit)}`.trim() : ''
+  if (duration && !distance && duration < 120) {
+    const time = opts.t('common.duration.seconds', { value: duration }) as string
+    return load ? `${load} · ${time}` : time
+  }
+  if (load && !reps && !duration && !distance) return load
+  return formatSetFields({ reps, weight, duration, distance }, opts)
 }
 
 // Same precedence as formatSetFields: distance, then duration, then reps, so a set is grouped
@@ -115,7 +141,7 @@ const KIND_TEST: Record<SetKind, (s: SetValues) => boolean> = { distance: hasDis
 
 // The sets a summary or best set speaks about: the working sets of the exercise's own kind. A type
 // changed after logging leaves sets of another kind behind; they show only when none match, so a
-// cardio row is never drawn as "1× BW".
+// cardio row is never drawn as "1 rep".
 function summarySets<T extends SetValues>(sets: T[], type: TrackingType): { kind: SetKind; sets: T[] } | null {
   const working = sets.filter((s) => !s.is_warmup)
   const own = KIND_OF[type]

@@ -3,6 +3,7 @@ package controllers
 import (
 	"database/sql"
 	"errors"
+	"math"
 	"strconv"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
@@ -38,17 +39,25 @@ func init() {
 	}, models.CreateWorkoutRequest{})
 }
 
+// The most workouts in one short answer: as far back as Progress counts.
+const shortWorkoutsMost = 1000
+
 func (h *Handler) ListWorkouts(c *gin.Context) {
 	uid := middleware.UserID(c)
-	f := stores.WorkoutFilter{Limit: 20, Query: c.Query("q")}
-	if l, err := strconv.Atoi(c.Query("limit")); err == nil && l > 0 && l <= 100 {
-		f.Limit = l
-	}
-	if o, err := strconv.Atoi(c.Query("offset")); err == nil && o >= 0 {
-		f.Offset = o
+	f := stores.WorkoutFilter{Query: c.Query("q")}
+	f.Limit, f.Offset = pageQuery(c, 20, 100, 20)
+	// The count rides in `short` and not in `limit`: a server from before it answers `limit` whole
+	// workouts to the same request, and the app pages on from there.
+	short, isShort := intQuery(c, "short", 1, math.MaxInt)
+	if isShort {
+		f.Limit = min(short, shortWorkoutsMost)
 	}
 	workouts, err := h.s.Workout.List(uid, f, requestLocale(c))
 	if utils.DBError(c, err) {
+		return
+	}
+	if isShort {
+		utils.OK(c, models.Shorten(workouts))
 		return
 	}
 	utils.OK(c, workouts)

@@ -7,8 +7,7 @@ import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
 
 
-// Mirrors the web `.alert-*` primitives in web/src/index.css: tinted background at 10%,
-// border at 20%, matching foreground, leading icon, same radius and padding.
+// The notice line: one line about a part of the page, on a quiet fill, its icon in the tone's colour.
 //
 // Foreground comes from semanticInk, not a fixed shade: the 400s these classes were
 // written with fail WCAG AA on a light surface, and this app is light-first. See
@@ -18,13 +17,6 @@ const ICONS: Record<SemanticTone, typeof AlertCircle> = {
   success: CheckCircle2,
   warning: TriangleAlert,
   info: Info,
-}
-
-const SURFACES: Record<SemanticTone, string> = {
-  error: 'bg-error-500/10 border-error-500/20',
-  success: 'bg-success-500/10 border-success-500/20',
-  warning: 'bg-warning-500/10 border-warning-500/20',
-  info: 'bg-brand-500/10 border-brand-500/20',
 }
 
 const FILLS: Record<SemanticTone, string> = {
@@ -57,13 +49,13 @@ export function Alert({ variant, children, className = '', size = 'default', act
   return (
     <View
       accessibilityRole="alert"
-      className={`flex-row items-start rounded-lg border ${
-        compact ? 'gap-2.5 px-3 py-2.5' : 'gap-3 p-3.5'
-      } ${SURFACES[variant]} ${className}`}
+      className={`flex-row items-start rounded-2xl border border-surface-border bg-surface-raised/70 ${
+        compact ? 'gap-2.5 px-3 py-2.5' : 'gap-3 px-4 py-3'
+      } ${className}`}
     >
       <Icon size={compact ? 15 : 18} color={color} strokeWidth={2.2} style={{ marginTop: compact ? 1.5 : 1 }} />
       <View className="min-w-0 flex-1">
-        <AppText variant={compact ? 'caption' : 'body'} style={{ color }}>
+        <AppText variant={compact ? 'caption' : 'bodySemibold'}>
           {children}
         </AppText>
         {actions?.length ? (
@@ -73,7 +65,7 @@ export function Alert({ variant, children, className = '', size = 'default', act
                 key={a.label}
                 accessibilityRole="button"
                 onPress={a.onPress}
-                className={`rounded-lg px-3 py-1 ${
+                className={`min-h-11 justify-center rounded-full px-4 ${
                   a.primary
                     ? `${FILLS[variant]} active:opacity-80`
                     : 'border border-surface-border bg-surface-overlay active:opacity-70'

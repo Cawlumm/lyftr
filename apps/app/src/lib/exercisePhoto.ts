@@ -15,8 +15,8 @@ export interface ExercisePhoto {
 export type PhotoPick =
   | { status: 'picked'; photo: ExercisePhoto }
   | { status: 'cancelled' }
-  // The user said no to the permission. The screen explains it; a throw would read as a bug.
-  | { status: 'denied'; source: PhotoSource }
+  // The user said no to the camera. The screen explains it; a throw would read as a bug.
+  | { status: 'denied' }
 
 // The server re-encodes to the same bound; sending less keeps the upload small on a phone's upstream.
 export const PHOTO_LONG_EDGE = 1600
@@ -32,11 +32,11 @@ export function uploadPart(photo: ExercisePhoto): unknown {
 
 export async function pickExercisePhoto(source: PhotoSource): Promise<PhotoPick> {
   const ImagePicker = await loadImagePicker()
-  if (Platform.OS !== 'web') {
-    const perm = source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (!perm.granted) return { status: 'denied', source }
+  // Choosing a photo needs no permission: the system picker (iOS PHPicker, the Android photo picker)
+  // hands over only what was chosen. Only the camera is asked for.
+  if (Platform.OS !== 'web' && source === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync()
+    if (!perm.granted) return { status: 'denied' }
   }
 
   // quality 1 lets the picker hand over the original file untouched. Below 1, iOS decodes the

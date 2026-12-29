@@ -13,8 +13,8 @@ import (
 	"github.com/Cawlumm/lyftr-backend/models"
 )
 
-// Image is one rendition of an exercise image. Lyftr uses the first image's URL
-// and ignores variants for now.
+// Image is one rendition of an exercise image. Lyftr uses the URLs of the first two, the start
+// and end of the movement, and ignores variants for now.
 type Image struct {
 	ID          string `json:"id"`
 	URL         string `json:"url"`
@@ -73,15 +73,21 @@ func (e Exercise) Description() string {
 // Steps is the instruction list as stored: trimmed, empty steps dropped, never nil.
 func (e Exercise) Steps() []string { return models.CleanSteps(e.Translation.Instructions) }
 
-// ImageURL returns an absolute URL for the first image, or "" when there is none. An
-// absolute http(s) URL is kept as published; a relative one (a mirror may publish those)
-// is resolved against baseURL, the snapshot base it was read from: "images/x.jpg" lands
+// ImageURL returns an absolute URL for the first image, the start of the movement, or ""
+// when there is none.
+func (e Exercise) ImageURL(baseURL string) string { return e.imageAt(0, baseURL) }
+
+// ImageEndURL is ImageURL for the second image, the end of the movement.
+func (e Exercise) ImageEndURL(baseURL string) string { return e.imageAt(1, baseURL) }
+
+// imageAt: an absolute http(s) URL is kept as published; a relative one (a mirror may publish
+// those) is resolved against baseURL, the snapshot base it was read from: "images/x.jpg" lands
 // beside the manifest, and a root-relative "/v1/images/x.jpg" on the base's host.
-func (e Exercise) ImageURL(baseURL string) string {
-	if len(e.Images) == 0 {
+func (e Exercise) imageAt(i int, baseURL string) string {
+	if len(e.Images) <= i {
 		return ""
 	}
-	u := e.Images[0].URL
+	u := e.Images[i].URL
 	if u == "" || strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
 		return u
 	}

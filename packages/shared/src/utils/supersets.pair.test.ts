@@ -1,4 +1,4 @@
-import { currentRound, groupColorIndex, pairWith, roundRecap, totalRounds } from './supersets'
+import { currentRound, groupColorIndex, pairWith, totalRounds } from './supersets'
 
 type R = { n: string; superset_group?: number | null; sets: { completed?: boolean; weight?: number; reps?: number }[] }
 const done = { completed: true, weight: 100, reps: 5 }
@@ -19,13 +19,6 @@ describe('rounds', () => {
   it('is the total when everything is done, and skips members without that set', () => {
     expect(currentRound([row('A', 1, [done, done]), row('B', 1, [done])], 0, 1)).toBe(2)
     expect(currentRound([row('A', 1, [done, todo]), row('B', 1, [done])], 0, 1)).toBe(1)
-  })
-  it('recaps one round', () => {
-    expect(roundRecap(rows, { start: 0, end: 1 }, 1)).toEqual([
-      { exIdx: 0, weight: 100, reps: 5, completed: true },
-      { exIdx: 1, weight: 100, reps: 5, completed: false },
-    ])
-    expect(roundRecap([row('A', 1, [todo, todo]), row('B', 1, [todo])], { start: 0, end: 1 }, 1).map((e) => e.exIdx)).toEqual([0])
   })
 })
 

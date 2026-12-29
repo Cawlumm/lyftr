@@ -1,0 +1,542 @@
+{
+ "rule": "syncPhones",
+ "cases": [
+  {
+   "name": "what one phone did, the other gets",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "body": "one"
+    }
+   }
+  },
+  {
+   "name": "edits made without signal on both",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:02:00.000Z",
+      "body": "two"
+     },
+     {
+      "do": "edit",
+      "phone": 1,
+      "uid": "a",
+      "at": "2026-03-01T10:03:00.000Z",
+      "body": "three"
+     },
+     {
+      "do": "edit",
+      "phone": 1,
+      "uid": "b",
+      "at": "2026-03-01T10:03:00.000Z",
+      "body": "new"
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": "three"
+    },
+    "b": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": "new"
+    }
+   }
+  },
+  {
+   "name": "deleted on one, edited later on the other: the edit stands",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "remove",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:02:00.000Z"
+     },
+     {
+      "do": "edit",
+      "phone": 1,
+      "uid": "a",
+      "at": "2026-03-01T10:03:00.000Z",
+      "body": "three"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": "three"
+    }
+   }
+  },
+  {
+   "name": "edited on one, deleted later on the other: it is gone",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:02:00.000Z",
+      "body": "two"
+     },
+     {
+      "do": "remove",
+      "phone": 1,
+      "uid": "a",
+      "at": "2026-03-01T10:03:00.000Z"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": null
+    }
+   }
+  },
+  {
+   "name": "an answer that never came is asked for again and changes nothing",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "lost",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "body": "one"
+    }
+   }
+  },
+  {
+   "name": "edited again after an answer that never came",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "lost",
+      "phone": 0
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:02:00.000Z",
+      "body": "two"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "body": "two"
+    }
+   }
+  },
+  {
+   "name": "a phone that was away for long, and a tidy meanwhile",
+   "input": {
+    "phones": 2,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "b",
+      "at": "2026-03-01T10:02:00.000Z",
+      "body": "b"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:03:00.000Z",
+      "body": "three"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "remove",
+      "phone": 0,
+      "uid": "b",
+      "at": "2026-03-01T10:04:00.000Z"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "tidy"
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": "three"
+    },
+    "b": {
+     "edited_at": "2026-03-01T10:04:00.000Z",
+     "body": null
+    }
+   }
+  },
+  {
+   "name": "a new phone from nothing",
+   "input": {
+    "phones": 3,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "edit",
+      "phone": 1,
+      "uid": "b",
+      "at": "2026-03-01T10:02:00.000Z",
+      "body": "b"
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "remove",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:03:00.000Z"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "tidy"
+     },
+     {
+      "do": "visit",
+      "phone": 2
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": null
+    },
+    "b": {
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "body": "b"
+    }
+   }
+  },
+  {
+   "name": "the server put back from a backup: the phones bring the rest again",
+   "input": {
+    "phones": 3,
+    "steps": [
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "save"
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "b",
+      "at": "2026-03-01T10:02:00.000Z",
+      "body": "b"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "c",
+      "at": "2026-03-01T10:03:00.000Z",
+      "body": "c"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "restore"
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 2
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "body": "one"
+    },
+    "b": {
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "body": "b"
+    },
+    "c": {
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "body": "c"
+    }
+   }
+  },
+  {
+   "name": "the server put back to before the first visit",
+   "input": {
+    "phones": 3,
+    "steps": [
+     {
+      "do": "save"
+     },
+     {
+      "do": "edit",
+      "phone": 0,
+      "uid": "a",
+      "at": "2026-03-01T10:01:00.000Z",
+      "body": "one"
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "restore"
+     },
+     {
+      "do": "visit",
+      "phone": 1
+     },
+     {
+      "do": "visit",
+      "phone": 2
+     },
+     {
+      "do": "visit",
+      "phone": 0
+     }
+    ]
+   },
+   "answer": {
+    "a": {
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "body": "one"
+    }
+   }
+  }
+ ]
+}

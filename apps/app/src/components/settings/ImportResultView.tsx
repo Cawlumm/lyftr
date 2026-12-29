@@ -1,14 +1,14 @@
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { countParams, formatDay, formatNumber, semanticInk, useTranslation, warningLine, type ImportResult, type ResultSummary } from '@lyftr/shared'
-import { AppText, Card, IconTile, MonthBars, StatTile, TOUCH_MIN } from '../ui'
-import { CheckCircle2, ChevronRight, CopyCheck, Dumbbell, Plus } from '../ui/icons'
+import { countParams, formatDay, useTranslation, warningLine, type ImportResult, type ResultSummary } from '@lyftr/shared'
+import { AppText, MonthBars, TOUCH_MIN } from '../ui'
+import { ChevronRight } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { monthsLabel } from './ImportSummaryCard'
 import { useTheme } from '../../theme/useTheme'
-
-const num = (n: number) => formatNumber(n, { grouped: true })
+import { OBJECT_IMAGES } from '../ui/objects/images'
+import { DoneState } from './DoneState'
 
 function TopRow({ item, peak, first }: { item: ResultSummary['top'][number]; peak: number; first: boolean }) {
   const { t } = useTranslation()
@@ -39,11 +39,9 @@ function TopRow({ item, peak, first }: { item: ResultSummary['top'][number]; pea
   )
 }
 
-// What the import did: a success hero with the file's range and months, the three counts as
-// tiles, the exercises it logged most (each a link to its history), and the notes.
+// What the import did: the count in, what was already here or is new, the months, the exercises it logged most (each a link to its history), and the notes.
 export function ImportResultView({ result, summary }: { result: ImportResult; summary: ResultSummary | null }) {
   const { t } = useTranslation()
-  const { isDark } = useTheme()
   const warnings = result.warnings ?? []
   const months = summary?.months ?? []
   const range = summary?.first_date
@@ -53,40 +51,25 @@ export function ImportResultView({ result, summary }: { result: ImportResult; su
   const peak = Math.max(1, ...top.map((x) => x.sets))
   return (
     <View className="gap-5">
-      <Card className="gap-4">
-        <View className="flex-row items-center gap-3">
-          <View className="h-12 w-12 items-center justify-center rounded-full bg-success-500/15">
-            <CheckCircle2 size={26} color={semanticInk[isDark ? 'dark' : 'light'].success} />
-          </View>
-          <View className="min-w-0 flex-1">
-            <AppText variant="heading" headingLevel={2} className="text-[24px] leading-[28px]">{t('settings.data.import.result.heading', countParams(result.imported))}</AppText>
-            {range ? <AppText variant="caption" color="secondary" className="mt-1">{range}</AppText> : null}
-          </View>
-        </View>
-        {months.length >= 2 ? (
-          <View className="gap-2">
-            <AppText variant="label" color="secondary" style={{ letterSpacing: 0.6 }}>{t('settings.data.import.summary.perMonth')}</AppText>
-            <MonthBars months={months.map((m) => ({ month: m.month, amount: m.workouts }))} label={monthsLabel(months, t, true)} />
-          </View>
+      <DoneState picture={OBJECT_IMAGES.plates!} title={t('settings.data.import.result.heading', countParams(result.imported))}>
+        {range ? <AppText variant="caption" color="secondary">{range}</AppText> : null}
+        {result.skipped_duplicates > 0 || result.created_exercises > 0 ? (
+          <AppText variant="body" color="secondary" className="text-center">
+            {[
+              result.skipped_duplicates > 0 ? t('settings.data.import.result.skipped', countParams(result.skipped_duplicates)) : '',
+              result.created_exercises > 0 ? t('settings.data.import.result.created', countParams(result.created_exercises)) : '',
+            ].filter(Boolean).join(' ')}
+          </AppText>
         ) : null}
-      </Card>
-
-      <View className="flex-row gap-3">
-        <StatTile icon={Dumbbell} value={num(result.imported)} label={t('settings.data.import.result.stat.imported', countParams(result.imported))} />
-        {result.created_exercises > 0 ? (
-          <StatTile icon={Plus} value={num(result.created_exercises)} label={t('settings.data.import.result.stat.created', countParams(result.created_exercises))} />
-        ) : null}
-        {result.skipped_duplicates > 0 ? (
-          <StatTile icon={CopyCheck} tone="muted" value={num(result.skipped_duplicates)} label={t('settings.data.import.result.stat.skipped', countParams(result.skipped_duplicates))} />
-        ) : null}
-      </View>
+      </DoneState>
+      {months.length >= 2 ? <MonthBars months={months.map((m) => ({ month: m.month, amount: m.workouts }))} label={monthsLabel(months, t, true)} /> : null}
 
       {top.length > 0 ? (
         <View className="gap-2">
           <AppText variant="subheading" headingLevel={2}>{t('settings.data.import.result.top.title')}</AppText>
-          <Card className="px-4 py-1">
+          <View>
             {top.map((x, i) => <TopRow key={x.id !== undefined ? `id:${x.id}` : `name:${x.name}`} item={x} peak={peak} first={i === 0} />)}
-          </Card>
+          </View>
         </View>
       ) : null}
 

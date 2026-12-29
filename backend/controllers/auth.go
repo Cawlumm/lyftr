@@ -1,18 +1,20 @@
 package controllers
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
-	"database/sql"
 	"errors"
 	"log"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
@@ -49,6 +51,39 @@ func inviteAccepted(want, got string) bool {
 	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
+// mayRegister holds a new account to what this server asks for, whichever way it is made, and tells when
+// the person agreed to the terms, nil if it has none. It answers itself when something is missing.
+// counted is what was spent of the day's sign-ups: give it back when no account is made.
+func (h *Handler) mayRegister(c *gin.Context, open bool, invite string, consent bool, password string) (consentAt *time.Time, counted []accounts.Use, ok bool) {
+	asks := config.C.ConsentRequired()
+	switch {
+	case !open:
+		utils.Fail(c, utils.CodeRegistrationClosed, nil)
+	case !inviteAccepted(config.C.InviteCode, invite):
+		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
+	case asks && !consent:
+		utils.Fail(c, utils.CodeConsentRequired, nil)
+	// Before hashing and before the day's count: bcrypt refuses anything over 72 bytes outright, and mapping
+	// that to a 500 told the user the server had broken on input their password manager generates by default.
+	case utils.PasswordTooLong(password):
+		utils.Fail(c, utils.CodePasswordTooLong, nil)
+	default:
+		if counted, ok = h.takeSignup(c); ok && asks {
+			now := time.Now().UTC()
+			consentAt = &now
+		}
+	}
+	return consentAt, counted, ok
+}
+
+// creator is what makes an account on this server.
+func (h *Handler) creator() func(context.Context, string, string, *time.Time, ...accounts.Identity) (models.User, error) {
+	if config.C.Registration == config.RegistrationFirstUser {
+		return h.s.Accounts.CreateFirst
+	}
+	return h.accounts.Create
+}
+
 func (h *Handler) Register(c *gin.Context) {
 	// Before binding or hashing: bcrypt on an unauthenticated public endpoint is a free
 	// CPU-burn for anyone who finds a closed instance, and the answer does not depend on
@@ -74,22 +109,20 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 
 	// Before hashing, for the same reason as the closed check: a wrong code must not be
-	// a free CPU-burn either. Both answers are the same sentence.
-	if !inviteAccepted(config.C.InviteCode, req.InviteCode) {
-		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
+	// a free CPU-burn either.
+	consentAt, counted, ok := h.mayRegister(c, open, req.InviteCode, req.Consent, req.Password)
+	if !ok {
 		return
 	}
-	consent := config.C.ConsentRequired()
-	if consent && !req.Consent {
-		utils.Fail(c, utils.CodeConsentRequired, nil)
-		return
-	}
+	made := false
+	defer func() {
+		if !made {
+			h.giveBack(c.Request.Context(), counted...)
+		}
+	}()
 
-	// Before hashing: bcrypt refuses anything over 72 bytes outright, and mapping that
-	// to a 500 told the user the server had broken on input their password manager
-	// generates by default.
-	if utils.PasswordTooLong(req.Password) {
-		utils.Fail(c, utils.CodePasswordTooLong, nil)
+	if h.google != nil {
+		made = h.registerAtGoogle(c, req, consentAt)
 		return
 	}
 
@@ -99,22 +132,12 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
-	create := h.s.User.Create
-	if config.C.Registration == config.RegistrationFirstUser {
-		create = h.s.User.CreateFirst
-	}
-
-	var consentAt *time.Time
-	if consent {
-		now := time.Now().UTC()
-		consentAt = &now
-	}
-	userID, err := create(req.Email, hash, consentAt)
+	user, err := h.creator()(c.Request.Context(), req.Email, hash, consentAt)
 	if errors.Is(err, stores.ErrRegistrationClosed) {
 		utils.Fail(c, utils.CodeRegistrationClosed, nil)
 		return
 	}
-	if errors.Is(err, stores.ErrEmailTaken) || utils.IsUniqueViolation(err) {
+	if errors.Is(err, accounts.ErrEmailTaken) {
 		utils.Fail(c, utils.CodeEmailTaken, nil)
 		return
 	}
@@ -122,23 +145,19 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
-	// A brand new row is at token_version 1 by schema default.
-	access, refresh, err := h.mintSession(userID, req.Email, 1)
+	made = true
+	h.registered(c, user)
+}
+
+// registered answers for an account that was just made with a password.
+func (h *Handler) registered(c *gin.Context, user models.User) {
+	h.remember(c, user.Email)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
 	}
 
-	// Read the row back rather than assembling the response by hand. Building it from
-	// the request left created_at/updated_at at Go's zero time, which serialises as
-	// "0001-01-01T00:00:00Z" — and the clients render that, so a new account's Settings
-	// page showed "Member since December 1" until something refetched /me.
-	user, err := h.s.User.GetMe(userID)
-	if err != nil {
-		// The account exists and the tokens are valid; only the echoed profile is
-		// missing. Fall back rather than fail the registration.
-		user = models.User{ID: userID, Email: req.Email}
-	}
 	utils.Created(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
 }
 
@@ -153,47 +172,13 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 
-	// Keyed on the address as typed, folded the way sign-in folds it, and spent before the
-	// lookup so an address that does not exist is limited exactly like one that does.
-	// A successful login gives its tokens back, so only failures are counted. The demo
-	// account's password is published and every visitor shares it, so it is exempt here
-	// (the per-address limit on the route still applies).
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	pair := c.ClientIP() + "|" + email
-	if !(config.C.DemoMode && config.IsDemoEmail(email)) {
-		if ok, wait := h.loginByPair.Allow(pair); !ok {
-			middleware.Reject(c, wait)
-			return
-		}
-		if ok, wait := h.loginByEmail.Allow(email); !ok {
-			h.loginByPair.Refund(pair)
-			middleware.Reject(c, wait)
-			return
-		}
-	}
-
-	user, err := h.s.User.GetByEmail(req.Email)
-	if err == sql.ErrNoRows {
-		// Pay the bcrypt round a real account would have cost. Returning straight away
-		// made a missing address answer ~12x faster than a wrong password, which tells
-		// anyone asking exactly which addresses are registered — undoing the point of
-		// giving both cases the same message.
-		utils.BurnPasswordComparison(req.Password)
-		utils.Fail(c, utils.CodeInvalidCredentials, nil)
+	user, ok := h.checkLogin(c, req.Email, req.Password)
+	if !ok {
 		return
 	}
-	if utils.DBError(c, err) {
-		return
-	}
-	if !utils.CheckPassword(req.Password, user.Password) {
-		utils.Fail(c, utils.CodeInvalidCredentials, nil)
-		return
-	}
+	h.remember(c, user.Email)
 
-	h.loginByPair.Refund(pair)
-	h.loginByEmail.Refund(email)
-
-	access, refresh, err := h.mintSession(user.ID, user.Email, user.TokenVersion)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
@@ -203,55 +188,125 @@ func (h *Handler) Login(c *gin.Context) {
 	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
 }
 
+// checkLogin gives the account of an address and its password, or answers for the request.
+func (h *Handler) checkLogin(c *gin.Context, address, password string) (models.User, bool) {
+	uses, ok := h.takeLogin(c, address)
+	if !ok {
+		return models.User{}, false
+	}
+	if h.google != nil {
+		return h.loginAtGoogle(c, strings.TrimSpace(address), password, uses)
+	}
+
+	user, err := h.accounts.ByEmail(c.Request.Context(), address)
+	if errors.Is(err, accounts.ErrNone) {
+		// Pay the bcrypt round a real account would have cost. Returning straight away
+		// made a missing address answer ~12x faster than a wrong password, which tells
+		// anyone asking exactly which addresses are registered — undoing the point of
+		// giving both cases the same message.
+		utils.BurnPasswordComparison(password)
+		utils.Fail(c, utils.CodeInvalidCredentials, nil)
+		return models.User{}, false
+	}
+	if utils.DBError(c, err) {
+		return models.User{}, false
+	}
+	if !utils.CheckPassword(password, user.Password) {
+		utils.Fail(c, utils.CodeInvalidCredentials, nil)
+		return models.User{}, false
+	}
+
+	h.giveBack(c.Request.Context(), uses...)
+	return user, true
+}
+
+// takeLogin spends a try at the password of an address, or answers for the request.
+func (h *Handler) takeLogin(c *gin.Context, address string) ([]accounts.Use, bool) {
+	// Keyed on the address as typed, folded the way sign-in folds it, and spent before the
+	// lookup so an address that does not exist is limited exactly like one that does.
+	// A successful login gives its tokens back, so only failures are counted. The demo
+	// account's password is published and every visitor shares it, so it is exempt here
+	// (the per-address limit on the route still applies).
+	email := accounts.Key(strings.TrimSpace(address))
+	var uses []accounts.Use
+	if !isDemoAccount(email) {
+		uses = []accounts.Use{use(loginByPair, middleware.Place(c), email), use(loginByEmail, email)}
+		if h.known(c, email) {
+			uses = uses[:1]
+		}
+		if !h.take(c, uses...) {
+			return nil, false
+		}
+	}
+	return uses, true
+}
+
+// isDemoAccount reports whether the address is the seeded demo user's on an instance that seeds it.
+func isDemoAccount(email string) bool { return config.C.DemoMode && config.IsDemoEmail(email) }
+
 // refuseDemo answers 403 when the account is the seeded demo user on an instance that
 // seeds it. Its password is published, so letting a visitor change it, move its address or
 // delete it would let one of them lock everyone else out of the demo.
 func refuseDemo(c *gin.Context, user models.User) bool {
-	if config.C.DemoMode && config.IsDemoEmail(user.Email) {
+	if isDemoAccount(user.Email) {
 		utils.Fail(c, utils.CodeDemoAccountProtected, nil)
 		return true
 	}
 	return false
 }
 
-// reauthenticate loads the caller and checks their current password, writing the 401
-// itself on failure.
-func (h *Handler) reauthenticate(c *gin.Context, password string) (models.User, bool) {
-	key := strconv.FormatInt(middleware.UserID(c), 10)
-	if ok, wait := h.reauthByUser.Allow(key); !ok {
-		middleware.Reject(c, wait)
-		return models.User{}, false
+// reauthenticate loads the caller and checks their current password, or a fresh sign-in with a provider
+// in its place, writing the refusal itself on failure. The second result is who signed in, with a provider.
+func (h *Handler) reauthenticate(c *gin.Context, password string, proof *models.SocialProof) (models.User, social.Person, bool) {
+	var who social.Person
+	guess := use(reauthByUser, middleware.UserKey(c))
+	if !h.take(c, guess) {
+		return models.User{}, who, false
 	}
 	// Looked up by ID, not by the email in the token: an address that changed since the
 	// token was minted would otherwise resolve to the wrong row or to none at all.
-	user, err := h.s.User.GetByID(middleware.UserID(c))
-	if err == sql.ErrNoRows {
+	user, err := h.accounts.ByID(c.Request.Context(), middleware.UserID(c))
+	if errors.Is(err, accounts.ErrNone) {
 		utils.Fail(c, utils.CodeAccountNotFound, nil)
-		return models.User{}, false
+		return models.User{}, who, false
 	}
 	if utils.DBError(c, err) {
-		return models.User{}, false
+		return models.User{}, who, false
 	}
 
 	// Before the password is checked, because the demo password is public: a correct one
 	// must not be what opens the door. Every account-changing route comes through here.
 	if refuseDemo(c, user) {
-		return models.User{}, false
+		return models.User{}, who, false
+	}
+	if proof != nil {
+		var ok bool
+		if who, ok = h.vouches(c, user, *proof); !ok {
+			return models.User{}, who, false
+		}
+	} else if !h.currentPassword(c, user, password) {
+		return models.User{}, who, false
+	}
+	h.giveBack(c.Request.Context(), guess)
+	return user, who, true
+}
+
+// currentPassword checks the password of a signed-in caller, and answers for the request when it is wrong.
+func (h *Handler) currentPassword(c *gin.Context, user models.User, password string) bool {
+	if h.google != nil {
+		return h.passwordAtGoogle(c, user, password)
 	}
 	if !utils.CheckPassword(password, user.Password) {
 		utils.Fail(c, utils.CodeWrongCurrentPassword, nil)
-		return models.User{}, false
+		return false
 	}
-	h.reauthByUser.Refund(key)
-	return user, true
+	return true
 }
 
-// ChangePassword sets a new password for the signed-in caller and ends every other
+// ChangePassword sets a new password for the signed-in caller, or a first one for an account without, and ends every other
 // session. The device that made the change gets a fresh token pair in the response, so
 // it stays signed in while the rest fall off as their access tokens lapse.
 func (h *Handler) ChangePassword(c *gin.Context) {
-	uid := middleware.UserID(c)
-
 	var req models.ChangePasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.BindError(c, err)
@@ -262,7 +317,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	user, ok := h.reauthenticate(c, req.CurrentPassword)
+	user, who, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
 	if !ok {
 		return
 	}
@@ -279,22 +334,45 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	newHash, err := utils.HashPassword(req.NewPassword)
-	if err != nil {
+	keep := accounts.Identity{Provider: who.Provider, Subject: who.Subject}
+	var newHash, atGoogle string
+	var before []accounts.Identity
+	var err error
+	if h.google != nil {
+		// Before anything changes: with another request at work on the address, nothing does.
+		release, err := h.claimAddress(c.Request.Context(), user.Email)
+		if err != nil {
+			failed(c, err)
+			return
+		}
+		defer release()
+		// Read before SetPassword, which may take the identity away.
+		if atGoogle, err = h.passwordUser(c.Request.Context(), user.ID); utils.DBError(c, err) {
+			return
+		}
+		if before, err = h.accounts.Identities(c.Request.Context(), user.ID); utils.DBError(c, err) {
+			return
+		}
+		newHash = accounts.NoPassword()
+	} else if newHash, err = utils.HashPassword(req.NewPassword); err != nil {
 		utils.InternalError(c)
 		return
 	}
 
-	version, err := h.s.User.ChangePassword(uid, user.Password, newHash)
-	if errors.Is(err, stores.ErrPasswordChanged) {
+	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash, keep)
+	if errors.Is(err, accounts.ErrPasswordChanged) {
 		utils.Fail(c, utils.CodePasswordChangedElsewhere, nil)
 		return
 	}
 	if utils.DBError(c, err) {
 		return
 	}
+	// The sessions have ended before the new password works.
+	if h.google != nil && !h.changePasswordAtGoogle(c, &user, newHash, atGoogle, req.NewPassword, before) {
+		return
+	}
 
-	access, refresh, err := h.mintSession(uid, user.Email, version)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		// The password did change — reporting a failure here would send the user off to
 		// retry with a password that no longer works. Say what happened instead.
@@ -324,7 +402,7 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 		return
 	}
 
-	user, ok := h.reauthenticate(c, req.CurrentPassword)
+	user, _, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
 	if !ok {
 		return
 	}
@@ -333,12 +411,21 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.s.User.ChangeEmail(user.ID, user.Password, req.Email)
-	if errors.Is(err, stores.ErrEmailTaken) || utils.IsUniqueViolation(err) {
+	var updated models.User
+	var err error
+	if h.google != nil {
+		var answered bool
+		if updated, answered, err = h.moveAtGoogle(c, user, req.Email); answered {
+			return
+		}
+	} else {
+		updated, err = h.accounts.SetEmail(c.Request.Context(), user.ID, user.Password, req.Email)
+	}
+	if errors.Is(err, accounts.ErrEmailTaken) {
 		utils.Fail(c, utils.CodeEmailTaken, nil)
 		return
 	}
-	if errors.Is(err, stores.ErrPasswordChanged) {
+	if errors.Is(err, accounts.ErrPasswordChanged) {
 		utils.Fail(c, utils.CodePasswordChangedElsewhere, nil)
 		return
 	}
@@ -353,7 +440,7 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 // this runs, so a minting failure says what happened rather than reporting a failure that
 // would send the user off to retry.
 func (h *Handler) respondWithSession(c *gin.Context, user models.User) {
-	access, refresh, err := h.mintSession(user.ID, user.Email, user.TokenVersion)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.Fail(c, utils.CodeEmailChangedSignIn, nil)
 		return
@@ -362,20 +449,21 @@ func (h *Handler) respondWithSession(c *gin.Context, user models.User) {
 }
 
 // mintSession mints a token pair whose refresh half is recorded server-side, which is what
-// lets it be rotated, revoked and recognised if replayed.
-func (h *Handler) mintSession(uid int64, email string, version int) (access, refresh string, err error) {
-	t, err := utils.GenerateSession(uid, email, version)
+// lets it be rotated, revoked and recognised if replayed. after is the id of the refresh token it is
+// given for, "" when the person signed in.
+func (h *Handler) mintSession(ctx context.Context, user models.User, after string) (access, refresh string, err error) {
+	t, err := utils.GenerateSession(user.ID, user.Email, user.TokenVersion)
 	if err != nil {
 		return "", "", err
 	}
-	if err := h.s.Refresh.Issue(t.RefreshID, uid, time.Now(), t.RefreshExpires); err != nil {
+	if err := h.accounts.KeepSession(ctx, t.RefreshID, after, user.ID, time.Now(), t.RefreshExpires); err != nil {
 		return "", "", err
 	}
 	return t.Access, t.Refresh, nil
 }
 
-// Logout revokes the refresh token it is given, so a copy of it stops working at once
-// instead of living out its 30 days. It is public on purpose: the access token is often
+// Logout ends the session of the refresh token it is given, so a copy of it, or of the one before,
+// stops working at once instead of living out its 30 days. It is public on purpose: the access token is often
 // expired by the time someone signs out, and the refresh token is the credential being
 // retired. It answers 200 for a token that is invalid, already revoked or never tracked, so
 // it is idempotent and tells a prober nothing. Access tokens already issued still run out
@@ -391,11 +479,25 @@ func (h *Handler) Logout(c *gin.Context) {
 		return
 	}
 	if claims, err := utils.ValidateToken(req.RefreshToken); err == nil && claims.Type == "refresh" && claims.ID != "" {
-		if utils.DBError(c, h.s.Refresh.Revoke(claims.ID, claims.UserID, time.Now())) {
+		if utils.DBError(c, h.accounts.Revoke(c.Request.Context(), claims.ID, claims.UserID, time.Now())) {
 			return
 		}
 	}
 	utils.OK(c, gin.H{"logged_out": true})
+}
+
+// SignOutEverywhere ends every session of the caller, this one too. It asks for no password: whoever
+// has a session could end it anyway, and a person in a hurry must not be held up.
+func (h *Handler) SignOutEverywhere(c *gin.Context) {
+	// Everybody shares the demo account, so one visitor would sign out all the others.
+	if isDemoAccount(c.GetString(middleware.UserEmailKey)) {
+		utils.Fail(c, utils.CodeDemoAccountProtected, nil)
+		return
+	}
+	if utils.DBError(c, h.accounts.EndSessions(c.Request.Context(), middleware.UserID(c))) {
+		return
+	}
+	utils.OK(c, gin.H{"signed_out": true})
 }
 
 func (h *Handler) RefreshToken(c *gin.Context) {
@@ -416,15 +518,20 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 	// would leave every other device — including whoever the change was meant to evict — able
 	// to mint fresh access tokens for a month. The auth middleware makes the same comparison
 	// for access tokens on every request, so a revoked device stops at its next request.
-	current, err := h.s.User.TokenVersion(claims.UserID)
-	if err == sql.ErrNoRows {
+	current, err := h.accounts.Version(c.Request.Context(), claims.UserID)
+	if errors.Is(err, accounts.ErrNone) {
 		utils.Fail(c, utils.CodeSessionInvalid, nil)
 		return
 	}
 	if utils.DBError(c, err) {
 		return
 	}
-	if utils.NormalizeTokenVersion(claims.TokenVersion) != current {
+	if utils.NormalizeTokenVersion(claims.TokenVersion) != current && !h.kept(c.Request.Context(), claims, current) {
+		utils.Fail(c, utils.CodeSessionExpired, nil)
+		return
+	}
+
+	if h.google != nil && h.changedAtGoogle(c, claims) {
 		utils.Fail(c, utils.CodeSessionExpired, nil)
 		return
 	}
@@ -433,19 +540,19 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 	// pair it earns below is tracked, so each device leaves the untracked shape on its
 	// first refresh. A token with one is spent exactly once.
 	if claims.ID != "" {
-		result, err := h.s.Refresh.Rotate(claims.ID, claims.UserID, time.Now(), utils.RefreshGrace)
+		result, err := h.accounts.Rotate(c.Request.Context(), claims.ID, claims.UserID, time.Now())
 		if utils.DBError(c, err) {
 			return
 		}
 		switch result {
-		case stores.RotateRevoked, stores.RotateUnknown:
+		case accounts.RotateRevoked, accounts.RotateUnknown:
 			utils.Fail(c, utils.CodeSessionInvalid, nil)
 			return
-		case stores.RotateReuse:
+		case accounts.RotateReuse:
 			// A token that was already rotated away is being presented long after the
 			// fact. Whoever holds it, the server cannot say which of two parties is the
 			// owner, so it ends every session and the owner signs in again.
-			if utils.DBError(c, h.s.User.BumpTokenVersion(claims.UserID)) {
+			if utils.DBError(c, h.accounts.EndSessions(c.Request.Context(), claims.UserID)) {
 				return
 			}
 			log.Printf("auth: refresh token reuse for user %s; sessions revoked", logSafeString(strconv.FormatInt(claims.UserID, 10)))
@@ -454,11 +561,13 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		}
 	}
 
-	access, refresh, err := h.mintSession(claims.UserID, claims.Email, current)
+	access, refresh, err := h.mintSession(c.Request.Context(), models.User{ID: claims.UserID, Email: claims.Email, TokenVersion: current}, claims.ID)
 	if err != nil {
 		utils.InternalError(c)
 		return
 	}
+	// A phone that stays signed in never signs in again.
+	h.remember(c, claims.Email)
 
 	utils.OK(c, gin.H{"token": access, "refresh_token": refresh})
 }

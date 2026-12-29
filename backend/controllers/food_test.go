@@ -10,8 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/models"
+
+	"github.com/gin-gonic/gin"
 )
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -698,6 +701,25 @@ func TestGetFoodHistory_defaultsDaysTo30(t *testing.T) {
 	data := resp["data"].([]any)
 	if len(data) != 1 {
 		t.Fatalf("expected 1 point within default 30d window, got %d", len(data))
+	}
+}
+
+// The demo's diary is filled a day ahead for visitors already there; a chart must not show that day
+// to one who is not. Everyone else keeps every row.
+func TestGetFoodHistory_demoStopsAtToday(t *testing.T) {
+	for demo, want := range map[bool]int{false: 2, true: 1} {
+		setupTestDB(t)
+		config.C.DemoMode = demo
+		uid := createTestUser(t)
+		insertFoodLog(t, uid, "Today", "lunch", 500, 30, 60, 15, time.Now())
+		insertFoodLog(t, uid, "Tomorrow", "lunch", 500, 30, 60, 15, time.Now().AddDate(0, 0, 1))
+
+		c, w := newContext(uid, http.MethodGet, "/api/v1/food/history", nil)
+		th.GetFoodHistory(c)
+
+		if got := len(decodeResponse(t, w)["data"].([]any)); got != want {
+			t.Errorf("demo=%v: %d points, want %d", demo, got, want)
+		}
 	}
 }
 
@@ -1973,7 +1995,7 @@ func TestSearchFood_namesInRequestedLanguage(t *testing.T) {
 	}
 }
 
-func TestLookupBarcode_localisedNameFromFullProduct(t *testing.T) {
+func TestLookupBarcode_localisedName(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
 
@@ -1991,8 +2013,9 @@ func TestLookupBarcode_localisedNameFromFullProduct(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: got %d", locale, w.Code)
 		}
-		if gotPath != "/api/v3/product/3017620406003.json" || gotQuery != "" {
-			t.Errorf("%s: OFF saw %s?%s, want the full product with no fields filter", locale, gotPath, gotQuery)
+		// The name in the reader's language is picked from the answer, so it has to be asked for.
+		if gotPath != "/api/v3/product/3017620406003.json" || !strings.Contains(gotQuery, "product_name_"+locale) {
+			t.Errorf("%s: OFF saw %s?%s, want the name in that language asked for", locale, gotPath, gotQuery)
 		}
 		data := decodeResponse(t, w)["data"].(map[string]any)
 		if data["name"] != want {
@@ -2024,6 +2047,69 @@ func TestLookupBarcode_nameOnlyInUserLanguage(t *testing.T) {
 			if n := decodeResponse(t, w)["data"].(map[string]any)["name"]; n != "Solo es" {
 				t.Errorf("%q: name %v", q, n)
 			}
+		}
+	}
+}
+
+func TestOFFBrandPrefixAndMissingNumbers(t *testing.T) {
+	var parsed offSearchResponse
+	body := `{"hits":[
+		{"product_name":"Oats","brands":["xx:quaker","fr:Carrefour"],"nutriments":{}},
+		{"product_name":"Water","brands":"en:happy-happy, Re:Load","nutriments":{"energy-kcal_100g":0,"fat_100g":0}},
+		{"product_name":"Bare","brands":"Quaker"}]}`
+	if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		brand     string
+		noNumbers bool
+	}{{"quaker, Carrefour", true}, {"happy-happy, Re:Load", false}, {"Quaker", true}}
+	for i, p := range parsed.Hits {
+		r := offProductToResult(p, "en")
+		if r.Brand != want[i].brand || r.NoNumbers != want[i].noNumbers {
+			t.Errorf("%s: got brand %q noNumbers %v, want %+v", r.Name, r.Brand, r.NoNumbers, want[i])
+		}
+	}
+}
+
+func TestOFFSearch_kilojoulesAndTextFigures(t *testing.T) {
+	var parsed offSearchResponse
+	body := `{"hits":[
+		{"product_name":"kJ","nutriments":{"energy-kj_100g":1500,"energy_100g":9}},
+		{"product_name":"energy","nutriments":{"energy_100g":"418.4","energy-kcal_100g":0}},
+		{"product_name":"serving","serving_size":"30 g","nutriments":{"energy-kj_serving":500,"energy-kj_100g":1500}},
+		{"product_name":"kcal wins","nutriments":{"energy-kcal_100g":" 380 ","energy-kj_100g":1,"proteins_100g":"NaN","fat_100g":"Inf","fiber_100g":"0x10p0"}}]}`
+	if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	want := []float64{358.5, 100, 119.5, 380}
+	for i, p := range parsed.Hits {
+		r := offProductToResult(p, "en")
+		if r.Calories != want[i] || r.Protein != 0 || r.Fat != 0 || r.Fiber != 0 {
+			t.Errorf("%s: %+v, want %v kcal and no other figure", r.Name, r, want[i])
+		}
+	}
+}
+
+func TestLookupBarcode_asksOnlyForWhatItReads(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	transport := offClient.Transport
+	t.Cleanup(func() { offClient.Transport = transport })
+	off := &playedOFF{status: 200, body: `{"status":"success","product":{"product_name":"A"}}`}
+	offClient.Transport = off
+	for locale, names := range map[string]string{
+		"en":    "product_name,product_name_en,product_name_es",
+		"es-MX": "product_name,product_name_en,product_name_es",
+		"pt-BR": "product_name,product_name_en,product_name_es,product_name_pt",
+	} {
+		c, _ := newContext(uid, "GET", "/?locale="+locale, nil)
+		c.Params = gin.Params{{Key: "code", Value: "40000000"}}
+		th.LookupBarcode(c)
+		want := "https://world.openfoodfacts.org/api/v3/product/40000000.json?fields=code," + names +
+			",brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url"
+		if off.url != want {
+			t.Errorf("%s asked %s, want %s", locale, off.url, want)
 		}
 	}
 }

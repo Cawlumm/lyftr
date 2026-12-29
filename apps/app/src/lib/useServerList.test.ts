@@ -219,4 +219,20 @@ describe('useServerList — paging through a long list', () => {
     expect(result.current.items).toEqual([0, 1, 2])
     expect(result.current.error).toBeNull()
   })
+
+  // A list asks for more while its short page is drawing, with the loadMore from before the answer.
+  it('asks for nothing more with the loadMore from before a short page was drawn', async () => {
+    let answer: (rows: number[]) => void = () => {}
+    const fetcher = jest.fn(() => new Promise<number[]>((resolve) => { answer = resolve }))
+    const { result } = await renderHook(() => useServerList<number>({ fetcher, pageSize: 2 }))
+    const stale = result.current.loadMore
+    await act(async () => {
+      answer([1])
+      for (let i = 0; i < 5; i += 1) await Promise.resolve()
+      stale()
+    })
+
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(result.current.items).toEqual([1])
+  })
 })

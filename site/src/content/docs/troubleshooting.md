@@ -1,33 +1,45 @@
 ---
 title: Troubleshooting
-description: Fixes for the most common Lyftr self-hosting issues — 502 errors, login, ports, and the exercise library.
+description: Fixes for common Lyftr problems with starting, signing in, ports and the exercise library.
 ---
 
-The common issues, and how to fix them.
+The common issues, and how to fix them. Not listed here? Open an issue on
+[GitHub](https://github.com/Cawlumm/lyftr/issues) or ask in [Discord](https://discord.gg/hfFWsrebQA).
+
+## The container does not start
+
+Read the log. The server says which setting is wrong:
+
+```bash
+docker compose logs backend
+```
+
+The usual causes are an empty or example `JWT_SECRET`, or a misspelled value in `.env`.
+
+If Docker says the pool **overlaps with other one on this address space**, another network already
+uses `172.28.0.0/16`. See [Trusted proxy](../configuration/#trusted-proxy).
 
 ## `502 Bad Gateway` after loading the page
 
-Almost always `BACKEND_ORIGIN` pointing at the wrong place. It's resolved over the **internal Docker
-network**, so it must use the backend's **service name** (`backend`), not your host or LAN IP.
+Usually `BACKEND_ORIGIN` points at the wrong place. The web container reaches the API over Docker's
+own network, so it needs the **service name** (`backend`), not your server's name or address. The log
+shows:
 
 ```
 connect() failed (111: Connection refused)
 ```
 
-Pointing it at something like `192.168.1.10:3000` fails because the backend isn't published to the
-host — only exposed on the Docker network. Fix: leave it as `backend:3000`, or change **only the
-port** if you set a custom backend `PORT` (e.g. `backend:3008`). See [Configuration](../configuration/).
+Leave it at `backend:3000`. If you changed the backend's port in `docker-compose.yml`, change only
+the number.
 
-## Login fails / tokens rejected
+## Sign-in problems
 
-Make sure `JWT_SECRET` is set to a strong value (32+ characters) in `.env` and that you restarted
-after changing it:
-
-```bash
-docker compose up -d
-```
-
-Changing `JWT_SECRET` invalidates existing sessions — log in again.
+- **Too many requests. Wait a moment and try again.** Sign-in is limited to 10 tries at once, then 10
+  a minute, per address.
+- **Registration is closed on this server.** That is [`REGISTRATION`](../configuration/#locking-down-registration)
+  at work. With the Compose default only the first account can be made.
+- **Forgot the password?** [Set a new one from the server](../configuration/#if-you-forget-your-password).
+- **Signed out on every device** after you changed `JWT_SECRET`: that is expected. Sign in again.
 
 ## Port already in use
 
@@ -35,59 +47,37 @@ If host port 80 is taken (another web server, or a reverse proxy), move Lyftr to
 `PORT=8080` in `.env`, then restart. If you're running a reverse proxy, see
 [HTTPS & Reverse Proxy](../https/).
 
-## The mobile app or another device can't connect
+## The phone or another device cannot connect
 
-- The app needs a reachable server URL. Use a real hostname over HTTPS
-  ([reverse proxy](../https/)) — `localhost` won't work from a phone, and plain HTTP exposes
-  your login token to everyone on the network.
-- Add that origin to `CORS_ORIGIN` (comma-separated), or use `*` to allow any (the API is
-  Bearer-token based, so there are no cookies to protect).
+- Use an address the phone can reach: your server's name or network address, not `localhost`.
+- If the address works in the phone's browser but not in the app, it is usually the certificate. With
+  your own CA, install it on the phone. See [HTTPS and reverse proxy](../https/#private-ca--self-signed-certificates).
+- The Android app's error message names the cause. If it does not, update the app.
 
-:::note[On mobile this is usually not CORS]
-A native app sends no `Origin` header, so the backend never applies CORS to it. If the phone
-app says it can't reach the server but the same URL works in the phone's **browser**, the
-device is blocking the connection, not the server. The two common causes:
+## A large import fails behind your own proxy
 
-- **Plain `http://`** — blocked by Android's defaults. The app opts back in, at the cost of
-  sending your login token unencrypted; prefer HTTPS. See [HTTPS & Reverse Proxy](../https/).
-- **A private or self-signed CA** — apps ignore the user-installed CA store unless they opt
-  in. The app does, but the CA still has to be installed on the device. See
-  [HTTPS & Reverse Proxy](../https/).
-
-Both need a current build, which also names the specific cause in the error message instead
-of guessing. If you get a generic message mentioning CORS, update the app first.
-:::
+An error 413 or 504 while importing a CSV comes from the proxy. See the two nginx lines under
+[nginx + Certbot](../https/#nginx--certbot).
 
 ## The screen turns off during a workout in the browser
 
-The web app keeps the screen on with the browser's Screen Wake Lock, which only exists on an
-`https://` page. Over plain HTTP the workout screen shows **The screen may turn off during your
-workout** and carries on without it. Serve Lyftr over [HTTPS](../https/); the Android app is
-unaffected.
+Over plain HTTP the workout screen shows **The screen may turn off during your workout. Open Lyftr
+over HTTPS to keep it awake.** Use [HTTPS](../https/), or the Android app.
 
-## Barcode scanner won't open in the web app
+## No barcode scanner in the browser
 
-It says **Camera needs HTTPS** because your instance is served over plain `http://`. No
-Lyftr setting changes this — put it behind [HTTPS](../https/) and the scanner works. Your
-own private CA is enough.
-
-Unaffected: `http://localhost` **on the server itself**, and the Android app, which uses
-the phone's camera rather than the browser's.
+The scan button only appears on an `https://` page (or on `localhost` on the server itself). Use
+[HTTPS](../https/), or the Android app. Your own private CA is enough.
 
 ## No exercises show up
 
-The server downloads the exercise catalog in the background on first startup. If the picker says
-**The exercise library is still loading**, it hasn't been able to reach the catalog yet. It retries
-by itself; **Settings → Exercise Library → Refresh cached** tries now, and shows why it failed.
-The server needs outbound HTTPS to the catalog (`OEDB_CATALOG_URLS`: `cawlumm.github.io`, then
-`raw.githubusercontent.com`, by default). The log says why a copy was skipped ("catalog snapshot
-not used"). See [Exercise Library](../exercise-library/).
+The server downloads the exercise library after its first start. While it has none, the picker says
+**The exercise library is still loading**. It keeps trying by itself. The server needs outbound HTTPS
+to `cawlumm.github.io` or `raw.githubusercontent.com`. The log says what went wrong:
 
 ```bash
 docker compose logs backend | grep -i exercises
 ```
 
-## Still stuck?
-
-Open an issue on [GitHub](https://github.com/Cawlumm/lyftr/issues) or ask in the
-[Discord](https://discord.gg/hfFWsrebQA) — include your `docker compose logs` output.
+In the web app, the admin can also press **Refresh cached** under **Exercise library** in
+**Settings** to try now. See [Exercise Library](../exercise-library/).

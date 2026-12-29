@@ -4,7 +4,7 @@ import { i18n } from '@lyftr/shared'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { DateInput } from './DateInput.web'
 
-// useTheme reaches lib/lyftr, which needs storage and expo-router (see FoodEntryRow.test).
+// useTheme reaches lib/lyftr, which needs storage and expo-router (lyftr binds them).
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 

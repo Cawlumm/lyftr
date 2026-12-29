@@ -1,0 +1,291 @@
+{
+  "phoneWordsMarker": "lyftr-phone-only",
+  "settings": {
+    "phone": {
+      "backupPage": "Export and restore",
+      "replayDetail": "Answer the first questions again. Your saved answers are overwritten when you finish.",
+      "since": "On this phone since {{when}}",
+      "noName": "Not set",
+      "nameHint": "You can leave it empty.",
+      "kept": "Kept on this phone.",
+      "keptSaveCopy": "Kept on your phone. Save a copy to be safe.",
+      "save": "Save a copy",
+      "saveSub": "A file with everything you logged",
+      "load": "Load a copy",
+      "loadSub": "Adds what is missing. Nothing is deleted",
+      "connect": "Connect my own server",
+      "connectSub": "For people who run Lyftr at home.",
+      "connectTitle": "Connect your own server?",
+      "connectMessage": "Your data on this phone stays on this phone.",
+      "connectConfirm": "Connect",
+      "erase": "Delete everything on this phone",
+      "lastSaved": "Last backup file made: {{date}}. Lyftr cannot see whether you kept it.",
+      "lastSavedHere": "Last backup file: {{date}}, in the folder you picked.",
+      "neverSaved": "Last backup file: never.",
+      "saveHere": "Save on this phone",
+      "saveHereSub": "Pick a folder, such as Documents. Works with no network",
+      "backedUpToday": "Backed up today at {{time}}.",
+      "backedUpOn": "Backed up {{day}} at {{time}}.",
+      "backingUp": "Backing up your data.",
+      "signInAgain": "Not backing up. Sign in again to go on. Everything is still on this phone.",
+      "backupWaits": {
+        "signal": "Waiting for signal.",
+        "server": "Waiting for the server.",
+        "lapsed": "Your plan has ended. New entries stay on this phone only.",
+        "full": "Your account is full. New entries stay on this phone only.",
+        "clock": "Check the date on this phone. It is ahead, so new entries are not backed up.",
+        "other": "The data on this phone belongs to another account."
+      },
+      "notBackedUp_one": "{{count}} entry could not be backed up. It is still on this phone.",
+      "notBackedUp_other": "{{count}} entries could not be backed up. They are still on this phone."
+    }
+  },
+  "errors": {
+    "phone": {
+      "failed": "Something went wrong on this phone. Try again.",
+      "noPlan": "No plan fits these answers. Change them, or continue without a plan."
+    }
+  },
+  "auth": {
+    "welcome": {
+      "phoneTitle": "Get a plan that fits you.",
+      "phoneBackLine": "What you logged is still on this phone.",
+      "phoneLine": "Four quick questions, then you lift.",
+      "usedBefore": "I already use Lyftr",
+      "goOn": "Go on with the data on this phone",
+      "noRoom": "There is no room left on this phone. Free some space and try again.",
+      "couldNotOpen": "The data on this phone could not be opened.",
+      "startFailed": "That did not work. Try again.",
+      "openingSample": "Opening the sample data"
+    },
+    "back": {
+      "title": "Welcome back",
+      "backup": "Load a backup file",
+      "backupSub": "A file on this phone, your cloud drive or your mail",
+      "server": "Connect to my own server",
+      "serverSub": "With its address and your sign-in",
+      "sample": "Look around with sample data",
+      "sampleSub": "Nothing you do there is kept"
+    }
+  },
+  "workouts": {
+    "finished": {
+      "notSaved": "Not saved yet. It will be tried again."
+    }
+  },
+  "food": {
+    "phone": {
+      "searchAll": "Search all foods",
+      "credit": "Food data and photos: Open Food Facts",
+      "noTarget": "Set a number to 0 for no target."
+    }
+  },
+  "home": {
+    "backup": {
+      "title": "Your workouts are only on this phone.",
+      "text": "Save a file of them when you have a moment.",
+      "save": "Save a file",
+      "later": "Not now"
+    },
+    "rack": {
+      "doneUnsaved": "{{day}}, trained, {{sets}}, not saved yet"
+    },
+    "sampleData": "Sample data. Start for real"
+  },
+  "outbox": {
+    "notSaved": "Not saved yet",
+    "notSavedDescription": "It will be tried again.",
+    "saveNow": "Save now",
+    "stillNotSaved": "Still not saved. It will be tried again.",
+    "neverSaved": "{{name}} was never saved. It will be gone for good.",
+    "phoneReason": "Reason: {{reason}}",
+    "phoneRejectedWorkout": "This workout could not be saved.",
+    "phoneRejectedFood": "This food entry could not be saved.",
+    "phoneRejectedWeight": "This weigh-in could not be saved.",
+    "waitsForPhone": "This belongs to the data on this phone. Go back to it to save it.",
+    "onPhone": "On this phone",
+    "editsNotSaved": "Not saved yet. What you changed will be tried again.",
+    "editsAtRisk": "Not saved yet. Leave the app open until it is saved.",
+    "editRefused": "That was not saved. Nothing was changed."
+  },
+  "onboarding": {
+    "plan": {
+      "howItWorks": "How your plan works"
+    },
+    "how": {
+      "title": "How Lyftr works things out",
+      "planTitle": "Your plan",
+      "answers": "It is built from your answers: your goal, how many days a week you train, whether you have lifted before, and what you can train with.",
+      "days": "It has one workout for each day a week you chose, and only uses exercises you can do with your equipment.",
+      "sets": "Your goal and experience set the sets, reps and rest. They follow general strength training guidelines.",
+      "weights": "The plan has no weights. You choose them.",
+      "nextTitle": "Your next weights",
+      "suggest": "A weight the plan did not have yet goes into it from the first time you lift it. After a workout from your plan, sets where you lifted more than planned, or the same weight for more reps, are suggested for next time.",
+      "accept": "Apart from a first weight, your plan changes only when you accept a suggestion or change it yourself. A suggestion never lowers it.",
+      "lastTime": "When the plan names no weight, a set starts with what you lifted last time.",
+      "goodTitle": "Good to know",
+      "advice": "This is general information, not medical advice. If something hurts, stop and ask a doctor or a coach."
+    }
+  },
+  "backup": {
+    "shareTitle": "Save your backup file",
+    "count": {
+      "workout_one": "{{count}} workout",
+      "workout_other": "{{count}} workouts",
+      "program_one": "{{count}} program",
+      "program_other": "{{count}} programs",
+      "food_one": "{{count}} food entry",
+      "food_other": "{{count}} food entries",
+      "weight_one": "{{count}} weigh-in",
+      "weight_other": "{{count}} weigh-ins",
+      "exercise_one": "{{count}} exercise of your own",
+      "exercise_other": "{{count}} exercises of your own",
+      "nothing": "Nothing logged"
+    },
+    "from": "{{what}}, from {{date}}.",
+    "loadTitle": "Load this file?",
+    "allHere": "Everything in it is already on this phone. Loading it changes nothing.",
+    "loadMessage": "It adds what is missing. Nothing on this phone is deleted.",
+    "load": "Load",
+    "leftOut_one": "{{count}} entry in it cannot be read and is left out.",
+    "leftOut_other": "{{count}} entries in it cannot be read and are left out.",
+    "bringBack_one": "Also bring back {{count}} you deleted here",
+    "bringBack_other": "Also bring back {{count}} you deleted here",
+    "loaded": "The file is loaded.",
+    "foreign": "This is not a Lyftr backup file. Nothing was changed.",
+    "newer": "A newer version of Lyftr made this file. Update the app, then load it. Nothing was changed.",
+    "damaged": "This file is damaged and could not be read. Nothing was changed.",
+    "loadFailed": "The file could not be loaded. Nothing was changed.",
+    "saveFailed": "The file could not be made. Try again.",
+    "eraseTitle": "Delete everything on this phone?",
+    "eraseMessage": "Your workouts, programs, weigh-ins and food on this phone are deleted. This cannot be undone. Save a file first if you may want them again.",
+    "erase": "Delete everything",
+    "eraseFailed": "That did not work. Try again.",
+    "startAgain": "Start again",
+    "startAgainTitle": "Start again?",
+    "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone.",
+    "loadFailedAside": "The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged.",
+    "savedHere": "The file is in the folder you picked.",
+    "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed."
+  },
+  "stack": {
+    "weeks": {
+      "inARow_one": "{{count}} week in a row",
+      "inARow_other": "{{count}} weeks in a row",
+      "spare": "1 spare week",
+      "toSpare_one": "Next spare week in {{count}} week",
+      "toSpare_other": "Next spare week in {{count}} weeks"
+    }
+  },
+  "account": {
+    "title": "Account",
+    "copy": "Your copy",
+    "failed": "That did not work. Try again.",
+    "noAnswer": "No answer. Check your connection and try again.",
+    "now": "Back up now",
+    "deleteText": "Your account and everything you logged are deleted, on this phone too. This cannot be undone.",
+    "deleteNeedsSignIn": "To delete the account, sign in again first.",
+    "signIn": {
+      "sub": "Your workouts come onto this phone.",
+      "addsSub": "What is on this phone is added to your account.",
+      "again": "Sign in again",
+      "againSub": "Everything is still on this phone. Sign in to go on backing it up.",
+      "busy": "Getting your workouts"
+    },
+    "create": {
+      "sub": "Your plan and your workouts are kept in it.",
+      "closed": "New accounts are not open right now.",
+      "busy": "Making your account",
+      "addsSub": "What you logged on this phone goes into it."
+    },
+    "forgot": {
+      "link": "Forgot password?",
+      "title": "Forgot password",
+      "sub": "We mail you a code to set a new one.",
+      "send": "Mail me a code",
+      "sending": "Sending",
+      "haveCode": "I have a code",
+      "codeTitle": "Enter the code",
+      "codeSub": "If {{email}} has an account, a code is on its way. It works for 15 minutes. Look in spam too.",
+      "code": "Code from the mail",
+      "submit": "Save and sign in",
+      "again": "Mail me another code",
+      "sentAgain": "Another code is on its way.",
+      "codeShape": "ABCDE-12345",
+      "linkSub": "We mail you a link to set a new one.",
+      "sendLink": "Mail me a link",
+      "linkTitle": "Check your email",
+      "linkSent": "If {{email}} has an account, a link is on its way. Set a new password there, then sign in here. Look in spam too.",
+      "linkAgain": "Mail me another link",
+      "linkSentAgain": "Another link is on its way."
+    },
+    "other": {
+      "title": "Another account's data is here",
+      "waiting_one": "{{count}} change is not in that account yet",
+      "waiting_other": "{{count}} changes are not in that account yet",
+      "message": "To keep what is missing there, sign in to that account first. To go on with yours, it has to be deleted from this phone.",
+      "confirm": "Delete it and go on"
+    },
+    "signOut": {
+      "title": "Sign out",
+      "sub": "Your account keeps everything",
+      "ask": "Sign out?",
+      "text": "Everything is in your account. This phone is cleared, and it all comes back when you sign in.",
+      "waiting_one": "{{count}} change is not in your account yet",
+      "waiting_other": "{{count}} changes are not in your account yet",
+      "waitingText": "Signing out clears this phone. Back up first, or this is lost.",
+      "workout": "Your workout is not finished",
+      "workoutText": "Signing out clears this phone, and the workout with it.",
+      "toWorkout": "Go to the workout",
+      "backUp": "Back up, then sign out",
+      "waitingNow": "Waiting for the backup. You are signed out as soon as everything is in your account.",
+      "unreadText": "Your sign-in could not be read, so Lyftr cannot tell whether everything is in your account. Signing out clears this phone, so save a file first.",
+      "stuckText": "This cannot be backed up right now. Signing out clears this phone, so save a file first.",
+      "lose": "Sign out anyway"
+    },
+    "offline": "No connection. You need one to sign in. After that, Lyftr works offline too.",
+    "keepLine": "What you logged is still on this phone. Make an account to go on.",
+    "notThisOne": "That is another account. Sign out first to use it.",
+    "deleteWith": "You sign in with {{provider}} once more to confirm.",
+    "deleteNeedsPassword": "This phone cannot ask who you are. Set a password first, then delete the account.",
+    "appleLeft": {
+      "title": "Your account is deleted",
+      "text": "Apple still lists Lyftr. To remove it, open Settings on your iPhone, tap your name, then Sign in with Apple."
+    },
+    "setPassword": {
+      "title": "Set a password",
+      "row": "You sign in with {{provider}}",
+      "sub": "It lets you sign in with your email too. {{provider}} asks once more who you are.",
+      "submit": "Save with {{provider}}",
+      "mailSub": "We mail you a code to set one.",
+      "mailLinkSub": "We mail you a link to set one."
+    },
+    "social": {
+      "google": "Continue with Google",
+      "names": {
+        "apple": "Apple",
+        "google": "Google"
+      },
+      "or": "or",
+      "failed": "That sign-in did not work. Try again, or use your email.",
+      "thisAddress": "this address",
+      "newTitle": "One last step",
+      "newSub": "This makes an account for {{email}}.",
+      "joinTitle": "You have an account",
+      "joinSub": "Enter the password for {{email}} once. After that, {{provider}} signs you in.",
+      "join": "Connect and sign in",
+      "otherSub": "{{email}} signs in with {{provider}}.",
+      "mailSub": "To connect {{provider}}, first set a password for {{email}}. We mail you a code.",
+      "noMail": "This service cannot send mail right now.",
+      "linkSub": "To connect {{provider}}, first set a password for {{email}} with the link we mail you. Then continue with {{provider}} again."
+    },
+    "maybeGone": {
+      "line": "Your account may already be deleted.",
+      "text": "You asked to delete it, and the answer never came. What you logged is still on this phone.",
+      "clear": "Clear this phone",
+      "ask": "Clear this phone?",
+      "clearText": "Everything you logged is deleted from this phone. If your account is gone, this is the only copy.",
+      "notThisOne": "That is not the account of this data. Clear this phone first to use another one."
+    }
+  }
+}

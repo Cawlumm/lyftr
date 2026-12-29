@@ -33,6 +33,9 @@ export const nativeErrorDetail = (err: any): string => {
   }
 }
 
+// NSURLError's own sentences for a certificate it will not take; Android's name Java classes.
+const IOS_CERTIFICATE = /certificate for this server is invalid|An SSL error has occurred/i
+
 // Ordered most-specific first: a hostname mismatch and a missing trust anchor are both
 // SSL failures, so the narrow patterns have to win before the generic SSL ones.
 const PATTERNS: ReadonlyArray<[RegExp, NetworkFailure]> = [
@@ -47,8 +50,7 @@ const PATTERNS: ReadonlyArray<[RegExp, NetworkFailure]> = [
   [/Hostname .* not verified/i, 'hostname-mismatch'],
   [/Trust anchor for certification path not found/i, 'certificate-untrusted'],
   [/CertPathValidatorException|SSLHandshakeException/i, 'certificate-untrusted'],
-  [/certificate for this server is invalid/i, 'certificate-untrusted'],
-  [/An SSL error has occurred/i, 'certificate-untrusted'],
+  [IOS_CERTIFICATE, 'certificate-untrusted'],
   [/Failed to connect to|Could not connect to the server|ECONNREFUSED/i, 'unreachable'],
 ]
 
@@ -67,8 +69,8 @@ export const classifyNetworkError = (err: any): NetworkFailure => {
   return 'unknown'
 }
 
-// CORS is a browser concept — a native app sends no Origin header, so the backend never
-// evaluates it. Mentioning it on mobile sends self-hosters chasing a non-existent problem.
+// CORS is a browser concept: a native app sends no Origin header, so the server never evaluates it.
+// In a browser a refused origin looks like a dead server, and whoever set the server up needs the hint.
 const isWeb = (): boolean => typeof document !== 'undefined'
 
 // The same failure has to be said two different ways, because it is read in two very
@@ -114,7 +116,10 @@ export const networkFailureMessage = (err: any, detail: MessageDetail = 'brief')
     // action — it affects every app that trusts the user store, not just Lyftr — so it is
     // offered as the fallback it is, not as the headline fix.
     case 'certificate-untrusted':
-      return i18n.t('errors.network.full.certificateUntrusted')
+      // The way to install your own CA differs by phone, and the native words say which this is.
+      return i18n.t(IOS_CERTIFICATE.test(nativeErrorDetail(err))
+        ? 'errors.network.full.certificateUntrustedIos'
+        : 'errors.network.full.certificateUntrusted')
     case 'hostname-mismatch':
       return i18n.t('errors.network.full.hostnameMismatch')
     case 'timeout':
@@ -122,7 +127,7 @@ export const networkFailureMessage = (err: any, detail: MessageDetail = 'brief')
     case 'unreachable':
       return i18n.t('errors.network.full.unreachable')
     default: {
-      const base = i18n.t(isWeb() ? 'errors.network.full.unknownWeb' : 'errors.network.full.unknownNative')
+      const base = i18n.t(isWeb() ? 'errors.network.full.unknownWeb' : 'errors.network.full.unknown')
       // Surface the raw native reason rather than guessing: an unmatched string is exactly
       // the case where our copy would otherwise be confidently wrong.
       const detail = nativeErrorDetail(err)

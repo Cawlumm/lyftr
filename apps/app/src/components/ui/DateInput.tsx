@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { Modal, Platform, Pressable, View } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { useState, type ReactNode } from 'react'
+import { Platform, Pressable, View } from 'react-native'
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker'
 import { CalendarDays } from './icons'
 import { dateToDay, formatDate, useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { AppText, Label } from './Typography'
+import { Sheet, SheetHead } from './Sheet'
 
 interface Props {
   label?: string
@@ -14,6 +14,8 @@ interface Props {
   onChange: (next: string) => void
   /** Upper bound (e.g. new Date() = today) — mirrors the web input's `max`. */
   maximumDate?: Date
+  /** Replaces the default field face; the picker it opens stays. */
+  children?: ReactNode
 }
 
 // new Date('YYYY-MM-DD') parses as UTC midnight, which *displays* as the previous
@@ -31,9 +33,8 @@ const toLocalDate = (v: string): Date => {
 // iOS's inline calendar, however, needs ~320pt of width; when the DateInput sits
 // in a half-width form column, an inline picker mounted in-place gets crushed to
 // near-zero and looks like "the picker never opened". So on iOS we present it in a
-// full-width Modal (its own view hierarchy → nest a SafeAreaProvider, same rule as
-// ExercisePicker) where width is unconstrained.
-export function DateInput({ label, value, onChange, maximumDate }: Props) {
+// sheet, where width is unconstrained.
+export function DateInput({ label, value, onChange, maximumDate, children }: Props) {
   const { t } = useTranslation()
   const { colors, accent, isDark } = useTheme()
   const [open, setOpen] = useState(false)
@@ -53,8 +54,8 @@ export function DateInput({ label, value, onChange, maximumDate }: Props) {
 
   const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
     // Android fires exactly once (set|dismissed) and the dialog is already gone.
-    // On iOS the inline picker stays up (it's in our Modal) — emit on 'set', keep
-    // the Modal open so the user can keep scrolling; Done closes it.
+    // On iOS the inline picker stays up (it's in our sheet) — emit on 'set', keep
+    // the sheet open so the user can keep scrolling; Done closes it.
     if (event.type === 'set' && selected) onChange(dateToDay(selected))
     if (!isIOS) setOpen(false)
   }
@@ -66,10 +67,16 @@ export function DateInput({ label, value, onChange, maximumDate }: Props) {
         accessibilityRole="button"
         accessibilityLabel={label ?? t('common.pickDate')}
         onPress={() => setOpen((o) => !o)}
-        className="h-12 flex-row items-center gap-2.5 rounded-lg border border-surface-border bg-surface-overlay px-3.5 active:scale-[0.99]"
+        className={children
+          ? 'rounded-xl active:opacity-60'
+          : 'h-12 flex-row items-center gap-2.5 rounded-lg border border-surface-border bg-surface-overlay px-3.5 active:scale-[0.99]'}
       >
-        <CalendarDays size={16} color={colors.txMuted} />
-        <AppText variant="body">{formatDate(date, 'monthDayYear')}</AppText>
+        {children ?? (
+          <>
+            <CalendarDays size={16} color={colors.txMuted} />
+            <AppText variant="body">{formatDate(date, 'monthDayYear')}</AppText>
+          </>
+        )}
       </Pressable>
 
       {/* Android: mount inline — it's a self-contained dialog. */}
@@ -83,46 +90,25 @@ export function DateInput({ label, value, onChange, maximumDate }: Props) {
         />
       )}
 
-      {/* iOS: full-width Modal so the inline calendar isn't crushed by the column.
-          Gate the whole Modal on `open` — an RN Modal renders its children even while
-          hidden, so an always-mounted DateTimePicker would spin up its native view on
-          every screen load; mount it only when the user opens the field. */}
+      {/* iOS: in a sheet, so the inline calendar isn't crushed by the column. The picker is
+          mounted only while open: an always-mounted one would spin up its native view on every
+          screen load. */}
       {isIOS && open && (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <SafeAreaProvider>
-            {/* Tap the scrim to dismiss; the card stops propagation. */}
-            <Pressable className="flex-1 justify-end bg-black/40" onPress={() => setOpen(false)}>
-              <SafeAreaView edges={['bottom']}>
-                <Pressable
-                  onPress={(e) => e.stopPropagation()}
-                  className="mx-3 mb-3 rounded-2xl border border-surface-border bg-surface-base p-2"
-                >
-                  <View className="flex-row items-center justify-between px-2 pb-1 pt-2">
-                    <AppText variant="bodySemibold">{label ?? t('common.selectDate')}</AppText>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setOpen(false)}
-                      hitSlop={8}
-                      className="px-2 py-1 active:opacity-60"
-                    >
-                      <AppText variant="bodySemibold" color="brand">{t('common.done')}</AppText>
-                    </Pressable>
-                  </View>
-                  <DateTimePicker
-                    value={date}
-                    mode="date"
-                    display="inline"
-                    maximumDate={effectiveMax}
-                    onChange={handleChange}
-                    themeVariant={isDark ? 'dark' : 'light'}
-                    // Tint the selection to brand so it reads on-theme.
-                    accentColor={accent}
-                  />
-                </Pressable>
-              </SafeAreaView>
-            </Pressable>
-          </SafeAreaProvider>
-        </Modal>
+        <Sheet open onClose={() => setOpen(false)} labelledBy="date-sheet">
+          <SheetHead title={label ?? t('common.selectDate')} titleId="date-sheet" onClose={() => setOpen(false)} closeLabel={t('common.done')} />
+          <View className="px-3">
+            <DateTimePicker
+              value={date}
+              mode="date"
+              display="inline"
+              maximumDate={effectiveMax}
+              onChange={handleChange}
+              themeVariant={isDark ? 'dark' : 'light'}
+              // Tint the selection to brand so it reads on-theme.
+              accentColor={accent}
+            />
+          </View>
+        </Sheet>
       )}
     </View>
   )

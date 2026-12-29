@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { customExercises, type Exercise } from '@lyftr/shared'
+import { MAX_CUSTOM_EXERCISES, customExercises, type Exercise } from '@lyftr/shared'
 import { client, useServerInfo } from '../lib/lyftr'
 
-// One user's cap on custom exercises: backend/stores/exercise_custom.go, MaxCustomExercises.
-export const MAX_CUSTOM_EXERCISES = 500
+export { MAX_CUSTOM_EXERCISES }
 
 export interface MyExercisesQuery {
   q?: string
@@ -24,8 +23,11 @@ export interface MyExercises {
 // GET /exercises without mine is the catalog alone, and its pages are counted by length
 // (useServerList), so these cannot ride on page 1; callers show them as their own group.
 // Pass an already-debounced query.
-export function useMyExercises(query: MyExercisesQuery, limit = 20): MyExercises {
-  const supported = customExercises(useServerInfo())
+export function useMyExercises(query: MyExercisesQuery, limit = 20, scope: 'mine' | 'yours' = 'mine'): MyExercises {
+  const info = useServerInfo()
+  // 'yours' is what has been logged or made; a server without it shows the made ones.
+  const yours = scope === 'yours' && !!info?.exercise_yours
+  const supported = yours || customExercises(info)
   const [items, setItems] = useState<Exercise[]>([])
   const [failed, setFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
@@ -40,11 +42,11 @@ export function useMyExercises(query: MyExercisesQuery, limit = 20): MyExercises
       return
     }
     client.exerciseAPI
-      .list({ mine: true, limit, ...(q ? { q } : {}), ...(muscle_group ? { muscle_group } : {}), ...(equipment ? { equipment } : {}) })
+      .list({ ...(yours ? { yours: true } : { mine: true }), limit, ...(q ? { q } : {}), ...(muscle_group ? { muscle_group } : {}), ...(equipment ? { equipment } : {}) })
       .then((data) => {
         if (id !== latest.current) return
         // A server that ignored mine=true answered with the catalog; none of it is ours.
-        setItems((data ?? []).filter((e) => e.is_custom))
+        setItems((data ?? []).filter((e) => yours || e.is_custom))
         setFailed(false)
       })
       .catch(() => {
@@ -52,7 +54,7 @@ export function useMyExercises(query: MyExercisesQuery, limit = 20): MyExercises
         setItems([])
         setFailed(true)
       })
-  }, [supported, q, muscle_group, equipment, limit, nonce])
+  }, [supported, yours, q, muscle_group, equipment, limit, nonce])
 
   const reload = useCallback(() => setNonce((n) => n + 1), [])
   return { supported, items, failed, reload }

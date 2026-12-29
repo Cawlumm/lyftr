@@ -29,9 +29,9 @@ Run it against the container holding your data volume:
   docker compose exec backend ./lyftr-api reset-password you@example.com
 `
 
-// runResetPassword is the operator's recovery path. There is no self-service reset: a
-// self-hosted instance has no mail server to send a link through, so recovery belongs to
-// whoever has a shell on the box.
+// runResetPassword is the operator's recovery path. The app's own reset
+// (controllers/password_reset.go) needs a mail server, which most self-hosted instances do not
+// have; without one, recovery belongs to whoever has a shell on the box.
 //
 // The password is prompted for, never taken as a flag. A --password argument is visible in
 // `ps`, in shell history, and in any process-listing the container exports, which is why
@@ -49,6 +49,10 @@ func runResetPassword(args []string) int {
 	// Load config and open the database exactly as the server does, so the command reads
 	// the same DB_PATH the running instance uses and cannot quietly touch a different file.
 	config.Load()
+	if config.C.UsesFirebase() {
+		fmt.Fprintln(os.Stderr, "ACCOUNT_LOGIN=firebase: Google keeps the passwords. Set a new one with the mail from the app, or in the Firebase console.")
+		return 1
+	}
 	db.Connect()
 
 	password, err := readNewPassword()

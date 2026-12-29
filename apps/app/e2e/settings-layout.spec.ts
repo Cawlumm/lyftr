@@ -4,9 +4,9 @@ import { test, expect } from './fixtures'
 import { ADMIN_STATE } from './config'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
-// Settings and the sign-in screens on wide web (C32). Settings is a centred max-w-2xl column of
+// Settings and the sign-in screens on wide web (C32). Settings is two columns of
 // grouped rows whose drill-ins are real links, with the web-only exercise-cache admin. Sign in
-// and register split at lg into a brand panel and the form; below lg they are the phone layout.
+// and register are one centred column at every width.
 const SIDEBAR = 240
 const SYNC = '**/api/v1/admin/sync-exercises**'
 
@@ -19,6 +19,11 @@ async function open(page: Page, path: string, width: number, height = 800) {
 
 const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!
 const refreshButton = (page: Page) => page.getByRole('button', { name: /^Refresh(ing)? cached|^Refreshing/ })
+
+// A dialog fades in: until that ends its text is see-through, and RN's Modal on web ignores Escape
+// (see Sheet.tsx). A spinner never ends, so only what does is waited for.
+const fadedIn = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) =>
+  a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)).length)).toBe(0)
 
 async function axe(page: Page) {
   const { violations } = await new AxeBuilder({ page })
@@ -37,11 +42,13 @@ test.describe('settings', () => {
     })
   }
 
-  test('at 1280 settings is a centred column no wider than max-w-2xl', async ({ page }) => {
+  test('at 1280 settings is two columns, the account beside the rest', async ({ page }) => {
     await open(page, '/settings', 1280)
     const main = await box(page.getByRole('main'))
-    expect(main.width).toBeLessThanOrEqual(672)
     expect(Math.abs(main.x + main.width / 2 - (SIDEBAR + (1280 - SIDEBAR) / 2))).toBeLessThanOrEqual(2)
+    const left = await box(page.getByRole('link', { name: /^Name/ }))
+    const right = await box(page.getByRole('switch', { name: 'Show food' }))
+    expect(right.x).toBeGreaterThan(left.x + left.width)
   })
 
   test('the account rows that open a page are links to it', async ({ page }) => {
@@ -132,6 +139,7 @@ test.describe('settings', () => {
       await refreshButton(page).click()
       const dialog = page.getByRole('dialog', { name: 'Accept the smaller catalog?' })
       await expect(dialog).toBeVisible()
+      await fadedIn(page)
       expect(await axe(page)).toEqual([])
       await dialog.getByRole('button', { name: 'Sync and hide' }).click()
       await expect(dialog).toHaveCount(0)
@@ -149,10 +157,8 @@ test.describe('settings', () => {
       const dialog = page.getByRole('dialog', { name: 'Accept the smaller catalog?' })
       await dialog.getByRole('button', { name: 'Sync and hide' }).click()
       await expect(dialog.getByText('Server error. Please try again shortly.')).toBeVisible()
-      // RN Modal on web ignores Escape until its fade-in ends (see Sheet.tsx), and with the 500
-      // fulfilled locally the error can land inside the fade on a loaded runner.
-      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) =>
-        a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)).length)).toBe(0)
+      // With the 500 fulfilled locally the error can land inside the fade on a loaded runner.
+      await fadedIn(page)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     })
@@ -173,8 +179,6 @@ test.describe('settings', () => {
 test.describe('sign in and register', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  const brand = (page: Page) => page.getByText('Track workouts', { exact: true }).locator('visible=true')
-
   for (const widths of WIDTH_GROUPS) {
     test(`sign in and register do not scroll horizontally at ${widths.join('/')}px`, async ({ page }, testInfo) => {
       for (const path of ['/login', '/register']) {
@@ -184,25 +188,26 @@ test.describe('sign in and register', () => {
     })
   }
 
-  for (const width of [1024, 1280, 1920]) {
-    test(`at ${width} sign in is a split: the brand panel left, the form right`, async ({ page }) => {
-      await open(page, '/login', width)
+  for (const width of [768, 1024, 1280, 1920]) {
+    test(`at ${width} sign in is one centred 576px column @mobile`, async ({ page }) => {
+      await open(page, '/login', width, 844)
+      const main = await box(page.getByRole('main'))
+      expect(main.width).toBeLessThanOrEqual(576)
+      expect(main.width).toBeGreaterThanOrEqual(560)
+      expect(Math.abs(main.x + main.width / 2 - width / 2)).toBeLessThanOrEqual(2)
       const heading = await box(page.getByRole('heading', { level: 1 }))
-      const panel = await box(brand(page))
-      expect(panel.x + panel.width).toBeLessThan(width / 2)
-      expect(heading.x).toBeGreaterThan(width / 2)
-      expect((await box(page.getByRole('main'))).width).toBeLessThanOrEqual(400)
+      expect(heading.x).toBeGreaterThanOrEqual(main.x)
+      expect(heading.x + heading.width).toBeLessThanOrEqual(main.x + main.width)
     })
   }
 
-  for (const width of [390, 768]) {
-    test(`at ${width} sign in keeps the phone layout @mobile`, async ({ page }) => {
-      await open(page, '/login', width, 844)
-      await expect(brand(page)).toHaveCount(0)
-      const heading = await box(page.getByRole('heading', { level: 1 }))
-      expect(heading.x).toBeLessThan(60)
-    })
-  }
+  test('at 390 sign in is the phone layout: the column fills the window @mobile', async ({ page }) => {
+    await open(page, '/login', 390, 844)
+    const main = await box(page.getByRole('main'))
+    expect(main.x).toBeLessThanOrEqual(1)
+    expect(main.width).toBeGreaterThanOrEqual(388)
+    expect((await box(page.getByRole('heading', { level: 1 }))).x).toBeLessThan(60)
+  })
 
   test('the fields carry browser autofill tokens', async ({ page }) => {
     await open(page, '/login', 1280)
@@ -224,16 +229,16 @@ test.describe('sign in and register', () => {
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeFocused()
   })
 
-  test('the register link on the split goes to register, and Back returns', async ({ page }) => {
+  test('the register link goes to register, and Back returns', async ({ page }) => {
     await open(page, '/login', 1280)
     await page.getByRole('link', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/register$/)
-    await expect(brand(page)).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 }).locator('visible=true')).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/login$/)
   })
 
-  for (const [path, width] of [['/login', 1280], ['/register', 1280], ['/login', 390]] as const) {
+  for (const [path, width] of [['/login', 1280], ['/register', 1280], ['/login', 390], ['/welcome', 390], ['/welcome', 1280]] as const) {
     test(`axe: ${path} at ${width} has no structural violations`, async ({ page }) => {
       await open(page, path, width)
       expect(await axe(page)).toEqual([])
@@ -243,7 +248,7 @@ test.describe('sign in and register', () => {
   test.describe('reduced motion', () => {
     test.use({ reducedMotion: 'reduce' })
 
-    test('the split sign-in holds still', async ({ page }) => {
+    test('sign in holds still', async ({ page }) => {
       await open(page, '/login', 1280)
       expect(await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length)).toBe(0)
     })

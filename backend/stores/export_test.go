@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
 // seedExportAccount holds one row in every table the export covers, with values that make a
@@ -22,7 +24,7 @@ func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOf
 	if unit == "kg" {
 		dist = "km"
 	}
-	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, distance_unit, timezone, display_name) VALUES (?, ?, ?, 'America/New_York', ?)`, uid, unit, dist, "name-"+tag)
+	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, distance_unit, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment) VALUES (?, ?, ?, 'America/New_York', ?, '2026-02-03T04:05:06Z', 'get_stronger', 3, 'some', '["barbell","cable"]')`, uid, unit, dist, "name-"+tag)
 	cat := mustExec(t, conn, `INSERT INTO exercises (name, oedb_id, slug) VALUES (?, ?, ?)`, "Catalog "+tag, "oedb-"+tag, "slug-"+tag)
 	cust := mustExec(t, conn, `INSERT INTO exercises (name, owner_user_id, custom_uuid, secondary_muscles, instructions, created_at)
 		VALUES (?, ?, ?, '["biceps"]', '["step one"]', '2026-01-02 03:04:05')`, "Custom "+tag, uid, "uuid-"+tag)
@@ -44,14 +46,24 @@ func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOf
 	mustExec(t, conn, `INSERT INTO weight_logs (user_id, weight, notes, logged_on) VALUES (?, 180.5, ?, '2026-03-01')`, uid, "wl-"+tag)
 	mustExec(t, conn, `INSERT INTO food_logs (user_id, name, calories, fiber, brand, logged_on) VALUES (?, ?, 250, 3, 'br', '2026-03-01')`, uid, "food-"+tag)
 	mustExec(t, conn, `INSERT INTO saved_foods (user_id, name, brand, fiber) VALUES (?, ?, 'br', 2)`, uid, "saved-"+tag)
+	mustExec(t, conn, `INSERT INTO own_foods (user_id, name, used_at) VALUES (?, ?, '2026-03-01')`, uid, "own-"+tag)
+	if _, err := phonesync.NewServer(NewSyncStore(conn)).Visit(t.Context(), uid, phonesync.Visit{Push: "p", Docs: []json.RawMessage{
+		json.RawMessage(`{"uid":"phone-` + tag + `","edited_at":"2026-03-01T00:00:00.000Z"}`)}}); err != nil {
+		t.Fatal(err)
+	}
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
+	mustExec(t, conn, `INSERT INTO social_identities (user_id, provider, subject, email, added_at) VALUES (?1, 'apple', 's' || ?1, 'x@example.com', 0)`, uid)
 	return uid
 }
 
 func exportJSON(t *testing.T, s *ExportStore, uid int64) (map[string]any, string) {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := s.WriteJSON(&buf, uid, ExportMeta{AppVersion: "v-test", Now: time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC)}); err != nil {
+	who, err := (&AccountStore{db: s.db}).Identities(context.Background(), uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WriteJSON(&buf, uid, ExportMeta{AppVersion: "v-test", Now: time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC), Identities: who}); err != nil {
 		t.Fatal(err)
 	}
 	var doc map[string]any
@@ -199,6 +211,11 @@ func TestExportJSONContent(t *testing.T) {
 	if doc["settings"].(map[string]any)["distance_unit"] != "mi" {
 		t.Errorf("settings distance_unit = %v", doc["settings"].(map[string]any)["distance_unit"])
 	}
+	st := doc["settings"].(map[string]any)
+	if st["onboarded_at"] != "2026-02-03T04:05:06Z" || st["goal"] != "get_stronger" || st["days_per_week"] != float64(3) ||
+		st["experience"] != "some" || len(st["equipment"].([]any)) != 2 {
+		t.Errorf("onboarding fields missing from the export: %v", st)
+	}
 	if doc["settings"].(map[string]any)["timezone"] != "America/New_York" {
 		t.Errorf("settings = %v", doc["settings"])
 	}
@@ -222,13 +239,16 @@ func TestExportFlatTablesCarryEveryColumn(t *testing.T) {
 			if err := rows.Scan(&c); err != nil {
 				t.Fatal(err)
 			}
-			if _, ok := row[c]; !ok && c != "user_id" {
+			if _, ok := row[c]; !ok && c != "user_id" && c != "old_uid" {
 				t.Errorf("%s.%s is missing from the export", table, c)
 			}
 		}
 		rows.Close()
 		if _, ok := row["user_id"]; ok {
 			t.Errorf("%s exports user_id", table)
+		}
+		if _, ok := row["old_uid"]; ok {
+			t.Errorf("%s exports old_uid, which is bookkeeping of a restore", table)
 		}
 	}
 }

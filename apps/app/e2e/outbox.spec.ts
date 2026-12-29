@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
-import { cleanupSeed } from './seedHelpers'
+import { cleanupSeed, trainedBefore } from './seedHelpers'
 import { blackholeUntilSignal, gateway, revoked, lostResponse } from './faults'
 
 // The offline outbox, end to end: a workout finished with no answer from the server is kept
@@ -43,10 +43,16 @@ const seedSession = (page: Page) =>
     }))
   }, { key: SESSION_KEY, name: NAME, exercise: exerciseId })
 
-const finish = async (page: Page) => {
+// `queued`: no answer will come, and the finish page says so.
+const finish = async (page: Page, queued = false) => {
   await page.goto('/workouts/active')
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+  // Every set is done, so it saves at the tap. Done leaves the finish page; the list is one tab on.
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible({ timeout: 20000 })
+  if (queued) await expect(page.getByTestId('finish-queued')).toContainText('Saved on this phone')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+  await page.goto('/workouts')
 }
 
 test.describe('Finish without signal', () => {
@@ -55,6 +61,8 @@ test.describe('Finish without signal', () => {
     email = workerAuth.email
     const headers = { Authorization: `Bearer ${token}` }
     exerciseId = (await (await request.get(`${API}/exercises?limit=1`, { headers })).json()).data[0].id
+    // A first finish has its own screen over the list; first-workout.spec.ts finishes that one without signal.
+    await trainedBefore(request, token)
   })
 
   test.beforeEach(async ({ request }) => {
@@ -68,11 +76,10 @@ test.describe('Finish without signal', () => {
   test('a black hole lands on the list with the workout queued, it survives a reload and uploads once', async ({ page, request }) => {
     const signal = await blackholeUntilSignal(page, '**/api/v1/**')
     await seedSession(page)
-    await finish(page)
+    await finish(page, true)
 
     await page.waitForURL('**/workouts', { timeout: 15000 })
     await expect(page.getByTestId('workout-status-pending')).toBeVisible()
-    await expect(page.getByText('Saved on this phone')).toBeVisible()
 
     // Still silent after a reload: the card is there while the list itself cannot load.
     await page.reload()
@@ -129,7 +136,7 @@ test.describe('Finish without signal', () => {
     await page.waitForURL('**/workouts', { timeout: 15000 })
     await expect(page.getByTestId('workout-status-pending')).toBeVisible()
     await expect(page.getByRole('navigation')).toBeVisible()
-    expect(page.url()).not.toContain('/login')
+    expect(page.url()).not.toMatch(/\/(login|welcome)$/)
     expect(await page.evaluate(() => window.localStorage.getItem('access_token'))).toBeTruthy()
     expect(await saved(request)).toHaveLength(0)
   })
@@ -149,13 +156,14 @@ test.describe('Finish without signal', () => {
     await revoked(page, '**/api/v1/auth/refresh**')
     signal()
     await page.reload()
-    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
+    await expect(page.getByRole('link', { name: 'I already have an account' })).toBeVisible({ timeout: 20000 })
     const kept = await page.evaluate(() => ({ keys: Object.keys(window.localStorage), outbox: window.localStorage.getItem('lyftr_workout_outbox') }))
     expect(kept.outbox, `storage keys: ${kept.keys.join(',')}; on the server: ${(await saved(request)).length}`).toBeTruthy()
     expect(await saved(request)).toHaveLength(0)
 
     await page.unroute('**/api/v1/workouts**')
     await page.unroute('**/api/v1/auth/refresh**')
+    await page.getByRole('link', { name: 'I already have an account' }).click()
     await page.locator('#email').locator('visible=true').fill(email)
     await page.locator('#password').locator('visible=true').fill('password123')
     await page.getByRole('button', { name: /sign in/i }).click()

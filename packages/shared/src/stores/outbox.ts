@@ -44,13 +44,17 @@ export interface OutboxOptions<E extends types.OutboxEntryBase> {
 }
 
 export interface OutboxStore<E extends types.OutboxEntryBase> {
+  /** The server's id for an entry sent since the app started: what an Undo that comes after the
+   *  upload has to delete. */
+  landed: (clientId: string) => number | undefined
   entries: E[]
   isHydrated: boolean
   hydrate: () => Promise<void>
   // Resolves only after the entry is in storage; rejects (and changes nothing) if the write fails.
   enqueue: (entry: E) => Promise<void>
   remove: (clientId: string) => Promise<void>
-  removeForUser: (userId: number) => Promise<void>
+  /** Drops what belongs to one account on one server: ids repeat from server to server. */
+  removeForUser: (owner: types.SessionOwner) => Promise<void>
   // One send of one entry. The result is recorded here (sent removes, a refusal marks the
   // entry, silence or 401 leaves it pending); the caller decides what to show. A second call
   // for an entry already in flight shares that request instead of sending twice.
@@ -160,6 +164,7 @@ export function createOutbox<E extends types.OutboxEntryBase>(
       mutate(all => all.map(e => (e.client_id === clientId ? { ...e, ...changes } : e)))
 
     const inflight = new Map<string, Promise<AttemptResult>>()
+    const ids = new Map<string, number>()
     let flushing: Promise<FlushResult> | null = null
 
     const send = async (clientId: string): Promise<AttemptResult> => {
@@ -184,6 +189,7 @@ export function createOutbox<E extends types.OutboxEntryBase>(
         const result = await deps.send(entry)
         // A 200 that is not our row (a captive portal's page, an empty body) is not an upload.
         if (!isRecord(result) || typeof result.id !== 'number') return { outcome: 'retry', error: new Error('unexpected reply') }
+        ids.set(clientId, result.id)
         await get().remove(clientId).catch(() => undefined)
         return { outcome: 'sent', result, ...sentAlias?.(result) }
       } catch (error) {
@@ -228,9 +234,11 @@ export function createOutbox<E extends types.OutboxEntryBase>(
           ]
         }),
 
+      landed: (clientId) => ids.get(clientId),
+
       remove: (clientId) => mutate(all => all.filter(e => e.client_id !== clientId)),
 
-      removeForUser: (userId) => mutate(all => all.filter(e => e.user_id !== userId)),
+      removeForUser: (owner) => mutate(all => all.filter(e => e.user_id !== owner.user_id || e.server_url !== owner.server_url)),
 
       attempt: (clientId) => {
         const running = inflight.get(clientId)

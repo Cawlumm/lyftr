@@ -1,4 +1,4 @@
-import { Linking } from 'react-native'
+import { Linking, TextInput } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { RegisterScreen } from './RegisterScreen'
 import { useServerStore } from '../../lib/lyftr'
@@ -7,7 +7,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('expo-router', () => {
   const { Text } = require('react-native')
-  return { Link: ({ children }: any) => <Text>{children}</Text> }
+  return { Link: ({ children }: any) => <Text>{children}</Text>, useFocusEffect: () => {} }
 })
 jest.mock('../AuthScaffold', () => {
   const { View } = require('react-native')
@@ -15,21 +15,25 @@ jest.mock('../AuthScaffold', () => {
 })
 jest.mock('./ServerChoice', () => {
   const { Pressable } = require('react-native')
-  return { ServerChoice: ({ onChange }: any) => <Pressable testID="server-choice" onPress={onChange} /> }
+  return { ServerChoice: ({ onChange, locked }: any) => <Pressable testID="server-choice" onPress={onChange} accessibilityState={{ disabled: !!locked }} /> }
 })
+// Counts how often it is made: what Connect found out is lost with every new one.
+const mockMade = jest.fn()
+jest.mock('./ServerDisclosure', () => ({
+  useServerFirst: () => false,
+  ServerDisclosure: ({ children }: any) => {
+    require('react').useEffect(() => { mockMade() }, [])
+    return <>{children}</>
+  },
+}))
 jest.mock('../authui', () => {
-  const { Pressable, Text, TextInput, View } = require('react-native')
+  const { Text, TextInput, View } = require('react-native')
   return {
-    ServerRow: () => null,
     Footer: ({ children }: any) => <View>{children}</View>,
     AuthLink: ({ children }: any) => <Text>{children}</Text>,
+    AuthPill: ({ children }: any) => <Text>{children}</Text>,
     AuthError: ({ message }: any) => <Text>{message}</Text>,
-    IconInput: ({ label, icon, ...rest }: any) => <TextInput accessibilityLabel={label} {...rest} />,
-    GradientButton: ({ title, onPress, disabled }: any) => (
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} onPress={disabled ? undefined : onPress}>
-        <Text>{title}</Text>
-      </Pressable>
-    ),
+    AuthField: ({ label, error, password, ...rest }: any) => <View><TextInput accessibilityLabel={label} {...rest} />{error ? <Text>{error}</Text> : null}</View>,
   }
 })
 
@@ -39,6 +43,7 @@ const setInfo = (next: Record<string, unknown> | null) => { mockInfo = next; moc
 const mockRefresh = jest.fn()
 const mockRegister = jest.fn()
 let mockError: unknown = null
+let mockSignedIn = false
 jest.mock('../../lib/lyftr', () => ({
   ...jest.requireActual('../../lib/lyftr'),
   useServerInfo: () => {
@@ -47,7 +52,7 @@ jest.mock('../../lib/lyftr', () => ({
   },
   refreshServerInfo: () => mockRefresh(),
   useAuthStore: (sel: (s: unknown) => unknown) =>
-    sel({ register: mockRegister, isLoading: false, error: mockError, clearError: jest.fn() }),
+    sel({ register: mockRegister, isLoading: false, error: mockError, clearError: jest.fn(), isAuthenticated: mockSignedIn }),
   useThemeStore: (sel: (s: unknown) => unknown) => sel({ mode: 'light', toggle: jest.fn(), setMode: jest.fn() }),
 }))
 
@@ -56,6 +61,8 @@ const PRIVACY = 'https://example.com/privacy'
 const base = { name: 'lyftr', version: '1.0.0' }
 
 beforeEach(() => {
+  mockSignedIn = false
+  mockMade.mockClear()
   mockInfo = null
   mockRefresh.mockReset().mockResolvedValue(undefined)
   mockError = null
@@ -83,6 +90,24 @@ describe('RegisterScreen (en-US)', () => {
     await fireEvent.press(submit())
     await waitFor(() => expect(mockRegister).toHaveBeenCalled())
     expect(mockRegister).toHaveBeenCalledWith('a@example.com', 'password123', { inviteCode: undefined, consent: undefined })
+  })
+
+  // A dead button says nothing about why. It stays live and goes to what is missing.
+  it('goes to the first field still missing when Create account is pressed too soon', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => {})
+    const went = () => (focus.mock.contexts.at(-1) as unknown as { props: { id: string } }).props.id
+    await render(<RegisterScreen />)
+    expect(submit().props.accessibilityState.disabled).toBe(false)
+    await fireEvent.press(submit())
+    expect(went()).toBe('email')
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'a@example.com')
+    await fireEvent.press(submit())
+    expect(went()).toBe('password')
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'password123')
+    await fireEvent.press(submit())
+    expect(went()).toBe('password-confirm')
+    expect(mockRegister).not.toHaveBeenCalled()
+    focus.mockRestore()
   })
 
   it('asks for an invite code, and says so instead of sending without one', async () => {
@@ -129,6 +154,36 @@ describe('RegisterScreen (en-US)', () => {
     expect(screen.getByLabelText('Password').props.value).toBe('')
     expect(screen.getByLabelText('Confirm password').props.value).toBe('')
     expect(screen.getByLabelText('Email').props.value).toBe('a@example.com')
+  })
+
+  it('another address empties both password fields too', async () => {
+    const before = useServerStore.getState().serverUrl
+    await render(<RegisterScreen />)
+    await fillAccount()
+    await act(async () => { useServerStore.setState({ serverUrl: 'https://other.example.com' }) })
+    expect(screen.getByLabelText('Password').props.value).toBe('')
+    expect(screen.getByLabelText('Confirm password').props.value).toBe('')
+    await act(async () => { useServerStore.setState({ serverUrl: before }) })
+  })
+
+  it('keeps one server choice through the address step, the form and a closed server', async () => {
+    const before = useServerStore.getState()
+    const CLOUD = 'https://cloud.example.com'
+    useServerStore.setState({ cloudOffered: true, defaultServerUrl: CLOUD, serverUrl: CLOUD, choice: 'self' })
+    await render(<RegisterScreen />)
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    await act(async () => { useServerStore.setState({ serverUrl: 'https://gym.example.com' }) })
+    expect(screen.getByLabelText('Password')).toBeTruthy()
+    await act(async () => { setInfo({ ...base, registration_open: false }) })
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(mockMade).toHaveBeenCalledTimes(1)
+    await act(async () => { useServerStore.setState(before, true) })
+  })
+
+  it('locks the server choice once signed in, while the settings are on their way', async () => {
+    mockSignedIn = true
+    await render(<RegisterScreen />)
+    expect(screen.getByTestId('server-choice').props.accessibilityState).toEqual({ disabled: true })
   })
 
   it('a server switch unticks the box and empties the invite code', async () => {
@@ -229,6 +284,7 @@ describe('RegisterScreen (en-US)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull()
     expect(screen.getByText('Sign in')).toBeTruthy()
+    expect(screen.getByTestId('server-choice')).toBeTruthy()
     await act(async () => { useServerStore.setState({ cloudOffered: false, defaultServerUrl: '', serverUrl: '', choice: 'self' }) })
   })
 })

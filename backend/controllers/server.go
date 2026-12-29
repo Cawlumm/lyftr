@@ -29,19 +29,47 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		log.Printf("server info: could not determine registration state, reporting closed: %v", err)
 	}
 	info := gin.H{
-		"name":                   "lyftr",
-		"version":                config.C.Version,
-		"registration_open":      open,
-		"demo_mode":              config.C.DemoMode,
-		"custom_exercises":       true,
-		"custom_exercise_photos": true,
-		"exercise_history":       true,
-		"year_review":            true,
-		"data_import":            true,
-		"workout_client_id":      true,
-		"log_client_id":          true,
+		"name":              "lyftr",
+		"version":           config.C.Version,
+		"registration_open": open,
+		"demo_mode":         config.C.DemoMode,
+		"social":            config.C.SocialProviders(),
+	}
+	// What the routes that keep their data on the server can do. A server for phones only has none.
+	if !config.C.PhonesOnly {
+		for _, can := range []string{
+			"custom_exercises",
+			"custom_exercise_photos",
+			"exercise_history",
+			"year_review",
+			"data_import",
+			"workout_client_id",
+			"log_client_id",
+			"program_edits",
+			"training_progress",
+			"usual_food",
+			"workout_edits",
+			"synced_preferences",
+			"best_sets",
+			"exercise_yours",
+			"workout_summaries",
+			"program_rounds",
+			"account_restore",
+		} {
+			info[can] = true
+		}
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
+	// "link": the mail holds a link to a page of this server, and the app takes no code.
+	switch {
+	case config.C.UsesFirebase():
+		info["password_reset"] = "link"
+	case config.C.Mail.Enabled():
+		info["password_reset"] = true
+	}
+	if config.C.PhoneSync {
+		info["phone_sync"] = true
+	}
 	if config.C.InviteCode != "" {
 		info["invite_required"] = true
 	}

@@ -8,17 +8,22 @@ import { useAuthStore, useServerStore } from '../../lib/lyftr'
 import { serverHost, useUploadCounts } from '../../lib/pendingUploads'
 import { useServerUrlForm } from '../../lib/useServerUrlForm'
 import { useTheme } from '../../theme/useTheme'
+import { useOnPhone } from '../../lib/onPhone'
+import { PhoneData } from './PhoneData'
 
 // The server this app talks to. With a cloud offered it is also where the account lives:
 // crossing between Lyftr Cloud and a server signs out first, so one operator's session is
 // never sent to another's server.
-export function ServerSection() {
+/** `page`: on its own page, which names it, with the address ready to type: a change takes no tap
+ *  more than it did when the field stood on Settings. */
+export function ServerSection({ page = false }: { page?: boolean }) {
   const { t } = useTranslation()
   const { brand } = useTheme()
   const cloudOffered = useServerStore((s) => s.cloudOffered)
   const chooseCloud = useServerStore((s) => s.chooseCloud)
   const chooseSelfHosted = useServerStore((s) => s.chooseSelfHosted)
   const logout = useAuthStore((s) => s.logout)
+  const demo = useServerStore((s) => s.demo)
   const options = useServerChoiceOptions()
   const { waiting, needsFix } = useUploadCounts()
   const form = useServerUrlForm()
@@ -27,10 +32,11 @@ export function ServerSection() {
   const current: HostChoice = useServerStore((s) => ownServerUrl(s)) ? 'self' : 'cloud'
   const onCloud = cloudOffered && current === 'cloud'
 
+  const onPhone = useOnPhone()
+
   const backend = (
     <>
       <SettingsRow
-        icon={Server}
         label={t('settings.server.backend.label')}
         right={
           <View className="max-w-[60%] flex-row items-center gap-2">
@@ -38,7 +44,7 @@ export function ServerSection() {
             {form.insecure
               ? <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} />
               : <View className="h-1.5 w-1.5 rounded-full bg-success-500" />}
-            <AppText variant="body" color={form.insecure ? 'warning' : 'muted'} numberOfLines={1}>
+            <AppText variant="body" color={form.insecure ? 'warning' : 'muted'} className="shrink text-right">
               {form.savedUrl || t('settings.server.backend.default')}
             </AppText>
           </View>
@@ -49,6 +55,7 @@ export function ServerSection() {
           label={t('settings.server.url.label')}
           value={form.url}
           onChangeText={form.setUrl}
+          autoFocus={page}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -76,9 +83,23 @@ export function ServerSection() {
     </>
   )
 
+  // There is no server to show or change while the phone answers: only the way to one.
+  if (onPhone) return <PhoneData />
+
+  // The demo's address is not theirs to see or change: signing out is the way back.
+  if (demo) {
+    return (
+      <SettingsGroup title={t('settings.demo.title')}>
+        <View className="py-4">
+          <AppText variant="body">{t('settings.demo.note')}</AppText>
+        </View>
+      </SettingsGroup>
+    )
+  }
+
   if (!cloudOffered) {
     return (
-      <SettingsGroup title={t('settings.server.title')} footnote={t('settings.server.footnote')}>
+      <SettingsGroup title={page ? undefined : t('settings.server.title')} footnote={t('settings.server.footnote')}>
         {backend}
       </SettingsGroup>
     )

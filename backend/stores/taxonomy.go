@@ -28,3 +28,6 @@ func inList(list []string, v string) bool {
 	}
 	return false
 }
+
+// IsCustomEquipment reports whether v is an equipment slug the app offers.
+func IsCustomEquipment(v string) bool { return inList(CustomEquipment, v) }

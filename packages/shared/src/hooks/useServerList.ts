@@ -71,6 +71,11 @@ export function useServerList<T>({
   const { t } = useTranslation()
   const [items, setItems] = useState<T[]>([])
   const [hasMore, setHasMore] = useState(true)
+  // What loadMore reads. A list can ask again between an answer and the render that follows it, with
+  // the closure from before: after a short last page that asked for a page at half a row, which the
+  // server answers with the first one again, and every row stood twice.
+  const hasMoreRef = useRef(true)
+  const more = useCallback((next: boolean) => { hasMoreRef.current = next; setHasMore(next) }, [])
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   // What failed, not what to say about it: the sentence is made at render so it follows a
@@ -108,7 +113,7 @@ export function useServerList<T>({
       // of this work exists to remove.
       if (!Array.isArray(page)) {
         if (myId === reqIdRef.current) {
-          setHasMore(false)
+          more(false)
           setFailure({ unreadable: true, firstPage: replace })
         }
         return
@@ -116,7 +121,7 @@ export function useServerList<T>({
       setFailure(null)
       setItems(prev => (replace ? page : [...prev, ...page]))
       offsetRef.current = currentOffset + page.length
-      setHasMore(page.length === pageSize)
+      more(page.length === pageSize)
     } catch (err) {
       // Web lets rejections escape (harmless in a browser); on RN an unhandled
       // rejection is red-box noise — keep what loaded and stop paginating instead.
@@ -125,7 +130,7 @@ export function useServerList<T>({
       // reaching the end of the data, so a dropped connection looked like "that is
       // all there is". Name it and let the screen offer retry().
       if (myId === reqIdRef.current) {
-        setHasMore(false)
+        more(false)
         setFailure({ cause: err, firstPage: replace })
       }
     } finally {
@@ -137,7 +142,7 @@ export function useServerList<T>({
         setLoading(false)
       }
     }
-  }, [fetcher, pageSize])
+  }, [fetcher, pageSize, more])
 
   // Deps change (e.g. the search query): reset pagination and refetch page 0, but keep
   // the previous results on screen until the fresh page replaces them (stale-while-
@@ -146,7 +151,7 @@ export function useServerList<T>({
   useEffect(() => {
     appliedDepsRef.current = deps
     offsetRef.current = 0
-    setHasMore(true)
+    more(true)
     setFailure(null)
     fetchingRef.current = false
     setRefreshing(true)
@@ -155,9 +160,9 @@ export function useServerList<T>({
   }, [...deps])
 
   const loadMore = useCallback(() => {
-    if (!hasMore || fetchingRef.current) return
+    if (!hasMoreRef.current || fetchingRef.current) return
     fetchPage(offsetRef.current, false)
-  }, [hasMore, fetchPage])
+  }, [fetchPage])
 
   // Soft/background reload: fetchPage(0, replace) swaps the fresh page in on arrival
   // without a preceding setItems([]) — no empty flash. offset/hasMore are reset by
@@ -169,9 +174,9 @@ export function useServerList<T>({
   // failure is what set it false.
   const retry = useCallback(() => {
     setFailure(null)
-    setHasMore(true)
+    more(true)
     fetchPage(offsetRef.current, offsetRef.current === 0)
-  }, [fetchPage])
+  }, [fetchPage, more])
 
   // The reset above runs after the render that saw the new deps, so that one render
   // still carries the previous query's hasMore. A caller reading "settled" from it

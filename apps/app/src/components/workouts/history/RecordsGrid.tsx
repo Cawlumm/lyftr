@@ -1,8 +1,7 @@
-import { View } from 'react-native'
-import { formatDayInYear, formatNumber, useTranslation, weightShort, displayWeight, workoutDay, type ExerciseSummary } from '@lyftr/shared'
-import { AppText, Card } from '../../ui'
-import { Trophy } from '../../ui/icons'
-import { useTheme } from '../../../theme/useTheme'
+import { memo } from 'react'
+import { View, useWindowDimensions } from 'react-native'
+import { formatDayInYear, formatNumber, useTranslation, weightShort, displayWeight, workoutDay, type ExerciseSummary, type Translate } from '@lyftr/shared'
+import { AppText, COMPACT_MAX_FONT_SCALE } from '../../ui'
 import { repsText, weightText } from './format'
 
 interface Cell {
@@ -38,7 +37,9 @@ function useCells(summary: ExerciseSummary, unit: string): Cell[] {
       isNew: !!best?.is_new,
     }))
   }
-  return (summary.records ?? []).map((r) => ({
+  // A weight lifted for more reps was lifted for fewer too: each weight stands once, at its most reps.
+  const records = (summary.records ?? []).filter((r, i, all) => r.weight == null || all[i + 1]?.weight !== r.weight)
+  return records.map((r) => ({
     key: `r${r.reps}`,
     head: t('exercises.history.records.reps', { count: r.reps, amount: formatNumber(r.reps, { decimals: 0 }) }),
     value: r.weight != null ? weightText(r.weight, unit) : null,
@@ -47,60 +48,58 @@ function useCells(summary: ExerciseSummary, unit: string): Cell[] {
   }))
 }
 
-// Heaviest weight for 1, 3, 5, 8, 10 and 12 reps (or the bodyweight bests), three to a row. A
-// record from the latest workout is gold; one not set yet is dashed.
-export function RecordsGrid({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
+const spoken = (c: Cell, t: Translate) =>
+  `${c.head}: ${c.value ?? t('exercises.history.records.notYet')}${c.date ? `, ${c.date}` : ''}${c.isNew ? `, ${t('exercises.history.records.newBadge')}` : ''}`
+
+// With one of them there is no table to read across: it is a line.
+function One({ cell }: { cell: Cell }) {
   const { t } = useTranslation()
-  const { brand } = useTheme()
-  const cells = useCells(summary, unit)
-  const rows: Cell[][] = []
-  for (let i = 0; i < cells.length; i += 3) rows.push(cells.slice(i, i + 3))
   return (
-    <Card className="gap-3 rounded-2xl">
-      <View className="gap-0.5">
-        <View className="flex-row items-center gap-2">
-          <Trophy size={20} color={brand.warningSoft} />
-          <AppText variant="heading">{t('exercises.history.records.title')}</AppText>
-        </View>
-        <AppText variant="caption" color="muted" className="ml-7 text-[13px]">
-          {t(summary.bodyweight ? 'exercises.history.records.helpBw' : 'exercises.history.records.help')}
-        </AppText>
-      </View>
-      <View className="gap-2">
+    <View testID="record-line" accessible accessibilityLabel={spoken(cell, t)} className="min-h-[44px] flex-row flex-wrap items-baseline gap-x-2 py-2">
+      <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{cell.value}</AppText>
+      <AppText variant="body" color="secondary" className="min-w-0 flex-1">{[cell.head, cell.date].filter(Boolean).join(', ')}</AppText>
+      {cell.isNew ? <AppText variant="caption" color="warning" className="font-sans-bold">{t('exercises.history.records.newBadge')}</AppText> : null}
+    </View>
+  )
+}
+
+// The heaviest for each number of reps (or the bodyweight bests), plain, four to a row. One from the
+// latest workout stands on cream; one not set yet is a dash.
+export const RecordsGrid = memo(function RecordsGrid({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
+  const { t } = useTranslation()
+  const { fontScale } = useWindowDimensions()
+  const cells = useCells(summary, unit)
+  const known = cells.filter((c) => c.value !== null)
+  const one = known.length === 1 ? known[0] : null
+  const across = summary.bodyweight ? 3 : fontScale > COMPACT_MAX_FONT_SCALE ? 2 : 4
+  const rows: Cell[][] = []
+  for (let i = 0; i < cells.length; i += across) rows.push(cells.slice(i, i + across))
+  return (
+    <View className="gap-2">
+      <AppText variant="heading" headingLevel={2}>{t(summary.bodyweight ? 'exercises.history.records.headingBw' : 'exercises.history.records.heading')}</AppText>
+      {one ? <One cell={one} /> : <AppText variant="caption" color="muted" className="text-[13px]">{t(summary.bodyweight ? 'exercises.history.records.helpBw' : 'exercises.history.records.help')}</AppText>}
+      {one ? null : <View>
         {rows.map((row) => (
-          <View key={row[0].key} className="flex-row gap-2">
+          <View key={row[0].key} className="flex-row border-t border-surface-border">
             {row.map((c) => (
               <View
                 key={c.key}
                 accessible
-                accessibilityLabel={`${c.head}: ${c.value ?? t('exercises.history.records.notYet')}${c.date ? `, ${c.date}` : ''}${c.isNew ? `, ${t('exercises.history.records.newBadge')}` : ''}`}
-                className={`min-w-0 flex-1 gap-0.5 rounded-[14px] p-2.5 ${
-                  c.isNew ? 'border-[1.5px] border-warning-500 bg-warning-500/[0.08]' : c.value == null ? 'border border-dashed border-surface-border' : 'border border-surface-border'
-                }`}
+                accessibilityLabel={spoken(c, t)}
+                className={`min-w-0 flex-1 rounded-lg px-1 py-2 ${c.isNew ? 'bg-warning-500/10' : ''}`}
               >
-                <AppText variant="caption" color={c.isNew ? 'warning' : 'muted'} numberOfLines={2} className="min-h-[32px] text-[12px]">{c.head}</AppText>
-                <AppText
-                  variant={c.value == null ? 'bodySemibold' : 'subheading'}
-                  color={c.value == null ? 'muted' : 'primary'}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                  className={c.value == null ? 'text-sm' : 'text-base'}
-                  style={{ fontVariant: ['tabular-nums'] }}
-                >
-                  {c.value ?? t('exercises.history.records.notYet')}
+                <AppText variant="subheading" color={c.value == null ? 'muted' : 'primary'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontVariant: ['tabular-nums'] }}>
+                  {c.value ?? '–'}
                 </AppText>
-                <AppText variant="caption" color="muted" numberOfLines={1} className="min-h-[14px] text-[11px]">{c.date}</AppText>
-                {c.isNew ? (
-                  <View className="self-start rounded-full bg-warning-500/20 px-2 py-0.5">
-                    <AppText variant="caption" color="warning" className="font-sans-bold text-[11px]">{t('exercises.history.records.newBadge')}</AppText>
-                  </View>
-                ) : null}
+                <AppText variant="caption" color="secondary" className="text-[12px]">{c.head}</AppText>
+                {c.date ? <AppText variant="caption" color="muted" className="text-[11px]">{c.date}</AppText> : null}
+                {c.isNew ? <AppText variant="caption" color="warning" className="font-sans-bold text-[11px]">{t('exercises.history.records.newBadge')}</AppText> : null}
               </View>
             ))}
+            {Array.from({ length: across - row.length }, (_, i) => <View key={i} className="flex-1" />)}
           </View>
         ))}
-      </View>
-    </Card>
+      </View>}
+    </View>
   )
-}
+})

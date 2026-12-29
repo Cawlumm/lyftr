@@ -1,0 +1,2491 @@
+{
+ "rule":"foodOutside",
+ "cases":[
+  {
+   "name":"hits, and those without a name left out",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "hits":[
+      {"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}},
+      {"code":"4000000000017","product_name":"  ","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}},
+      {"code":"4000000000024","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+     ]
+    }
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":380,
+      "carbs":60,
+      "fat":7,
+      "fiber":9.5,
+      "name":"Made Up Muesli",
+      "protein":11.5,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     }
+    ]
+   }
+  },
+  {
+   "name":"the other list when there are no hits",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "hits":[],
+     "products":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]
+    }
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":380,
+      "carbs":60,
+      "fat":7,
+      "fiber":9.5,
+      "name":"Made Up Muesli",
+      "protein":11.5,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     }
+    ]
+   }
+  },
+  {
+   "name":"hits win over the other list",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "hits":[{"code":"4000000000017","product_name":"Hit","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}],
+     "products":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]
+    }
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[
+     {"barcode":"4000000000017","brand":"Grain Co","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Hit","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
+    ]
+   }
+  },
+  {
+   "name":"nothing found",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"body":{"hits":null}},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[]
+   }
+  },
+  {
+   "name":"an address with everything to escape",
+   "input":{"kind":"search","q":"crème de pollo \u0026 co! '*() 50% +~_-./?#=","lang":"es","status":200,"body":{"hits":[]}},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=cr%C3%A8me+de+pollo+%26+co%21+%27%2A%28%29+50%25+%2B~_-.%2F%3F%23%3D\u0026langs=es,en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[]
+   }
+  },
+  {
+   "name":"a limit in range",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"body":{"hits":[]},"limit":50},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=50\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[]
+   }
+  },
+  {
+   "name":"a limit out of range",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"body":{"hits":[]},"limit":51},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[]
+   }
+  },
+  {"name":"no term","input":{"kind":"search","q":"","lang":"en","status":200,"body":{"hits":[]}},"answer":{"status":400,"code":"SEARCH_TERM_REQUIRED"}},
+  {
+   "name":"status 429",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":429,
+    "body":{"hits":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]}
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":429,
+    "code":"RATE_LIMITED"
+   }
+  },
+  {
+   "name":"status 500",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":500,
+    "body":{"hits":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]}
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_SEARCH_UNAVAILABLE"
+   }
+  },
+  {
+   "name":"status 503",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":503,
+    "body":{"hits":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]}
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_SEARCH_UNAVAILABLE"
+   }
+  },
+  {
+   "name":"status 404",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":404,
+    "body":{"hits":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]}
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_SEARCH_UNAVAILABLE"
+   }
+  },
+  {
+   "name":"status 201",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":201,
+    "body":{"hits":[{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}]}
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_SEARCH_UNAVAILABLE"
+   }
+  },
+  {
+   "name":"an answer that is no JSON",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"text":"\u003chtml\u003e"},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"an answer that is a list",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"body":[1]},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"hits that are no list",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"body":{"hits":"none"}},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"one unreadable product breaks the answer",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "hits":[
+      {"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}},
+      {"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"fat_serving":"3"}}
+     ]
+    }
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":380,
+      "carbs":60,
+      "fat":7,
+      "fiber":9.5,
+      "name":"Made Up Muesli",
+      "protein":11.5,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     },
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":0,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "name":"Made Up Muesli",
+      "protein":0,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     }
+    ]
+   }
+  },
+  {
+   "name":"no answer at all",
+   "input":{"kind":"search","q":"muesli","lang":"en","status":200,"fail":true},
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_DATABASE_UNREACHABLE"
+   }
+  },
+  {
+   "name":"a barcode that is too short",
+   "input":{
+    "kind":"barcode",
+    "code":"12345",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{"status":400,"code":"INVALID_BARCODE"}
+  },
+  {
+   "name":"a barcode of fifteen digits",
+   "input":{
+    "kind":"barcode",
+    "code":"123456789012345",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{"status":400,"code":"INVALID_BARCODE"}
+  },
+  {
+   "name":"a barcode with a letter",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000x",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{"status":400,"code":"INVALID_BARCODE"}
+  },
+  {
+   "name":"six digits are a barcode",
+   "input":{
+    "kind":"barcode",
+    "code":"123456",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/123456.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"no answer at all for a barcode",
+   "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"fail":true},
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_DATABASE_UNREACHABLE"
+   }
+  },
+  {
+   "name":"barcode status 429",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":429,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":429,
+    "code":"RATE_LIMITED"
+   }
+  },
+  {
+   "name":"barcode status 500",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":500,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"BARCODE_LOOKUP_UNAVAILABLE"
+   }
+  },
+  {
+   "name":"barcode status 502",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":502,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"BARCODE_LOOKUP_UNAVAILABLE"
+   }
+  },
+  {
+   "name":"an unknown product",
+   "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":404,"body":{"status":"failure","result":{"id":"product_not_found"}}},
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
+  },
+  {
+   "name":"found with warnings",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success_with_warnings",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a failure that names a product",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"failure",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
+  },
+  {
+   "name":"a product without a name",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
+  },
+  {
+   "name":"no status",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
+  },
+  {
+   "name":"a status that is no text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":1,
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"a barcode answer that is no JSON",
+   "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"text":"nope"},
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"a product that is no object",
+   "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"body":{"status":"success","product":"x"}},
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"per 100 g without a serving",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"per serving",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"30 g",
+      "serving_quantity":30
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":30,
+     "serving_size":"30 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a serving label without figures for it",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "serving_size":"30 g",
+      "serving_quantity":30
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"serving figures without a label",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"   ",
+      "serving_quantity":30
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"no energy for the serving",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":0,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"30 g"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a serving of unknown size",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"1 bowl"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":114,"carbs":18,"fat":2.1,"fiber":2.9,"name":"Made Up Muesli","protein":3.5,"serving_size":"1 bowl","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"a size as text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"30 g",
+      "serving_quantity":" 30.5 "
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":30.5,
+     "serving_size":"30 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a size with an exponent",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"30 g",
+      "serving_quantity":"+.5e2"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":50,
+     "serving_size":"30 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a size that is no number",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"30 g",
+      "serving_quantity":"about 30"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":114,"carbs":18,"fat":2.1,"fiber":2.9,"name":"Made Up Muesli","protein":3.5,"serving_size":"30 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"a size that is empty text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"30 g",
+      "serving_quantity":""
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":114,"carbs":18,"fat":2.1,"fiber":2.9,"name":"Made Up Muesli","protein":3.5,"serving_size":"30 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"a size of the wrong kind",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "serving_quantity":true
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"the unit of \"250 ml\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"250 ml",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"250 ml",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"1 L\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"1 L",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"1 L",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"33cl\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"33cl",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"33cl",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"2 dl\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"2 dl",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"2 dl",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"1 litre\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"1 litre",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"1 litre",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"two Liters\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"two Liters",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"two Liters",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"200 m (100 ml)\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"200 m (100 ml)",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"200 m (100 ml)",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"1/4 cup (7 g)\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"1/4 cup (7 g)",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"1/4 cup (7 g)",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"one small roll\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"one small roll",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"one small roll",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"mlx 3\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"mlx 3",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"mlx 3",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the unit of \"5 mls\"",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"energy-kcal_serving":114,"proteins_serving":3.5,"carbohydrates_serving":18,"fat_serving":2.1,"fiber_serving":2.9},
+      "serving_size":"5 mls",
+      "serving_quantity":100
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":114,
+     "carbs":18,
+     "fat":2.1,
+     "fiber":2.9,
+     "name":"Made Up Muesli",
+     "protein":3.5,
+     "serving_quantity":100,
+     "serving_size":"5 mls",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the pack unit when there is no label",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "product_quantity_unit":" ML "
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 ml",
+     "serving_unit":"ml",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the pack unit under a label",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "serving_size":"30 g",
+      "product_quantity_unit":"ml"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a pack in grams",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "product_quantity_unit":"g"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"brands as a list with language prefixes",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":["xx:quaker"," fr:Carrefour, Own: brand ","ABC:upper","de: spaced","","abcd:long","ast:three"],
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"quaker, Carrefour, Own: brand, ABC:upper, de: spaced, abcd:long, three",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"brands as text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"en:one,,two ,","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"one, two",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"no brand",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":null,"nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Made Up Muesli","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"an empty brand",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Made Up Muesli","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"brands of the wrong kind",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":5,"nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"a brand in the list that is no text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":["a",2],"nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"kilojoules only are no calories",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_100g":1500,"energy_100g":1500,"salt_100g":1.2,"sodium_100g":0.48}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":358.5,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"nobody entered a figure",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"salt_100g":1,"fiber_100g":3,"nova-group_100g":"four"}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":3,
+     "name":"Made Up Muesli",
+     "no_numbers":true,
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"no nutriments",
+   "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co"}}},
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "no_numbers":true,
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a food that has none says zero",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":0}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"figures of null",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":null,"proteins_100g":null}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a figure that is text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":"380"}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"nutriments of the wrong kind",
+   "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":[1]}}},
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"a picture over https",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "image_url":"https://images.openfoodfacts.org/images/products/400/000/000/0017/front_en.3.400.jpg"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "image_url":"https://images.openfoodfacts.org/images/products/400/000/000/0017/front_en.3.400.jpg",
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a picture over http is left out",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "image_url":"http://example.com/a.jpg"
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a picture that is null",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "image_url":null
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a code that is a number",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":4000000000017,"product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"no code",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"brand":"Grain Co","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Made Up Muesli","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"a name of the wrong kind",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{"code":"4000000000017","product_name":7,"brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"the name for es",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"es",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Nom",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "product_name_en":" English ",
+      "product_name_es":"Nombre",
+      "product_name_fr":"  "
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Nombre",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the name for fr",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"fr",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Nom",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "product_name_en":" English ",
+      "product_name_es":"Nombre",
+      "product_name_fr":"  "
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,product_name_fr,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"English",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the name for en",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Nom",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "product_name_en":" English ",
+      "product_name_es":"Nombre",
+      "product_name_fr":"  "
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"English",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a name in a language the answer has as no text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"es",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+      "product_name_es":3,
+      "product_name_en":null
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":60,
+     "fat":7,
+     "fiber":9.5,
+     "name":"Made Up Muesli",
+     "protein":11.5,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a search in the reader language",
+   "input":{
+    "kind":"search",
+    "q":"muesli",
+    "lang":"es",
+    "status":200,
+    "body":{
+     "hits":[
+      {
+       "code":"4000000000017",
+       "product_name":"Main",
+       "brands":"Grain Co",
+       "nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5},
+       "product_name_es":"Cereales"
+      }
+     ]
+    }
+   },
+   "answer":{
+    "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=es,en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":[
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":380,
+      "carbs":60,
+      "fat":7,
+      "fiber":9.5,
+      "name":"Cereales",
+      "protein":11.5,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     }
+    ]
+   }
+  },
+  {
+   "name":"energy in kilojoules under the plain name",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy_100g":418.4}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":100,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the named kilojoules before the plain ones",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_100g":1000,"energy_100g":5}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":239,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"kcal before kilojoules",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":100,"energy-kj_100g":1500}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":100,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a serving in kilojoules",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "serving_size":"30 g",
+      "serving_quantity":30,
+      "nutriments":{"energy-kj_serving":500,"proteins_serving":3,"energy-kj_100g":1500}
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":119.5,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":3,
+     "serving_quantity":30,
+     "serving_size":"30 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a serving in the plain kilojoules as text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","serving_size":"30 g","nutriments":{"energy_serving":"836.8"}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":200,"carbs":0,"fat":0,"fiber":0,"name":"Made Up Muesli","protein":0,"serving_size":"30 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"negative kilojoules are no calories",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_100g":-100}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"figures as loose text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":" 1.5e2 ","proteins_100g":"0x10","carbohydrates_100g":"12abc","fat_100g":"NaN","fiber_100g":"Inf"}
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":150,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a figure that is a yes",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_serving":true}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"a size that is a hex number",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","serving_size":"30 g","serving_quantity":"0x10","nutriments":{"energy-kcal_serving":10}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":10,"carbs":0,"fat":0,"fiber":0,"name":"Made Up Muesli","protein":0,"serving_size":"30 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"a name in a third language",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"pt-BR",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","product_name_pt":"Aveia","product_name_en":"Oats","nutriments":{}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,product_name_pt,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Aveia",
+     "no_numbers":true,
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a region is not part of the language",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"es-MX",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","product_name_es":"Avena","nutriments":{}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Avena",
+     "no_numbers":true,
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  }
+ ]
+}

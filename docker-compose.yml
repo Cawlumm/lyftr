@@ -1,8 +1,7 @@
-version: '3.8'
-
 services:
   backend:
-    image: cwlumm/lyftr-backend:latest
+    # `stable` is the newest release. LYFTR_VERSION in .env picks another tag.
+    image: cwlumm/lyftr-backend:${LYFTR_VERSION:-stable}
     build: ./backend
     restart: unless-stopped
     # The backend drains in-flight requests for up to 20s on SIGTERM; compose's default 10s would SIGKILL it first.
@@ -17,6 +16,28 @@ services:
       - DB_TYPE=sqlite
       - DB_PATH=/app/data/lyftr.db
       - REGISTRATION=${REGISTRATION:-first-user}
+      # Off when unset.
+      - INVITE_CODE=${INVITE_CODE:-}
+      - TERMS_URL=${TERMS_URL:-}
+      - PRIVACY_URL=${PRIVACY_URL:-}
+      # Phones of one account keep each other in step through this server. Off when unset.
+      - PHONE_SYNC=${PHONE_SYNC:-}
+      # Only accounts and sync. Needs REGISTRATION=open or closed. Off when unset.
+      - PHONES_ONLY=${PHONES_ONLY:-}
+      # A mail server for password resets. None when unset.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      - SMTP_SECURITY=${SMTP_SECURITY:-}
+      - MAIL_DAILY_LIMIT=${MAIL_DAILY_LIMIT:-}
+      # Signing in with Apple or Google. Off when unset.
+      - GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS:-}
+      - APPLE_CLIENT_IDS=${APPLE_CLIENT_IDS:-}
+      - APPLE_TEAM_ID=${APPLE_TEAM_ID:-}
+      - APPLE_KEY_ID=${APPLE_KEY_ID:-}
+      - APPLE_PRIVATE_KEY=${APPLE_PRIVATE_KEY:-}
       - DEMO_MODE=${DEMO_MODE:-false}
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}
@@ -34,7 +55,7 @@ services:
       - default
 
   frontend:
-    image: cwlumm/lyftr-frontend:latest
+    image: cwlumm/lyftr-frontend:${LYFTR_VERSION:-stable}
     # The Expo app's web export. Repo root, not ./apps/app — the build installs the npm workspace
     # so it can reach packages/shared. Service name stays `frontend` so the CI bake cache
     # flags match.

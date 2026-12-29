@@ -32,12 +32,12 @@ describe('ExerciseWorkoutsScreen', () => {
     return jest.spyOn(client.exerciseAPI, 'getWorkouts').mockImplementation(async (_id, offset) => pages[offset / 20] ?? [])
   }
 
-  it('titles the page with the exercise and lists its workouts', async () => {
+  it('names the exercise and lists its workouts', async () => {
     mocks([[row(1), row(2)]])
     await render(<ExerciseWorkoutsScreen backFallback="/workouts" />)
-    expect(await screen.findByRole('heading', { name: 'Workouts with Landmine Press' })).toBeTruthy()
+    expect(await screen.findByText('Landmine Press')).toBeTruthy()
     expect(await screen.findByText('Workout 1')).toBeTruthy()
-    expect(screen.getByText('Record')).toBeTruthy()
+    expect(screen.getByLabelText(/^Workout 1, .*\. Best$/)).toBeTruthy()
     expect(screen.queryByText('Load more')).toBeNull()
     await fireEvent.press(screen.getByText('Workout 2'))
     expect(mockPush).toHaveBeenCalledWith('/workouts/2')
@@ -65,4 +65,13 @@ describe('ExerciseWorkoutsScreen', () => {
     expect(get).toHaveBeenLastCalledWith(7, 20, 20)
     await waitFor(() => expect(screen.queryByText('Load more')).toBeNull())
   })
+})
+
+it('calls the page Every time, with the short name under it', async () => {
+  jest.spyOn(client.exerciseAPI, 'get').mockResolvedValue({ id: 7, name: 'Barbell Bench Press - Medium Grip' } as never)
+  jest.spyOn(client.exerciseAPI, 'getSummary').mockResolvedValue({ bodyweight: false } as never)
+  jest.spyOn(client.exerciseAPI, 'getWorkouts').mockResolvedValue([])
+  await render(<ExerciseWorkoutsScreen backFallback="/workouts" />)
+  expect(await screen.findByRole('heading', { name: 'Every time' })).toBeTruthy()
+  expect(await screen.findByText('Barbell Bench Press')).toBeTruthy()
 })

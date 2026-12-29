@@ -4,12 +4,42 @@ Bug reports, feature requests, and pull requests are welcome. Open an issue befo
 
 ---
 
+## Pick Something Up
+
+New here? Start with a [good first issue](https://github.com/Cawlumm/lyftr/labels/good%20first%20issue).
+Each one says where in the code to look, what done means and how to test it, and needs no phone, no
+Mac and no paid account. Issues marked [help wanted](https://github.com/Cawlumm/lyftr/labels/help%20wanted)
+are open to anyone too, but take more knowledge of the code.
+
+| Label | What it means |
+|-------|---------------|
+| `effort: small` | One or two files, with an example in the code to follow |
+| `effort: medium` | Several files or one layer, with tests |
+| `effort: large` | Several layers, or a decision to make first: talk to us before you write code |
+| `in progress` | Someone is working on it. Ask on the issue before you start |
+| `needs info` | Waiting for an answer from the person who opened it |
+
+The effort says how much an issue touches, not how many hours it takes. The `size/` labels are
+something else: they count the changed lines of a pull request.
+
+**Claiming an issue.** Comment that you want it and how you would do it. We assign it to you. Open a
+draft pull request within 14 days, even an unfinished one, or say that you need longer. After that
+the issue is free again, and nobody minds.
+
+**Stuck?** Ask on the issue or on [Discord](https://discord.gg/hfFWsrebQA). A question early saves
+everyone a rewrite.
+
+**Using AI.** That is fine. Say so in the pull request, run and test the change yourself, and be ready
+to explain it in your own words.
+
+---
+
 ## Local Development Setup
 
 ### Prerequisites
 
-- [Go 1.26+](https://go.dev/dl/)
-- [Node.js 20+](https://nodejs.org/)
+- [Go 1.26](https://go.dev/dl/) (with Go 1.27 two validation tests fail)
+- [Node.js 22](https://nodejs.org/) (npm 10; with npm 11 the app type-check fails)
 
 ### Backend
 
@@ -52,17 +82,21 @@ npx expo start --web
 # App at http://localhost:8081, talking to the backend on :3000
 ```
 
-The same app runs natively: `npx expo start` and open it in Expo Go. Native builds go through EAS, never locally (see CLAUDE.md).
+On the sign-in screen, open **Server settings** and set `http://localhost:3000`.
+
+The same app runs on a phone: `npx expo start`, open it in Expo Go and enter your computer's network
+address as the server. Native builds go through EAS, never locally (see CLAUDE.md).
 
 ### Production
 
-Production HTTPS is handled by a reverse proxy (nginx, Caddy, etc.) with a real TLS certificate.
+To run a server for real use, see [Install](https://lyftr-app.pages.dev/self-hosting/) and
+[HTTPS](https://lyftr-app.pages.dev/https/).
 
-```
-Internet → nginx/Caddy (real TLS cert)
-              ├── /       → apps/app/dist/  (expo export --platform web)
-              └── /api    → localhost:3000
-```
+### Screenshots and the film
+
+The pictures in the README are made from a running demo, not by hand:
+`scripts/capture-screenshots.mjs` and `scripts/capture-video.mjs`. How to set the demo up, and why
+no catalogue picture may appear in them, is at the top of `scripts/capture-lib.mjs`.
 
 ---
 
@@ -105,15 +139,14 @@ git merge origin/main
 
 ## Translations
 
-Today you add or fix a language with a pull request. A web tool for translating without Git (like
-Weblate) is planned.
+You add or fix a language with a pull request.
 
 UI strings live in one catalog per language in `packages/shared/src/i18n/locales`, shared
 by every build of the app (web, iOS, Android). `en.json` is the source and the fallback. The languages the app ships
 are listed in `locales/README.md`.
 
 **Adding a language**
-1. Copy `en.json` to `<code>.json` and translate the values.
+1. Copy `en.json` to `<code>.json` and translate the values; do the same for `phoneWords/en.json`.
 2. Add it to `resources` and `LANGUAGE_NAMES` (its own name, untranslated) in
    `i18n/index.ts`; TypeScript flags a missing entry, and the picker's order follows
    automatically.
@@ -202,7 +235,11 @@ Use the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md). E
 
 ```bash
 # Backend
-cd backend && go test ./controllers/ -timeout 30s
+(cd backend && go test ./... -timeout 180s)
+
+# Lint and types
+(cd backend && go vet ./... && gofmt -l .)
+npm run lint -w @lyftr/mobile && npm run type-check -w @lyftr/mobile
 
 # Frontend unit tests (fast, no servers needed)
 npm run shared:test
@@ -210,8 +247,9 @@ npm run test -w @lyftr/mobile -- --ci --maxWorkers=4
 
 # Frontend E2E: drives the Expo web export served by the nginx compose stack on :8081
 # (not `expo start`, which also uses 8081 -- stop it first). See docs/TESTING.md.
-PORT=8081 docker compose up -d --wait   # needs .env with JWT_SECRET
-cd apps/app && npm run test:e2e
+# .env needs JWT_SECRET and REGISTRATION=open
+PORT=8081 docker compose -f docker-compose.yml -f apps/app/e2e/oedb-stub/compose.yml up -d --wait
+(cd apps/app && npm run test:e2e)
 ```
 
 **Unit (jest) vs E2E (Playwright):** unit-test pure logic, stores, hooks, and
@@ -232,6 +270,19 @@ Never commit with failing tests. Fix root cause — don't skip or comment out.
 - One feature or fix per PR — focused diffs only
 - Reference the related issue if one exists
 - PRs without passing tests will not be merged
+
+## Contribution terms
+
+You keep the copyright on what you write. By opening a pull request you confirm that you wrote it,
+or have the right to submit it, and you agree that:
+
+1. it is licensed under the project's licence: AGPL-3.0 or later, with the app-store permission in
+   [NOTICE.md](NOTICE.md);
+2. the project owner may also distribute it under other terms, for example in an app-store build or
+   the hosted version of Lyftr.
+
+The second point lets one person ship Lyftr where the AGPL alone does not fit. It takes nothing away
+from the open-source version: what you contributed stays available under the AGPL.
 
 ## Questions?
 
