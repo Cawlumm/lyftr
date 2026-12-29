@@ -114,6 +114,44 @@ it('gives a screen reader an ordinary field', async () => {
   expect(screen.queryByRole('button', { name: '7' })).toBeNull()
 })
 
+it('caps typed and pasted decimals in NumberLine TextInput to the rule, with dot and comma', async () => {
+  jest.spyOn(RN.AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true)
+  const { unmount } = await render(<Line />)
+  await act(async () => {})
+  await fireEvent(screen.getByLabelText('weight, 182.4 lb. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
+  const weightInput = screen.getByLabelText('weight, lb')
+  await fireEvent.changeText(weightInput, '12.34567')
+  expect(changes).toHaveBeenLastCalledWith('12.3')
+  await fireEvent.changeText(weightInput, '12,34567')
+  expect(changes).toHaveBeenLastCalledWith('12.3')
+  await unmount()
+
+  const distanceChanges = jest.fn()
+  function DistanceLine() {
+    const [value, setValue] = useState('5')
+    const pad = usePad(['distance'])
+    return (
+      <NumberLine
+        rule={numberRule('distance', { unit: 'kg' })}
+        value={value}
+        onChange={(v) => { distanceChanges(v); setValue(v) }}
+        name="distance"
+        unit="km"
+        pad={pad}
+        id="distance"
+      />
+    )
+  }
+  await render(<DistanceLine />)
+  await act(async () => {})
+  await fireEvent(screen.getByLabelText('distance, 5 km. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
+  const distInput = screen.getByLabelText('distance, km')
+  await fireEvent.changeText(distInput, '5.257')
+  expect(distanceChanges).toHaveBeenLastCalledWith('5.25')
+  await fireEvent.changeText(distInput, '5,257')
+  expect(distanceChanges).toHaveBeenLastCalledWith('5.25')
+})
+
 // 181.9 in the weigh-in's window had its unit against the frame.
 it('keeps the unit clear of a window\'s frame', async () => {
   const frame = { source: 1, width: 188, height: 69, box: { left: 12, top: 9, width: 164, height: 51 }, nudge: { top: 11, width: 72, height: 46 } }
