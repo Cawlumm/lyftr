@@ -12,7 +12,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated'
-import {
+import { shortExerciseName,
   apiErrorMessage, useAsyncAction,
   customExerciseMerge,
   customExercisePhotos,
@@ -69,22 +69,6 @@ function RoundButton({ label, onPress, disc, disabled, children }: { label: stri
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} className={`h-11 w-11 items-center justify-center rounded-full ${disc ? 'bg-surface-base/85' : ''} ${disabled ? 'opacity-40' : ''} ${PRESS.control} ${interactive('hover:opacity-80')}`}>
       {children}
-    </Pressable>
-  )
-}
-
-// The working muscles on a figure small enough to stand beside the name; a tap goes to the large ones.
-function SmallFigure({ exercise, label, onPress }: { exercise: Exercise; label: string; onPress: () => void }) {
-  const { isDark } = useTheme()
-  const figure = bodyFigure(isDark)
-  const data = muscleToBodySlugs(exercise.muscle_group).map((slug) => ({ slug: slug as Slug, intensity: 2 }))
-  if (data.length === 0) return null
-  const back = ['lats', 'middle-back', 'lower-back', 'traps', 'glutes', 'hamstrings', 'triceps'].includes(exercise.muscle_group)
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID="small-figure" className={`min-h-11 min-w-11 items-center justify-center ${PRESS.control} ${interactive('hover:opacity-80')}`}>
-      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        <Body data={withRest(data, figure.rest)} side={back ? 'back' : 'front'} scale={0.18} colors={figure.colors} defaultFill={figure.rest} border="none" />
-      </View>
     </Pressable>
   )
 }
@@ -417,7 +401,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
             <View className="flex-row items-center gap-3">
               <ExerciseImage sky url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" />
               <View className="flex-1">
-                <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
+                <AppText variant="subheading" numberOfLines={2}>{shortExerciseName(exercise.name)}</AppText>
                 {custom ? <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">{t('exercises.custom.badgeLabel')}</AppText> : null}
               </View>
             </View>
@@ -430,12 +414,12 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       ) : null}
       {showActions ? (
         <>
-          <ActionSheet open={sourceOpen} title={exercise.name} subtitle={t('exercises.custom.photo.sourceTitle')} actions={sourceActions} note={unsentNote} onClose={() => setSourceOpen(false)} />
+          <ActionSheet open={sourceOpen} title={shortExerciseName(exercise.name)} subtitle={t('exercises.custom.photo.sourceTitle')} actions={sourceActions} note={unsentNote} onClose={() => setSourceOpen(false)} />
           <MergeExerciseSheet
             source={exercise}
             open={merging}
             onClose={() => setMerging(false)}
-            onMerged={(result) => { setMerging(false); router.replace({ pathname: detailPath(result.into.id), params: { merged: exercise.name } } as unknown as Href) }}
+            onMerged={(result) => { setMerging(false); router.replace({ pathname: detailPath(result.into.id), params: { merged: shortExerciseName(exercise.name) } } as unknown as Href) }}
           />
         </>
       ) : null}
@@ -478,16 +462,14 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
   const equipment = hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : null
   const what = [muscleChipLabel(exercise.muscle_group), equipment?.toLocaleLowerCase(), custom ? t('exercises.detail.yours') : null].filter(Boolean).join(', ')
-  const toMuscles = () => scroll.current?.scrollTo({ y: restAt.current + musclesAt.current, animated: true })
+  const short = shortExerciseName(exercise.name)
   const name = (
     <View className="gap-3">
       {lost ? <AppText variant="caption" color="secondary">{t('workouts.howTo.noSignalOnly')}</AppText> : null}
-      <View className="flex-row items-start gap-3">
-        <View className="min-w-0 flex-1">
-          <AppText variant="title">{exercise.name}</AppText>
-          <AppText variant="body" color="secondary" >{what}</AppText>
-        </View>
-        <SmallFigure exercise={exercise} label={t('exercises.detail.showMuscles')} onPress={toMuscles} />
+      <View>
+        <AppText variant="title">{short}</AppText>
+        <AppText variant="body" color="secondary" >{what}</AppText>
+        {short !== exercise.name ? <AppText variant="caption">{exercise.name}</AppText> : null}
       </View>
       {showActions && photosOn && !exercise.photo_id && !exercise.archived ? (
         <Pressable onPress={() => setSourceOpen(true)} accessibilityRole="button" className={`min-h-11 flex-row items-center gap-2 self-start ${PRESS.control}`}>

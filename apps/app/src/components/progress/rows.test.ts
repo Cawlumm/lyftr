@@ -39,3 +39,8 @@ it.each([
 ])('claims nothing with %s', (_, l) => {
   expect(row(l).note).toBeUndefined()
 })
+
+it('writes the unit beside a weight on the rack', () => {
+  const bench = lift(8, 8, { bodyweight: false, picture: 'press', looks: { now: { weight: 250, reps: 5 } } })
+  expect(row(bench).value).toBe('250 lb × 5')
+})

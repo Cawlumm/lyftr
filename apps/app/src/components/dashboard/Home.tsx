@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router'
 import {
   displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
   dayNumber, sessionTitle, todayStr, upcomingDayLabel, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
-  rowOfWorkout,
+  rowOfWorkout, ownServerUrl,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, Toast } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
@@ -26,6 +26,7 @@ import { daySize } from '../../lib/daySize'
 import { usePickedDay } from '../../lib/pickedDay'
 import { keepDaysTrained, keepWeek } from '../../lib/weekOnPhone'
 import { useMotion } from '../../lib/useMotion'
+import { weekLine } from '../../lib/weekLine'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { DashboardSkeleton } from './DashboardSkeleton'
@@ -160,9 +161,11 @@ export function Home() {
   const { t } = useTranslation()
   const words = useQueuedWords()
   const onPhone = useOnPhone()
+  // The hosted service is not theirs to set up: its address is never shown or changed.
+  const hosted = useServerStore((s) => s.cloudOffered && s.choice !== 'self' && !ownServerUrl(s))
   const { accent, colors } = useTheme()
   const data = useHomeData()
-  const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
+  const { now, workouts, programs, food, ateLately, weightLogs, missing } = data
   const barInset = useTabBarInset()
   const settings = useSettingsStore((s) => s.settings)
   const unit = useDisplayUnit()
@@ -253,7 +256,7 @@ export function Home() {
           title={t('home.loadFailed')}
           message={uiMessage(data.error)}
           onRetry={data.retry}
-          secondary={onPhone ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
+          secondary={onPhone || hosted ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
         />
       </Screen>
     )
@@ -271,12 +274,7 @@ export function Home() {
   // What waits on this phone counts as weighed, so a second one today is asked about.
   const latest = latestWeighIn(mergePendingWeights([], uploads, serverUrl, userId ?? -1).pending, weightLogs[0])
   const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
-  const change = displayWeight(weightStats?.change_7d ?? 0, unit)
-  // Nor a change in a unit not known yet.
-  // On the phone one weigh-in is no week without a change.
-  const weightNote = !weightStats || !unit || (onPhone && weightStats.total_entries < 2) ? undefined
-    : change === 0 ? t('home.line.noChange')
-      : t(change < 0 ? 'home.line.down' : 'home.line.up', { amount: formatNumber(Math.abs(change)) })
+  const weightNote = weekLine(weightLogs, unit, t) ?? undefined
 
   const logFood = () => open('/nutrition/log')
   const lines = (
@@ -380,7 +378,7 @@ export function Home() {
               <AppText variant="heading">{t('common.day.today')}</AppText>
               {lines}
               <LastWorkout
-                row={last ? rowOfWorkout(last) : null} unit={unit} error="" onRetry={data.onRefresh}
+                row={last ? rowOfWorkout(last) : null} unit={wUnit} error="" onRetry={data.onRefresh}
                 onDeleted={() => { data.load().catch(() => {}) }}
               />
               <View className="mt-6">

@@ -22,10 +22,13 @@ export function sidePlates({ best, of }: Lift, { unit, set }: Plates): number[] 
   return plateLoad(lbsToDisplay(best.weight, unit), set).side
 }
 
+// A bar with no plates is one flat line, which reads as a picture that did not load.
+const bare = (lift: Lift, plates: Plates): boolean => bestPicture(lift.of) === 'bar' && !sidePlates(lift, plates).length
+
 /** What is drawn for a lift in a box `width` wide; null when a drawing would claim too much. */
 export function liftShapes(lift: Lift, plates: Plates, width: number): Shape[] | null {
   const picture = bestPicture(lift.of)
-  if (!picture) return null
+  if (!picture || bare(lift, plates)) return null
   if (picture === 'bar') {
     const on = barPlates(sidePlates(lift, plates), plates.unit || 'lbs')
     return barShapes(on, width, ROW.tall.line, barScale([on], width, ROW.tall))
@@ -40,7 +43,7 @@ const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: '
 
 export const LiftThing = memo(function LiftThing({ lift, plates }: { lift: Lift; plates: Plates }) {
   const picture = bestPicture(lift.of)
-  if (!picture) return null
+  if (!picture || bare(lift, plates)) return null
   return (
     <View {...HIDDEN} testID="lift-thing" pointerEvents="none" style={{ width: THING_WIDTH, height: thingHeight(picture, SMALL, true) }}>
       <Planned row scale={SMALL} picture={picture} lbs={lift.best.weight} unit={plates.unit} settings={plates.settings} heaviest={lift.of.heaviest} />
@@ -52,7 +55,7 @@ export const LiftThing = memo(function LiftThing({ lift, plates }: { lift: Lift;
 export function LiftStage({ lift, plates }: { lift: Lift; plates: Plates }) {
   const [width, setWidth] = useState(0)
   const shapes = width ? liftShapes(lift, plates, width) : null
-  if (!bestPicture(lift.of)) return null
+  if (!bestPicture(lift.of) || bare(lift, plates)) return null
   return (
     <View {...HIDDEN} testID="lift-stage" pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: ROW.tall.box, overflow: 'hidden' }}>
       {shapes ? <Shapes shapes={shapes} /> : null}

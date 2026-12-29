@@ -125,3 +125,10 @@ it('asks the unit before a weight is changed when it is not known', async () => 
   await press(/^Change Barbell Bench Press/)
   expect(screen.queryByLabelText(/^Increase weight/i)).toBeNull()
 })
+
+it('a long day name is not written on the Start button', async () => {
+  const long = program()
+  long.days[0].name = 'Upper body strength and arms'
+  await open(long)
+  expect(screen.getByRole('button', { name: 'Start workout' })).toBeTruthy()
+})

@@ -180,14 +180,14 @@ export function FoodDay() {
   const nothingYet = isToday && answered && !counted.length && !pending.length && !usual.length && !yesterday.length
 
   const header = (
-    <View className="min-w-0 flex-row items-center">
+    <View className="min-w-0 flex-row items-center self-center">
       <IconButton icon={ChevronLeft} size="md" onSky label={t('food.diary.previousDay')} onPress={() => move(-1)} />
       <DateInput value={day} onChange={setDay} maximumDate={new Date()}>
         <View className="min-h-11 justify-center px-1">
           <AppText variant="title" className="text-[24px] leading-[30px]" headingLevel={1}>{relativeDayLabel(day)}</AppText>
         </View>
       </DateInput>
-      {isToday ? null : <IconButton icon={ChevronRight} size="md" onSky label={t('food.diary.nextDay')} onPress={() => move(1)} />}
+      <IconButton icon={ChevronRight} size="md" onSky disabled={isToday} label={t('food.diary.nextDay')} onPress={() => move(1)} />
     </View>
   )
 

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { i18n, todayStr, type WeightOutboxEntry } from '@lyftr/shared'
+import { daysAgoStr, i18n, todayStr, type WeightOutboxEntry } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore } from './lyftr'
 import Weight from '../../app/(tabs)/weight/index'
 import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
@@ -91,4 +91,23 @@ it('the page keeps a number being typed when the last weigh-in changes', async (
   for (const key of ['1', '7', '2']) await fireEvent.press(screen.getByRole('button', { name: key }))
   await act(async () => { useLogOutbox.setState({ entries: [waiting('n', today, 183)] }) })
   expect(screen.getByLabelText('weight, lb').props.accessibilityValue.text).toBe('172')
+})
+
+it('names the figure at the end of the line as the average it is', async () => {
+  const at = (ago: number, weight: number) => ({ id: ago + 1, weight, logged_at: `${daysAgoStr(ago)}T08:00:00Z`, logged_on: daysAgoStr(ago) })
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([at(0, 180), at(1, 182)] as never)
+  await render(<Weight />)
+  await act(async () => {})
+  await fireEvent(screen.getByTestId('weight-hill'), 'layout', { nativeEvent: { layout: { width: 350, height: 168 } } })
+  expect(screen.getByText('7-day average 181.0')).toBeTruthy()
+})
+
+it('says 3 mo on a narrow phone, where 3 months is cut off', async () => {
+  const size = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 1 })
+  const at = (ago: number) => ({ id: ago + 1, weight: 180, logged_at: `${daysAgoStr(ago)}T08:00:00Z`, logged_on: daysAgoStr(ago) })
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([at(0), at(1)] as never)
+  await render(<Weight />)
+  await act(async () => {})
+  expect(screen.getByRole('button', { name: '3 mo' })).toBeTruthy()
+  size.mockRestore()
 })

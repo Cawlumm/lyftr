@@ -100,7 +100,7 @@
         "failed": "Couldn't export your data. Try again.",
         "shareTitle": "Your Lyftr export",
         "saved": "Saved {{name}}",
-        "takeOut": "Take everything out"
+        "takeOut": "Export data"
       },
       "import": {
         "busy": "Reading your file",
@@ -268,7 +268,7 @@
           "busy": "Importing…"
         },
         "bring": {
-          "title": "Bring workouts in",
+          "title": "Import workouts",
           "subtitle": "From a CSV file with one row per set.",
           "skipped": "What is already here is skipped",
           "skippedHint": "You can do it twice without doubles.",
@@ -929,8 +929,8 @@
       "same": "About the same as a week ago",
       "averageNote": "The line is the average of 7 days, the dots are single days.",
       "chartLabel": "Average of 7 days, from {{from}} on {{start}} to {{to}} on {{end}}",
-      "todayMark": "today, {{weight}}",
-      "dayMark": "{{day}}, {{weight}}",
+      "todayMark": "7-day average {{weight}}",
+      "dayMark": "{{day}}, average {{weight}}",
       "range": {
         "month": "Month",
         "quarter": "3 months",
@@ -965,7 +965,8 @@
       "removed": "{{weight}} {{unit}} removed",
       "undo": "Undo",
       "keepFirst": "Keep the first one",
-      "first": "Your first one"
+      "first": "Your first one",
+      "quarterShort": "3 mo"
     }
   },
   "programs": {
@@ -1092,7 +1093,8 @@
       "workouts_one": "{{count}} workout",
       "workouts_other": "{{count}} workouts",
       "restShort": "Rest",
-      "best": "A new best"
+      "best": "A new best",
+      "startWorkout": "Start workout"
     },
     "new": {
       "numbered": "Program {{n}}",
@@ -1286,7 +1288,7 @@
       "refused_other": "{{count}} were not accepted",
       "done": "Done, {{kcal}} kcal added",
       "all": "All your food",
-      "allHint": "Starred, yesterday, written down",
+      "allHint": "Favorites, yesterday, your own",
       "notHere": "Not here? Create it",
       "figures": "{{kcal}} kcal, {{protein}} protein",
       "allFigures": "All the figures",
@@ -1894,8 +1896,8 @@
       "chips": "Which exercises",
       "show_one": "Show {{count}}",
       "show_other": "Show {{count}}",
-      "showMore_one": "Show {{count}}+",
-      "showMore_other": "Show {{count}}+",
+      "showMore_one": "Show results",
+      "showMore_other": "Show results",
       "oneMuscle": "One muscle of {{part}}",
       "onlyMine": "Only my own exercises",
       "yoursMark": "Yours",
@@ -1941,7 +1943,6 @@
       "muscles": "Muscles",
       "howTo": "How to",
       "also": "also {{list}}",
-      "showMuscles": "Show the muscles",
       "addTo": "Add to {{day}}",
       "added": "Added to {{day}}",
       "addFailed": "Couldn't add it to your program",
@@ -2029,7 +2030,7 @@
         "record": "Best"
       },
       "list": {
-        "title": "Workouts with {{name}}",
+        "title": "Every time",
         "loadMore": "Load more"
       },
       "empty": {
@@ -2317,10 +2318,7 @@
     "line": {
       "kcal": "kcal",
       "left": "{{amount}} left",
-      "over": "{{amount}} over",
-      "down": "−{{amount}} in 7 days",
-      "up": "+{{amount}} in 7 days",
-      "noChange": "No change in 7 days"
+      "over": "{{amount}} over"
     },
     "missing": {
       "programs": "Your programs did not come",
@@ -2443,7 +2441,8 @@
       "more_one": "Log {{count}} more to unlock your recap.",
       "more_other": "Log {{count}} more to unlock your recap.",
       "closed": "A recap needs at least {{min}} workouts in the year.",
-      "start": "Start a workout"
+      "start": "Start a workout",
+      "none": "Your year starts with one workout."
     },
     "sheet": {
       "title": "Share your year",
@@ -2813,7 +2812,8 @@
     "dayLabel": "{{date}}, {{names}}",
     "count_one": "{{count}} workout",
     "count_other": "{{count}} workouts",
-    "weekInMonth": "{{month}} {{from}} to {{to}}"
+    "weekInMonth": "{{month}} {{from}} to {{to}}",
+    "legendOther": "Other"
   },
   "pad": {
     "next": "Next, {{name}}",

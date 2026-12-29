@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import trackingTypes from './trackingTypes.json'
 import { formatNumber } from './number'
-import { displayWeight } from './weight'
+import { displayWeight, weightShort } from './weight'
 import { metersToDisplay, distanceUnitLabel } from './distance'
 import { fmtClock } from './workoutSets'
 import { formatDuration } from './duration'
@@ -95,7 +95,7 @@ function formatSetFields(set: SetValues, opts: { unit: string; t: Translate }): 
   const weight = set.weight ?? 0
   const duration = set.duration ?? 0
   const distance = set.distance ?? 0
-  const w = () => `${formatNumber(displayWeight(weight, unit))} ${unit}`.trim()
+  const w = () => `${formatNumber(displayWeight(weight, unit))} ${weightShort(unit)}`.trim()
   if (distance > 0) {
     const d = `${formatNumber(metersToDisplay(distance, unit), { decimals: 2 })} ${distanceUnitLabel(unit)}`.trim()
     return duration > 0 ? `${d} · ${formatDuration(duration)}` : d
@@ -117,7 +117,7 @@ export interface TargetValues {
 // person would say it, not as a clock.
 export function formatTarget(set: TargetValues, opts: { unit: string; t: Translate }): string {
   const { target_reps: reps, target_weight: weight, target_duration: duration, target_distance: distance } = set
-  const load = weight ? `${formatNumber(displayWeight(weight, opts.unit))} ${opts.unit}`.trim() : ''
+  const load = weight ? `${formatNumber(displayWeight(weight, opts.unit))} ${weightShort(opts.unit)}`.trim() : ''
   if (duration && !distance && duration < 120) {
     const time = opts.t('common.duration.seconds', { value: duration }) as string
     return load ? `${load} · ${time}` : time

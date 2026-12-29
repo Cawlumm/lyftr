@@ -267,7 +267,7 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
         >
           <Info size={18} color={colors.txMuted} />
         </Pressable>
-        <Menu label={t('gym.list.more', { name: row.exercise.name })} title={row.exercise.name} items={actions.menu(exIdx)}>
+        <Menu label={t('gym.list.more', { name: row.exercise.name })} title={shortExerciseName(row.exercise.name)} items={actions.menu(exIdx)}>
           <Ellipsis size={18} color={colors.txMuted} />
         </Menu>
       </View>

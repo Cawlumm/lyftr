@@ -288,3 +288,9 @@ it('puts a meal into a Spanish sentence with its article', async () => {
   await i18n.changeLanguage('en')
   expect(i18n.t('food.add.addTo.dinner')).toBe('Add to Dinner')
 })
+
+it('today has no day after it: the arrow stands, and does nothing', async () => {
+  await render(<FoodDay />)
+  await act(async () => {})
+  expect(screen.getByRole('button', { name: 'Next day' }).props.accessibilityState).toMatchObject({ disabled: true })
+})

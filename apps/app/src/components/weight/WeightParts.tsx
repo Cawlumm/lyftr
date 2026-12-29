@@ -69,9 +69,9 @@ export function WeightTrio({ values, unit }: { values: readonly number[]; unit: 
     ['highest', Math.max(...values)],
   ] as const
   return (
-    <View className="flex-row flex-wrap">
+    <View className="flex-row">
       {figures.map(([key, lbs]) => (
-        <View key={key} className="min-w-[96px] flex-1 items-center">
+        <View key={key} className="min-w-0 flex-1 items-center">
           <AppText variant="heading" role={undefined} style={{ fontVariant: ['tabular-nums'] }}>{formatNumber(displayWeight(lbs, unit), { fixed: true })}</AppText>
           <AppText variant="caption">{t(`weight.page.${key}`)}</AppText>
         </View>

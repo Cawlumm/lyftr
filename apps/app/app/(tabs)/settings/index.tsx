@@ -37,6 +37,7 @@ import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, 
 import { serverHost } from '../../../src/lib/pendingUploads'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
+import { useFirstDay } from '../../../src/components/settings/useFirstDay'
 import { LockScreenTimerRow } from '../../../src/components/settings/LockScreenTimerRow'
 import { RestAlertRow } from '../../../src/components/settings/RestAlertRow'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
@@ -177,6 +178,7 @@ export default function SettingsScreen() {
 
   const unitShown = assumedUnit && (!loaded || settingsLoadFailed) ? assumedUnit : settings.weight_unit
   const ready = loaded && !settingsLoadFailed
+  const firstDay = useFirstDay(user?.created_at)
   const host = serverUrl ? serverHost(serverUrl) : t('settings.server.backend.default')
   const year = yearReview(serverInfo) ? recapYearFor(todayStr()).year : null
 
@@ -200,7 +202,7 @@ export default function SettingsScreen() {
               <NamePlate name={onPhone && !settings.display_name ? t('auth.welcome.logoLabel') : name} size={64} />
               <View className="min-w-0 flex-1">
                 <AppText variant="title" numberOfLines={2}>{t('settings.title')}</AppText>
-                {onPhone && account ? null : <Muted>{t(onPhone ? 'settings.phone.since' : 'settings.account.since', { when: memberSince(user?.created_at) })}</Muted>}
+                {onPhone && account ? null : <Muted>{t(onPhone ? 'settings.phone.since' : 'settings.account.since', { when: memberSince(firstDay ? `${firstDay}T12:00:00Z` : user?.created_at) })}</Muted>}
               </View>
             </View>
           </View>

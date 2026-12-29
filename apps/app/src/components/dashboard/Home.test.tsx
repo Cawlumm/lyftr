@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
 import { addDays, daysAgoStr, i18n, todayStr, type Program, type Workout } from '@lyftr/shared'
-import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { BAR, TabBarInsetContext } from '../shell/barLayout'
 import { Home } from './Home'
 
@@ -210,13 +210,11 @@ it('on the phone four zeros and no food offer to track it', async () => {
   expect(client.foodAPI.history).toHaveBeenCalled()
 })
 
-it.each([[1, 0], [2, 1]])('on the phone, %i weigh-in says "no change" %i times', async (total_entries, times) => {
-  useAuthStore.setState({ place: 'phone' })
+it('one weigh-in is no week to say anything of', async () => {
   server()
   jest.spyOn(client.weightAPI, 'list').mockResolvedValue([{ id: 1, weight: 182, logged_at: `${todayStr()}T08:00:00Z`, logged_on: todayStr() }] as never)
-  jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries, change_7d: 0 } as never)
   await home()
-  expect(screen.queryAllByText('No change in 7 days')).toHaveLength(times)
+  expect(screen.queryByText(/a week ago|in 7 days/)).toBeNull()
 })
 
 it.each([['server', 0], ['phone', 1]] as const)('the reminder to save a file, on %s: %i times', async (place, times) => {
@@ -237,4 +235,29 @@ it('the page scrolls its last line clear of the floating bar, however tall the b
   let at: typeof scroll | null = scroll
   while (at && !at.props.contentContainerStyle) at = at.parent
   expect(at!.props.contentContainerStyle.paddingBottom).toBeGreaterThanOrEqual(covered)
+})
+
+const weighed = (ago: number, weight: number) => ({ id: ago + 1, weight, logged_at: `${daysAgoStr(ago)}T08:00:00Z`, logged_on: daysAgoStr(ago) })
+
+it('says of the body weight what its own page says, not the server\'s single-day change', async () => {
+  server()
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([weighed(0, 180), weighed(8, 182)] as never)
+  jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries: 2, change_7d: 0 } as never)
+  await home()
+  expect(screen.getByText('About 2 lb less than a week ago')).toBeTruthy()
+  expect(screen.queryByText('No change in 7 days')).toBeNull()
+})
+
+it.each([
+  ['the hosted service', { cloudOffered: true, defaultServerUrl: 'https://hosted.test', serverUrl: 'https://hosted.test', demo: false, choice: 'cloud' as const }, 0],
+  ['a server of their own', { cloudOffered: false, defaultServerUrl: '', serverUrl: 'https://mine.test', demo: false, choice: 'self' as const }, 1],
+])('a page that did not load, on %s, offers server settings %#', async (_on, state, times) => {
+  const was = useServerStore.getState()
+  useServerStore.setState(state)
+  server({ workouts: [] })
+  jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('down'))
+  await render(<Home />)
+  await waitFor(() => expect(screen.getByText("Couldn't load your dashboard")).toBeTruthy())
+  expect(screen.queryAllByRole('button', { name: 'Server settings' })).toHaveLength(times)
+  useServerStore.setState(was)
 })

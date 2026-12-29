@@ -131,3 +131,12 @@ describe('Plates and bar', () => {
     expect(screen.getByText("Couldn't load your plates")).toBeTruthy()
   })
 })
+
+it('dates someone from their first workout where that is before their account', async () => {
+  useAuthStore.setState({ place: 'server', user: { id: 7, email: 'a@b.c', created_at: '2026-12-20T12:00:00Z' } as never })
+  const summaries = jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([{ id: 2, day: '2026-11-30' }, { id: 1, day: '2026-11-17' }] as never)
+  await render(<SettingsScreen />)
+  await act(async () => {})
+  expect(screen.getByText('With Lyftr since November 2026')).toBeTruthy()
+  summaries.mockRestore()
+})

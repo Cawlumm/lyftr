@@ -27,7 +27,7 @@ export function rackRows(lifts: RackLift[], look: Look, range: Range, unit: 'lbs
   const loadOf = (lbs: number | undefined) => (lbs ? barPlates(plateLoad(lbsToDisplay(lbs, unit), plates).side, unit) : [])
   return lifts.map((lift) => {
     const set = lift.looks[look]
-    const value = set ? setValue(set, lift.bodyweight, unit, t) : '–'
+    const value = set ? setValue(set, lift.bodyweight, unit, t, true) : '–'
     const more = gained(lift, range, today, say)
     // On a look back the line stays, empty, so the rack does not jump.
     const note = more && (look === 'now' ? more : ' ')

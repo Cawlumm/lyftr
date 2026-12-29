@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
   daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, latestWeighIn, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
-  weekChange, weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
+  weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
 } from '@lyftr/shared'
 import { edgeBleed } from '../../../src/components/ui/ContentColumn'
 import { AppText, Button, Screen, scrollBleed, SegmentedControl, Skeleton, Toast } from '../../../src/components/ui'
@@ -28,6 +28,7 @@ import { SCALE_SHORT, SCALE_TALL } from '../../../src/components/weight/scaleArt
 import { Sheet } from '../../../src/components/ui/Sheet'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
 import { useWeightEntry } from '../../../src/lib/useWeightEntry'
+import { weekLine } from '../../../src/lib/weekLine'
 import { useDisplayUnit, useUnitKnown } from '../../../src/lib/useUnitKnown'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { saveWeightLog } from '../../../src/lib/saveLog'
@@ -65,7 +66,7 @@ export default function Weight() {
   // Web from lg: the scale and the trend on the left, every weigh-in on the right.
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
-  const { height: windowHeight } = useWindowDimensions()
+  const { height: windowHeight, width } = useWindowDimensions()
   const [content, setContent] = useState({ height: 0, rows: 0 })
   const [dock, setDock] = useState(0)
 
@@ -236,8 +237,7 @@ export default function Weight() {
 
   const failed = seriesFailed || listError != null
   const empty = rows.length === 0 && !failed
-  const change = known ? weekChange(weightTrend(logs ?? []), todayStr()) : null
-  const amount = change == null ? 0 : displayWeight(Math.abs(change), shown)
+  const week = weekLine(logs ?? [], shown, t)
   const loggable = known && parseFloat(weight.text) > 0 && !log.busy
   const error = rejected != null ? weightError(rejected, unit) : log.error || undo.error
   const number = formatNumber(parseFloat(weight.text) || 0, { fixed: true })
@@ -261,6 +261,7 @@ export default function Weight() {
   )
 
   const short = windowHeight < 700
+  const narrow = width < 360
   const rule = numberRule('bodyweight', { unit, recent })
   const top = (
     <View className="gap-1">
@@ -302,11 +303,9 @@ export default function Weight() {
       {top}
       {pending ? <WeightNote icon={CloudOff} title={words.weighIn} text={words.weighInSub} /> : null}
       {failed ? <WeightNote title={t('weight.page.missing')} text={t('weight.page.missingSub')} action={{ label: t('common.tryAgain'), onPress: retryAll }} /> : null}
-      {change != null ? (
+      {week ? (
         <View className="mt-4 items-center">
-          <AppText variant="subheading" role={undefined} className="text-center text-[18px] leading-[24px]">
-            {t(amount < 0.3 ? 'weight.page.same' : change < 0 ? 'weight.page.less' : 'weight.page.more', { amount: formatNumber(amount), unit: wUnit })}
-          </AppText>
+          <AppText variant="subheading" role={undefined} className="text-center text-[18px] leading-[24px]">{week}</AppText>
           <AppText variant="caption" className="text-center">{t('weight.page.averageNote')}</AppText>
         </View>
       ) : null}
@@ -319,7 +318,7 @@ export default function Weight() {
       ) : null}
       {rows.length > 1 ? (
         <View className="mt-3 gap-3">
-          <SegmentedControl options={RANGES.map((value) => ({ value, label: t(`weight.page.range.${value}`) }))} value={range} onChange={setRange} />
+          <SegmentedControl options={RANGES.map((value) => ({ value, label: value === 'quarter' && narrow ? t('weight.page.quarterShort') : t(`weight.page.range.${value}`) }))} value={range} onChange={setRange} />
           {known && inRange.length > 1 ? <WeightTrio values={inRange} unit={shown} /> : null}
         </View>
       ) : null}
@@ -382,7 +381,7 @@ export default function Weight() {
       {queuedToast ? (
         <Toast className={wide ? '' : 'bottom-[84px]'} icon={CloudOff} title={words.title} description={words.description} onDismiss={() => setQueuedToast(false)} />
       ) : null}
-      <UnitAsk />
+      <UnitAsk quiet={seriesFailed || listError != null} />
     </>
   )
 

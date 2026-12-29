@@ -59,18 +59,18 @@ describe('formatSet', () => {
   it('formatSet marks a warm-up only when asked', () => {
     const tt = (k: string) => (k === 'workouts.set.warmupShort' ? 'W' : t(k))
     const set = { reps: 10, weight: 40, is_warmup: true }
-    expect(formatSet(set, { unit: 'lbs', t: tt })).toBe('40 lbs × 10')
-    expect(formatSet(set, { unit: 'lbs', t: tt, markWarmup: true })).toBe('W · 40 lbs × 10')
-    expect(formatSet({ ...set, is_warmup: false }, { unit: 'lbs', t: tt, markWarmup: true })).toBe('40 lbs × 10')
+    expect(formatSet(set, { unit: 'lbs', t: tt })).toBe('40 lb × 10')
+    expect(formatSet(set, { unit: 'lbs', t: tt, markWarmup: true })).toBe('W · 40 lb × 10')
+    expect(formatSet({ ...set, is_warmup: false }, { unit: 'lbs', t: tt, markWarmup: true })).toBe('40 lb × 10')
     expect(formatSet({ is_warmup: true }, { unit: 'lbs', t: tt, markWarmup: true })).toBe('W · —')
   })
 
   it('formatSet reads the set, not the type', () => {
     expect(formatSet({ distance: 5200, duration: 1500 }, { unit: 'kg', t })).toBe('5.2 km · 25:00')
     expect(formatSet({ distance: 5000 }, { unit: 'kg', t })).toBe('5 km')
-    expect(formatSet({ weight: 44.1, duration: 60 }, { unit: 'lbs', t })).toBe('44.1 lbs · 1:00')
+    expect(formatSet({ weight: 44.1, duration: 60 }, { unit: 'lbs', t })).toBe('44.1 lb · 1:00')
     expect(formatSet({ duration: 60 }, { unit: 'kg', t })).toBe('1:00')
-    expect(formatSet({ reps: 8, weight: 60 }, { unit: 'lbs', t })).toBe('60 lbs × 8')
+    expect(formatSet({ reps: 8, weight: 60 }, { unit: 'lbs', t })).toBe('60 lb × 8')
     expect(formatSet({ reps: 8, weight: 0 }, { unit: 'lbs', t })).toBe('8 reps')
     expect(formatSet({ reps: 0, weight: 0 }, { unit: 'lbs', t })).toBe('—')
     expect(formatSet({}, { unit: 'kg', t })).toBe('—')
@@ -79,11 +79,11 @@ describe('formatSet', () => {
   it('formatTarget: no weight is not bodyweight, and a hold is in seconds', () => {
     const o = { unit: 'lbs', t }
     expect(formatTarget({ target_reps: 10, target_weight: 0 }, o)).toBe('10 reps')
-    expect(formatTarget({ target_reps: 10, target_weight: 50 }, o)).toBe('50 lbs × 10')
+    expect(formatTarget({ target_reps: 10, target_weight: 50 }, o)).toBe('50 lb × 10')
     expect(formatTarget({ target_reps: 0, target_weight: 0, target_duration: 20 }, o)).toBe('20s')
-    expect(formatTarget({ target_reps: 0, target_weight: 25, target_duration: 45 }, o)).toBe('25 lbs · 45s')
+    expect(formatTarget({ target_reps: 0, target_weight: 25, target_duration: 45 }, o)).toBe('25 lb · 45s')
     expect(formatTarget({ target_duration: 1500, target_distance: 5000 }, { unit: 'kg', t })).toBe('5 km · 25:00')
-    expect(formatTarget({ target_reps: 0, target_weight: 50 }, o)).toBe('50 lbs')
+    expect(formatTarget({ target_reps: 0, target_weight: 50 }, o)).toBe('50 lb')
     expect(formatTarget({}, o)).toBe('—')
   })
 
@@ -173,4 +173,8 @@ it('needsWeight is for loaded exercises: a floor exercise typed weight_reps may 
   expect(needsWeight({ equipment: 'barbell' })).toBe(true)
   expect(needsWeight({ tracking_type: 'weight_reps', equipment: 'body-only' })).toBe(false)
   expect(needsWeight({ tracking_type: 'reps', equipment: 'dumbbell' })).toBe(false)
+})
+
+test('a set is written in lb, never lbs', () => {
+  expect(formatSet({ weight: 180, reps: 5 }, { unit: 'lbs', t: (k: string) => k })).toBe('180 lb × 5')
 })
