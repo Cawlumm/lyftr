@@ -96,7 +96,7 @@ export function Toast({
     >
       <View className="min-h-14 flex-row items-center gap-3 rounded-3xl py-2 pl-5 pr-3 shadow-lg" style={{ backgroundColor: isDark ? TOAST.dark : TOAST.light }}>
         {onPress ? (
-          <Pressable onPress={onPress} className="flex-row items-center gap-3 flex-1 active:scale-95">
+          <Pressable onPress={onPress} accessibilityRole="button" className="flex-row items-center gap-3 flex-1 active:scale-95">
             {body}
           </Pressable>
         ) : (
