@@ -1571,6 +1571,8 @@
       "rpeClear": "Clear"
     },
     "finished": {
+      "bar_one": "Your bar: {{count}} set",
+      "bar_other": "Your bar: {{count}} sets",
       "mascot": "The Lyftr mascot lifting a barbell",
       "title": "First workout done!",
       "titleStart": "You made a start",

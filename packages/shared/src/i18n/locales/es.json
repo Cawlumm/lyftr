@@ -1618,6 +1618,8 @@
       "rpeClear": "Quitar"
     },
     "finished": {
+      "bar_one": "Tu barra: {{count}} serie",
+      "bar_other": "Tu barra: {{count}} series",
       "mascot": "La mascota de Lyftr levantando una barra",
       "title": "¡Primer entrenamiento hecho!",
       "titleStart": "Ya has empezado",

@@ -179,7 +179,7 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, moves, o
  * only now on its way, and he is still one lower. `hop`: a new number makes him jump once. `onLand`
  * comes with the plate, on the same frame as the haptic.
  */
-export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, both = false, still, label, onLand }: {
+export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, nod = 0, both = false, still, label, onLand }: {
   plates: number
   /** The number whose view this is, when it is already known to be higher. */
   seen?: number
@@ -189,6 +189,8 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   pose: MascotPose
   drop?: boolean
   hop?: number
+  /** Goes up: he and the stack give a little, as under a weight. */
+  nod?: number
   /** Also what he passed last, at his other side. */
   both?: boolean
   /** Less movement: it all stands as it ends, from the first frame, and there is no landing. */
@@ -262,6 +264,16 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
     hopped.current = hop
     if (!still) jump(0, figure * M.home.over, M.home)
   }, [hop, still, jump, figure])
+
+  const nodded = useRef(nod)
+  useEffect(() => {
+    if (nod === nodded.current) return
+    nodded.current = nod
+    // In the air he has nothing to give under.
+    if (still || air.value !== 0) return
+    dip.value = withSequence(withTiming(M.dip, { duration: M.dipMs, easing: out }), withSpring(0, M.dipSpring))
+    squash.value = withSequence(withTiming(M.squash, { duration: M.squashMs, easing: out }), withSpring(0, M.spring))
+  }, [nod, still, air, dip, squash])
 
   // Both views stand on the same spot of ground, so one runs into the other as it shrinks.
   const ratio = then.scale / here.scale

@@ -24,7 +24,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 const start = () => useWorkoutSession.getState().startSession('Day', [], 5, 1, { day_name: 'Day', next_day_name: null })
 const finishFirst = () => act(async () => {
-  useFinished.getState().set({ recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, first: true, name: 'Day', day: '2026-12-21', nextDayName: null, weighted: false, clientId: null, bests: null, week: [], trained: null, weeksHeld: null })
+  useFinished.getState().set({ recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, first: true, name: 'Day', day: '2026-12-21', nextDayName: null, weighted: false, clientId: null, bests: null, plates: [], week: [], trained: null, weeksHeld: null })
   useWorkoutSession.setState({ session: null })
 })
 

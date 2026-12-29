@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Image, Platform, Pressable, Text, View } from 'react-native'
+import { Image, Platform, Pressable, Text, View, type ViewStyle } from 'react-native'
 import Svg, { Ellipse } from 'react-native-svg'
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type AnimatedStyle } from 'react-native-reanimated'
 import { groupOf, removableSet, setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
 import { setOrdinalLabel } from '../SetOptionsSheet'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
@@ -26,10 +26,10 @@ const web = Platform.OS === 'web'
 const APART = 6
 const TARGET = 44
 // Plates of a finished exercise stand this far apart, share of a full-size one.
-const PACKED = 13.4 / 44
+export const PACKED = 13.4 / 44
 // Where the bar begins, in line with the words; where the first plate stands, past the stop; and the
 // room the bar's end and "+" take after the last.
-const START = 20
+export const START = 20
 const LEAD = 36
 const END_ROOM = 58
 // With the minus before the "+": two targets side by side.
@@ -38,7 +38,7 @@ const MOST_PITCH = 60
 
 // The bar and what stands on it, at a set's picture of 44 x 70, smaller on a short phone. `hole` is the
 // plate's hole from the picture's left, where the bar comes out.
-const sizes = (small: boolean) => {
+export const sizes = (small: boolean) => {
   const w = small ? 32 : 44
   const h = small ? 51 : 70
   const k = w / 44
@@ -51,7 +51,7 @@ const sizes = (small: boolean) => {
 // A plate threaded on the bar: the bar runs behind its left side, comes out of its hole and goes on
 // over its face, so no hole shows. `arrive`: it has just been logged and drops onto the bar, or for a
 // moment worth marking flies to it from the big plate. It is already there for everything but the eye.
-function Threaded({ source, small, arrive }: { source: number; small: boolean; arrive?: 'drop' | 'fly' }) {
+export function Threaded({ source, small, arrive, falling }: { source: number; small: boolean; arrive?: 'drop' | 'fly'; /** Where it is, when something else moves it. */ falling?: AnimatedStyle<ViewStyle> }) {
   const { reduced } = useMotion()
   const fall = useSharedValue(0)
   useEffect(() => {
@@ -70,7 +70,7 @@ function Threaded({ source, small, arrive }: { source: number; small: boolean; a
   return (
     <>
       <SoftEllipse width={24 * k} height={7 * k} color="#05142D" opacity={0.4} style={{ left: 25 * k, top: top + thick }} />
-      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: w, height: h }, style]}>
+      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: w, height: h }, falling ?? style]}>
         <Image source={source} style={{ width: w, height: h }} />
       </Animated.View>
       <Rod testID="gym-set-through" style={{ left: from, width: w + 2 - from, top, height: thick, borderTopLeftRadius: thick / 2, borderBottomLeftRadius: thick / 2, boxShadow: '-1.5px 1.5px 2px -1px rgba(5,20,45,0.55)' }} />
@@ -104,11 +104,11 @@ function Oval({ small, clear }: { small: boolean; clear: boolean }) {
 }
 
 // The stop at the bar's left end and the cap at its right.
-function Stop({ small }: { small: boolean }) {
+export function Stop({ small }: { small: boolean }) {
   const { k, mid } = sizes(small)
   return <Rod stops={[0, 0.14, 0.34, 0.6, 1]} style={{ left: START, top: mid - 15.5 * k, width: 11 * k, height: 31 * k, borderRadius: 5 * k }} />
 }
-function Cap({ small, left }: { small: boolean; left: number }) {
+export function Cap({ small, left }: { small: boolean; left: number }) {
   const { k, mid } = sizes(small)
   return <Rod style={{ left, top: mid - 6 * k, width: 7 * k, height: 12 * k, borderRadius: 3.5 * k }} />
 }

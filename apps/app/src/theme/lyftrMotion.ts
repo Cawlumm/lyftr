@@ -189,6 +189,10 @@ export const TAB_MOTION = { marker: spring(520, 40) } as const
 // and nothing waits for it.
 export const RACK_MOTION = { stepMs: 35, ms: 180 } as const
 
+// The finish page: the session's own plates drop onto the bar one after another. All of them are on
+// within `mostMs`, however many; haptics keep `buzzMs` apart, or they run into one buzz.
+export const FINISH_BAR = { waitMs: 350, stepMs: 90, mostMs: 1100, dropMs: 170, dropPx: 46, buzzMs: 60, /** Not waited for longer than this. */ latestMs: 4000 } as const
+
 // Progress: a plate sliding off a bar or back on, and the tower's last three coming down once.
 export const PLATE_SLIDE = { distance: 90, offMs: 170, offStepMs: 50, onDelayMs: 120, onStepMs: 70, spring: spring(300, 25) } as const
 export const TOWER_DROP = { plates: 3, from: 210, delayMs: 60, stepMs: 170, spring: spring(240, 23) } as const

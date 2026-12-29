@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
@@ -15,10 +15,11 @@ import { AuthFrame } from '../auth/AuthFrame'
 import { AppText, Button } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
 import { HIDDEN } from '../ui/hidden'
-import { FADE_ALWAYS, STACK_MOTION } from '../../theme/lyftrMotion'
+import { FADE_ALWAYS, FINISH_BAR, STACK_MOTION } from '../../theme/lyftrMotion'
 import { ChevronRight, Smartphone, TrendingUp } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
 import { Arrive, LayerContext, type Layer } from '../ui/Arrive'
+import { FinishBar } from './FinishBar'
 import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLift'
 import { PickDaySheet } from '../dashboard/PickDaySheet'
 import { Rack, rackSize } from '../dashboard/Rack'
@@ -120,6 +121,15 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
     const timer = setTimeout(() => setLanded(true), STACK_MOTION.latestMs)
     return () => clearTimeout(timer)
   }, [landed])
+  // The bar waits for him: for the plate he stands on, or for his lift.
+  const [ready, setReady] = useState(false)
+  const lifted = useCallback(() => setReady(true), [])
+  useEffect(() => {
+    if (less || ready) return
+    const timer = setTimeout(() => setReady(true), stack && landed ? FINISH_BAR.waitMs : FINISH_BAR.latestMs)
+    return () => clearTimeout(timer)
+  }, [less, ready, landed, stack])
+  const [nod, setNod] = useState(0)
   const saidStyle = useAnimatedStyle(() => ({ opacity: withTiming(landed ? 1 : 0, { duration: STACK_MOTION.fadeMs, reduceMotion: FADE_ALWAYS }) }), [landed])
   const drive = useDrive()
   const falling = useFalling()
@@ -145,9 +155,9 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
         <ScrollView testID="finish-scroll" onLayout={(e) => { room.current = e.nativeEvent.layout.height }} onContentSizeChange={(_w, content) => fit(content)} className="flex-1" style={stack ? [edgeBleed.style, { marginTop: -notch }] : undefined} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: stack ? notch : 28, paddingHorizontal: stack ? edgeBleed.pad : 0, paddingBottom: 16 }}>
           {stack ? (
             <View className={short ? 'mb-1 items-center' : 'mb-4 items-center'} style={{ zIndex: 1 }}>
-              <StackFigure id="finish" both plates={stack.plates} box={{ width: heroW, height: heroH, cx: heroW * 0.45, most: short ? 90 : 132 }} pose="mascotBuddy" drop={stack.drops} still={less} onLand={() => setLanded(true)} label={t('stack.figure', { count: stack.plates })} />
+              <StackFigure id="finish" both plates={stack.plates} box={{ width: heroW, height: heroH, cx: heroW * 0.45, most: short ? 90 : 132 }} pose="mascotBuddy" drop={stack.drops} still={less} nod={nod} onLand={() => setLanded(true)} label={t('stack.figure', { count: stack.plates })} />
             </View>
-          ) : <MascotLift drive={drive} falling={falling} />}
+          ) : <MascotLift drive={drive} falling={falling} onUp={lifted} nod={nod} />}
           <Arrive at={0}><Driven drive={drive} share={1} swells>
             <Animated.View style={saidStyle}>
             <AppText variant="title" headingLevel={1} className={stack && short ? 'mt-1 text-center text-[24px] leading-[29px]' : 'mt-3 text-center text-[32px] leading-[38px]'} style={{ letterSpacing: -0.6 }}>
@@ -173,7 +183,10 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
             ) : !first && finish.nextDayName ? (
               <View testID="finish-next"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{nextWhen(next, todayStr(), finish.nextDayName, t)}</AppText></View>
             ) : null}
-            <View className={`${stack && short ? 'mt-2 py-1.5' : 'mt-5 py-3.5'} flex-row border-y border-surface-border`}>
+            <View className={stack && short ? 'mt-1' : 'mt-3'}>
+              <FinishBar plates={finish.plates} go={ready} still={less} width={heroW} onLast={() => setNod((n) => n + 1)} />
+            </View>
+            <View className={`${stack && short ? 'mt-1 py-1.5' : 'mt-3 py-3'} flex-row border-y border-surface-border`}>
               {first || bests === null ? <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} /> : null}
               <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
               <Stat value={minutes > 0 ? formatNumber(minutes, { decimals: 0, grouped: true }) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />

@@ -9,6 +9,7 @@ import { haptic } from '../../lib/haptics'
 import { client, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { LIFT_FRAMES } from '../ui/brand/liftFrames'
+import { dropShare } from './FinishBar'
 import { FinishScreen } from './FinishScreen'
 
 jest.mock('expo-router', () => {
@@ -175,6 +176,54 @@ describe('FinishScreen', () => {
     useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, less_motion: false } }))
   })
 
+  describe('the bar', () => {
+    const done = (n: number) => ({ exercise_id: n, exercise: { id: n, name: `E${n}` }, notes: '', sets: [true, true].map(set) })
+    const three = { exercises: [done(1), done(2), done(3)] } as unknown as Partial<ActiveSession>
+    const open = async () => {
+      useFinished.getState().set(finished(session([], three), { first: false, trained: ['2026-12-14'], bestSets: new Set(['1:1']) }))
+      await render(<FinishScreen />)
+    }
+
+    it('wears a colour an exercise, cream for the new best', async () => {
+      await open()
+      expect(useFinished.getState().finish!.plates.map((p) => [p.colour, p.apart])).toEqual([
+        ['bright', false], ['bright', false], ['blue', true], ['cream', false], ['bright', true], ['bright', false],
+      ])
+      expect(screen.getByLabelText('Your bar: 6 sets')).toBeTruthy()
+    })
+
+    it('takes its plates after he has landed, a light haptic each; a tap puts the rest on at once', async () => {
+      const light = jest.spyOn(haptic, 'tap').mockImplementation(() => {})
+      jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+      light.mockClear()
+      await open()
+      await fireEvent.press(screen.getByTestId('finish-bar'))
+      expect(light).not.toHaveBeenCalled()
+      await wait(4500)
+      expect(light).toHaveBeenCalledTimes(6)
+      await fireEvent.press(screen.getByTestId('finish-bar'))
+      expect(light).toHaveBeenCalledTimes(6)
+    })
+
+    it('a tap while they fall ends it', async () => {
+      const light = jest.spyOn(haptic, 'tap').mockImplementation(() => {})
+      jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+      await open()
+      light.mockClear()
+      for (let i = 0; i < 100 && light.mock.calls.length === 0; i++) await wait(50)
+      const before = light.mock.calls.length
+      expect(before).toBeLessThan(6)
+      await fireEvent.press(screen.getByTestId('finish-bar'))
+      await wait(2000)
+      expect(light).toHaveBeenCalledTimes(before + 1)
+    })
+
+    it('lets each plate fall in its turn', () => {
+      expect((dropShare as unknown as { __workletHash?: number }).__workletHash).toEqual(expect.any(Number))
+      expect([dropShare(0, 0, 90, 170), dropShare(170, 0, 90, 170), dropShare(90, 1, 90, 170), dropShare(1e6, 5, 90, 170)]).toEqual([0, 1, 0, 1])
+    })
+  })
+
   it('a second workout on one day is done, with no plate', async () => {
     useFinished.getState().set(finished(session([true]), { first: false, trained: ['2026-12-21'] }))
     await render(<FinishScreen />)
@@ -200,7 +249,8 @@ describe('FinishScreen', () => {
     await wait(2500)
     expect(lockedOut).toHaveBeenCalledTimes(1)
     await fireEvent.press(screen.getByTestId('mascot-lift'))
-    expect(landed).toHaveBeenCalledTimes(2)
+    // The bar as it landed, the one plate of the session's own bar, and this tap.
+    expect(landed).toHaveBeenCalledTimes(3)
     await wait(1000)
     expect(lockedOut).toHaveBeenCalledTimes(1)
   })
