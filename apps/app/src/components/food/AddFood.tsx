@@ -98,6 +98,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const [searching, setSearching] = useState(false)
   const [failed, setFailed] = useState<'busy' | 'offline' | null>(null)
   const [reading, setReading] = useState<string | null>(null)
+  const request = useRef(0)
   const [lookup, setLookup] = useState<{ code: string; error: UiMessage | null } | null>(null)
   const [unknown, setUnknown] = useState<string | null>(null)
 
@@ -217,15 +218,19 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   // The search index answers per 100 g with no serving: a packet is read again in full before it is
   // opened (#171). The plus does not: it takes the amount and figures its row shows.
   const openFound = async (food: FoodPortion, code: string, noNumbers: (name: string) => void) => {
+    // Last tap wins: a slow packet read must not open over the food chosen after it.
+    const id = ++request.current
     setReading(code)
     try {
       const product = await client.foodAPI.barcode(code)
+      if (id !== request.current) return
       if (product.no_numbers) noNumbers(product.name)
       else open(portion(product))
     } catch (err) {
+      if (id !== request.current) return
       openStale(food, err)
     } finally {
-      setReading(null)
+      if (id === request.current) setReading(null)
     }
   }
   const openHad = (food: FoodPortion) => {
