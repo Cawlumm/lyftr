@@ -429,11 +429,13 @@ describe('Your plan is ready', () => {
     expect(heading('Day 2: Full body B')).toBeTruthy()
   })
 
-  // Two rows of answers and a line about them pushed the days after the first under the button.
-  it('keeps the answers to one row, so the days after the first are in sight', async () => {
+  // In one sideways row two answers filled a narrow phone and nothing showed there were more.
+  it('shows every answer to change, wrapping where one row is too narrow', async () => {
     await open()
     await toPlan()
-    expect(screen.getByTestId('answer-chips').props.horizontal).toBe(true)
+    const chips = screen.getByTestId('answer-chips')
+    expect(chips.props.horizontal).toBeFalsy()
+    expect(chips.props.className).toContain('flex-wrap')
     expect(screen.queryByText('Tap an answer to change it.')).toBeNull()
   })
 

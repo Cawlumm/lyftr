@@ -1,4 +1,4 @@
-import { Pressable, ScrollView } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { ChevronDown } from '../ui/icons'
@@ -21,8 +21,8 @@ export function AnswerChips({ answers, onChange }: { answers: Answers; onChange:
     equipment: answers.equipment,
   }
   return (
-    // One row, to the page's edges, so the plan under it starts as high as it can.
-    <ScrollView testID="answer-chips" horizontal showsHorizontalScrollIndicator={false} className="-mx-5 grow-0" contentContainerClassName="gap-2 px-5">
+    // Wrapped, not a sideways row: on a narrow phone nothing showed there were more.
+    <View testID="answer-chips" className="flex-row flex-wrap gap-2">
       {QUESTIONS.map((step) => {
         const words = answerWords(t, step, taken)
         return (
@@ -39,6 +39,6 @@ export function AnswerChips({ answers, onChange }: { answers: Answers; onChange:
           </Pressable>
         )
       })}
-    </ScrollView>
+    </View>
   )
 }
