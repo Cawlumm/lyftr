@@ -60,6 +60,8 @@ sudo certbot --nginx -d lyftr.example.com
 
 ## Tell Lyftr your proxy's address
 
+This needs a Lyftr version newer than 1.0.0. Version 1.0.0 ignores the setting.
+
 Do this with every proxy. Lyftr limits sign-in attempts per address. Behind a proxy, every request
 comes from the proxy, so all your users share one address and one limit: a few wrong passwords by
 anyone can lock everyone out for a while.
@@ -124,8 +126,8 @@ Name that machine's address as the log shows it, for example:
 OUTER_PROXY_ADDRESSES=192.168.1.20
 ```
 
-Allow the Lyftr port in that machine only, or in your firewall, if you can. Other visitors cannot
-set their address either way.
+If you can, let only that machine reach the Lyftr port in your firewall. Other visitors cannot set
+their address either way.
 
 ### Proxy in a container (Traefik, Caddy)
 
