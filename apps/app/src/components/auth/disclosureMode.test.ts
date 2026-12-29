@@ -1,4 +1,4 @@
-import { serverDisclosureMode } from './serverDisclosure'
+import { serverDisclosureMode } from './disclosureMode'
 
 const base = { platform: 'ios', cloudOffered: false, ownServerUrl: '', needsOwnServerUrl: false, choice: 'self' as const, isHydrated: true }
 

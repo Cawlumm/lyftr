@@ -7,7 +7,7 @@ import { AppText } from './Typography'
 import { Icon } from './Icon'
 import { Delete } from './icons'
 import { interactive } from './interaction'
-import { decimalMark } from './numberLine'
+import { decimalMark } from './numberRule'
 import { SHEET_SOFT } from './sheetColors'
 
 const ROWS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'del']] as const
