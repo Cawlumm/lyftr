@@ -179,7 +179,7 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
       }}
       onChangeText={(raw) => {
         if (clock) { typeTime(raw); return }
-        const next = sanitizeNumericInput(raw, rule.mode === 'decimal' ? 'decimal' : 'numeric')
+        const next = sanitizeNumericInput(raw, rule.mode === 'decimal' ? 'decimal' : 'numeric', rule.decimals ?? 1)
         latest.current = next
         onChange(next)
       }}

@@ -153,6 +153,19 @@ describe('sanitizeNumericInput', () => {
     expect(dec('')).toBe('')
     expect(dec(',')).toBe('.')
   })
+
+  it('caps fractional digits when decimals is given, with both dot and comma', () => {
+    expect(sanitizeNumericInput('12.34567', 'decimal', 1)).toBe('12.3')
+    expect(sanitizeNumericInput('12,34567', 'decimal', 1)).toBe('12.3')
+    expect(sanitizeNumericInput('1.234,5', 'decimal', 1)).toBe('1.2')
+    expect(sanitizeNumericInput('12.', 'decimal', 1)).toBe('12.')
+    expect(sanitizeNumericInput('12,', 'decimal', 1)).toBe('12.')
+    expect(sanitizeNumericInput('5.257', 'decimal', 2)).toBe('5.25')
+    expect(sanitizeNumericInput('5,257', 'decimal', 2)).toBe('5.25')
+    expect(sanitizeNumericInput('١٢٫٣٤٥', 'decimal', 1)).toBe('12.3')
+    expect(sanitizeNumericInput('12.5', 'decimal', 0)).toBe('12')
+    expect(sanitizeNumericInput('12,5', 'decimal', 0)).toBe('12')
+  })
 })
 
 // Display is the reverse trip: canonical in, the app language's notation out. Each case names

@@ -39,7 +39,7 @@ export function NumberBox({ pad, id, name, label, value, onChange, required }: {
         value={value}
         onFocus={() => pad.open(id)}
         onSubmitEditing={() => pad.submit()}
-        onChangeText={(v) => onChange(sanitizeNumericInput(v, 'decimal'))}
+        onChangeText={(v) => onChange(sanitizeNumericInput(v, 'decimal', 1))}
       />
     )
   }
