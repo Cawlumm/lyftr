@@ -3,7 +3,7 @@ import * as RN from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { HOLD, NumberLine } from './NumberLine'
-import { numberRule } from './numberLine'
+import { numberRule } from './numberRule'
 import { PadKeys, usePad } from './Pad'
 import { useUnitAsk } from '../../lib/useUnitKnown'
 

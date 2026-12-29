@@ -6,7 +6,7 @@ import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
 import { AlertTriangle, ChevronRight } from '../ui/icons'
 import { PRESS, WEB_BUTTON, touchTarget } from '../ui/interaction'
-import { serverDisclosureMode } from './serverDisclosure'
+import { serverDisclosureMode } from './disclosureMode'
 
 const BODY = 'PlusJakartaSans_600SemiBold'
 const webTurn = (ms: number) => (Platform.OS === 'web' && ms ? ({ transitionProperty: 'transform', transitionDuration: `${ms}ms` } as object) : null)

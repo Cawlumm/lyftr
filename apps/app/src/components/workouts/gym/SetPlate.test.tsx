@@ -5,7 +5,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
 import { SetPlate, plateFields } from './SetPlate'
 import { PadContext } from '../../ui/Pad'
-import { createPad } from '../../ui/pad'
+import { createPad } from '../../ui/padState'
 import type { SetField } from '../SetFields'
 import { useSettingsStore } from '../../../lib/lyftr'
 import { useUnitAsk } from '../../../lib/useUnitKnown'

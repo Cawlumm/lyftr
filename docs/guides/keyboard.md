@@ -4,7 +4,7 @@
 
 **The rule: a number a person types on a phone is typed on our pad; words are typed on the phone's keyboard.**
 
-- **State: `ui/pad.ts`** — which number is typed, the first key replaces, what the next one is. **Views: `ui/Pad.tsx`** (`PadKeys`, `PadFoot`, `useFoot`). No screen keeps its own copy.
+- **State: `ui/padState.ts`** — which number is typed, the first key replaces, what the next one is. **Views: `ui/Pad.tsx`** (`PadKeys`, `PadFoot`, `useFoot`). No screen keeps its own copy.
 - A sheet or page: `usePad(order)`, give each `NumberLine` or `NumberBox` the pad and an `id`, put `PadFoot` under the scroll (`FormPage` takes `pad`), and close through `orAway`. The workout has `gym/useGymPad.ts`.
 - The sheet's own button walks ("Next, reps"), then does its work. No second button, and never a focused field beside our keys on a phone (two pads stood on the screen). `inputMode` makes React Native ignore `showSoftInputOnFocus`, so the number is drawn.
 - A screen reader, and a computer on the web, get a real field: Enter is the button, Escape puts away.
