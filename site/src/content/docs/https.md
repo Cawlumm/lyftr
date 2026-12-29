@@ -165,7 +165,13 @@ PORT=127.0.0.1:8080
 ```
 
 A Traefik that runs from a file of its own joins the network the same way. The network is named after
-Lyftr's folder, usually `lyftr_lyftr` (`docker network ls`):
+Lyftr's folder, usually `lyftr_lyftr` (`docker network ls`). Set the same two lines in Lyftr's `.env`;
+`PORT` moves Lyftr off port 80, which Traefik needs:
+
+```bash
+OUTER_PROXY_ADDRESSES=172.28.0.20
+PORT=127.0.0.1:8080
+```
 
 ```yaml
 # Traefik's compose file
@@ -202,8 +208,13 @@ comma-separated. Each must add to the header rather than replace it: in nginx,
 replace the header from senders they do not know, so list the outer service in their trusted proxy
 setting.
 
-Name proxies only, never a range that your users are in. Lyftr refuses ranges that cover large parts
-of the internet, such as `0.0.0.0/0`.
+For a CDN, name every address range it publishes, not only the address in your log: requests arrive
+from all of them. A tunnel client running beside Lyftr (such as `cloudflared`) is different. It is what
+the web container sees, with a local address: the Docker gateway, or its own container's address. Name
+that one.
+
+Name proxies only, never a range that your users are in. Lyftr refuses IPv4 ranges wider than `/12`,
+and IPv6 ranges wider than `/7`.
 
 ## LAN-only? Get a real certificate anyway (recommended)
 

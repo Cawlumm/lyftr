@@ -41,7 +41,7 @@ for entry in $(printf '%s' "${OUTER_PROXY_ADDRESSES:-}" | tr ',\t\r\n' '    '); 
             ;;
         *)
             printf '%s\n' "$address" | grep -Eqx "($octet\.){3}$octet" || fail "'$entry' is not an IP address or range"
-            widest=8 longest=32
+            widest=12 longest=32
             ;;
     esac
     case $entry in
@@ -51,8 +51,8 @@ for entry in $(printf '%s' "${OUTER_PROXY_ADDRESSES:-}" | tr ',\t\r\n' '    '); 
                 '' | *[!0-9]* | ????*) fail "'$entry' has no readable range size after the /" ;;
             esac
             [ "$size" -le "$longest" ] || fail "'$entry' has a range size above $longest"
-            # 0.0.0.0/0, ::/0 and their like: whoever is in the list may claim any address.
-            [ "$size" -ge "$widest" ] || fail "'$entry' covers so much of the internet that any visitor could choose their own address. Name the proxy itself"
+            # Whoever is in the list may claim any address. /12 is Docker's private block, the widest of use.
+            [ "$size" -ge "$widest" ] || fail "'$entry' covers so many addresses that visitors could be among them and choose their own. Name the proxy itself"
             ;;
     esac
     rules="${rules}set_real_ip_from $entry;

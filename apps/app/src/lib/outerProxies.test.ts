@@ -50,8 +50,8 @@ const tail = 'real_ip_header X-Forwarded-For;\nreal_ip_recursive on;\n'
   })
 
   it('names several, addresses and ranges, IPv4 and IPv6', () => {
-    const { conf } = start('172.28.0.1, 10.0.0.0/8,192.168.1.20/32\n2001:db8::1 fc00::/7, ::1, 2001:0db8:0:0:0:0:0:1, fe80::')
-    expect(conf).toBe(['172.28.0.1', '10.0.0.0/8', '192.168.1.20/32', '2001:db8::1', 'fc00::/7', '::1', '2001:0db8:0:0:0:0:0:1', 'fe80::']
+    const { conf } = start('172.28.0.1, 172.16.0.0/12,192.168.1.20/32\n2001:db8::1 fc00::/7, ::1, 2001:0db8:0:0:0:0:0:1, fe80::')
+    expect(conf).toBe(['172.28.0.1', '172.16.0.0/12', '192.168.1.20/32', '2001:db8::1', 'fc00::/7', '::1', '2001:0db8:0:0:0:0:0:1', 'fe80::']
       .map((entry) => `set_real_ip_from ${entry};\n`).join('') + tail)
   })
 
@@ -67,10 +67,10 @@ const tail = 'real_ip_header X-Forwarded-For;\nreal_ip_recursive on;\n'
     expect(conf).toBeNull()
   })
 
-  it.each(['0.0.0.0/0', '::/0', '1.2.3.4/0', '0.0.0.0/1', '128.0.0.0/1', '2000::/3', '10.0.0.1,0.0.0.0/0'])(
+  it.each(['0.0.0.0/0', '::/0', '1.2.3.4/0', '0.0.0.0/1', '128.0.0.0/1', '10.0.0.0/8', '172.0.0.0/11', '2000::/3', '10.0.0.1,0.0.0.0/0'])(
     'refuses %p, which would let a visitor choose their address', (value) => {
       const { failed, conf } = start(value)
-      expect(failed).toContain('any visitor could choose their own address')
+      expect(failed).toContain('visitors could be among them')
       expect(conf).toBeNull()
     })
 
