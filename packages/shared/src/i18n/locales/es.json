@@ -1800,7 +1800,6 @@
       "added": "{{unit}} extra",
       "setDone": "Serie {{n}} hecha",
       "warmupDone": "Calentamiento hecho",
-      "tagDone": "{{tag}} hecha",
       "runDone": "Carrera hecha",
       "startHold": "Empezar",
       "stopAt": "Parar en {{time}}",

@@ -552,7 +552,7 @@ test.describe('Supersets', () => {
     await openGym(page, 390, 844)
       await expect(heading(page)).toHaveAccessibleName(inSuperset)
 
-    await expect(logButton(dialog(page))).toHaveText('A1 done')
+    await expect(logButton(dialog(page))).toHaveText('Set 1 done')
     await logButton(dialog(page)).click()
     await expect(switcherName(page)).toHaveAccessibleName(/^Exercises, 2 of 3, Barbell Row, Superset A, exercise 2 of 2/)
     await expect(dialog(page).getByTestId('gym-announcement')).toContainText('Next: Barbell Row, set 1')
@@ -563,7 +563,7 @@ test.describe('Supersets', () => {
     await expect(dialog(page).getByTestId('gym-announcement')).toContainText('Next: Bench Press, set 2')
     await expect(rest(page)).toBeVisible()
     // Rest never takes the screen: the next set is already up.
-    await expect(logButton(dialog(page))).toHaveText('A2 done')
+    await expect(logButton(dialog(page))).toHaveText('Set 2 done')
 
     const stored = await storedSession(page)
     expect(stored.exercises[0].sets.map((s: { completed: boolean }) => s.completed)).toEqual([true, false])
@@ -634,7 +634,7 @@ test.describe('Supersets', () => {
     await page.setViewportSize({ width: 360, height: 780 })
     await page.goto('/workouts/active')
     const gym = page.getByRole('dialog', { name: 'Entrenamiento' })
-    await expect(logButton(gym)).toHaveText('A1 hecha')
+    await expect(logButton(gym)).toHaveText('Serie 1 hecha')
     await expect(gym.getByTestId('gym-exercise-switcher')).toHaveAccessibleName(/Superserie A, ejercicio 1 de 2/)
     expect(await noHorizontalScroll(page)).toBe(true)
   })

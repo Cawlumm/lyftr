@@ -313,7 +313,6 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const askedHere = asked.current === `${exIdx}:${shown.setIdx}`
   const action = actionFor(rows, exIdx, shown, askedHere)
   const group = groupOf(rows, exIdx)
-  const tag = memberTag(rows, exIdx)
   const ords = setOrdinals(row.sets)
   const done = row.sets.filter((s) => s.completed && !s.is_warmup).length
   // The very first set of a new lifter: the plate, the one hint and the button, and nothing else yet.
@@ -522,7 +521,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
         const open = row.sets.findIndex((s) => !s.completed)
         return open < 0 ? t('gym.plate.ok') : t('gym.plate.backTo', { set: setOrdinalInline(t, ords[open]) })
       }
-      case 'next': return t('gym.plate.next', { name: shortExerciseName(rows[nextIdx].exercise.name) })
+      // Its name, plate and numbers are on screen already; the list has no such place for them.
+      case 'next': return listOnly ? t('gym.plate.next', { name: shortExerciseName(rows[nextIdx].exercise.name) }) : t('gym.plate.nextExercise')
       case 'finish': return t('gym.plate.finish')
       case 'weight': return t('gym.plate.enterWeight')
       case 'reps': return t('gym.plate.enterReps')
@@ -530,7 +530,6 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       default:
         if (bare) return t('gym.plate.noWeight')
         if (set?.is_warmup) return t('gym.plate.warmupDone')
-        if (tag) return t('gym.plate.tagDone', { tag: `${tag}${nth}` })
         if (inputs.distance && row.sets.length === 1) return t('gym.plate.runDone')
         return t('gym.plate.setDone', { n: nth })
     }
@@ -782,8 +781,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const afterRest = restOver ? nextOpenExercise(rows, restGroup?.end ?? restEx) : -1
   // Someone new is told what the clock is for, and which set it leads to.
   const restSet = stage.guided && set && !ords[shown.setIdx].warmup ? t('gym.first.rest', { n: ords[shown.setIdx].ordinal, total: row.sets.filter((s) => !s.is_warmup).length }) : ''
-  // While the button says which lift is next, the strip does not say it again.
-  const said = (i: number) => action === 'next' && i === nextIdx
+  // The strip does not say a lift that is on screen already: the next one's, or the one being done.
+  const said = (i: number) => (action === 'next' && i === nextIdx) || i === face
   const restNext = afterRest >= 0 ? (said(afterRest) ? '' : nextWords(afterRest)) : restSet
   const restStrip = (
     <RestStrip
@@ -793,7 +792,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       onLength={peek == null ? onRestLength : undefined}
       then={then}
       upNext={restNext}
-      overWords={(afterRest >= 0 && said(afterRest)) ? '' : (afterRest >= 0 && restNext) || (set ? place() : nextIdx >= 0 && !said(nextIdx) ? nextWords(nextIdx) : '')}
+      overWords={(afterRest >= 0 && restNext) || (set ? place() : nextIdx >= 0 && !said(nextIdx) ? nextWords(nextIdx) : '')}
       announce={announce}
     />
   )

@@ -186,7 +186,7 @@ it('"Next" after an exercise\'s last set keeps the rest on the page before the n
   await press()
   await press()
   await wait(1000)
-  expect(main()).toHaveTextContent('Next: Lunge')
+  expect(main()).toHaveTextContent('Next exercise')
   await press()
   expect(screen.getByTestId('look-first')).toBeTruthy()
   expect(screen.getByTestId('gym-rest-clock')).toHaveTextContent('1:29')

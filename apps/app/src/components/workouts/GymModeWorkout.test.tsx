@@ -442,11 +442,11 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     const pos = () => { const s = useWorkoutSession.getState(); return [s.gymPhase, s.gymExIdx, s.gymSetIdx, s.restEndsAt != null] }
 
-    await fireEvent.press(screen.getByText('A1 done'))
+    await fireEvent.press(screen.getByText('Set 1 done'))
     expect(pos()).toEqual(['exercise', 1, 0, false])
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Row, set 1'))
 
-    await fireEvent.press(screen.getByText('B1 done'))
+    await fireEvent.press(screen.getByText('Set 1 done'))
     expect(pos()).toEqual(['exercise', 0, 1, true])
     expect(useWorkoutSession.getState().restDurationSec).toBe(75)
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Bench Press, set 2'))
@@ -487,7 +487,7 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
     expect(screen.getByText('1:15')).toBeTruthy()
-    expect(screen.getByText('A2 done')).toBeTruthy()
+    expect(screen.getByText('Set 2 done')).toBeTruthy()
     await view.unmount()
   })
 

@@ -103,7 +103,7 @@ describe('an exercise done', () => {
     await finishBench()
     expect(screen.getByTestId('gym-bar-closed')).toHaveTextContent(/Bench Press done.*190 × 8/)
     expect(screen.getByTestId('gym-exercise-switcher')).toHaveTextContent('Overhead Press')
-    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Next: Overhead Press')
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Next exercise')
     expect(spoken()).toContain('Bench Press done')
     // Nothing moved yet: the next tap does.
     expect(state().gymExIdx).toBe(0)

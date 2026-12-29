@@ -148,14 +148,17 @@ describe('rest', () => {
     buzz.mockRestore()
   })
 
-  it("after an exercise's last set says what comes next once, running and over", async () => {
+  it("after an exercise's last set shows what comes next once, running and over", async () => {
     await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
     await press()
-    expect(main()).toHaveTextContent('Next: Overhead Press')
-    expect(screen.getAllByText('Next: Overhead Press')).toHaveLength(1)
+    // Its name and plate are up already, so the button and the rest do not say it again.
+    expect(main()).toHaveTextContent('Next exercise')
+    expect(main().props.accessibilityLabel).toBe('Next: Overhead Press')
+    expect(screen.getAllByText('Overhead Press')).toHaveLength(1)
+    expect(screen.queryByText('Next: Overhead Press')).toBeNull()
     await wait(120_500)
     expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
-    expect(screen.getAllByText('Next: Overhead Press')).toHaveLength(1)
+    expect(screen.queryByText('Next: Overhead Press')).toBeNull()
   })
 
   it('starts none after the last open set of the workout, and ends the one running', async () => {
@@ -174,6 +177,17 @@ describe('rest', () => {
 })
 
 describe('on the phone', () => {
+  it('does not call the lift one is on the next one, with the rest before it still running', async () => {
+    await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
+    await press()
+    await act(async () => { store().setGymState('exercise', 1, 0) })
+    expect(screen.getByTestId('gym-rest-clock')).toBeTruthy()
+    expect(screen.queryByText('Next: Overhead Press')).toBeNull()
+    await wait(120_500)
+    expect(within(screen.getByTestId('gym-rest-over')).getByText('Set 1 of 3')).toBeTruthy()
+    expect(screen.queryByText('Next: Overhead Press')).toBeNull()
+  })
+
   it('the next exercise takes the rest notice with it', async () => {
     await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
     await press()
