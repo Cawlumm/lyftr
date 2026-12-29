@@ -136,7 +136,7 @@ test('below sm it is a bottom sheet, from sm up a centred dialog', async ({ page
 test('the weigh-in number stands on the middle of its sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await page.getByRole('button', { name: /^(Log weight|Track body weight)$/ }).click()
+  await page.getByRole('button', { name: /^(Log weight|Body weight)$/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Weigh in' })
   const off = () => dialog.getByTestId('number-ghost').evaluate((ghost) => {
     const middle = (el: Element) => el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2

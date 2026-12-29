@@ -409,18 +409,18 @@ describe('the buzz at the end of a rest, offered after the plan', () => {
 })
 
 describe('Your plan is ready', () => {
-  it('shows the real first day by its number, about how long it takes, and the days after it', async () => {
+  it('shows the real first day by its number and its name, about how long it takes, and the days after it', async () => {
     await open()
     await toPlan()
     expect(screen.getAllByTestId('plan-day')).toHaveLength(1)
-    expect(heading('Day 1')).toBeTruthy()
+    expect(heading('Day 1: Full body A')).toBeTruthy()
     expect(screen.getByText('2 exercises, about 15 min')).toBeTruthy()
     expect(screen.getByLabelText('Leg Press, 3 sets of 10 reps')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
     await press(screen.getByText('Then day 2'))
     await waitFor(() => expect(screen.getByLabelText('Goblet Squat, 3 sets of 10 reps')).toBeTruthy())
-    expect(heading('Day 2')).toBeTruthy()
+    expect(heading('Day 2: Full body B')).toBeTruthy()
   })
 
   it('a skipped question is said as what the plan took it to be', async () => {

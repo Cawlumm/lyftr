@@ -2211,10 +2211,10 @@
     "figure_one": "The Lyftr mascot on a stack of {{count}} plate, one for each workout",
     "figure_other": "The Lyftr mascot on a stack of {{count}} plates, one for each workout",
     "passed": "As high as {{thing}}",
-    "next_one": "{{count}} more to reach {{thing}}.",
-    "next_other": "{{count}} more to reach {{thing}}.",
+    "next_one": "{{count}} more training day to reach {{thing}}.",
+    "next_other": "{{count}} more training days to reach {{thing}}.",
     "things": {
-      "step": "a stair",
+      "step": "a step",
       "bench": "a weight bench",
       "table": "a table",
       "counter": "a kitchen counter",
@@ -2243,7 +2243,9 @@
       "shuttle": "the Space Shuttle",
       "board20": "a 20-meter high dive",
       "board27": "a 27-meter high dive"
-    }
+    },
+    "nextStep_one": "{{count}} more training day to your first step up.",
+    "nextStep_other": "{{count}} more training days to your first step up."
   },
   "home": {
     "demo": "Demo account. It resets every hour.",
@@ -2291,8 +2293,8 @@
       "failed": "We couldn't build your plan. Try again."
     },
     "track": {
-      "food": "Track food",
-      "weight": "Track body weight",
+      "food": "Food",
+      "weight": "Body weight",
       "logFood": "Log food"
     },
     "day": {
@@ -2336,12 +2338,13 @@
     },
     "first": {
       "title": "Day {{number}} is ready when you are",
-      "size": "{{size}}. {{first}} first.",
-      "on": "{{day}}: {{size}}. {{first}} first.",
+      "size": "{{size}}.\n{{first}} first.",
+      "on": "{{day}}: {{size}}.\n{{first}} first.",
       "start": "Start day {{number}}",
       "pick": "Pick a day for it",
       "pickOther": "Pick another day",
-      "plan": "See the whole plan"
+      "plan": "See the whole plan",
+      "named": "{{name}}, {{size}}"
     },
     "pickDay": {
       "title": "When do you want to train?"

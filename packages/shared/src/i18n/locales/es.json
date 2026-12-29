@@ -2288,9 +2288,10 @@
     "figure_many": "La mascota de Lyftr sobre una pila de {{count}} discos, uno por entrenamiento",
     "figure_other": "La mascota de Lyftr sobre una pila de {{count}} discos, uno por entrenamiento",
     "passed": "A la altura {{thing}}",
-    "next_one": "A {{count}} día {{thing}}.",
-    "next_many": "A {{count}} días {{thing}}.",
-    "next_other": "A {{count}} días {{thing}}.",
+    "next_one": "Te falta {{count}} día de entreno para llegar a la altura {{thing}}.",
+    "next_many": "Te faltan {{count}} días de entreno para llegar a la altura {{thing}}.",
+    "nextStep_many": "Te faltan {{count}} días de entreno para subir tu primer escalón.",
+    "next_other": "Te faltan {{count}} días de entreno para llegar a la altura {{thing}}.",
     "things": {
       "step": "de un escalón",
       "bench": "de un banco de pesas",
@@ -2321,7 +2322,9 @@
       "shuttle": "del transbordador espacial",
       "board20": "de una plataforma de salto de 20 metros",
       "board27": "de una plataforma de salto de 27 metros"
-    }
+    },
+    "nextStep_one": "Te falta {{count}} día de entreno para subir tu primer escalón.",
+    "nextStep_other": "Te faltan {{count}} días de entreno para subir tu primer escalón."
   },
   "home": {
     "demo": "Cuenta de demostración. Se borra cada hora.",
@@ -2370,8 +2373,8 @@
       "failed": "No pudimos crear tu plan. Inténtalo de nuevo."
     },
     "track": {
-      "food": "Registrar comida",
-      "weight": "Registrar peso corporal",
+      "food": "Comida",
+      "weight": "Peso corporal",
       "logFood": "Registrar comida"
     },
     "day": {
@@ -2416,12 +2419,13 @@
     },
     "first": {
       "title": "El día {{number}} te espera",
-      "size": "{{size}}. Primero, {{first}}.",
-      "on": "{{day}}: {{size}}. Primero, {{first}}.",
+      "size": "{{size}}.\nPrimero, {{first}}.",
+      "on": "{{day}}: {{size}}.\nPrimero, {{first}}.",
       "start": "Empezar el día {{number}}",
       "pick": "Elegir un día",
       "pickOther": "Elegir otro día",
-      "plan": "Ver todo el plan"
+      "plan": "Ver todo el plan",
+      "named": "{{name}}, {{size}}"
     },
     "pickDay": {
       "title": "¿Cuándo quieres entrenar?"

@@ -193,7 +193,7 @@ test('Home builds the plan that onboarding did not', async ({ page, request }) =
   await page.goto('/')
   await expect(next(page).getByRole('heading', { name: 'Get a plan made for you' })).toBeVisible(SLOW)
   await expect(page.getByText('kcal', { exact: false })).toHaveCount(0)
-  await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
+  await expect(page.getByTestId('home-track')).toHaveText(['Food', 'Body weight'])
 
   await press(page, 'Build my plan')
   await expect(next(page)).toContainText('Day 1 is ready when you are', SLOW)
