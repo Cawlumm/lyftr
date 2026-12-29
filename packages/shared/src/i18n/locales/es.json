@@ -2015,7 +2015,6 @@
     "history": {
       "lastTime": "Última vez · {{when}}",
       "openWorkout": "Abrir ese entrenamiento",
-      "open": "Abrir",
       "metric": {
         "est_1rm": {
           "label": "Máx. est.",
@@ -2058,7 +2057,7 @@
       "lastDone": "Última vez: {{date}}",
       "showAll": "Ver todo",
       "oneInRange": "Solo un entrenamiento en este período",
-      "tapHint": "Toca un punto para ver ese entrenamiento",
+      "tapHint": "Desliza por la línea para cargar ese día",
       "legendRecord": "Marca",
       "weekly": "Un punto por semana",
       "monthly": "Un punto por mes",

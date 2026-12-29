@@ -1949,7 +1949,6 @@
     "history": {
       "lastTime": "Last time · {{when}}",
       "openWorkout": "Open that workout",
-      "open": "Open",
       "metric": {
         "est_1rm": {
           "label": "Est. max",
@@ -1992,7 +1991,7 @@
       "lastDone": "Last done {{date}}",
       "showAll": "Show all",
       "oneInRange": "Only one workout in this range",
-      "tapHint": "Tap a point to see that workout",
+      "tapHint": "Slide along the line to load that day",
       "legendRecord": "Best",
       "weekly": "One point per week",
       "monthly": "One point per month",

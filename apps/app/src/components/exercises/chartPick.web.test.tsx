@@ -47,3 +47,12 @@ it('the keys step through them and Enter pins', async () => {
 it('lists every point for a screen reader, in order', () => {
   expect(tree.root.findAllByType('li' as never).map((li) => li.props.children)).toEqual(['point 0', 'point 1', 'point 2'])
 })
+
+it('with no tooltip, says the session the keys are on', async () => {
+  // The layer listens for Escape on the page.
+  Object.assign(globalThis, { document: { addEventListener: () => {}, removeEventListener: () => {} } })
+  await act(async () => tree.update(<ChartTooltip label="How it moved" points={points} width={300} height={160} selected={1} onSelect={onSelect} describe={(i) => [`point ${i}`]} tooltip={false} />))
+  expect(tree.root.find((n) => n.props.role === 'status').props.children).toBe('point 1')
+  await act(async () => tree.update(<></>))
+  delete (globalThis as { document?: unknown }).document
+})

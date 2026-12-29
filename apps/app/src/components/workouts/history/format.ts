@@ -12,7 +12,21 @@ export const weightText = (lbs: number, unit: string): string => `${formatNumber
 export const metricNumber = (m: Pick<ExerciseMetric, 'kind'>, raw: number, unit: string): number =>
   m.kind === 'reps' ? raw : m.kind === 'volume' ? displayVolume(raw, unit) : displayWeight(raw, unit)
 
-export const metricText = (m: Pick<ExerciseMetric, 'kind'>, raw: number, unit: string): string =>
+type Metric = Pick<ExerciseMetric, 'kind'> & Partial<Pick<ExerciseMetric, 'id'>>
+// An estimate is not known to a tenth, so it does not claim one.
+const metricDecimals = (m: Metric) => (m.kind === 'weight' && m.id !== 'est_1rm' ? 1 : 0)
+
+/** A number the reader sees, written as finely as its metric is known. */
+export const metricFigure = (m: Metric, shown: number): string => formatNumber(shown, { decimals: metricDecimals(m), grouped: true })
+
+/** How far one value is from another, between the two as they are written. */
+export const metricChange = (m: Metric, from: number, to: number, unit: string): number => {
+  const k = 10 ** metricDecimals(m)
+  const seen = (raw: number) => Math.round(metricNumber(m, raw, unit) * k)
+  return (seen(to) - seen(from)) / k
+}
+
+export const metricText = (m: Metric, raw: number, unit: string): string =>
   m.kind === 'reps'
     ? repsText(raw)
-    : `${formatNumber(metricNumber(m, raw, unit), { decimals: m.kind === 'volume' ? 0 : 1, grouped: true })} ${weightShort(unit)}`.trim()
+    : `${metricFigure(m, metricNumber(m, raw, unit))} ${weightShort(unit)}`.trim()

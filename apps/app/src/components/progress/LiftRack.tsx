@@ -70,7 +70,8 @@ function BarEnd({ side, tip, half, line, z }: { side: 1 | -1; tip: number; half:
   )
 }
 
-function Bar({ draw, width, size, z }: { draw: Extract<RackRow['draw'], { kind: 'bar' }>; width: number; size: RowSize; z: number }) {
+/** A loaded bar whose plates slide off and on as the load changes. `all`: every load it is given. */
+export function SlidingBar({ draw, width, size, z }: { draw: Extract<RackRow['draw'], { kind: 'bar' }>; width: number; size: RowSize; z: number }) {
   const { isDark } = useTheme()
   const half = width / 2
   // Every plate this bar wears on any look, so one that comes back slides the way it left.
@@ -141,7 +142,7 @@ export function LiftRack({ rows, label, short = false, hrefOf }: {
             <View {...HIDDEN} style={{ height: size.box, overflow: 'hidden', pointerEvents: 'none' }}>
               {width ? (
                 row.draw.kind === 'bar'
-                  ? <Bar draw={row.draw} width={width} size={size} z={z} />
+                  ? <SlidingBar draw={row.draw} width={width} size={size} z={z} />
                   : <Shapes shapes={stillShapes(row.draw, width, size)} />
               ) : null}
             </View>
