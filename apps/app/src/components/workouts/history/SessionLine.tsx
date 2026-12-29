@@ -121,20 +121,21 @@ export function SessionLine({ data, width, height, label, whole, format, over, k
     onKeep(i)
   }
 
+  const steps = {
+    accessible: true,
+    accessibilityRole: 'adjustable' as const,
+    accessibilityLabel: label,
+    accessibilityValue: { text: data[shown ?? last].said },
+    accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
+    onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => by(e.nativeEvent.actionName === 'increment' ? 1 : -1),
+  }
+
   return (
     <View
       ref={node}
       collapsable={false}
       testID="session-line"
-      {...(native ? {
-        ...pan.panHandlers,
-        accessible: true,
-        accessibilityRole: 'adjustable' as const,
-        accessibilityLabel: label,
-        accessibilityValue: { text: data[shown ?? last].said },
-        accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
-        onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => by(e.nativeEvent.actionName === 'increment' ? 1 : -1),
-      } : null)}
+      {...(native ? { ...pan.panHandlers, ...steps } : null)}
     >
       <Svg width={width} height={height}>
         <Line x1={0} y1={ground} x2={width} y2={ground} stroke={colors.border} strokeWidth={1.5} />
