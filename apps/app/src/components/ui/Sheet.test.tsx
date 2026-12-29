@@ -1,4 +1,5 @@
 import { Animated, Platform, Text } from 'react-native'
+import * as Haptics from 'expo-haptics'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Sheet, SHEET_ANIM_MS, SHEET_CLOSE_MAX_MS } from './Sheet'
@@ -59,6 +60,20 @@ describe('Sheet and a screen reader', () => {
       if (typeof node.type === 'string' && node.props.onClick) expect(node.props.accessible).toBe(false)
     }
   })
+})
+
+// A browser refuses to vibrate before anything was pressed, and logs that as an error: a link can open a sheet.
+it.each([['ios', 1], ['android', 1], ['web', 0]] as const)('on %s an opening sheet is felt %s times', async (platform, times) => {
+  const os = Platform.OS
+  Platform.OS = platform
+  const felt = jest.spyOn(Haptics, 'selectionAsync').mockResolvedValue(undefined)
+  try {
+    await render(<Sheet open haptic="selection" onClose={() => {}}>{null}</Sheet>)
+    expect(felt).toHaveBeenCalledTimes(times)
+  } finally {
+    Platform.OS = os
+    felt.mockRestore()
+  }
 })
 
 describe('Sheet onClosed', () => {
