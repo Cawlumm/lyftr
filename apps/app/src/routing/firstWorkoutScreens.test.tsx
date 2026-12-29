@@ -31,7 +31,7 @@ const done = (n: number) => ({ id: n, name: `W${n}`, duration: 60, started_at: `
 
 const settings = (over: object) => useSettingsStore.setState(({ settings: s }) => ({
   loaded: true, loadFailed: false,
-  settings: { ...s, onboarded_at: 'x', days_per_week: 3, experience: 'new', calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65, workout_layout: 'list', ...over } as never,
+  settings: { ...s, onboarded_at: 'x', days_per_week: 3, experience: 'new', calorie_target: 2000, protein_target: 150, carb_target: 250, fat_target: 65, targets_chosen: false, workout_layout: 'list', ...over } as never,
 }))
 
 beforeEach(async () => {
@@ -76,7 +76,7 @@ describe('Home', () => {
   })
 
   it('shows what is left to someone who set a target', async () => {
-    settings({ calorie_target: 2600 })
+    settings({ calorie_target: 2600, targets_chosen: true })
     serve()
     await render(<Home />)
     expect(await screen.findByText('2,600 left')).toBeTruthy()
