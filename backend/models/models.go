@@ -242,7 +242,7 @@ type Set struct {
 type WeightLog struct {
 	ID       int64     `json:"id" db:"id"`
 	UserID   int64     `json:"user_id" db:"user_id"`
-	Weight   float64   `json:"weight" db:"weight"` // raw value in user's preferred unit (lbs or kg)
+	Weight   float64   `json:"weight" db:"weight"` // weight in pounds (lbs)
 	Notes    string    `json:"notes,omitempty" db:"notes"`
 	LoggedAt time.Time `json:"logged_at" db:"logged_at"`
 	// LoggedOn is the calendar day this weigh-in belongs to (see FoodLog.LoggedOn).
