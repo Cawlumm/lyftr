@@ -357,3 +357,15 @@ it('today has no day after it: the arrow stands, and does nothing', async () => 
   await act(async () => {})
   expect(screen.getByRole('button', { name: 'Next day' }).props.accessibilityState).toMatchObject({ disabled: true })
 })
+
+it('an empty day shows "Set your targets" only when no target is set', async () => {
+  const withTarget = await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText(i18n.t('food.day.emptyTitle'))).toBeTruthy())
+  expect(screen.queryByRole('button', { name: i18n.t('food.day.setTargets') })).toBeNull()
+  await withTarget.unmount()
+
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, targets_chosen: false } }))
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText(i18n.t('food.day.emptyTitle'))).toBeTruthy())
+  expect(screen.getByRole('button', { name: i18n.t('food.day.setTargets') })).toBeTruthy()
+})

@@ -276,7 +276,7 @@ export function FoodDay() {
       {!isToday && entries.length ? (
         <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} disabled={copying} onPress={() => { void copyDay.run() }} />
       ) : null}
-      {nothingYet || (answered && target === undefined) ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
+      {answered && target === undefined ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
     </View>
   )
 
