@@ -114,21 +114,58 @@ describe('the quick weigh-in', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
-  it('with no answer says so, and still logs without a connection', async () => {
+  const offline = () => {
     jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
     save.mockRejectedValue(new Error('down'))
-    const view = await quick()
+  }
+
+  // A basement gym: today stays one press.
+  it('with no answer, logs today in one press', async () => {
+    offline()
+    const view = await quick(log(5, older, 180))
     await press('Save')
-    expect(screen.getByText('Could not check that day')).toBeTruthy()
-    expect(useLogOutbox.getState().entries).toHaveLength(0)
-    await press('Save anyway')
+    expect(screen.queryByText('Could not check that day')).toBeNull()
     expect(useLogOutbox.getState().entries).toMatchObject([{ state: 'pending', payload: { weight: 180, logged_on: today } }])
     expect(view.queued).toHaveBeenCalled()
   })
 
+  it('with no answer, still asks when the phone knows today is taken', async () => {
+    offline()
+    useLogOutbox.setState({ entries: [waiting(today, 190)] })
+    await quick()
+    await press('Save')
+    expect(screen.getByText('You already did today')).toBeTruthy()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('does not wait more than two seconds for the look', async () => {
+    jest.spyOn(client.weightAPI, 'list').mockImplementation(() => new Promise(() => {}) as never)
+    await quick(log(5, older, 180))
+    jest.useFakeTimers()
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    await act(async () => { await jest.advanceTimersByTimeAsync(1900) })
+    expect(save).not.toHaveBeenCalled()
+    await act(async () => { await jest.advanceTimersByTimeAsync(200) })
+    expect(save).toHaveBeenCalledTimes(1)
+    jest.useRealTimers()
+  })
+
+  it('with no answer, says so for another day and saves only when told to', async () => {
+    offline()
+    const view = await quick(log(5, older, 180))
+    await backDate(taken)
+    await press('Save')
+    expect(screen.getByText('Could not check that day')).toBeTruthy()
+    expect(useLogOutbox.getState().entries).toHaveLength(0)
+    await press('Save anyway')
+    expect(useLogOutbox.getState().entries).toMatchObject([{ state: 'pending', payload: { weight: 180, logged_on: taken } }])
+    expect(view.queued).toHaveBeenCalled()
+  })
+
   it('with no answer, Cancel saves nothing and leaves the sheet', async () => {
-    jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
-    const view = await quick()
+    offline()
+    const view = await quick(log(5, older, 180))
+    await backDate(taken)
     await press('Save')
     await press('Cancel')
     expect(save).not.toHaveBeenCalled()

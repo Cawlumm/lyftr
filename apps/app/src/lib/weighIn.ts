@@ -1,6 +1,8 @@
 import { dayToInstant, entryDay, relativeDayLabel, daysBetween, latestWeighIn, mergePendingWeights, todayStr, formatDay, type WeightLog } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore } from './lyftr'
-import { SAVE_WAIT_MS } from './queuedSave'
+
+/** How long a press waits for the look at a day. */
+const LOOK_WAIT_MS = 2000
 
 /** The second weigh-in of a day, taken for the first one: the entry keeps its place. */
 export const replaceWeighIn = (old: WeightLog, lbs: number, notes: string) =>
@@ -20,7 +22,7 @@ export async function weighInOn(day: string, except?: number): Promise<WeightLog
   const waiting = latestWeighIn(waitingFor(day), undefined)
   if (waiting) return waiting
   let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), SAVE_WAIT_MS) })
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), LOOK_WAIT_MS) })
   const rows = await Promise.race([client.weightAPI.list({ from: day, to: day, limit: 2 }), late]).finally(() => clearTimeout(timer))
   return (rows ?? []).find((l) => l.id !== except && entryDay(l) === day)
 }

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { entryDay, useAsyncAction, type WeightLog } from '@lyftr/shared'
+import { entryDay, todayStr, useAsyncAction, type WeightLog } from '@lyftr/shared'
 import { useLogOutbox } from './lyftr'
 import { saveWeightLog } from './saveLog'
 import { replaceWeighIn, weighInOn } from './weighIn'
 
 // A new weigh-in: the day is looked at first, and a taken one is asked about (WeighInAgain). With
-// no answer from the server that is said too, and it can still be saved, which keeps it on the
-// phone like any other.
+// no answer from the server, today is saved like any other unless this phone knows it is taken:
+// logging without a connection stays one press. Another day is said to be unchecked first.
 
 export interface WeighInDraft {
   day: string
@@ -50,7 +50,7 @@ export function useWeighInSave({ onDone, failed }: {
     try {
       first = shown && entryDay(shown) === draft.day ? shown : await weighInOn(draft.day)
     } catch {
-      first = null
+      first = draft.day === todayStr() ? undefined : null
     }
     if (first === undefined) await save.run(draft)
     else setQuestion({ first, draft })

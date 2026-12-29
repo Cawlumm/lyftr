@@ -213,7 +213,7 @@ export default function Weight() {
     void log.add({ day: todayStr(), lbs: weight.toLbs() }, today)
   }
   // A removed weigh-in goes back as it was, at its own day and time.
-  const undo = (entry: WeightLog) => { void log.add({ day: entryDay(entry), lbs: entry.weight, notes: entry.notes, at: entry.logged_at }) }
+  const undo = (entry: WeightLog) => { void log.add({ day: entryDay(entry), lbs: entry.weight, notes: entry.notes, at: entry.logged_at }, today) }
 
   const editPending = (e: WeightOutboxEntry) => {
     fill(e.payload.weight)
@@ -227,7 +227,7 @@ export default function Weight() {
     if (weightError(w, unit)) { setRejected(w); return }
     setRejected(null)
     const { logged_on: day, notes } = refused.payload
-    void log.add({ day, lbs: weight.toLbs(), notes: typeof notes === 'string' ? notes : '', replaces: refused.client_id })
+    void log.add({ day, lbs: weight.toLbs(), notes: typeof notes === 'string' ? notes : '', replaces: refused.client_id }, today)
   }
 
   // A tall window can hold the first page whole, so nothing scrolls and onScroll never fires;
