@@ -69,10 +69,6 @@ export const classifyNetworkError = (err: any): NetworkFailure => {
   return 'unknown'
 }
 
-// CORS is a browser concept — a native app sends no Origin header, so the backend never
-// evaluates it. Mentioning it on mobile sends self-hosters chasing a non-existent problem.
-const isWeb = (): boolean => typeof document !== 'undefined'
-
 // The same failure has to be said two different ways, because it is read in two very
 // different moments.
 //
@@ -127,7 +123,7 @@ export const networkFailureMessage = (err: any, detail: MessageDetail = 'brief')
     case 'unreachable':
       return i18n.t('errors.network.full.unreachable')
     default: {
-      const base = i18n.t(isWeb() ? 'errors.network.full.unknownWeb' : 'errors.network.full.unknownNative')
+      const base = i18n.t('errors.network.full.unknown')
       // Surface the raw native reason rather than guessing: an unmatched string is exactly
       // the case where our copy would otherwise be confidently wrong.
       const detail = nativeErrorDetail(err)

@@ -1,4 +1,5 @@
 import '../../testing/phoneSwitchOn'
+import { TextInput } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
@@ -217,6 +218,19 @@ describe('create account', () => {
     await press('Create account')
     expect(mockAccount.register).toHaveBeenCalledWith('a@lyftr.local', 'word12345', { inviteCode: undefined, consent: true })
     expect(screen.getByText(i18n.t('errors.api.codes.EMAIL_TAKEN'))).toBeTruthy()
+  })
+
+  it('keeps its button live and goes to what is missing', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => {})
+    const went = () => (focus.mock.contexts.at(-1) as unknown as { props: { id: string } }).props.id
+    await render(<CreateAccount />)
+    await press('Create account')
+    expect(went()).toBe('account-email')
+    await type('Email', 'a@lyftr.local')
+    await press('Create account')
+    expect(went()).toBe('account-new-password')
+    expect(mockAccount.register).not.toHaveBeenCalled()
+    focus.mockRestore()
   })
 
   it('makes the account once when only what follows failed', async () => {

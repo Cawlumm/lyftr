@@ -17,7 +17,7 @@ export function ExperienceStep({ experience, onAnswer, ...frame }: Props) {
   const { t } = useTranslation()
   const compact = useCompact()
   return (
-    <OnboardingStep {...frame} title={t('onboarding.experience.title')} subtitle={t('onboarding.experience.subtitle')}>
+    <OnboardingStep {...frame} title={t('onboarding.experience.title')} subtitle={t('onboarding.experience.subtitle')} middle>
       <ChoiceGroup label={t('onboarding.experience.title')}>
         {EXPERIENCE_OPTIONS.map((o, i) => (
           <Arrive key={o.value} at={i + 1}>

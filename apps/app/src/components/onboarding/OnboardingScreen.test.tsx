@@ -149,6 +149,12 @@ describe('the questions', () => {
     }
   })
 
+  it('three answers stand in the middle of the room under their question', async () => {
+    await open()
+    await skip()
+    expect(screen.getByTestId('step-middle').props.className).toContain('justify-center')
+  })
+
   it('an answer moves on and saves itself alone, and Back returns with it picked', async () => {
     await open()
     await pickGoal()
@@ -421,6 +427,14 @@ describe('Your plan is ready', () => {
     await press(screen.getByText('Then day 2'))
     await waitFor(() => expect(screen.getByLabelText('Goblet Squat, 3 sets of 10 reps')).toBeTruthy())
     expect(heading('Day 2')).toBeTruthy()
+  })
+
+  // Two rows of answers and a line about them pushed the days after the first under the button.
+  it('keeps the answers to one row, so the days after the first are in sight', async () => {
+    await open()
+    await toPlan()
+    expect(screen.getByTestId('answer-chips').props.horizontal).toBe(true)
+    expect(screen.queryByText('Tap an answer to change it.')).toBeNull()
   })
 
   it('a skipped question is said as what the plan took it to be', async () => {

@@ -86,6 +86,8 @@ export const STEP_MOTION = {
   arrive: { y: [18, 34, 30, 26, 22, 20], delay: [70, 92, 112, 130, 145, 157], fadeMs: 140, spring: spring(320, 26) },
   // Nothing was answered: everything together, barely moving.
   quiet: { y: 6, delay: 60, ms: 180 },
+  // The next question's words wait for the answer flying over their place to land.
+  heading: { delay: 420, fadeMs: 180 },
   // Into Building the words wait for the bar to pass them.
   buildingDelay: 100,
   chromeMs: 160, chromeOutMs: 110,

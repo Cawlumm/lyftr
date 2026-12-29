@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useState } from 'react'
-import { Platform, Text, View } from 'react-native'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Platform, Text, View, type TextInputInstance } from 'react-native'
 import { AuthScaffold } from '../AuthScaffold'
 import { PasswordRule } from '../ui'
 import { AuthField, AuthError, AuthLink, AuthPill, Footer } from '../authui'
@@ -27,6 +27,10 @@ export function RegisterScreen() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [inviteCode, setInviteCode] = useState('')
   const [consent, setConsent] = useState(false)
+  const emailBox = useRef<TextInputInstance>(null)
+  const passwordBox = useRef<TextInputInstance>(null)
+  const confirmBox = useRef<TextInputInstance>(null)
+  const inviteBox = useRef<TextInputInstance>(null)
   const [refusedCode, setRefusedCode] = useState<string | null>(null)
   // Only the email check lands here now — the password rules render under their own
   // fields as the user types (see below), so this holds the one error that has nowhere
@@ -77,14 +81,13 @@ export function RegisterScreen() {
   // drifted apart; now neither app can accept a password the other refuses.
   const rules = newPasswordRules({ password, confirm: passwordConfirm })
   const submit = async () => {
-    if (!looksLikeEmail(email)) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
-    // Backstop — the button is disabled until the password rules pass; they show their own
-    // state under the fields, so that button explains itself.
-    if (!rules.ready) return
-    // A missing invite code or agreement has no such line, and a dead button with no reason is
-    // a dead end (and unreachable by a screen reader). The button stays live and says what is
-    // missing, right above itself.
-    if (askInvite && inviteCode.trim() === '') { setLocalError({ key: 'auth.validation.inviteRequired' }); return }
+    // The button is always live: a dead one gives no reason and a screen reader cannot reach it.
+    // It goes to the first field still missing.
+    if (!looksLikeEmail(email)) { setLocalError({ key: 'auth.validation.emailInvalid' }); emailBox.current?.focus(); return }
+    // The password rules say what is wrong under their fields.
+    if (rules.length !== 'ok') { passwordBox.current?.focus(); return }
+    if (rules.match !== 'ok') { confirmBox.current?.focus(); return }
+    if (askInvite && inviteCode.trim() === '') { setLocalError({ key: 'auth.validation.inviteRequired' }); inviteBox.current?.focus(); return }
     if (terms && !consent) { setLocalError({ key: 'errors.api.codes.CONSENT_REQUIRED' }); return }
     setLocalError(null)
     setRefusedCode(null)
@@ -156,6 +159,7 @@ export function RegisterScreen() {
         ) : (
           <Fragment key="form">
             <AuthField
+              ref={emailBox}
               id="email"
               label={t('auth.field.email')}
               value={email}
@@ -167,6 +171,7 @@ export function RegisterScreen() {
               placeholder={t('auth.field.emailPlaceholder')}
             />
             <AuthField
+              ref={passwordBox}
               id="password"
               label={t('auth.field.password')}
               password
@@ -178,6 +183,7 @@ export function RegisterScreen() {
               <PasswordRule state={rules.length}>{lengthRuleLabel(password)}</PasswordRule>
             </View>
             <AuthField
+              ref={confirmBox}
               id="password-confirm"
               label={t('auth.field.confirmPassword')}
               password
@@ -191,6 +197,7 @@ export function RegisterScreen() {
             </View>
             {askInvite ? (
               <AuthField
+                ref={inviteBox}
                 id="invite-code"
                 label={t('auth.field.inviteCode')}
                 value={inviteCode}
@@ -209,7 +216,7 @@ export function RegisterScreen() {
             ) : null}
             {said && !emailError && !inviteError ? <AuthError message={said} /> : null}
             <View style={{ marginTop: 26 }}>
-              <Button size="pill" title={t('auth.register.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.register.submit')} disabled={!rules.ready} trailingIcon={ArrowRight} />
+              <Button size="pill" title={t('auth.register.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.register.submit')} trailingIcon={ArrowRight} />
             </View>
             {haveAccount}
           </Fragment>

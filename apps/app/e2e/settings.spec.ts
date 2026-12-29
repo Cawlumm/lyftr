@@ -6,7 +6,7 @@ import { test, expect } from './fixtures'
 // #17: Settings embeds an editable API server field. Differences from the Vite page:
 //  - Settings has one line naming the server, which opens its own page with the field and its
 //    Test & save button, with no "Server settings" disclosure (that is the sign-in screens' ServerRow);
-//  - the field is labelled "Server URL", and the blank state reads "Default backend".
+//  - the field is labelled "Server URL", and the blank state reads "Default server".
 // The editor's own validation / connect behaviour is covered by auth.spec.ts on the
 // sign-in screen, so it is not re-tested here.
 
@@ -27,7 +27,7 @@ test('Settings exposes an editable API server: change persists and resets in-app
   await field.fill('')
   await page.getByRole('button', { name: /test & save/i }).click()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('server_url'))).toBeNull()
-  await expect(page.getByText('Default backend').locator('visible=true').first()).toBeVisible()
+  await expect(page.getByText('Default server').locator('visible=true').first()).toBeVisible()
 })
 
 // A server that accepts the connection and never answers (a wrong address on a gym's wifi) used to

@@ -313,10 +313,10 @@
     },
     "server": {
       "title": "Servidor",
-      "footnote": "El backend autoalojado al que se conecta esta app. Deja la URL en blanco para usar el predeterminado.",
+      "footnote": "El servidor al que se conecta esta app. Deja la dirección en blanco para usar el predeterminado.",
       "backend": {
-        "label": "Backend",
-        "default": "Backend predeterminado"
+        "label": "Dirección",
+        "default": "Servidor predeterminado"
       },
       "url": {
         "label": "URL del servidor",
@@ -823,9 +823,8 @@
         "certificateUntrustedIos": "Este dispositivo no confía en el certificado del servidor. La mejor solución: dale al servidor un certificado real — un proxy inverso puede emitir uno para un nombre de host de red local sin abrir puertos. O instala tu propia CA como perfil y actívala en Ajustes → General → Información → Ajustes de confianza de los certificados, con lo que todas las apps del dispositivo confiarán en ella, no solo Lyftr.",
         "hostnameMismatch": "El certificado del servidor no cubre esta dirección. Vuelve a emitirlo con este nombre de host o esta IP en el Nombre alternativo del sujeto (SAN) del certificado.",
         "timeout": "El servidor no respondió a tiempo. Revisa que esté en marcha y accesible desde este dispositivo.",
-        "unreachable": "No se pudo conectar con el servidor. Revisa la URL y que el backend esté en marcha.",
-        "unknownWeb": "No se puede conectar con el servidor. Revisa la URL, que el backend esté en marcha y que permita el origen de esta app (CORS).",
-        "unknownNative": "No se puede conectar con el servidor. Revisa la URL y que el backend esté en marcha y accesible desde este dispositivo.",
+        "unreachable": "No se pudo conectar con el servidor. Revisa tu conexión y la dirección del servidor.",
+        "unknown": "No se puede conectar con el servidor. Revisa tu conexión y la dirección del servidor.",
         "withDetail": "{{message}} ({{detail}})"
       }
     },
@@ -1238,7 +1237,7 @@
         "breakfast": "Copiar el desayuno a hoy",
         "lunch": "Copiar el almuerzo a hoy",
         "dinner": "Copiar la cena a hoy",
-        "snacks": "Copiar los snacks a hoy"
+        "snacks": "Copiar los tentempiés a hoy"
       },
       "gramsProtein": "g de proteína",
       "gramsCarbs": "g de carbos",
@@ -1259,7 +1258,7 @@
         "breakfast": "Añadir más al desayuno",
         "lunch": "Añadir más al almuerzo",
         "dinner": "Añadir más a la cena",
-        "snacks": "Añadir más a los snacks"
+        "snacks": "Añadir más a los tentempiés"
       },
       "copyToToday": "Copiar a hoy"
     },
@@ -1270,7 +1269,7 @@
         "breakfast": "Añadir al desayuno",
         "lunch": "Añadir al almuerzo",
         "dinner": "Añadir a la cena",
-        "snacks": "Añadir a los snacks"
+        "snacks": "Añadir a los tentempiés"
       },
       "take": "Elegir {{name}}",
       "list": {
@@ -2726,7 +2725,6 @@
     },
     "plan": {
       "title": "Tu plan está listo",
-      "subtitle": "Toca una respuesta para cambiarla.",
       "changeAnswer": "{{answer}}. Cambiar esta respuesta",
       "dayNumber": "Día {{number}}",
       "size": "{{exercises}}, unos {{minutes}} min",

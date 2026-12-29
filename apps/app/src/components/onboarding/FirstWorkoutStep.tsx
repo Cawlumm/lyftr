@@ -46,7 +46,6 @@ export function FirstWorkoutStep({ program, answers, onChangeAnswer, onStart, on
         step={step}
         total={total}
         title={t('onboarding.plan.title')}
-        subtitle={t('onboarding.plan.subtitle')}
         cta={{ label: t('onboarding.plan.start'), onPress: () => onStart(first), arrow: false }}
         others={[{ label: t('onboarding.plan.save'), onPress: onSave }]}
         titleDelay={STEP_MOTION.card.titleDelay}

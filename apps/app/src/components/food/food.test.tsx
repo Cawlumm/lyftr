@@ -283,7 +283,7 @@ it('shows the small photo already loaded while the large one comes', async () =>
 
 it('puts a meal into a Spanish sentence with its article', async () => {
   await i18n.changeLanguage('es')
-  expect((['breakfast', 'lunch', 'dinner', 'snacks'] as const).map((m) => i18n.t(`food.add.addTo.${m}`))).toEqual(['Añadir al desayuno', 'Añadir al almuerzo', 'Añadir a la cena', 'Añadir a los snacks'])
+  expect((['breakfast', 'lunch', 'dinner', 'snacks'] as const).map((m) => i18n.t(`food.add.addTo.${m}`))).toEqual(['Añadir al desayuno', 'Añadir al almuerzo', 'Añadir a la cena', 'Añadir a los tentempiés'])
   expect(i18n.t('food.day.copyMeal.dinner')).toBe('Copiar la cena a hoy')
   await i18n.changeLanguage('en')
   expect(i18n.t('food.add.addTo.dinner')).toBe('Add to Dinner')
