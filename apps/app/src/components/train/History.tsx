@@ -19,6 +19,7 @@ import { EditNotices } from './EditNotices'
 import { flushOutbox, useSettingsStore } from '../../lib/lyftr'
 import { pendingAsWorkout, usePendingUploads } from '../../lib/pendingUploads'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
+import { dayRange } from '../../lib/dayRange'
 import { readHistory } from '../../lib/historyRows'
 import { useOnReceived } from '../../lib/received'
 import { storage } from '../../lib/storage'
@@ -176,16 +177,9 @@ export function History() {
       )
     }
     const sunday = addDays(item.monday, 6)
-    // A week over New Year has two years, and each end says its own.
-    const across = sunday.slice(0, 4) !== item.monday.slice(0, 4)
-    const year = across ? '' : otherYear(item.monday)
-    const number = (day: string) => formatNumber(Number(day.slice(8)), { decimals: 0 })
-    const range = sunday.slice(5, 7) === item.monday.slice(5, 7)
-      ? t('history.weekInMonth', { month: formatDay(sunday, 'monthLong'), from: number(item.monday), to: number(sunday) })
-      : t('history.week', { from: formatDay(item.monday, across ? 'monthDayYear' : 'monthDayLong'), to: formatDay(sunday, across ? 'monthDayYear' : 'monthDayLong') })
     return (
       <View className="mb-1 mt-4 flex-row items-baseline justify-between gap-3">
-        <AppText variant="heading" className="min-w-0 shrink">{item.monday === weekStartOf(today) ? t('history.thisWeek') : [range, year].filter(Boolean).join(', ')}</AppText>
+        <AppText variant="heading" className="min-w-0 shrink">{item.monday === weekStartOf(today) ? t('history.thisWeek') : dayRange(item.monday, sunday)}</AppText>
         {item.count === null ? null : <AppText variant="caption" color="secondary">{t('history.count', { count: item.count })}</AppText>}
       </View>
     )

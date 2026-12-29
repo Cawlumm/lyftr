@@ -1314,10 +1314,6 @@
       "weekOf": "Week of {{day}}",
       "weekAverage": "kcal a day, week of {{day}}",
       "weekNone": "Nothing written down, week of {{day}}",
-      "today": "kcal so far today",
-      "todayNone": "Nothing written down today",
-      "day": "kcal on {{day}}",
-      "dayNone": "Nothing written down on {{day}}",
       "range": {
         "weeks": "2 weeks",
         "month": "Month",
@@ -1325,7 +1321,8 @@
       },
       "of": "of {{target}} g",
       "average": "A day, on average.",
-      "averageFiber": "A day, on average. Fiber {{grams}} g."
+      "averageFiber": "A day, on average. Fiber {{grams}} g.",
+      "tapDay": "Tap a bowl to open its day."
     },
     "photo": {
       "credit": "Photo: Open Food Facts contributors, CC BY-SA",

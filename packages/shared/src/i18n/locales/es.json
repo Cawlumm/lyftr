@@ -1354,10 +1354,6 @@
       "weekOf": "Semana del {{day}}",
       "weekAverage": "kcal al día, semana del {{day}}",
       "weekNone": "Nada anotado, semana del {{day}}",
-      "today": "kcal hoy hasta ahora",
-      "todayNone": "Nada anotado hoy",
-      "day": "kcal el {{day}}",
-      "dayNone": "Nada anotado el {{day}}",
       "range": {
         "weeks": "2 semanas",
         "month": "Mes",
@@ -1365,7 +1361,8 @@
       },
       "of": "de {{target}} g",
       "average": "Al día, de media.",
-      "averageFiber": "Al día, de media. Fibra {{grams}} g."
+      "averageFiber": "Al día, de media. Fibra {{grams}} g.",
+      "tapDay": "Toca un bol para abrir su día."
     },
     "photo": {
       "credit": "Foto: colaboradores de Open Food Facts, CC BY-SA",
