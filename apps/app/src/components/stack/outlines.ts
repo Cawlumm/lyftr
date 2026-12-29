@@ -20,8 +20,11 @@ const tower = (h: number): Outline => ({
   lines: range(60, h - 80, 70).map((y) => `M196 ${y}h94`).join(''),
 })
 
+/** A step of any length, its far end rounded. */
+export const stepOf = (w: number): Outline => ({ w, d: `M0 0V18H${w - 5}a5 5 0 0 0 5 -5V0z`, lines: `M0 13h${w}` })
+
 export const OUTLINES: Record<ThingKey, Outline> = {
-  step: { w: 90, d: box(0, 0, 90, 18), lines: 'M0 13h90' },
+  step: stepOf(90),
   bench: { w: 34, d: `M3 33h28a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z${box(13, 5, 8, 28)}${box(2, 0, 30, 5)}` },
   table: { w: 80, d: `${box(0, 71, 80, 5)}${box(5, 0, 5, 71)}${box(70, 0, 5, 71)}`, lines: 'M10 60h60' },
   counter: { w: 120, d: `${box(0, 87.5, 120, 4)}${box(4, 10, 116, 77.5)}${box(10, 0, 110, 10)}`, lines: 'M60 10v77.5M50 45v14M70 45v14' },

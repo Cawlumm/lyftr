@@ -34,14 +34,26 @@ export interface Stage {
   next?: HighThing
 }
 
+/** Room over his head for a small hop. */
+const OVER = 6
+
+const highest = (plates: number, seen: number, alone?: boolean) => {
+  // As it has to be on the day he gets there, so that nothing moves until then.
+  const { next } = reached(seen)
+  return (next && !alone ? platesFor(next) : plates) * PLATE_CM
+}
+
+/** The height a stack needs with its plates at their widest, and no more than there is. */
+export const heightFor = (plates: number, { most, max, alone }: { most: number; max: number; alone?: boolean }): number =>
+  Math.min(max, Math.ceil((highest(plates, plates, alone) + PLATE_ACROSS_CM * (FIGURE * TALL + FRONT)) * (most / PLATE_ACROSS_CM) + UNDER + OVER))
+
 export interface StageBox { width: number; height: number; /** The middle of the stack. */ cx: number; /** The widest a plate is drawn. */ most: number }
 
-/** `seen`: the number whose view this is, one lower while the plate that passes something arrives. */
-export function stageOf({ plates, seen = plates, height, cx, most }: { plates: number; seen?: number } & StageBox): Stage {
+/** `seen`: the number whose view this is, one lower while the plate that passes something arrives. `alone`: with nothing beside it to be as high as. */
+export function stageOf({ plates, seen = plates, height, cx, most, alone }: { plates: number; seen?: number; alone?: boolean } & StageBox): Stage {
   const { last, next } = reached(seen)
-  // As it has to be on the day he gets there, so that nothing moves until then.
-  const high = (next ? platesFor(next) : plates) * PLATE_CM
-  const room = height - UNDER - 6
+  const high = highest(plates, seen, alone)
+  const room = height - UNDER - OVER
   const whole = room / (high + PLATE_ACROSS_CM * (FIGURE * TALL + FRONT))
   const scale = Math.min(most / PLATE_ACROSS_CM, whole * PLATE_ACROSS_CM * FIGURE >= LEAST_FIGURE ? whole
     : (room - LEAST_FIGURE * TALL - Math.max(LEAST_W, whole * PLATE_ACROSS_CM) * FRONT) / high)

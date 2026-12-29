@@ -173,7 +173,7 @@ test.describe('Route walk, signed in', () => {
   // The active screen only exists while a session runs, so it is reached the way a person does.
   test('workout-active', async ({ page }, testInfo) => {
     await page.goto('/workouts/start')
-    await page.getByRole('button', { name: /quick start/i }).click()
+    await page.getByRole('button', { name: /empty workout/i }).click()
     await page.waitForURL(/\/workouts\/active/)
     await walk(page, testInfo, 'workout-active', '/workouts/active')
   })

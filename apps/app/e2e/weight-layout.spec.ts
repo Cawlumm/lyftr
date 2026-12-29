@@ -9,12 +9,10 @@ import { daysAgo, localDay, localNoon } from './days'
 
 // The weight screens on wide web. From lg the number, the trend and the figures are on the left
 // and every weigh-in on the right; below it is the phone's single column, with the button pinned
-// above the tabs. A row opens in a sheet; /weight/:id still answers, as a centred column whose
-// delete confirm is a dialog.
+// above the tabs. A row opens in a sheet, and /weight/:id opens the same sheet over the list.
 const NOTE = 'E2E Weight layout'
 // More than one page (20), so the wide history has to page in on scroll.
 const COUNT = 26
-const SIDEBAR = 240
 
 const dayAgo = (n: number) => ({ day: localDay(daysAgo(n)), noon: localNoon(daysAgo(n)) })
 
@@ -108,15 +106,6 @@ test('at 390 it is one column: number, trend, then every weigh-in, the button ab
   expect(log.y + log.height).toBeLessThanOrEqual(844 - 40)
 })
 
-test('the detail is a centred column no wider than max-w-2xl at 1280', async ({ page }) => {
-  const detail = await firstEntryPath(page)
-  await open(page, detail, 1280)
-  const card = await box(page.getByText('Weight entry', { exact: true }).locator('..').locator('..').locator('..'))
-  expect(card.width).toBeLessThanOrEqual(672)
-  const centre = SIDEBAR + (1280 - SIDEBAR) / 2
-  expect(Math.abs(card.x + card.width / 2 - centre)).toBeLessThanOrEqual(2)
-})
-
 test('keyboard: a row opens its sheet, and Escape gives focus back to it', async ({ page }) => {
   await open(page, '/weight', 1280)
   const first = rows(page).first()
@@ -130,18 +119,18 @@ test('keyboard: a row opens its sheet, and Escape gives focus back to it', async
   await expect(rows(page).nth(1)).toBeFocused()
 })
 
-test('detail: Delete opens the confirm as a dialog, and Escape closes it', async ({ page }) => {
-  const detail = await firstEntryPath(page)
-  await open(page, detail, 1280)
-  await page.getByRole('button', { name: 'Delete entry' }).click()
+test('a link to a weigh-in opens it as a dialog over the list, and Escape closes it', async ({ page }) => {
+  await open(page, await firstEntryPath(page), 1280)
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  // Wide web shows it as a dialog centred in the window, not a sheet pinned to the bottom edge.
-  const title = await box(dialog.getByText('Delete entry?', { exact: true }))
-  expect(Math.abs(title.x + title.width / 2 - 640)).toBeLessThanOrEqual(4)
-  expect(title.y).toBeLessThan(500)
+  await expect(every(page)).toBeVisible()
+  // Wide web shows it centred in the window, not pinned to the bottom edge.
+  const bin = dialog.getByRole('button', { name: /^Remove / })
+  await expect(bin).toBeVisible()
+  const at = await box(bin)
+  expect(at.y).toBeLessThan(700)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
-  await expect(page).toHaveURL(new RegExp(`${detail}$`))
+  await expect(page).toHaveURL(/\/weight$/)
 })
 

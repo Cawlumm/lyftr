@@ -118,55 +118,39 @@ test.describe('Weight', () => {
     await expect(rows(page)).toHaveCount(before)
   })
 
-  test('weight detail delete removes entry and returns to list', async ({ page }) => {
-    // A dedicated entry made through the API so the URL is known.
+  const seed = async (page: Page, weight: number, daysBack: number) => {
     const r = await page.request.post(`${API}/weight`, {
       headers: { Authorization: `Bearer ${authToken}` },
-      data: { weight: 999, notes: 'E2E delete target', logged_at: new Date(Date.now() - 30 * 86400000).toISOString() },
+      data: { weight, notes: 'E2E linked weigh-in', logged_at: new Date(Date.now() - daysBack * 86400000).toISOString() },
     })
-    const { data } = await r.json()
+    return (await r.json()).data.id as number
+  }
 
-    await page.goto(`/weight/${data.id}`)
-    await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
-
-    await page.getByRole('button', { name: 'Delete entry' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Delete entry?' })
-    await expect(sheet.getByText(/permanently deleted/i)).toBeVisible({ timeout: 3000 })
-    await sheet.getByRole('button', { name: 'Delete', exact: true }).click()
-    await page.waitForURL('/weight', { timeout: 5000 })
+  test('a link to a weigh-in opens its sheet over the list, and removes it with Undo', async ({ page }) => {
+    const id = await seed(page, 999, 30)
+    await page.goto(`/weight/${id}`)
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('button', { name: /^Remove 999/ }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/\/weight$/)
     await expect(weightHeading(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible()
   })
 
-  // A delete in flight cannot be dismissed. ConfirmSheet refuses Escape and Cancel while
-  // busy, and its own unit test proves that; this proves the page does not wire a second
-  // handler that ignores `busy` (the failure would then land with nowhere to be shown).
-  test('a delete in flight cannot be dismissed into silence', async ({ page }) => {
-    const headers = { Authorization: `Bearer ${authToken}` }
-    const r = await page.request.post(`${API}/weight`, {
-      headers,
-      data: { weight: 998, notes: 'E2E in-flight target', logged_at: new Date(Date.now() - 31 * 86400000).toISOString() },
-    })
-    const { data } = await r.json()
-
-    await page.goto(`/weight/${data.id}`)
-    await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
-
-    // DELETE only, and only once the page is up: the detail loads from the URL it deletes.
-    await page.route(`**/api/v1/weight/${data.id}`, (route) =>
-      route.request().method() === 'DELETE' ? undefined : route.fallback())
-
-    await page.getByRole('button', { name: 'Delete entry' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Delete entry?' })
-    await expect(sheet).toBeVisible()
-    await sheet.getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(sheet.getByRole('button', { name: 'Deleting…' })).toBeDisabled()
-
+  // A removal in flight cannot be dismissed: its failure would have nowhere to be shown.
+  test('a removal in flight cannot be dismissed into silence', async ({ page }) => {
+    const id = await seed(page, 998, 31)
+    await page.goto(`/weight/${id}`)
+    const sheet = page.getByRole('dialog')
+    const bin = sheet.getByRole('button', { name: /^Remove 998/ })
+    await expect(bin).toBeVisible()
+    await page.route(`**/api/v1/weight/${id}`, (route) => (route.request().method() === 'DELETE' ? undefined : route.fallback()))
+    await bin.click()
+    await expect(bin).toBeDisabled()
     await page.keyboard.press('Escape')
-    await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeDisabled()
-    // Checked after the Cancel assertion so the Escape has had a render to take effect in.
+    await expect(bin).toBeDisabled()
     await expect(sheet).toBeVisible()
-
-    await page.unroute(`**/api/v1/weight/${data.id}`)
-    await page.request.delete(`${API}/weight/${data.id}`, { headers })
+    await page.unroute(`**/api/v1/weight/${id}`)
+    await page.request.delete(`${API}/weight/${id}`, { headers: { Authorization: `Bearer ${authToken}` } })
   })
 })

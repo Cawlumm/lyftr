@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { shortExerciseName,
+import { dayColours, shortExerciseName,
   addDays, formatDay, upcomingDayLabel, dayAfter, nextWorkoutDay, plannedDaysThisWeek, weekStartOf, workoutDay,
   type Program, type ProgramDay, type Workout,
 } from '@lyftr/shared'
@@ -16,6 +16,8 @@ export interface RackDay {
   how: 'done' | 'plan' | 'later' | 'none'
   /** Plates per exercise, bottom up. */
   groups: number[]
+  /** Of its kind of day, 0 to 3 (dayColours); a day still planned has the one it will be. */
+  colour?: number
   /** How many of each group are done, while the workout runs. */
   filled?: number[]
   /** The workout a done peg opens; unset for one still waiting on the phone. */
@@ -48,6 +50,11 @@ export function rackWeek({ today, listed, queued, plan, daysPerWeek, picked, liv
   const monday = weekStartOf(today)
   const all = [...listed, ...queued]
   const trained = all.map(workoutDay)
+  // Oldest first, so a kind of day keeps its colour; the plan's own days after what was trained.
+  const colourOf = dayColours([
+    ...[...all].sort((a, b) => a.started_at.localeCompare(b.started_at)).map((w) => w.name ?? ''),
+    ...(plan?.program.days ?? []).filter((d) => !d.is_rest_day).map((d) => d.name ?? ''),
+  ])
 
   // The days still to train this week, each with its turn of the program.
   // The first ever is on no day until one is chosen: a rested evening is not a missed workout.
@@ -55,11 +62,11 @@ export function rackWeek({ today, listed, queued, plan, daysPerWeek, picked, liv
     ? plannedDaysThisWeek({ daysPerWeek: daysPerWeek ?? 0, trained, today, picked })
     // Without a number of days there is only today to speak of.
     : trained.includes(today) ? [] : [today]
-  const turns = new Map<string, number[]>()
+  const turns = new Map<string, { groups: number[]; colour: number }>()
   let turn = plan?.day
   for (const day of ahead) {
     if (!plan || !turn) break
-    turns.set(day, workingSets(turn.exercises))
+    turns.set(day, { groups: workingSets(turn.exercises), colour: colourOf(turn.name ?? '') })
     turn = dayAfter(plan.program, turn) ?? turn
   }
 
@@ -69,19 +76,20 @@ export function rackWeek({ today, listed, queued, plan, daysPerWeek, picked, liv
     // Oldest first, so the first workout of a day lies at the bottom.
     const lifted = [...done].reverse().flatMap((w) => workingSets(w.exercises))
     // A workout running now goes on top of what the day already has.
-    if (day === today && live) return { day, how: 'plan', groups: [...lifted, ...live.groups], filled: [...lifted, ...live.filled] }
+    if (day === today && live) return { day, how: 'plan', groups: [...lifted, ...live.groups], filled: [...lifted, ...live.filled], colour: turns.get(day)?.colour }
     if (done.length > 0) {
       const waiting = done.some((w) => queued.includes(w))
       return {
         day,
         how: 'done',
         groups: lifted,
+        colour: colourOf(done[0].name ?? ''),
         workoutId: done.find((w) => !queued.includes(w))?.id,
         queued: waiting,
       }
     }
-    const groups = turns.get(day)
-    return groups ? { day, how: day === today ? 'plan' : 'later', groups } : { day, how: 'none', groups: [] }
+    const turn = turns.get(day)
+    return turn ? { day, how: day === today ? 'plan' : 'later', ...turn } : { day, how: 'none', groups: [] }
   })
 }
 

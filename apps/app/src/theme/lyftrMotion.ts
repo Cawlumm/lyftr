@@ -185,8 +185,13 @@ export const TAB_MOTION = { marker: spring(520, 40) } as const
 // and nothing waits for it.
 export const RACK_MOTION = { stepMs: 35, ms: 180 } as const
 
+// Home after a finished workout: its plate drops into the week, once. From how far above, px.
+export const WEEK_DROP = { waitMs: 380, from: 30, fadeMs: 110, spring: spring(210, 17), landMs: 190, doneMs: 1100 } as const
+
 // Progress: a plate sliding off a bar or back on, and the tower's last three coming down once.
 export const PLATE_SLIDE = { distance: 90, offMs: 170, offStepMs: 50, onDelayMs: 120, onStepMs: 70, spring: spring(300, 25) } as const
+/** One plate for another on a bar that is slid through: the old one stands until the new one does. */
+export const PLATE_SWAP = { inMs: 90, holdMs: 110, outMs: 110 } as const
 export const TOWER_DROP = { plates: 3, from: 210, delayMs: 60, stepMs: 170, spring: spring(240, 23) } as const
 
 // A finished workout: he looks up, jumps, and its plate drops behind him onto the stack and is there

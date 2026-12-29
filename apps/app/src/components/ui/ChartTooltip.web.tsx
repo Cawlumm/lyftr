@@ -106,6 +106,8 @@ export function ChartTooltip({ label, points, width, height, hitTest, describe, 
         <div ref={setAnchor} style={{ position: 'absolute', left: sel?.x ?? 0, top: sel?.y ?? 0 }} />
       </div>
       <span id={hintId} hidden>{t('common.chart.keyHint')}</span>
+      {/* With no tooltip to describe it, the point the keys are on is said here. */}
+      {tooltip ? null : <span role="status" className="sr-only">{selected != null && selected < n ? describe(selected).join(', ') : ''}</span>}
       <ul className="sr-only" aria-label={label}>
         {points.map((_, i) => <li key={i}>{describe(i).join(', ')}</li>)}
       </ul>

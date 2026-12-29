@@ -6,7 +6,6 @@ import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSessi
 import { saveWeightLog } from './saveLog'
 import { useUnitAsk } from './useUnitKnown'
 import Weight from '../../app/(tabs)/weight/index'
-import WeightDetail from '../../app/(tabs)/weight/[id]'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import { GymModeWorkout } from '../components/workouts/GymModeWorkout'
 import { ASK_AFTER_MS } from '../components/settings/UnitQuestion'
@@ -15,9 +14,10 @@ import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
 // Where a weight can be typed, and no read or stored copy has said the unit: the person is asked,
 // and what they type keeps its weight when the account's unit arrives (#379).
 
+let mockParams: Record<string, string> = {}
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true, dismissTo: jest.fn() },
-  useLocalSearchParams: () => ({ id: '7' }),
+  router: { setParams: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true, dismissTo: jest.fn() },
+  useLocalSearchParams: () => mockParams,
   useIsFocused: () => true,
   useFocusEffect: jest.fn(),
   usePathname: () => '/workouts/active',
@@ -62,6 +62,7 @@ const arrive = async (weight_unit: 'kg' | 'lbs') => {
 }
 
 beforeEach(async () => {
+  mockParams = { id: '7' }
   await i18n.changeLanguage('en')
   useSettingsStore.getState().reset()
   useUnitAsk.getState().ask(false)
@@ -95,10 +96,11 @@ it.each([
 it('a saved weigh-in asks when it is opened for editing', async () => {
   jest.spyOn(client.weightAPI, 'get').mockResolvedValue({ id: 7, weight: 200, logged_at: '2026-04-25T10:00:00Z', logged_on: '2026-04-25' } as never)
   jest.spyOn(useSettingsStore.getState(), 'fetch').mockResolvedValue(undefined)
-  await render(<WeightDetail />)
-  await act(async () => { fireEvent.press(await screen.findByText('Edit')) })
+  mockParams = { entry: '7' }
+  await render(<Weight />)
   await asked()
-  expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState).toMatchObject({ disabled: true })
+  await choose('kg')
+  expect(screen.getByLabelText('weight, 90.7 kg. Type it')).toBeTruthy()
 })
 
 it('nothing is asked when the unit is the account\'s own', async () => {

@@ -22,11 +22,11 @@ export interface ChartPoint {
   sub?: string
 }
 
-const STROKE = '#0891b2' // web Line stroke / dot fill (cyan-600)
+export const LINE = '#0891b2' // web Line stroke / dot fill (cyan-600)
 
 // Monotone cubic (Fritsch–Carlson) path — matches recharts' type="monotone" curve so the
 // line reads identically to web rather than as straight segments.
-function monotonePath(pts: { x: number; y: number }[]): string {
+export function monotonePath(pts: { x: number; y: number }[]): string {
   const n = pts.length
   if (n < 2) return ''
   const dx: number[] = [], dy: number[] = [], m: number[] = []
@@ -52,66 +52,22 @@ function monotonePath(pts: { x: number; y: number }[]): string {
   return d
 }
 
-// Past this many points a dot each is noise: only records and the chosen point are drawn.
+// Past this many points a dot each is noise: only the chosen point is drawn.
 const DENSE = 40
 const LABEL_FONT = 10
 const textWidth = (s: string) => s.length * LABEL_FONT * 0.6
 
-export function ExerciseHistoryChart({
-  data,
-  width,
-  unit,
-  height = 132,
-  readoutNote,
-  label,
-  highlight,
-  selected: selectedProp,
-  onSelect,
-  onPick,
-  formatValue,
-  hideBubble,
-  pinned,
-  integerTicks,
-  plain,
-}: {
+export function ExerciseHistoryChart({ data, width, unit, height = 132 }: {
   data: ChartPoint[]
   width: number
   unit: string
   height?: number
-  /** Trailing descriptor in the tap bubble's first line ("{weight} {unit} · {note}").
-   *  Defaults to "Max weight" (ExerciseDetail); pass '' to drop it (e.g. bodyweight). */
-  readoutNote?: string
-  /** Accessible name (ChartTooltip). Defaults to the weight-progression title. */
-  label?: string
-  /** Indices drawn as gold dots (e.g. records). */
-  highlight?: number[]
-  /** Controlled selection when given (null = none); uncontrolled otherwise. */
-  selected?: number | null
-  onSelect?: (i: number | null) => void
-  /** A tap/click/Enter pins point i (web via ChartTooltip, native via the hit layer). */
-  onPick?: (i: number) => void
-  /** Axis and bubble text for a value. Defaults to "{formatNumber(v)} {unit}". */
-  formatValue?: (v: number) => string
-  /** Drop the native tap bubble (the caller shows the pick elsewhere). */
-  hideBubble?: boolean
-  /** A point that stays marked without a tooltip or bubble (the caller shows it elsewhere). */
-  pinned?: number | null
-  /** Whole-number y ticks, for counts. */
-  integerTicks?: boolean
-  /** The line alone, its last value written at its end: no axis, grid or ground. */
-  plain?: boolean
 }) {
-  const { colors, brand } = useTheme()
+  const { colors } = useTheme()
   const { t } = useTranslation()
-  const note = readoutNote ?? t('exercises.detail.maxWeight')
-  const [inner, setInner] = useState<number | null>(null)
-  const selected = selectedProp !== undefined ? selectedProp : inner
-  const setSelected = (v: number | null | ((cur: number | null) => number | null)) => {
-    const next = typeof v === 'function' ? v(selected) : v
-    if (selectedProp === undefined) setInner(next)
-    onSelect?.(next)
-  }
-  const fmt = formatValue ?? ((v: number) => `${formatNumber(v)} ${unit}`)
+  const note = t('exercises.detail.maxWeight')
+  const [selected, setSelected] = useState<number | null>(null)
+  const fmt = (v: number) => `${formatNumber(v)} ${unit}`
   if (data.length < 2 || width <= 0) return null
   // Weights in an unknown unit are no numbers (useDisplayUnit); reps still draw.
   if (data.some((d) => Number.isNaN(d.weight))) return <NoFigures height={height} />
@@ -122,13 +78,11 @@ export function ExerciseHistoryChart({
 
   const weights = data.map((d) => d.weight)
   const top = Math.max(...weights)
-  // Reps get at least 4 of room, weights at least 5% of the value: small changes read as small.
-  const { lo, hi, ticks } = niceScale(Math.min(...weights), top, 3, integerTicks, integerTicks ? 4 : Math.max(1, Math.abs(top) * 0.05))
+  // At least 5% of the value: small changes read as small.
+  const { lo, hi, ticks } = niceScale(Math.min(...weights), top, 3, false, Math.max(1, Math.abs(top) * 0.05))
   // Gutter for the Y labels: the longest one plus a 12px gap before the plot.
-  const lastText = fmt(data[data.length - 1].weight)
-  const padLeft = plain ? 8 : Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
-  const padEnd = plain ? Math.ceil(textWidth(lastText) * 1.2) + 14 : padRight
-  const plotW = width - padLeft - padEnd
+  const padLeft = Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
+  const plotW = width - padLeft - padRight
   const plotH = height - padTop - axisH
   const range = hi - lo || 1
   const stepX = data.length > 1 ? plotW / (data.length - 1) : 0
@@ -136,12 +90,9 @@ export function ExerciseHistoryChart({
   const yAt = (v: number) => padTop + (1 - (v - lo) / range) * plotH
   const pts = data.map((d, i) => ({ x: xAt(i), y: yAt(d.weight) }))
 
-  const xTicks = pickXTicks(pts.map((p) => p.x), data.map((d) => textWidth(d.date)), padLeft, width - padEnd)
-  const hl = new Set(highlight ?? [])
+  const xTicks = pickXTicks(pts.map((p) => p.x), data.map((d) => textWidth(d.date)), padLeft, width - padRight)
 
-  // The marker follows the pointer, else the pinned point; only a pointed-at one gets a tooltip.
-  const active = selected ?? pinned ?? null
-  const sel = active != null ? pts[active] : null
+  const sel = selected != null ? pts[selected] : null
   const dense = data.length > DENSE
 
   // Area under the curve = the line path, dropped to the plot baseline and closed.
@@ -153,51 +104,44 @@ export function ExerciseHistoryChart({
       <Svg width={width} height={height}>
         <Defs>
           <LinearGradient id="exHistArea" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={STROKE} stopOpacity={0.22} />
-            <Stop offset="1" stopColor={STROKE} stopOpacity={0} />
+            <Stop offset="0" stopColor={LINE} stopOpacity={0.22} />
+            <Stop offset="1" stopColor={LINE} stopOpacity={0} />
           </LinearGradient>
         </Defs>
         {/* Y-axis gridlines + weight tick labels */}
-        {(plain ? [] : ticks).map((t) => {
+        {ticks.map((t) => {
           const y = yAt(t)
           return (
-            <Line key={`grid-${t}`} x1={padLeft} y1={y} x2={width - padEnd} y2={y} stroke={colors.border} strokeWidth={1} opacity={0.5} />
+            <Line key={`grid-${t}`} x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke={colors.border} strokeWidth={1} opacity={0.5} />
           )
         })}
         {/* Value + unit (lb/kg) so the axis reads absolutely; the unit is driven by the
             weight_unit setting (values already converted upstream), so it updates on toggle.
             Right-aligned with a gap before the plot so the unit doesn't butt the line. */}
-        {(plain ? [] : ticks).map((t) => (
+        {ticks.map((t) => (
           <SvgText key={`yl-${t}`} x={padLeft - 12} y={yAt(t) + 3} fontSize={10} fill={colors.txMuted} textAnchor="end">
             {fmt(t)}
           </SvgText>
         ))}
 
         {/* Gradient area under the curve (drawn under the line). */}
-        {plain ? <Line x1={padLeft} y1={baseline} x2={width - padEnd} y2={baseline} stroke={colors.border} strokeWidth={1.5} /> : <Path d={areaPath} fill="url(#exHistArea)" stroke="none" />}
+        <Path d={areaPath} fill="url(#exHistArea)" stroke="none" />
         {/* Guide line to the selected point (drawn under the line + dots). */}
         {sel ? (
           <Line x1={sel.x} y1={padTop} x2={sel.x} y2={padTop + plotH} stroke={colors.txMuted} strokeWidth={1} opacity={0.5} />
         ) : null}
-        <Path d={monotonePath(pts)} fill="none" stroke={STROKE} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <Path d={monotonePath(pts)} fill="none" stroke={LINE} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => {
-          if (plain && !hl.has(i) && active !== i) return null
-          if (hl.has(i)) {
-            return (
-              <Circle key={i} cx={p.x} cy={p.y} r={active === i ? 8 : 7}
-                fill={brand.warning} stroke="#ffffff" strokeWidth={2.5} />
-            )
-          }
-          if (dense && active !== i) return null
+          if (dense && selected !== i) return null
           return (
             <Circle
               key={i}
               cx={p.x}
               cy={p.y}
-              r={active === i ? 5 : 3}
-              fill={active === i ? '#ffffff' : STROKE}
-              stroke={STROKE}
-              strokeWidth={active === i ? 2.5 : 0}
+              r={selected === i ? 5 : 3}
+              fill={selected === i ? '#ffffff' : LINE}
+              stroke={LINE}
+              strokeWidth={selected === i ? 2.5 : 0}
             />
           )
         })}
@@ -214,16 +158,9 @@ export function ExerciseHistoryChart({
             onPress={() => {
               Haptics.selectionAsync().catch(() => {})
               setSelected((cur) => (cur === i ? null : i))
-              onPick?.(i)
             }}
           />
         )) : null}
-        {plain ? (
-          <>
-            <Circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={5} fill={STROKE} />
-            <SvgText x={pts[pts.length - 1].x + 9} y={pts[pts.length - 1].y + 4} fontSize={12} fontWeight="700" fill={colors.txPrimary}>{lastText}</SvgText>
-          </>
-        ) : null}
         {/* x-axis date ticks */}
         {xTicks.map((i) => {
           const d = data[i]
@@ -241,12 +178,12 @@ export function ExerciseHistoryChart({
           )
         })}
       </Svg>
-      <ChartTooltip label={label ?? t('exercises.detail.weightProgression')} width={width} height={height}
-        selected={active} onSelect={setSelected} onPick={onPick} points={pts} tooltip={selected != null}
-        describe={(i) => [`${fmt(data[i].weight)}${note ? ` · ${note}` : ''}`, data[i].sub ?? data[i].date]} />
+      <ChartTooltip label={t('exercises.detail.weightProgression')} width={width} height={height}
+        selected={selected} onSelect={setSelected} points={pts}
+        describe={(i) => [`${fmt(data[i].weight)} · ${note}`, data[i].sub ?? data[i].date]} />
       {/* Tap-to-read bubble: mirrors web tooltip content "{weight} {unit} · Max weight". Web
           reads it through ChartTooltip instead. */}
-      {sel && selected != null && !hideBubble && Platform.OS !== 'web' ? (
+      {sel && selected != null && Platform.OS !== 'web' ? (
         <View
           pointerEvents="none"
           className="absolute rounded-lg border border-surface-border bg-surface-raised px-2 py-1"
@@ -256,7 +193,7 @@ export function ExerciseHistoryChart({
           }}
         >
           <AppText variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
-            {fmt(data[selected].weight)}{note ? ` · ${note}` : ''}
+            {fmt(data[selected].weight)} · {note}
           </AppText>
           {data[selected].sub ? (
             <AppText variant="caption" color="muted">{data[selected].sub}</AppText>

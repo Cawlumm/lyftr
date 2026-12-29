@@ -901,8 +901,6 @@
       "invalid": "Enter a valid weight",
       "tooHigh": "Weight must be under {{max}} {{unit}}"
     },
-    "deleteTitle": "Delete entry?",
-    "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "Failed to delete entry",
     "log": {
       "submitting": "Logging…",
@@ -911,12 +909,7 @@
     "detail": {
       "loadFailed": "Couldn't load this entry",
       "gone": "That entry no longer exists.",
-      "backToWeight": "Back to weight",
-      "deleteLabel": "Delete entry",
-      "entryLabel": "Weight entry",
-      "editing": "Editing…",
-      "editTitle": "Edit entry",
-      "date": "Date"
+      "failedSub": "Check your connection and try again."
     },
     "row": {
       "link": "{{weight}} {{unit}}, {{date}}"
@@ -1314,10 +1307,6 @@
       "weekOf": "Week of {{day}}",
       "weekAverage": "kcal a day, week of {{day}}",
       "weekNone": "Nothing written down, week of {{day}}",
-      "today": "kcal so far today",
-      "todayNone": "Nothing written down today",
-      "day": "kcal on {{day}}",
-      "dayNone": "Nothing written down on {{day}}",
       "range": {
         "weeks": "2 weeks",
         "month": "Month",
@@ -1325,7 +1314,8 @@
       },
       "of": "of {{target}} g",
       "average": "A day, on average.",
-      "averageFiber": "A day, on average. Fiber {{grams}} g."
+      "averageFiber": "A day, on average. Fiber {{grams}} g.",
+      "tapDay": "Tap a bowl to open its day."
     },
     "photo": {
       "credit": "Photo: Open Food Facts contributors, CC BY-SA",
@@ -1371,17 +1361,14 @@
       "minutesUnit": "min"
     },
     "start": {
-      "title": "Start workout",
-      "inProgress": "Workout in progress",
+      "title": "Start a workout",
       "resume": "Resume",
       "discard": "Discard",
-      "quick": "Quick start",
-      "quickHint": "Start blank, add exercises as you go",
-      "fromProgram": "Start from program",
+      "createFirst": "Create your first program",
+      "next": "Next",
+      "addDays": "Add days to {{name}}",
       "loadingPrograms": "Loading programs…",
-      "noPrograms": "No programs yet",
-      "createFirst": "Create your first program →",
-      "noDays": "No days yet"
+      "noPrograms": "No programs yet"
     },
     "form": {
       "errors": {
@@ -1952,7 +1939,6 @@
     "history": {
       "lastTime": "Last time · {{when}}",
       "openWorkout": "Open that workout",
-      "open": "Open",
       "metric": {
         "est_1rm": {
           "label": "Est. max",
@@ -1995,7 +1981,7 @@
       "lastDone": "Last done {{date}}",
       "showAll": "Show all",
       "oneInRange": "Only one workout in this range",
-      "tapHint": "Tap a point to see that workout",
+      "tapHint": "Slide along the line to load that day",
       "legendRecord": "Best",
       "weekly": "One point per week",
       "monthly": "One point per month",
@@ -2214,10 +2200,10 @@
     "figure_one": "The Lyftr mascot on a stack of {{count}} plate, one for each workout",
     "figure_other": "The Lyftr mascot on a stack of {{count}} plates, one for each workout",
     "passed": "As high as {{thing}}",
-    "next_one": "{{count}} more to reach {{thing}}.",
-    "next_other": "{{count}} more to reach {{thing}}.",
+    "next_one": "{{count}} more training day to reach {{thing}}.",
+    "next_other": "{{count}} more training days to reach {{thing}}.",
     "things": {
-      "step": "a stair",
+      "step": "a step",
       "bench": "a weight bench",
       "table": "a table",
       "counter": "a kitchen counter",
@@ -2246,7 +2232,9 @@
       "shuttle": "the Space Shuttle",
       "board20": "a 20-meter high dive",
       "board27": "a 27-meter high dive"
-    }
+    },
+    "nextStep_one": "{{count}} more training day to your first step up.",
+    "nextStep_other": "{{count}} more training days to your first step up."
   },
   "home": {
     "demo": "Demo account. It resets every hour.",
@@ -2294,8 +2282,8 @@
       "failed": "We couldn't build your plan. Try again."
     },
     "track": {
-      "food": "Track food",
-      "weight": "Track body weight",
+      "food": "Food",
+      "weight": "Body weight",
       "logFood": "Log food"
     },
     "day": {
@@ -2339,12 +2327,13 @@
     },
     "first": {
       "title": "Day {{number}} is ready when you are",
-      "size": "{{size}}. {{first}} first.",
-      "on": "{{day}}: {{size}}. {{first}} first.",
+      "size": "{{size}}.\n{{first}} first.",
+      "on": "{{day}}: {{size}}.\n{{first}} first.",
       "start": "Start day {{number}}",
       "pick": "Pick a day for it",
       "pickOther": "Pick another day",
-      "plan": "See the whole plan"
+      "plan": "See the whole plan",
+      "named": "{{name}}, {{size}}"
     },
     "pickDay": {
       "title": "When do you want to train?"

@@ -9,15 +9,15 @@ import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import ProgramDetail from '../../app/(tabs)/programs/[id]'
 import { ExerciseWorkoutsScreen } from '../components/workouts/history/ExerciseWorkoutsScreen'
 import Weight from '../../app/(tabs)/weight/index'
-import WeightDetail from '../../app/(tabs)/weight/[id]'
 import Settings from '../../app/(tabs)/settings/index'
 
 // While the unit is unknown nothing claims one: no unit in a header or chip, and a dash for a saved
 // weight rather than a number in a guessed unit.
 
+let mockParams: Record<string, string> = {}
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({ id: '7', exerciseId: '1' }),
+  router: { setParams: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => mockParams,
   useIsFocused: () => false,
   useFocusEffect: (effect: () => void) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -50,6 +50,7 @@ const log = { id: 7, weight: 200, logged_at: '2026-04-25T10:00:00Z', logged_on: 
 const UNIT = /(^|[\s(])(lb|lbs|kg)($|[\s).,])/
 
 beforeEach(async () => {
+  mockParams = { id: '7', exerciseId: '1' }
   await i18n.changeLanguage('en')
   useSettingsStore.getState().reset()
   useSettingsStore.setState({ loaded: true, loadFailed: true })
@@ -116,16 +117,17 @@ it('the finish sheet counts the sets and claims no volume', async () => {
   useWorkoutSession.getState().cancelSession()
 })
 
-it('a saved weigh-in reads as a dash, not as pounds', async () => {
+it('a linked weigh-in says no figure until the unit is known, then its own', async () => {
   jest.spyOn(useSettingsStore.getState(), 'fetch').mockResolvedValue(undefined)
-  await render(<WeightDetail />)
-  await screen.findByText('–')
-  expect(screen.queryByText('200')).toBeNull()
-  expect(screen.queryAllByText(UNIT)).toEqual([])
-  await fireEvent.press(screen.getByText('Edit'))
-  expect(screen.getByLabelText(/^weight, –/, { includeHiddenElements: true })).toBeTruthy()
+  mockParams = { entry: '7' }
+  await render(<Weight />)
+  await act(async () => {})
+  expect(screen.queryAllByText(/^200/)).toEqual([])
+  expect(screen.queryAllByLabelText(/\d\s?(lb|lbs|kg)\b/, { includeHiddenElements: true })).toEqual([])
   await arrive()
-  expect(screen.getByLabelText('weight, 90.7 kg. Type it')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Remove 90.7 kg' })).toBeTruthy()
+  // The page's own number, and the sheet's.
+  expect(screen.getAllByLabelText('weight, 90.7 kg. Type it', { includeHiddenElements: true })).toHaveLength(2)
 })
 
 it('Settings offers the assumed unit for correction while no read has given one', async () => {

@@ -65,10 +65,10 @@ afterEach(async () => {
 })
 
 describe('a running workout is not written over', () => {
-  it('Quick start leads to it', async () => {
+  it('Empty workout leads to it', async () => {
     running()
     await render(<StartWorkout />)
-    await fireEvent.press(screen.getByText('Quick start'))
+    await fireEvent.press(screen.getByText('Empty workout'))
     expect(state().session!.name).toBe('Push A')
     expect(state().session!.exercises).toHaveLength(1)
   })

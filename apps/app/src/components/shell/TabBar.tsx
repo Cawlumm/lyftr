@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -57,12 +57,17 @@ export function TabBar(props: BottomTabBarProps & { placement: ReturnType<typeof
   const slot = width / tabs.length
   const x = useSharedValue(0)
   const [placed, setPlaced] = useState(false)
+  // Under the finish page nobody sees it, and leaving that page is no press of a button.
+  const finished = useFinished((s) => s.finish !== null)
+  const covered = useRef(finished)
   useEffect(() => {
     if (!slot || at < 0) return
+    const unseen = finished || covered.current
+    covered.current = finished
     // The first placing, and every one under Reduce Motion, is where it ends.
-    x.value = placed && !reduced ? withSpring(at * slot, TAB_MOTION.marker) : at * slot
+    x.value = placed && !reduced && !unseen ? withSpring(at * slot, TAB_MOTION.marker) : at * slot
     if (!placed) setPlaced(true)
-  }, [at, slot, reduced, placed, x])
+  }, [at, slot, reduced, placed, x, finished])
   const marker = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }))
 
   // Behind the keyboard it is only put out of sight: taken down, the plate's picture would load again
