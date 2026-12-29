@@ -703,8 +703,10 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const readGroup = groupOf(rows, readIdx)
   const names = (readGroup ? rows.slice(readGroup.start, readGroup.end + 1) : [read]).map((r) => shortExerciseName(r.exercise.name).length)
   const longest = Math.max(...names)
-  const titleSize = longest > 26 ? 21 : longest > 18 || small || readGroup ? 23 : 29
-  const twoLines = !!readGroup && longest * titleSize * 0.56 > width - 40 - 88 - 32
+  // On the shortest phones a superset gives its plate the room: a smaller name, and no letter by it.
+  const tight = !!readGroup && height < TINY_HEIGHT
+  const titleSize = tight ? 18 : longest > 26 ? 21 : longest > 18 || small || readGroup ? 23 : 29
+  const twoLines = !!readGroup && longest * titleSize * 0.56 > width - 40 - 88 - (tight ? 0 : 32)
 
   const title = (
       <View className="px-5">
@@ -724,7 +726,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
             <ComesIn id={readIdx} still={!readGroup || motion.less}>
               <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-display text-tx-primary" style={{ fontSize: titleSize }}>{shortExerciseName(read.exercise.name)}</Text>
             </ComesIn>
-            {readTag || upNext ? (
+            {(readTag && !tight) || upNext ? (
               <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5" style={readGroup && !upNext ? { backgroundColor: MEMBER[isDark ? 'dark' : 'light'][plateColour(rows, readIdx, false) === 'blue' ? 'blue' : 'bright'] } : undefined}><Text className="font-sans-bold text-sm text-tx-inverse">{upNext ? t('workouts.howTo.next') : readTag}</Text></View>
             ) : null}
           </Pressable>
@@ -794,7 +796,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   )
   // Two lines' height in every state, so what stands under it stays put.
   const setLine = typing ? null : (
-    <View testID="gym-info-line" className={`min-h-12 flex-row content-center items-center justify-between gap-x-3 ${large ? 'flex-wrap' : ''}`}>
+    <View testID="gym-info-line" className={`${group && height < TINY_HEIGHT ? 'min-h-6' : 'min-h-12'} flex-row content-center items-center justify-between gap-x-3 ${large ? 'flex-wrap' : ''}`}>
       {placeText}
       <View testID="gym-last-time" className="min-w-0 shrink grow items-end">
         {pace ? <Text className="text-right font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{pace}</Text> : null}

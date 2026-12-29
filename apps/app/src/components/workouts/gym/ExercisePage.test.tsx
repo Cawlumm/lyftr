@@ -532,6 +532,14 @@ describe('the plate and the bar', () => {
     expect(screen.queryByTestId('gym-plate-behind', { includeHiddenElements: true })).toBeNull()
   })
 
+  it('on a narrow phone the partner has the line to itself, and a screen reader still hears it all', async () => {
+    const screenAt = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1 })
+    await open(exercise(1, 'Bench Press', sets(3), { superset_group: 1 }), exercise(2, 'Barbell Row', sets(3), { superset_group: 1 }))
+    expect(screen.getByTestId('gym-superset-line')).toHaveTextContent('Barbell RowSuperset, no rest between')
+    expect(screen.getByLabelText('Superset with Barbell Row, No rest between')).toBeTruthy()
+    screenAt.mockRestore()
+  })
+
   it('the lift done goes to the back with its numbers on, and none of it can be pressed or read', async () => {
     await open(
       exercise(1, 'Bench Press', sets(2), { superset_group: 1 }),

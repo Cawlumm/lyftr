@@ -183,10 +183,10 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
             ) : !first && finish.nextDayName ? (
               <View testID="finish-next"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{nextWhen(next, todayStr(), finish.nextDayName, t)}</AppText></View>
             ) : null}
-            <View className={stack && short ? 'mt-1' : 'mt-3'}>
+            <View className={stack && short ? 'mt-1' : short ? 'mt-2' : 'mt-3'}>
               <FinishBar plates={finish.plates} go={ready} still={less} width={heroW} onLast={() => setNod((n) => n + 1)} />
             </View>
-            <View className={`${stack && short ? 'mt-1 py-1.5' : 'mt-3 py-3'} flex-row border-y border-surface-border`}>
+            <View className={`${stack && short ? 'mt-1 py-1.5' : short ? 'mt-2 py-2' : 'mt-3 py-3'} flex-row border-y border-surface-border`}>
               {first || bests === null ? <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} /> : null}
               <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
               <Stat value={minutes > 0 ? formatNumber(minutes, { decimals: 0, grouped: true }) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
@@ -195,10 +195,11 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
           </Driven></Arrive>
           <Arrive at={2}><Driven drive={drive} share={0.5}>
             {!first ? (
-              <View className={stack && short ? 'mt-2' : 'mt-5'}>
+              <View className={short ? 'mt-2' : 'mt-5'}>
                 {stack && finish.trained ? <WeeksLine weeks={weeksOf(finish.weeksHeld, [...finish.trained, finish.day], finish.day, daysPerWeek)} /> : null}
-                {stack
-                  ? <WeekRow days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} since={finish.trained?.reduce((a, d) => (a < d ? a : d), finish.day) ?? ''} />
+                {/* A short screen has no height for the rack under the bar: its shelf was cut off. */}
+                {stack || short
+                  ? <WeekRow days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} since={finish.trained?.reduce((a, d) => (a < d ? a : d), finish.day) ?? finish.day} />
                   : <Rack days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={{ height: full.height - shrink, stack: full.stack - shrink }} drop={!less} />}
               </View>
             ) : next ? (

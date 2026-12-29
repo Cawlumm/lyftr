@@ -1736,6 +1736,7 @@
       "next": "Next: {{name}}, {{set}}",
       "with": "Superset with {{name}}",
       "noRest": "No rest between",
+      "short": "Superset, no rest between",
       "open": "Goes to {{name}}"
     },
     "timer": {

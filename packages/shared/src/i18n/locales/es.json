@@ -1619,6 +1619,7 @@
     },
     "finished": {
       "bar_one": "Tu barra: {{count}} serie",
+      "bar_many": "Tu barra: {{count}} de series",
       "bar_other": "Tu barra: {{count}} series",
       "mascot": "La mascota de Lyftr levantando una barra",
       "title": "¡Primer entrenamiento hecho!",
@@ -1792,6 +1793,7 @@
       "next": "Siguiente: {{name}}, {{set}}",
       "with": "Superserie con {{name}}",
       "noRest": "Sin descanso entre ellos",
+      "short": "Superserie, sin descanso",
       "open": "Va a {{name}}"
     },
     "timer": {

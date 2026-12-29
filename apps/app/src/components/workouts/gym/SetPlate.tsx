@@ -27,6 +27,10 @@ const ORDER: SetField[] = ['weight', 'distance', 'reps', 'duration']
 export const plateFields = (type: TrackingType): SetField[] => ORDER.filter((f) => setInputs(type)[f])
 
 const SIZE = 360
+// The middle of the grips in the picture, from its left (the right ones mirror it) and its top.
+const GRIP_X = { one: 46, two: 54 } as const
+const GRIP_Y = { one: 180, upper: 134, lower: 226 } as const
+const SIGN_SIZE = 29.3
 // How much of the plate behind shows over the front one.
 const PEEK = GYM_MOMENT.hop.up - (SIZE * (1 - GYM_MOMENT.hop.scale)) / 2
 
@@ -77,7 +81,7 @@ function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
       className="items-center justify-center rounded-[36px] active:bg-white/20"
       style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
     >
-      <Image source={up ? SIGN.plus : SIGN.minus} fadeDuration={0} style={{ width: 29.3, height: 29.3 }} />
+      <Image source={up ? SIGN.plus : SIGN.minus} fadeDuration={0} style={{ width: SIGN_SIZE, height: SIGN_SIZE }} />
     </Pressable>
   )
 }
@@ -329,6 +333,7 @@ function StillPlate({ colour, one, texts }: Omit<Seen, 'group'>) {
       <Image fadeDuration={0} source={FACE[one ? 'two' : 'four'][colour]} style={{ width: SIZE, height: SIZE }} />
       {texts.map(({ field, text, unit, planned }, i) => {
         const lower = i > 0
+        const [x, y] = [one ? GRIP_X.one : GRIP_X.two, one ? GRIP_Y.one : lower ? GRIP_Y.lower : GRIP_Y.upper]
         const { left } = place(one, lower)
         return (
           <View key={field} style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
@@ -336,6 +341,7 @@ function StillPlate({ colour, one, texts }: Omit<Seen, 'group'>) {
             <View className="items-center justify-center" style={{ position: 'absolute', left, right: left, top: lower ? 193 : 70, height: 86 }}>
               <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: numberSize(text, one, lower), color: planned ? `${ink}99` : ink, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{text}</Text>
             </View>
+            {[SIGN.minus, SIGN.plus].map((sign, k) => <Image key={k} source={sign} fadeDuration={0} style={{ position: 'absolute', left: (k ? SIZE - x : x) - SIGN_SIZE / 2, top: y - SIGN_SIZE / 2, width: SIGN_SIZE, height: SIGN_SIZE }} />)}
           </View>
         )
       })}
@@ -389,8 +395,8 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     const left = one ? 8 : 16
     const width = SIZE - left * 2
     // The middle of the grips in the picture, and the captions clear of the hub.
-    const gripY = (one ? 180 : lower ? 226 : 134) - top
-    const gripX = one ? 46 : 54
+    const gripY = (one ? GRIP_Y.one : lower ? GRIP_Y.lower : GRIP_Y.upper) - top
+    const gripX = one ? GRIP_X.one : GRIP_X.two
     // Over the upper number the unit stands 6 clear of its line, for a descender over the typed number's
     // pocket, and larger text grows upwards, away from it.
     const caption = one ? 216 - top : lower ? 272 - top : 52 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
@@ -442,7 +448,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
       colour, one, group: member?.group,
       texts: fields.map((f) => {
         const own = f === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(f, value, unit)
-        return { field: f, text: own || targets[f] || (f === 'duration' ? '0:00' : '0'), unit: unitName(f), planned: !own }
+        return { field: f, text: (own || targets[f] || (f === 'duration' ? '0:00' : '0')).replace('.', decimalMark()), unit: unitName(f), planned: !own }
       }),
     }
   })

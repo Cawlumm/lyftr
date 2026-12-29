@@ -367,3 +367,12 @@ it('takes height off the rack until the page fits above Done', async () => {
   await fireEvent(scroll, 'contentSizeChange', 390, 700)
   expect(height()).toBe(full - 40)
 })
+
+it('shows the week as a row where the screen is too short for the rack', async () => {
+  const screenAt = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1 })
+  useFinished.getState().set(finished(session([true]), { first: false, bests: 0 }))
+  await render(<FinishScreen />)
+  expect(screen.getByTestId('week-row')).toBeTruthy()
+  expect(screen.queryByTestId('home-rack')).toBeNull()
+  screenAt.mockRestore()
+})
