@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { i18n, type Exercise } from '@lyftr/shared'
+import { useAuthStore } from '../../lib/lyftr'
 import { HowTo } from './HowTo'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }))
@@ -24,6 +25,31 @@ it('folds steps to a sentence with the tip under its step, and names the muscles
 it('has its steps unfolded at the top of a page', async () => {
   await render(<HowTo exercise={bench} size="page" />)
   expect(screen.getByText('Hold the bar wide.')).toBeTruthy()
+})
+
+describe('a lift we wrote about', () => {
+  const press = { ...bench, name: 'Leg Press', catalog_name: 'Leg Press' } as Exercise
+  afterEach(() => act(async () => { useAuthStore.setState({ place: null }) }))
+
+  it('shows our three lines, and the long text only when asked', async () => {
+    await render(<HowTo exercise={press} />)
+    expect(screen.getAllByTestId('how-to-step')).toHaveLength(3)
+    expect(screen.queryByText('Lie back.')).toBeNull()
+    await fireEvent.press(screen.getByText('More detail'))
+    expect(screen.getByText('Lie back.')).toBeTruthy()
+    expect(screen.getByText('Hold the bar wide.')).toBeTruthy()
+    await fireEvent.press(screen.getByText('More detail'))
+    expect(screen.queryByText('Lie back.')).toBeNull()
+  })
+
+  it('offers no long text where there is no server it came from, or none was written', async () => {
+    const view = await render(<HowTo exercise={{ ...press, instructions: [] }} />)
+    expect(screen.queryByText('More detail')).toBeNull()
+    await act(async () => { useAuthStore.setState({ place: 'phone' }) })
+    await view.rerender(<HowTo exercise={press} />)
+    expect(screen.getAllByTestId('how-to-step')).toHaveLength(3)
+    expect(screen.queryByText('More detail')).toBeNull()
+  })
 })
 
 it('says so for a lift with no steps, and offers an own one a way to write them', async () => {

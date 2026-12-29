@@ -1558,6 +1558,8 @@
       "rpeClear": "Clear"
     },
     "finished": {
+      "bar_one": "Your bar: {{count}} set",
+      "bar_other": "Your bar: {{count}} sets",
       "mascot": "The Lyftr mascot lifting a barbell",
       "title": "First workout done!",
       "titleStart": "You made a start",
@@ -1601,6 +1603,7 @@
       "noSignal": "The pictures need signal. The steps are on this phone.",
       "noSignalOnly": "The pictures need signal.",
       "nothingWritten": "Nothing written down yet.",
+      "more": "More detail",
       "addPhoto": "Add a photo",
       "writeStep": "Write a step",
       "restLength": "Rest length",
@@ -1683,6 +1686,7 @@
     },
     "menu": {
       "more": "More options",
+      "effort": "Effort (RPE)",
       "addExercise": "Add exercise",
       "subtitle": "{{name}} · {{sets}}",
       "warmupOff": "Make it a working set"
@@ -1716,7 +1720,11 @@
     "superset": {
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
       "thenStraight": "Straight to {{name}} · {{set}}, no rest",
-      "next": "Next: {{name}}, {{set}}"
+      "next": "Next: {{name}}, {{set}}",
+      "with": "Superset with {{name}}",
+      "noRest": "No rest between",
+      "short": "Superset, no rest between",
+      "open": "Goes to {{name}}"
     },
     "timer": {
       "start": "Start timer",
@@ -1731,9 +1739,11 @@
       "added": "added {{unit}}",
       "setDone": "Set {{n}} done",
       "warmupDone": "Warm-up done",
-      "tagDone": "{{tag}} done",
       "runDone": "Run done",
       "startHold": "Start the hold",
+      "startSet": "Start set {{n}}",
+      "startWarmup": "Start warm-up",
+      "started": "{{set}} started",
       "stopAt": "Stop at {{time}}",
       "next": "Next: {{name}}",
       "finish": "Finish workout",
@@ -1804,8 +1814,7 @@
       "do_one": "Do {{count}}, then tap here.",
       "do_other": "Do {{count}}, then tap here.",
       "hold": "Get into position, then tap to start. Hold for {{time}}.",
-      "stop": "Hold for {{time}}, then tap to stop.",
-      "rest": "Rest. Then set {{n}} of {{total}}."
+      "stop": "Hold for {{time}}, then tap to stop."
     },
     "unit": {
       "change": "Weight in {{unit}}. Change to {{other}}"

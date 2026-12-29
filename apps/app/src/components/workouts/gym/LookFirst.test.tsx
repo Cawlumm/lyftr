@@ -59,11 +59,14 @@ it('shows the exercise first, with our own lines and no clock, and the clock sta
   expect(screen.getByTestId('gym-clock')).toBeTruthy()
 })
 
-it('the first set has one hint, the one the button does, and the rest of the page comes after it', async () => {
+it('the first set has one hint, the one the button does, on a page that stays as it is after it', async () => {
+  // What stands on the page: nothing may arrive or go as the first set is logged, or the plate jumps.
+  const page = () => ['gym-set-bar', 'gym-undo', 'gym-view', 'gym-info-line', 'gym-slot'].map((id) => !!screen.queryByTestId(id))
   await two()
   await press()
-  for (const id of ['gym-undo', 'gym-view', 'gym-info-line']) expect(screen.queryByTestId(id)).toBeNull()
-  expect(screen.queryByLabelText('More options')).toBeNull()
+  expect(page()).toEqual([true, true, true, true, true])
+  expect(screen.getByLabelText('More options')).toBeTruthy()
+  expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 1 of 3')
   expect(hint()).toHaveTextContent('How heavy?Start light. After 10 you should feel you could do 2 or 3 more.')
   expect(main()).toHaveTextContent('Enter the weight')
   await press()
@@ -76,7 +79,7 @@ it('the first set has one hint, the one the button does, and the rest of the pag
   expect(main()).toHaveTextContent('Set 1 done')
   await press()
   expect(store().session!.exercises[0].sets[0]).toMatchObject({ completed: true, actual_weight: 90 })
-  for (const id of ['gym-undo', 'gym-view', 'gym-info-line']) expect(screen.getByTestId(id)).toBeTruthy()
+  expect(page()).toEqual([true, true, true, true, true])
 })
 
 it('each exercise is looked at once, and only the first starts the clock', async () => {
@@ -129,6 +132,14 @@ it('a hold says when its time is reached, and goes on until it is stopped', asyn
   expect(main()).toHaveTextContent('Done! Stop at 0:22')
 })
 
+it('says on the card that it is one half of a superset', async () => {
+  await two()
+  expect(screen.queryByTestId('gym-superset-line')).toBeNull()
+  await act(async () => { useWorkoutSession.setState(({ session: s }) => ({ session: { ...s!, exercises: s!.exercises.map((e) => ({ ...e, superset_group: 1 })) } })) })
+  expect(screen.getByTestId('look-first')).toBeTruthy()
+  expect(screen.getByTestId('gym-superset-line')).toHaveTextContent(/^Superset with .+No rest between$/)
+})
+
 it('after a set without a weight the next one does not ask again', async () => {
   await two()
   await press()
@@ -139,6 +150,9 @@ it('after a set without a weight the next one does not ask again', async () => {
   expect(main()).toHaveTextContent('Log without weight')
   await press()
   await wait(1000)
+  // Its rest runs; then it is the set, with no question about the weight.
+  expect(main()).toHaveTextContent('Start set 2')
+  await press()
   expect(main()).toHaveTextContent('Set 2 done')
 })
 
@@ -186,7 +200,7 @@ it('"Next" after an exercise\'s last set keeps the rest on the page before the n
   await press()
   await press()
   await wait(1000)
-  expect(main()).toHaveTextContent('Next: Lunge')
+  expect(main()).toHaveTextContent('Next exercise')
   await press()
   expect(screen.getByTestId('look-first')).toBeTruthy()
   expect(screen.getByTestId('gym-rest-clock')).toHaveTextContent('1:29')

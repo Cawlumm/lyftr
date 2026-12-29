@@ -97,7 +97,14 @@ function Spark({ index, at, size, isDark }: { index: number; at: SharedValue<num
 // from above; he comes up behind it, lifts it once and holds it, and
 // a tap makes him pump it. Sized from the window's height, so the numbers and the next workout stay on
 // a short screen.
-export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling }) {
+export function MascotLift({ drive, falling, onUp, nod = 0 }: {
+  drive: Drive
+  falling: Falling
+  /** The bar is over his head for the first time. */
+  onUp?: () => void
+  /** Goes up: one more pump. */
+  nod?: number
+}) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
   // With less movement in workouts he stands there with the bar up.
@@ -124,6 +131,7 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     return frameUp(!pumping.value ? i : i === times.length - 1 ? HOLD : HOLD + 1 + i, have.value)
   })
   const spark = useSharedValue(0)
+  const lockedOut = useCallback(() => { haptic.commit(); onUp?.() }, [onUp])
   // The top of the first lift.
   useAnimatedReaction(
     () => !pumping.value && clock.value >= LIFT_BOX.lockoutMs,
@@ -131,7 +139,7 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
       if (!up || was !== false) return
       spark.value = 0
       spark.value = withTiming(1, { duration: M.sparkMs, easing: out })
-      scheduleOnRN(haptic.commit)
+      scheduleOnRN(lockedOut)
     },
   )
 
@@ -226,6 +234,13 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     lifted.current = true
     play(false)
   }, [up, all, play])
+
+  const nodded = useRef(nod)
+  useEffect(() => {
+    if (nod === nodded.current) return
+    nodded.current = nod
+    if (!reduced && lifted.current && now.value === HOLD) play(true)
+  }, [nod, reduced, now, play])
 
   const figureStyle = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ scaleY: M.rise.from + (1 - M.rise.from) * him.value }] }))
   const shadowStyle = useAnimatedStyle(() => ({ opacity: seen.value }))

@@ -1605,6 +1605,9 @@
       "rpeClear": "Quitar"
     },
     "finished": {
+      "bar_one": "Tu barra: {{count}} serie",
+      "bar_many": "Tu barra: {{count}} de series",
+      "bar_other": "Tu barra: {{count}} series",
       "mascot": "La mascota de Lyftr levantando una barra",
       "title": "¡Primer entrenamiento hecho!",
       "titleStart": "Ya has empezado",
@@ -1654,6 +1657,7 @@
       "noSignal": "Las imágenes necesitan conexión. Los pasos están en este teléfono.",
       "noSignalOnly": "Las imágenes necesitan conexión.",
       "nothingWritten": "Todavía no hay nada escrito.",
+      "more": "Más detalle",
       "addPhoto": "Añadir una foto",
       "writeStep": "Escribir un paso",
       "restLength": "Descanso",
@@ -1739,6 +1743,7 @@
     },
     "menu": {
       "more": "Más opciones",
+      "effort": "Esfuerzo (RPE)",
       "addExercise": "Agregar ejercicio",
       "subtitle": "{{name}} · {{sets}}",
       "warmupOff": "Pasar a serie normal"
@@ -1772,7 +1777,11 @@
     "superset": {
       "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
       "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
-      "next": "Siguiente: {{name}}, {{set}}"
+      "next": "Siguiente: {{name}}, {{set}}",
+      "with": "Superserie con {{name}}",
+      "noRest": "Sin descanso entre ellos",
+      "short": "Superserie, sin descanso",
+      "open": "Va a {{name}}"
     },
     "timer": {
       "start": "Iniciar temporizador",
@@ -1787,9 +1796,11 @@
       "added": "{{unit}} extra",
       "setDone": "Serie {{n}} hecha",
       "warmupDone": "Calentamiento hecho",
-      "tagDone": "{{tag}} hecha",
       "runDone": "Carrera hecha",
       "startHold": "Empezar",
+      "startSet": "Iniciar serie {{n}}",
+      "startWarmup": "Iniciar calentamiento",
+      "started": "En marcha: {{set}}",
       "stopAt": "Parar en {{time}}",
       "next": "Siguiente: {{name}}",
       "finish": "Terminar entrenamiento",
@@ -1866,8 +1877,7 @@
       "do_other": "Haz {{count}} y toca aquí.",
       "do_many": "Haz {{count}} y toca aquí.",
       "hold": "Colócate y toca para empezar. Aguanta {{time}}.",
-      "stop": "Aguanta {{time}} y toca para parar.",
-      "rest": "Descansa. Después, la serie {{n}} de {{total}}."
+      "stop": "Aguanta {{time}} y toca para parar."
     },
     "unit": {
       "change": "Peso en {{unit}}. Cambiar a {{other}}"
