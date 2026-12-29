@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
-import { i18n, todayStr } from '@lyftr/shared'
+import { i18n, todayStr, type FoodSearchResult } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { addFoods, useFoodNotice } from '../../lib/addFood'
 import { AddFood } from './AddFood'
@@ -30,6 +30,13 @@ const food = (name: string, calories: number, meal = 'breakfast') =>
 const meal = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snacks' }
 
 const keep = (over: object = {}) => useUsualFood.setState({ date: todayStr(), usual: [], yesterday: [], own: [], favorites: [], sync: async () => {}, ...over })
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
+}
 
 beforeEach(async () => {
   jest.restoreAllMocks()
@@ -240,6 +247,44 @@ it('the plus takes the amount its row shows; the name reads the packet for its s
   expect(barcode).not.toHaveBeenCalled()
   await act(async () => { await fireEvent.press(screen.getByTestId('food-result')) })
   expect(barcode).toHaveBeenCalledWith('40000002')
+})
+
+it('only the food tapped last opens when an earlier packet answers late', async () => {
+  const slow = { name: 'Slow oats', calories: 100, protein: 2, carbs: 10, fat: 1, fiber: 1, serving_size: '100 g', serving_quantity: 100, serving_unit: 'g' as const, barcode: '40000001', source: 'off' as const }
+  const fast = { ...slow, name: 'Fast oats', barcode: '40000002' }
+  jest.spyOn(client.foodAPI, 'search').mockResolvedValue([slow, fast])
+  const slowPacket = deferred<FoodSearchResult>()
+  const fastPacket = deferred<FoodSearchResult>()
+  jest.spyOn(client.foodAPI, 'barcode').mockImplementation((code) => (code === slow.barcode ? slowPacket.promise : fastPacket.promise))
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'oats')
+  await waitFor(() => expect(screen.getByText('Slow oats')).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: /^Slow oats,/ }))
+  await fireEvent.press(screen.getByRole('button', { name: /^Fast oats,/ }))
+  await act(async () => { fastPacket.resolve({ ...fast, brand: 'Fast brand', serving_quantity: 180, serving_size: '1 bowl (180 g)' }) })
+  expect(screen.getByText('Fast brand')).toBeTruthy()
+  await act(async () => { slowPacket.resolve({ ...slow, brand: 'Slow brand', serving_quantity: 180, serving_size: '1 bowl (180 g)' }) })
+  expect(screen.getByText('Fast brand')).toBeTruthy()
+  expect(screen.queryByText('Slow brand')).toBeNull()
+})
+
+it('a late packet failure leaves the newest row loading and opens no sheet', async () => {
+  const slow = { name: 'Slow oats', calories: 100, protein: 2, carbs: 10, fat: 1, fiber: 1, serving_size: '100 g', serving_quantity: 100, serving_unit: 'g' as const, barcode: '40000001', source: 'off' as const }
+  const fast = { ...slow, name: 'Fast oats', barcode: '40000002' }
+  jest.spyOn(client.foodAPI, 'search').mockResolvedValue([slow, fast])
+  const slowPacket = deferred<FoodSearchResult>()
+  const fastPacket = deferred<FoodSearchResult>()
+  jest.spyOn(client.foodAPI, 'barcode').mockImplementation((code) => (code === slow.barcode ? slowPacket.promise : fastPacket.promise))
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'oats')
+  await waitFor(() => expect(screen.getByText('Slow oats')).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: /^Slow oats,/ }))
+  await fireEvent.press(screen.getByRole('button', { name: /^Fast oats,/ }))
+  await act(async () => { slowPacket.reject(new Error('offline')) })
+  expect(screen.queryByRole('button', { name: /All the figures/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Take Fast oats' }).props.accessibilityState).toMatchObject({ busy: true })
+  await act(async () => { fastPacket.resolve({ ...fast, brand: 'Fast brand', serving_quantity: 180, serving_size: '1 bowl (180 g)' }) })
+  expect(screen.getByText('Fast brand')).toBeTruthy()
 })
 
 it('without targets the day has no bowl and no jars, only the figures', async () => {
