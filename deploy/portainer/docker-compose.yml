@@ -8,6 +8,8 @@ services:
   backend:
     image: cwlumm/lyftr-backend:${LYFTR_VERSION:-stable}
     restart: unless-stopped
+    # The backend drains in-flight requests for up to 20s on SIGTERM; compose's default 10s would SIGKILL it first.
+    stop_grace_period: 30s
     volumes:
       - lyftr-data:/app/data
     environment:
@@ -18,6 +20,8 @@ services:
       - DB_TYPE=sqlite
       - DB_PATH=/app/data/lyftr.db
       - REGISTRATION=${REGISTRATION:-first-user}
+      # Off when unset.
+      - INVITE_CODE=${INVITE_CODE:-}
       - DEMO_MODE=false
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}
