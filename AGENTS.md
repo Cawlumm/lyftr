@@ -1,0 +1,17 @@
+# Working on Lyftr with an AI tool
+
+The rules for this repository are in [`CLAUDE.md`](CLAUDE.md), whichever tool you use. Read it first, then the guide in
+`docs/guides/` for the area you change: the table in `CLAUDE.md` says which one.
+
+Before you start:
+
+- One issue, one pull request, and one claimed issue at a time. Comment on the issue first and wait until it is assigned:
+  someone may already be on it. See "Pick Something Up" in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Stay inside what the issue asks. No new packages and no changes to workflows unless the issue says so.
+
+Before you open the pull request:
+
+- Run the checks for what you touched (`CLAUDE.md`, "Run and check") and say which ones you ran. Never skip or weaken a
+  failing test.
+- Fill in the pull request form, with how AI was used. The person who opens it has read the whole change.
+- Questions in a review are answered by that person, in their own words.

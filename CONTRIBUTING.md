@@ -24,13 +24,14 @@ something else: they count the changed lines of a pull request.
 
 **Claiming an issue.** Comment that you want it and how you would do it. We assign it to you. Open a
 draft pull request within 14 days, even an unfinished one, or say that you need longer. After that
-the issue is free again, and nobody minds.
+the issue is free again, and nobody minds. Please take one issue at a time, so there is something left
+for others who are new.
 
 **Stuck?** Ask on the issue or on [Discord](https://discord.gg/hfFWsrebQA). A question early saves
 everyone a rewrite.
 
-**Using AI.** That is fine. Say so in the pull request, run and test the change yourself, and be ready
-to explain it in your own words.
+**Using AI.** That is fine. The pull request asks how much it helped: run and test the change yourself,
+and be ready to explain it in your own words. [`AGENTS.md`](AGENTS.md) is there for your tool to read.
 
 ---
 
