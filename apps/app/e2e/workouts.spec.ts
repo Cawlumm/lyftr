@@ -488,6 +488,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     // The button is no set while the rest runs: it starts the next one, and then logs it.
     await expect(complete).toHaveText('Start set 2')
+    // Past the guard that takes two quick presses for one double tap (DOUBLE_MS, ExercisePage).
+    await page.waitForTimeout(500)
     await complete.click()
     await expect(complete).toHaveText('Set 2 done')
     await page.waitForTimeout(500)
@@ -497,6 +499,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await button(page, 'Pause rest timer').click()
     await expect(button(page, 'Resume rest timer')).toBeVisible()
 
+    await page.waitForTimeout(500)
     await complete.click()
     await expect(complete).toHaveText('Set 3 done')
     await page.waitForTimeout(500)
@@ -512,7 +515,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   })
 
   // #193: the rest panel used to float over the how-to's button. It has its own place above it.
-  test('How to keeps the rest clock and the main button, and logging closes it', async ({ page }) => {
+  test('How to keeps the rest clock and the main button, and the main button closes it', async ({ page }) => {
     await seedGym(page, 'E2E Rest Dock Test', [ex('Bench Press', 'Chest', [set(1), set(2)])])
     await page.addInitScript(() => localStorage.setItem('lyftr_rest_enabled', 'true'))
     await openGym(page)
@@ -524,6 +527,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     const ctaBox = (await logButton(page).boundingBox())!
     const skipBox = (await skip.boundingBox())!
     expect(skipBox.y + skipBox.height).toBeLessThanOrEqual(ctaBox.y)
+    await page.waitForTimeout(500)
     await logButton(page).click()
     await expect(dialog(page).getByTestId('how-to-view')).toHaveCount(0)
   })
