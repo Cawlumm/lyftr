@@ -140,6 +140,15 @@ it('a linked weigh-in that did not come can be asked for again; one that is gone
   expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
 })
 
+it.each(['abc', '0', '-1', '1.5'])('a linked weigh-in with the bad id %s is gone without asking the server', async (id) => {
+  mockParams = { entry: id }
+  const get = jest.spyOn(client.weightAPI, 'get').mockRejectedValue({ response: { status: 400 } })
+  await render(<Weight />)
+  expect(await screen.findByText('That entry no longer exists.')).toBeTruthy()
+  expect(get).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
+})
+
 const none = () => jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
 
 it('with nothing loaded shows the one notice: no empty scale, no "Log 0.0 lb"', async () => {
