@@ -901,8 +901,6 @@
       "invalid": "Enter a valid weight",
       "tooHigh": "Weight must be under {{max}} {{unit}}"
     },
-    "deleteTitle": "Delete entry?",
-    "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "Failed to delete entry",
     "log": {
       "submitting": "Logging…",
@@ -911,12 +909,7 @@
     "detail": {
       "loadFailed": "Couldn't load this entry",
       "gone": "That entry no longer exists.",
-      "backToWeight": "Back to weight",
-      "deleteLabel": "Delete entry",
-      "entryLabel": "Weight entry",
-      "editing": "Editing…",
-      "editTitle": "Edit entry",
-      "date": "Date"
+      "failedSub": "Check your connection and try again."
     },
     "row": {
       "link": "{{weight}} {{unit}}, {{date}}"
