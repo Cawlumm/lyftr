@@ -3,7 +3,7 @@ import { Image, Platform, Pressable, ScrollView, View, useWindowDimensions, type
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Body, { type Slug } from 'react-native-body-highlighter'
-import { Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Dumbbell, ImagePlus, Merge, MoreHorizontal, Play, Plus, Repeat, Trash2 } from '../ui/icons'
+import { Archive, ArchiveRestore, BookOpen, Camera, ChevronLeft, Dumbbell, ImagePlus, Merge, MoreHorizontal, Play, Plus, Repeat, Trash2 } from '../ui/icons'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -439,7 +439,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
   const bar = (disc: boolean) => (
     <View pointerEvents="box-none" className="flex-row items-center justify-between px-3 py-1">
-      <RoundButton label={t('common.back')} onPress={goBack} disc={disc}><ArrowLeft size={22} color={colors.txPrimary} /></RoundButton>
+      <RoundButton label={t('common.back')} onPress={goBack} disc={disc}><ChevronLeft size={24} color={colors.txPrimary} /></RoundButton>
       {actionsButton(disc)}
     </View>
   )

@@ -323,6 +323,9 @@ export const upcomingDayLabel = (day: string): string => {
   return formatDay(day, ahead < 7 ? 'weekdayLong' : 'weekdayMonthDay')
 }
 
+/** For words that start a line: Spanish writes its weekdays and months small inside one. */
+export const sentenceCase = (words: string): string => words.charAt(0).toLocaleUpperCase() + words.slice(1)
+
 /** The name a quick-start workout gets: "Workout Oct 10". Stored, so never re-translated. */
 export const defaultWorkoutName = (now: Date = new Date()): string =>
   i18n.t('workouts.defaultName', { date: formatDate(now, 'monthDay') })

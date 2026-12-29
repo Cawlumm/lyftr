@@ -8,10 +8,10 @@ import {
   type UiMessage, uiMessage,
 } from '@lyftr/shared'
 import {
-  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
+  AppText, BackButton, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
   Toast,
 } from '../ui'
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode, Search } from '../ui/icons'
+import { AlertCircle, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode, Search } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
 import { BarcodeScanner, cameraAvailable } from '../nutrition/BarcodeScannerLoader'
@@ -341,7 +341,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
               {/* The meal is the page's title to the eye; this is its name. */}
               <AppText variant="title" headingLevel={1} style={SR_ONLY}>{t('food.day.addFood')}</AppText>
               <View className="min-h-12 flex-row items-center gap-1 pt-1">
-                <View className="-ml-2"><IconButton icon={ArrowLeft} label={t('common.goBack')} onPress={done} variant="ghost" size="md" /></View>
+                <BackButton label={t('common.goBack')} onPress={done} />
                 <Menu
                   label={`${t(`food.add.addTo.${meal}`)}, ${t('food.entry.meal')}`}
                   title={t('food.entry.meal')}

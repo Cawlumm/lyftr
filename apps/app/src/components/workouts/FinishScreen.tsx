@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { addDays, countParams, formatNumber, lifterStage, suggestNextDay, todayStr, upcomingDayLabel, useTranslation, type Workout } from '@lyftr/shared'
+import { addDays, countParams, formatNumber, lifterStage, sentenceCase, suggestNextDay, todayStr, upcomingDayLabel, useTranslation, type Workout } from '@lyftr/shared'
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFinished, type Finished } from '../../lib/finished'
@@ -199,7 +199,7 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
                     accessibilityLabel={t('workouts.finished.changeDay', { day: upcomingDayLabel(next) })}
                     className={`min-h-[44px] flex-row items-center gap-2 ${PRESS.control} ${interactive('hover:opacity-80')}`}
                   >
-                    <AppText variant="bodySemibold">{upcomingDayLabel(next)}</AppText>
+                    <AppText variant="bodySemibold">{sentenceCase(upcomingDayLabel(next))}</AppText>
                     <AppText variant="bodySemibold" style={{ color: accent }}>{t('workouts.finished.change')}</AppText>
                   </Pressable>
                 </View>

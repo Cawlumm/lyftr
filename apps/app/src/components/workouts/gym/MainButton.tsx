@@ -15,7 +15,7 @@ export function MainButton({ label, say, small, onPress, hold }: {
   hold?: { since: number; base?: number; target?: number }
 }) {
   const { t } = useTranslation()
-  const { isDark, colors, brand } = useTheme()
+  const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const seconds = useRunningSeconds(hold?.since, hold?.base)
   const words = hold ? t(hold.target && seconds >= hold.target ? 'gym.plate.held' : 'gym.plate.stopAt', { time: formatDuration(seconds) }) : label
@@ -27,10 +27,10 @@ export function MainButton({ label, say, small, onPress, hold }: {
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={hold ? words : say ?? words}
       className="w-full items-center justify-center rounded-full px-3 active:opacity-80"
-      style={{ height, backgroundColor: isDark ? brand.cyan : colors.txPrimary }}
+      style={{ height, backgroundColor: colors.cta }}
     >
       {/* Smaller on the narrowest phones: "entrenamiento" was cut off. */}
-      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className={`text-center font-display leading-[23px] ${width < 360 ? 'text-[17px]' : 'text-[19px]'}`} style={{ color: colors.txInverse, fontVariant: ['tabular-nums'] }}>
+      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className={`text-center font-display leading-[23px] ${width < 360 ? 'text-[17px]' : 'text-[19px]'}`} style={{ color: colors.ctaInk, fontVariant: ['tabular-nums'] }}>
         {words}
       </Text>
     </Pressable>

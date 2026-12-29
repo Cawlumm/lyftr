@@ -66,6 +66,12 @@ describe('FinishScreen', () => {
     expect(router.dismissTo).toHaveBeenCalledWith('/')
   })
 
+  it('writes a weekday that starts a line with a capital, where the language writes it small', async () => {
+    await i18n.changeLanguage('es')
+    await show(session([true, true, true]))
+    expect(screen.getByText('Miércoles')).toBeTruthy()
+  })
+
   it('does not call a few sets of a short one a whole workout', async () => {
     await show(session([true, false, false]), 0)
     expect(screen.getByText('You made a start')).toBeTruthy()
