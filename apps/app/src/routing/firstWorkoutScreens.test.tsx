@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { daysAgoStr, i18n, type OutboxEntry, type Program, type Workout } from '@lyftr/shared'
+import { daysAgoStr, howToLines, i18n, type OutboxEntry, type Program, type Workout } from '@lyftr/shared'
 import Home from '../../app/(tabs)/index'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import { startProgramDay } from '../lib/startProgramDay'
@@ -170,12 +170,14 @@ describe('the running workout', () => {
     })) as never, 5, 1, { day_name: 'Full body A', next_day_name: null })
   }
   const pills = () => screen.queryAllByLabelText(/^Superset /)
+  // Our own lines for the open lift, not the catalogue's step.
+  const legPress = () => howToLines(i18n.t, { name: 'Leg Press' })[0]
 
   it('a new lifter\'s first: one exercise open with its how-to and the weight tip, the rest one line each', async () => {
     start(0, 'new')
     await render(<ActiveWorkout />)
     expect(screen.getByText('Exercise 1 of 3')).toBeTruthy()
-    expect(screen.getAllByText('Do it.')).toHaveLength(1)
+    expect(screen.getAllByText(legPress())).toHaveLength(1)
     expect(screen.getAllByTestId('weight-tip')).toHaveLength(1)
     expect(pills()).toHaveLength(0)
     await fireEvent.press(screen.getByLabelText('Next, Bench Press'))
@@ -188,6 +190,7 @@ describe('the running workout', () => {
     await render(<ActiveWorkout />)
     expect(screen.queryByTestId('exercise-queue-row')).toBeNull()
     expect(screen.getAllByLabelText(/^How to, /)).toHaveLength(3)
+    expect(screen.queryByText(legPress())).toBeNull()
     expect(screen.queryByText('Do it.')).toBeNull()
     expect(screen.queryByTestId('weight-tip')).toBeNull()
     expect(pills()).toHaveLength(0)
@@ -244,6 +247,6 @@ describe('the running workout', () => {
     await render(<ActiveWorkout />)
     await act(async () => useTrainingHistory.setState({ finished: 9 }))
     expect(screen.getByText('Exercise 1 of 3')).toBeTruthy()
-    expect(screen.getByText('Do it.')).toBeTruthy()
+    expect(screen.getByText(legPress())).toBeTruthy()
   })
 })

@@ -118,7 +118,7 @@ export function SupersetSheet({
                       <ExerciseThumb url={cand.imageUrl} photo={cand.photo} size={48} colorIndex={0} />
                       <View className="min-w-0 flex-1 gap-0.5">
                         <AppText variant="subheading" className="text-[15px]" numberOfLines={2}>{cand.name}</AppText>
-                        {sub ? <AppText variant="caption" color="secondary" numberOfLines={1}>{sub}</AppText> : null}
+                        {sub ? <AppText variant="caption" color="secondary" numberOfLines={2}>{sub}</AppText> : null}
                       </View>
                       <View
                         className="h-[22px] w-[22px] items-center justify-center rounded-full"

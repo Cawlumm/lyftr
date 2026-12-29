@@ -48,6 +48,7 @@ import { SupersetSheet, useGroupColors } from './superset'
 import { useClockStart, useLookFirst } from '../../lib/useLookFirst'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { PadContext, PadFoot, putAway } from '../ui/Pad'
+import { SupersetLine } from './gym/SupersetLine'
 import { useGymPad } from './gym/useGymPad'
 
 const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => {
@@ -453,7 +454,8 @@ export function GymModeWorkout() {
         : session.exercises.length > 1
           ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { take(); setSupersetOpen(true) } }]
           : []),
-      { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(i) },
+      // The bin is for the whole workout only.
+      { label: t('gym.removeExercise'), icon: Minus, onSelect: () => removeAt(i) },
     ]
   }
   const requests: ListRequests = {
@@ -489,7 +491,7 @@ export function GymModeWorkout() {
   const openSet = !listOnly && face === activeIdx && ex && !ex.sets[shownIdx]?.completed ? ex.sets[shownIdx] : undefined
   const setItems: MenuItem[] = openSet ? [
     { label: openSet.is_warmup ? t('gym.menu.warmupOff') : t('workouts.set.warmupToggle'), icon: Flame, onSelect: () => { haptic.select(); setWarmup(activeIdx, shownIdx, !openSet.is_warmup) } },
-    { label: openSet.rpe ? `${t('workouts.set.rpe')} ${openSet.rpe}` : t('workouts.set.rpe'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
+    { label: openSet.rpe ? `${t('gym.menu.effort')} ${openSet.rpe}` : t('gym.menu.effort'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
     ...(ex.sets.length > 1
       ? [{ label: t('workouts.form.removeSet'), icon: Minus, onSelect: () => { haptic.tap(); announce(t('gym.set.removed', { set: setOrdinalLabel(t, setOrdinals(ex.sets)[shownIdx]) })); removeSet(activeIdx, shownIdx) } }]
       : []),
@@ -559,6 +561,7 @@ export function GymModeWorkout() {
           exercise={ex.exercise}
           onReady={() => { haptic.commit(); setUp(ex.exercise_id) }}
           onSwap={() => setSwapFor(activeIdx)}
+          superset={groupOf(session.exercises, activeIdx) ? <SupersetLine rows={session.exercises} exIdx={activeIdx} onOpen={(i) => { haptic.select(); openAt(i) }} /> : null}
           rest={restShown ? <RestStrip small next={0} overWords="" announce={announce} /> : null}
         />
         <View>{notice}</View>

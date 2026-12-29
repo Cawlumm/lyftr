@@ -1,16 +1,19 @@
 import { useRef, useState } from 'react'
 import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
+import { LinearGradient } from 'expo-linear-gradient'
 import Body, { type Slug } from 'react-native-body-highlighter'
 import { exerciseSteps, howToLines, howToSteps, isBodyOnly, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep, type Translate } from '@lyftr/shared'
 import { AppText } from '../ui'
-import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil, X } from '../ui/icons'
+import { SHEET_SKY } from '../ui/sheetColors'
+import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil } from '../ui/icons'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { timedObject } from '../ui/objects'
 import type { ObjectKey } from '../ui/objects'
 import { PLATE } from '../ui/objects/hues'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
+import { useOnPhone } from '../../lib/onPhone'
 import { muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
 import { useTheme } from '../../theme/useTheme'
 import { bodyFigure, withRest } from './bodyFigure'
@@ -24,6 +27,10 @@ const TINY_HEIGHT = 640
 const PULL_DISTANCE = 110
 const PULL_FAST = 24
 const PULL_VELOCITY = 0.5
+// The long text's place among the steps that can be brought into sight.
+const DETAIL = -1
+// What scrolls fades out over this much at the foot, so a page with more on it shows that it has.
+const FADE = 24
 
 export const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbell', kettlebells: 'kettlebell', dumbbell: 'dumbbell', cable: 'cable', machine: 'bench', 'e-z-curl-bar': 'ez-bar', bands: 'bands', 'body-only': 'bodyweight', 'medicine-ball': 'medicine-ball', 'exercise-ball': 'exercise-ball', 'foam-roll': 'gym-bag', other: 'gym-bag' }
 
@@ -114,35 +121,39 @@ export function shownSteps(t: Translate, exercise: Exercise, short?: boolean): H
 }
 
 /**
- * How to do one exercise: the movement, the steps, the muscles. One piece in two sizes. `workout`
+ * How to do one exercise: the movement, our three lines where we wrote them (else the catalogue's
+ * steps), the muscles. One piece in two sizes. `workout`
  * fills the box it is given and scrolls its own steps, folded to a sentence each, muscles last: the
  * workout and the pickers' sheet. `page` is for the top of a page that scrolls itself: steps unfolded,
  * muscles first.
  */
-export function HowTo({ exercise, size = 'workout', short: threeLines, onClose, closeOnPicture, editable, framed }: {
+export function HowTo({ exercise, size = 'workout', onClose, editable, framed }: {
   exercise: Exercise
-  /** Our own three lines, where there are any, in place of the catalogue's steps. */
-  short?: boolean
   size?: 'workout' | 'page'
   /** Pulling the picture down calls this. */
   onClose?: () => void
-  /** A close button on the picture, for when the row that has one is out of reach. */
-  closeOnPicture?: boolean
   /** An own exercise with nothing to show gets a way to add it. */
   editable?: boolean
   /** In a sheet: the picture is a rounded card with its own edges. */
   framed?: boolean
 }) {
   const { t } = useTranslation()
-  const { colors, accent } = useTheme()
+  const { isDark, colors, accent } = useTheme()
+  const ground = framed ? SHEET_SKY[isDark ? 'dark' : 'light'][2] : colors.base
   const { height } = useWindowDimensions()
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   const [failed, setFailed] = useState(false)
   const own = useExercisePhoto(exercise.id, 'full', exercise.photo_id)
   const uri = exercise.photo_id ? own.uri : exercise.image_url
   const noPicture = failed || own.failed || !(exercise.photo_id || exercise.image_url)
-  const steps = shownSteps(t, exercise, threeLines)
+  const steps = shownSteps(t, exercise, true)
+  // The catalogue's long text comes from the person's own server; the app itself ships none of it.
+  const onPhone = useOnPhone()
+  const lines = howToLines(t, exercise).length > 0
+  const written = lines && !onPhone ? howToSteps(exerciseSteps(exercise), false) : []
+  const [detail, setDetail] = useState(false)
   const page = size === 'page'
+  const More = detail ? ChevronUp : ChevronDown
 
   const scroll = useRef<ScrollViewInstance>(null)
   const view = useRef({ y: 0, height: 0 })
@@ -178,7 +189,7 @@ export function HowTo({ exercise, size = 'workout', short: threeLines, onClose, 
   })
 
   const short = height < SHORT_HEIGHT
-  const tiny = !!threeLines && height < TINY_HEIGHT
+  const tiny = lines && height < TINY_HEIGHT
   const object = OBJECT_IMAGES[exerciseObject(exercise)]
   const picture = (
     <View {...pan.panHandlers} testID="how-to-picture" className={framed ? 'mx-5 mb-1 overflow-hidden rounded-3xl' : undefined}>
@@ -189,11 +200,6 @@ export function HowTo({ exercise, size = 'workout', short: threeLines, onClose, 
       ) : uri ? (
         <ExerciseMotion sky framed={framed} source={{ uri }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setFailed(true)} className={`w-full ${tiny ? 'h-[104px]' : short ? 'h-[150px]' : 'h-[236px]'}`} />
       ) : <View style={{ height: tiny ? 104 : short ? 150 : 236 }} />}
-      {closeOnPicture && onClose ? (
-        <Pressable onPress={onClose} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('common.close')} className="absolute left-2 top-2 h-11 w-11 items-center justify-center rounded-full bg-surface-base/80">
-          <X size={20} color={colors.txPrimary} />
-        </Pressable>
-      ) : null}
     </View>
   )
 
@@ -228,6 +234,24 @@ export function HowTo({ exercise, size = 'workout', short: threeLines, onClose, 
           onPlace={place(i)}
         />
       ))}
+      {written.length > 0 ? (
+        <Pressable
+          testID="how-to-more"
+          onPress={() => { if (!detail) reveal.current = DETAIL; setDetail(!detail) }}
+          accessibilityRole={WEB_BUTTON}
+          accessibilityState={{ expanded: detail }}
+          aria-expanded={detail}
+          className={`min-h-11 flex-row items-center gap-1.5 self-start pr-3 active:opacity-60 ${interactive('hover:opacity-80')}`}
+        >
+          <Text className="font-sans-semibold text-base" style={{ color: accent }}>{t('workouts.howTo.more')}</Text>
+          <More size={18} color={accent} />
+        </Pressable>
+      ) : null}
+      {detail && written.length > 0 ? (
+        <View testID="how-to-detail" onLayout={(e) => place(DETAIL)(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
+          {written.map((step, i) => <StepRow key={`${i}:${step.first}`} step={step} number={i + 1} open onPlace={() => {}} />)}
+        </View>
+      ) : null}
       {steps.length === 0 ? (
         <View className="py-2">
           <AppText variant="bodySemibold">{t(exercise.is_custom ? 'workouts.howTo.nothingWritten' : 'exercises.detail.noInstructions')}</AppText>
@@ -253,13 +277,14 @@ export function HowTo({ exercise, size = 'workout', short: threeLines, onClose, 
         ref={scroll}
         testID="how-to-steps"
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 14 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: FADE }}
         scrollEventThrottle={32}
         onScroll={(e) => { view.current.y = e.nativeEvent.contentOffset.y }}
         onLayout={(e) => { view.current.height = e.nativeEvent.layout.height }}
       >
         {words}
       </ScrollView>
+      <LinearGradient pointerEvents="none" colors={[`${ground}00`, ground]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE }} />
     </Animated.View>
   )
 }

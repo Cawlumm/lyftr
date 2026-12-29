@@ -104,7 +104,11 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
     sets += count
     // Wide, the plate stands beside the list and its button goes on; a phone's list goes on by itself.
     const on = page.getByTestId('gym-main-button')
-    if (i < exercises - 1 && /^(Next|Start)/.test(await on.innerText())) await on.click()
+    if (i < exercises - 1 && /^(Next|Start)/.test(await on.innerText())) {
+      // Past the guard that takes two quick presses for one double tap (DOUBLE_MS, ExercisePage).
+      await page.waitForTimeout(500)
+      await on.click()
+    }
   }
   await finish(page)
 

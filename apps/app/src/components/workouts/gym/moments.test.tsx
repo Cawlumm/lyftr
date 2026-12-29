@@ -34,6 +34,8 @@ const held = (weight: number): ExerciseBests => ({
 })
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms) })
 const press = () => fireEvent.press(screen.getByTestId('gym-main-button'))
+// Another set: its rest is ended by the first tap, and the second logs it.
+const log = async () => { await wait(1000); await press(); await wait(1000); await press() }
 const state = () => useWorkoutSession.getState()
 const spoken = () => jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map((c) => c[0]).join(' | ')
 
@@ -65,17 +67,20 @@ describe('a new best', () => {
     expect(state().session!.exercises[0].sets[0].completed).toBe(true)
     await wait(2000)
     expect(screen.queryByTestId('gym-best-moment', { includeHiddenElements: true })).toBeNull()
-    await press()
+    await log()
     expect(screen.queryByTestId('gym-best-moment', { includeHiddenElements: true })).toBeNull()
     await view.unmount()
   })
 
-  it('ends with the next tap, which logs', async () => {
+  it('ends with the next tap, which starts the next set', async () => {
     useWorkoutSession.setState({ session: { ...session(), exercises: [row(1, 'Bench Press', 3, 190), row(2, 'Overhead Press', 2, 95)] } })
     const view = await render(<GymModeWorkout />)
     await press()
+    await wait(500)
     await press()
     expect(screen.queryByTestId('gym-best-moment', { includeHiddenElements: true })).toBeNull()
+    await wait(500)
+    await press()
     expect(state().session!.exercises[0].sets.map((s) => s.completed)).toEqual([true, true, false])
     await view.unmount()
   })
@@ -96,14 +101,14 @@ describe('a new best', () => {
 
 describe('an exercise done', () => {
   beforeEach(() => useBests.setState({ bests: null }))
-  const finishBench = async () => { await press(); await wait(1000); await press() }
+  const finishBench = async () => { await press(); await log() }
 
   it('closes its plates up with the result, and shows the next lift, which the button or the plate goes on to', async () => {
     const view = await render(<GymModeWorkout />)
     await finishBench()
     expect(screen.getByTestId('gym-bar-closed')).toHaveTextContent(/Bench Press done.*190 × 8/)
     expect(screen.getByTestId('gym-exercise-switcher')).toHaveTextContent('Overhead Press')
-    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Next: Overhead Press')
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Next exercise')
     expect(spoken()).toContain('Bench Press done')
     // Nothing moved yet: the next tap does.
     expect(state().gymExIdx).toBe(0)
@@ -144,10 +149,9 @@ describe('the list', () => {
   it('goes on to the next exercise by itself after the last set, with no tap for it', async () => {
     const view = await render(<GymModeWorkout />)
     await press()
-    await wait(1000)
-    await press()
+    await log()
     expect([state().gymExIdx, state().gymSetIdx]).toEqual([1, 0])
-    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Set 1 done')
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Start set 1')
     await view.unmount()
   })
 

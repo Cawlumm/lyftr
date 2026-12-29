@@ -160,7 +160,8 @@ it.each(['176.4', '102.5', '1000', '82.5', '100'])('draws %s on our own keys no 
 it('says added for no weight on top of the body', async () => {
   const view = await render(plate({ added: true, unit: 'lb' }))
   expect(screen.getByText('added lb')).toBeTruthy()
-  expect(screen.getByLabelText('Weight').props.placeholder).toBe('–')
+  // A dash read as a number that failed to load.
+  expect(screen.getByLabelText('Weight').props.placeholder).toBe('+0')
   await view.rerender(plate({ unit: 'lb' }))
   expect(screen.getByLabelText('Weight').props.placeholder).toBe('0')
 })
