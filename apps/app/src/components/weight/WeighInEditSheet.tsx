@@ -13,9 +13,10 @@ import { UnitQuestion } from '../settings/UnitQuestion'
 import { useSettingsStore, client } from '../../lib/lyftr'
 import { useUnitKnown } from '../../lib/useUnitKnown'
 import { useWeightEntry } from '../../lib/useWeightEntry'
-import { weighInDay } from '../../lib/weighIn'
+import { dropWaiting, weighInDay, weighInOn } from '../../lib/weighIn'
 import { useTheme } from '../../theme/useTheme'
 import { SCALE_LOW } from './scaleArt'
+import { WeighInAgain } from './WeighInAgain'
 
 // One weigh-in, to change or remove. It is saved as it closes; a save that fails keeps it open and
 // says why.
@@ -41,12 +42,21 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
   const pad = usePad(['weight'])
   const typing = useFoot(pad).away
   const [rejected, setRejected] = useState<number | null>(null)
-  const save = useAsyncAction(async (entry: WeightLog) => {
+  // The weigh-in the new day already holds, while it is being asked about.
+  const [taken, setTaken] = useState<WeightLog | null>(null)
+  const save = useAsyncAction(async (entry: WeightLog, confirmed?: boolean) => {
+    const moved = date !== entryDay(entry)
+    // No answer throws, and nothing is moved: the other one would be gone unasked.
+    if (moved && !confirmed) {
+      const first = await weighInOn(date, entry.id)
+      if (first) { setTaken(first); return }
+    }
     await client.weightAPI.update(entry.id, {
       weight: resolveWeightLbs(weight.text, entry.weight, unit),
       notes: notes.trim(),
       logged_at: dayToInstant(date, entry.logged_at),
     })
+    if (moved) await dropWaiting(date)
     onSaved()
     onClose()
   }, t('common.saveFailed'))
@@ -64,6 +74,7 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
     setExtras({ date: false, note: false })
     pad.close()
     setRejected(null)
+    setTaken(null)
     save.reset()
     remove.reset()
     // One start for each entry opened.
@@ -85,7 +96,17 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
   const error = rejected === null ? save.error || remove.error : weightError(rejected, unit)
   return (
     <Sheet open={!!log} onClose={orAway(pad, done)} haptic="selection" labelledBy={titleId}>
-      {!known ? <UnitQuestion titleId={titleId} /> : log ? (
+      {!known ? <UnitQuestion titleId={titleId} /> : log && taken ? (
+        <WeighInAgain
+          titleId={titleId}
+          first={taken}
+          unit={unit}
+          busy={save.busy}
+          error={save.error}
+          onReplace={() => { void save.run(log, true) }}
+          onKeep={onClose}
+        />
+      ) : log ? (
         <>
           <SheetHead
             title={weighInDay(entryDay(log))}
