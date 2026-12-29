@@ -14,7 +14,7 @@ import { KeyboardAvoid } from '../../ui/KeyboardAvoid'
 import { PadKeys, PutAway, putAway, useFoot, useOwnKeys } from '../../ui/Pad'
 import { useOnPhone } from '../../../lib/onPhone'
 import { writeSetValue, gymFieldId, type GymPad } from './useGymPad'
-import { About, Back, Flame, Gauge, OnePlate, Sets, Trash2, Undo2 } from '../../ui/icons'
+import { About, Back, Flame, Gauge, OnePlate, Sets, Trash2, Undo2, X } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
@@ -56,7 +56,7 @@ import { SetList, type SetListActions, type SetListHandle } from './SetList'
 // Two sets logged within this are one breath: the plate is simply on the bar.
 const QUICK_MS = 700
 // A second tap this soon after the button did something is the same tap.
-const DOUBLE_MS = 400
+const DOUBLE_MS = 300
 // Under this a phone gets the smaller bar, strip and button.
 const SHORT_HEIGHT = 760
 // Under this the plate needs every line: the top one goes while the keys are up, and the slot is lower.
@@ -402,7 +402,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     announce(t('gym.timer.stopped', { time: formatDuration(rowsNow()[i]?.sets[setIdx]?.duration ?? 0) }))
   }
 
-  // Reads everything afresh: eight presses in one frame are eight sets, never one set eight times.
+  // Reads everything afresh: presses in one frame are one tap, and never log one set twice.
   const press = () => {
     const now = session()
     const all = rowsNow()
@@ -678,14 +678,14 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       testID="gym-how-to-button"
       onPress={toggleHowTo}
       accessibilityRole={WEB_BUTTON}
-      accessibilityLabel={t('gym.plate.howTo')}
+      accessibilityLabel={t(howTo ? 'common.close' : 'gym.plate.howTo')}
       accessibilityState={{ expanded: howTo }}
       {...(Platform.OS === 'web' ? { 'aria-expanded': howTo } : {})}
       className={`h-[44px] w-[44px] items-center justify-center active:opacity-60 ${stage.guided && !howTo ? '' : 'rounded-full'} ${howTo ? 'bg-tx-primary' : ''} ${interactive('hover:opacity-70')}`}
     >
       {stage.guided && !howTo
         ? <ExerciseImage sky url={faceRow.exercise.image_url} photo={{ exerciseId: faceRow.exercise_id, photoId: faceRow.exercise.photo_id }} fallback={<EquipmentTile exercise={faceRow.exercise} size={44} />} />
-        : <About size={23} color={howTo ? colors.txInverse : colors.txSecondary} strokeWidth={2.1} />}
+        : howTo ? <X size={22} color={colors.txInverse} strokeWidth={2.4} /> : <About size={23} color={colors.txSecondary} strokeWidth={2.1} />}
     </Pressable>
   )
 
@@ -788,7 +788,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
           entering={reduced ? FadeIn.duration(DURATION.fast) : SlideInDown.duration(DURATION.slow).easing(EASING.enter)}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
-          <HowTo key={read.exercise_id} exercise={read.exercise} onClose={closeHowTo} closeOnPicture={large} editable />
+          <HowTo key={read.exercise_id} exercise={read.exercise} onClose={closeHowTo} editable />
         </Animated.View>
       
   )
@@ -823,12 +823,14 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     ) : null
   const inSlot = howTo || listOnly ? restStrip : actionRow ?? (!resting && card ? card : restStrip)
 
+  const slotHeight = large ? LARGE_SLOT : height < TINY_HEIGHT && !stage.guided ? TINY_SLOT : SLOT
+
   const column = (
     <>
       {title}
       {/* Clipped only when something has to be: with nothing to scroll the plate's shadow may fall
           past the edge instead of ending in a line, on the screen or on Android. */}
-      <View className="flex-1" style={fits && !howTo ? undefined : { overflow: 'hidden' }}>
+      <View className="flex-1" style={fits ? undefined : { overflow: 'hidden' }}>
       {/* Everything above the slot gives way: at large text or with the keyboard up it scrolls.
           Under How to it keeps its place, unseen and out of reach. */}
       <View
@@ -890,7 +892,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
         </View>
       </ScrollView>
       </View>
-      {howTo && !listOnly ? <View className="absolute inset-0">{howToSheet}</View> : null}
+      {howTo && !listOnly ? <View className="absolute inset-x-0 top-0 overflow-hidden" style={{ bottom: resting ? 0 : -slotHeight }}>{howToSheet}</View> : null}
       </View>
     </>
   )
@@ -920,12 +922,12 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   )
 
   // Between the plate and the foot row: what was removed, and the one place under the plate. In the
-  // list it stands there only while resting; with no rest the list takes it.
-  const hideSlot = listOnly && !resting
+  // list and under How to it stands there only while resting; with no rest they take its room.
+  const hideSlot = (listOnly || howTo) && !resting
   const lines = typing ? <View>{notice}</View> : (
     <View onLayout={(e) => setLinesHeight(e.nativeEvent.layout.height)}>
       <View>{notice}</View>
-      <View testID="gym-slot" className="justify-center px-5" style={[{ height: large ? LARGE_SLOT : height < TINY_HEIGHT && !stage.guided ? TINY_SLOT : SLOT }, hideSlot ? UNSEEN : null]} {...outOfReach(hideSlot)}>
+      <View testID="gym-slot" className="justify-center px-5" style={[{ height: slotHeight }, hideSlot ? UNSEEN : null]} {...outOfReach(hideSlot)}>
         {inSlot}
       </View>
     </View>

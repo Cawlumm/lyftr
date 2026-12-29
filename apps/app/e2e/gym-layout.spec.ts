@@ -118,6 +118,9 @@ async function openGym(page: Page, width: number, height = 800) {
   await expect(logButton(dialog(page))).toBeVisible()
 }
 
+// The button takes two taps this close together as one.
+const notADoubleTap = (page: Page) => page.waitForTimeout(400)
+
 // Design rule 1: the button that logs a set never moves; resting, editing and the end included.
 test('the main button stays where it is through an exercise @mobile', async ({ page }) => {
   await seed(page, { names: NAMES, rest: true })
@@ -126,8 +129,13 @@ test('the main button stays where it is through an exercise @mobile', async ({ p
   const places = [await box(main)]
   await main.click()
   places.push(await box(main))
-  await main.click()
-  places.push(await box(main))
+  // The rest is over with first, then the set is logged.
+  for (const says of ['Start set 2', 'Set 2 done']) {
+    await notADoubleTap(page)
+    await expect(main).toHaveText(says)
+    await main.click()
+    places.push(await box(main))
+  }
   // The exercise is done: its plates closed up, and open again at a tap.
   await dialog(page).getByTestId('gym-bar-closed').click()
   await dialog(page).getByRole('button', { name: /^Set 1, done/ }).click()
@@ -558,12 +566,13 @@ test.describe('Supersets', () => {
     await expect(dialog(page).getByTestId('gym-announcement')).toContainText('Next: Barbell Row, set 1')
     await expect(rest(page)).toHaveCount(0)
 
+    await notADoubleTap(page)
     await logButton(dialog(page)).click()
     await expect(switcherName(page)).toHaveAccessibleName(/^Exercises, 1 of 3, Bench Press, Superset A, exercise 1 of 2/)
     await expect(dialog(page).getByTestId('gym-announcement')).toContainText('Next: Bench Press, set 2')
     await expect(rest(page)).toBeVisible()
     // Rest never takes the screen: the next set is already up.
-    await expect(logButton(dialog(page))).toHaveText('Set 2 done')
+    await expect(logButton(dialog(page))).toHaveText('Start set 2')
 
     const stored = await storedSession(page)
     expect(stored.exercises[0].sets.map((s: { completed: boolean }) => s.completed)).toEqual([true, false])

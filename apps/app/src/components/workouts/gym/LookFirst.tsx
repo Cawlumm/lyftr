@@ -23,7 +23,7 @@ export function LookFirst({ exercise, onReady, onSwap, rest }: {
     <View testID="look-first" className="w-full max-w-[560px] flex-1 self-center">
       <Text role="heading" aria-level={2} numberOfLines={3} maxFontSizeMultiplier={1.4} className="px-5 pb-1 font-display text-tx-primary" style={{ fontSize: name.length > 22 || height < 700 ? 24 : 30 }}>{name}</Text>
       <View className="flex-1">
-        <HowTo key={exercise.id} exercise={exercise} short />
+        <HowTo key={exercise.id} exercise={exercise} />
       </View>
       <View className="gap-1 px-5 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
         {rest ? <View className="h-[68px]">{rest}</View> : null}

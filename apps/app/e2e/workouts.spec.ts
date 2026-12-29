@@ -432,7 +432,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     await dialog(page).getByRole('button', { name: 'How to', exact: true }).click()
     await expect(dialog(page).getByTestId('how-to-view')).toBeVisible()
-    await dialog(page).getByRole('button', { name: 'How to', exact: true }).click()
+    await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
     await expect(dialog(page).getByTestId('how-to-view')).toHaveCount(0)
     await expect(logButton(page)).toBeVisible()
   })
