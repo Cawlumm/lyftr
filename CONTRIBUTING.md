@@ -4,6 +4,36 @@ Bug reports, feature requests, and pull requests are welcome. Open an issue befo
 
 ---
 
+## Pick Something Up
+
+New here? Start with a [good first issue](https://github.com/Cawlumm/lyftr/labels/good%20first%20issue).
+Each one says where in the code to look, what done means and how to test it, and needs no phone, no
+Mac and no paid account. Issues marked [help wanted](https://github.com/Cawlumm/lyftr/labels/help%20wanted)
+are open to anyone too, but take more knowledge of the code.
+
+| Label | What it means |
+|-------|---------------|
+| `effort: small` | One or two files, with an example in the code to follow |
+| `effort: medium` | Several files or one layer, with tests |
+| `effort: large` | Several layers, or a decision to make first: talk to us before you write code |
+| `in progress` | Someone is working on it. Ask on the issue before you start |
+| `needs info` | Waiting for an answer from the person who opened it |
+
+The effort says how much an issue touches, not how many hours it takes. The `size/` labels are
+something else: they count the changed lines of a pull request.
+
+**Claiming an issue.** Comment that you want it and how you would do it. We assign it to you. Open a
+draft pull request within 14 days, even an unfinished one, or say that you need longer. After that
+the issue is free again, and nobody minds.
+
+**Stuck?** Ask on the issue or on [Discord](https://discord.gg/hfFWsrebQA). A question early saves
+everyone a rewrite.
+
+**Using AI.** That is fine. Say so in the pull request, run and test the change yourself, and be ready
+to explain it in your own words.
+
+---
+
 ## Local Development Setup
 
 ### Prerequisites
