@@ -48,10 +48,10 @@ const PLATE = require('../../../assets/lift/load-2.5.webp')
 type Menu = 'program' | 'day' | 'addDay'
 type Text = 'name' | 'notes' | 'dayName' | { note: string }
 
-/** One program and everything that changes it, each change saved by itself. */
 // Past this the Start button wraps onto a second line, and the day is named above it anyway.
 const LONG_DAY_NAME = 20
 
+/** One program and everything that changes it, each change saved by itself. */
 export function ProgramPage({ id }: { id: number }) {
   const { t } = useTranslation()
   const edits = useProgramEdits(id)
