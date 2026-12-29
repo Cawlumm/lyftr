@@ -163,7 +163,12 @@ export default function Weight() {
   const [missed, setMissed] = useState<{ id: string; gone: boolean } | null>(null)
   const openLinked = useCallback((id: string) => {
     setMissed(null)
-    client.weightAPI.get(Number(id))
+    const entryId = /^\d+$/.test(id) ? Number(id) : NaN
+    if (!Number.isSafeInteger(entryId) || entryId <= 0) {
+      setMissed({ id, gone: true })
+      return
+    }
+    client.weightAPI.get(entryId)
       .then(setEditing)
       .catch((err) => setMissed({ id, gone: isNotFound(err) }))
   }, [])
