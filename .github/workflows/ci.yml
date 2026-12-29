@@ -569,6 +569,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR: ${{ github.event.pull_request.number }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           set -euo pipefail
           CHANGED=$(git diff --numstat "$BASE...$HEAD" --             . ':(exclude)**/package-lock.json' ':(exclude)**/*.lock'             ':(exclude)**/*.tsbuildinfo' ':(exclude)**/dist/**' ':(exclude)**/*.snap'             | awk '{ a += $1; d += $2 } END { print (a + d) + 0 }')
@@ -582,11 +583,14 @@ jobs:
           fi
           echo "reviewable churn: ${CHANGED} lines -> size/${SIZE}"
 
-          # Replace any previous size label so the PR carries exactly one.
-          for old in XS S M L XL XXL; do
-            [ "$old" = "$SIZE" ] || gh pr edit "$PR" --remove-label "size/$old" 2>/dev/null || true
-          done
-          gh pr edit "$PR" --add-label "size/$SIZE"
+          # A pull request from a fork gets a read-only token, so it cannot be labelled.
+          if [ "$FORK" != "true" ]; then
+            # Replace any previous size label so the PR carries exactly one.
+            for old in XS S M L XL XXL; do
+              [ "$old" = "$SIZE" ] || gh pr edit "$PR" --remove-label "size/$old" 2>/dev/null || true
+            done
+            gh pr edit "$PR" --add-label "size/$SIZE"
+          fi
 
           # Past the point where a review stops being useful, say so once, in the run
           # summary. Advisory: this job never fails.
