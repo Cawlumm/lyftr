@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native'
+import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg'
 import {
-  formatDay, formatDayInYear, formatNumber, otherYear, formatSets, metricsFor, seriesFor, useTranslation, weightShort, workoutDay,
-  type ExerciseMetric, type ExerciseProgress, type ExerciseSummary, type RangeKey, type SeriesPoint, type UiMessage, uiMessage,
+  bestSetOf, formatDay, formatDayInYear, formatNumber, otherYear, metricsFor, seriesFor, useTranslation, weightShort, workoutDay,
+  type ExerciseMetric, type ExerciseProgress, type ExerciseSummary, type RangeKey, type SeriesPoint, type Translate, type UiMessage, uiMessage,
 } from '@lyftr/shared'
-import { AppText, COMPACT_MAX_FONT_SCALE, ErrorState, SegmentedControl, Skeleton, interactive, linkProps } from '../../ui'
-import { Calendar, Search } from '../../ui/icons'
-import { ExerciseHistoryChart, type ChartPoint } from '../ExerciseHistoryChart'
+import { AppText, ErrorState, SegmentedControl, Skeleton, interactive } from '../../ui'
+import { Search } from '../../ui/icons'
+import { LINE } from '../ExerciseHistoryChart'
+import { setSpoken, setValue } from '../../progress/words'
 import { useTheme } from '../../../theme/useTheme'
 import { MetricChips } from './MetricChips'
-import { metricNumber, metricText } from './format'
-import { openWorkout, workoutHref } from './links'
+import { metricChange, metricFigure, metricNumber, metricText, repsText } from './format'
+import { SessionLine, type Session } from './SessionLine'
 
-const CHART_HEIGHT = 160
+const CHART_HEIGHT = 176
 const ALL_TIME: RangeKey = 'all'
 const RANGE_LABEL: Record<RangeKey, 'range.1m' | 'range.3m' | 'range.1y' | 'range.all'> = { '30': 'range.1m', '90': 'range.3m', '365': 'range.1y', all: 'range.all' }
 const EMPTY_LABEL = { '30': 'rangeEmpty.1m', '90': 'rangeEmpty.3m', '365': 'rangeEmpty.1y' } as const
@@ -26,67 +28,46 @@ export interface ProgressCardProps {
   onRange: (r: RangeKey) => void
   progress: ProgressLoad
   onRetry: () => void
+  onShow?: (shown: Shown | null) => void
 }
 
-export function PickedBar({ point, metric, unit, bodyweight, bucket }: {
-  point: SeriesPoint
-  metric: ExerciseMetric
-  unit: string
-  bodyweight: boolean
-  bucket: ExerciseProgress['bucket']
-}) {
-  const { t } = useTranslation()
+/** The session the reader has pointed at, for the bar over the card. */
+export interface Shown { point: SeriesPoint['point']; bucket: ExerciseProgress['bucket'] }
+
+/** "Dec 14", or "Week of Dec 14, 3 workouts" where a point is more than one of them. */
+export const shownDay = ({ point, bucket }: Shown, t: Translate): string => {
+  if (bucket === 'workout') return formatDayInYear(workoutDay(point))
+  const day = point.bucket_day ?? workoutDay(point)
+  const when = bucket === 'week'
+    ? t('exercises.history.bucket.weekOf', { date: formatDayInYear(day) })
+    : t('exercises.history.bucket.monthOf', { month: formatDay(day, 'monthYearLong') })
+  return `${when}, ${t('exercises.history.bucket.workouts', { count: point.count, amount: formatNumber(point.count, { decimals: 0 }) })}`
+}
+// One session is a start: its dot stands where the line will begin, and the way on is drawn faintly.
+function FirstSession({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
   const { colors } = useTheme()
-  const largeText = useWindowDimensions().fontScale > COMPACT_MAX_FONT_SCALE
-  const p = point.point
-  const value = metricText(metric, point.value, unit)
-  if (bucket !== 'workout') {
-    const day = p.bucket_day ?? workoutDay(p)
-    const label = bucket === 'week'
-      ? t('exercises.history.bucket.weekOf', { date: formatDayInYear(day) })
-      : t('exercises.history.bucket.monthOf', { month: formatDay(day, 'monthYearLong') })
-    const n = p.count
-    return (
-      <View className="min-h-[52px] justify-center rounded-2xl bg-tx-primary px-3 py-2.5">
-        <AppText variant="subheading" color="inverse">{`${label} · ${value}`}</AppText>
-        <AppText variant="caption" color="inverse" className="opacity-80">{t('exercises.history.bucket.workouts', { count: n, amount: formatNumber(n, { decimals: 0 }) })}</AppText>
-      </View>
-    )
-  }
-  const sets = formatSets(p.sets, unit, bodyweight)
-  const day = formatDayInYear(workoutDay(p))
+  const [width, setWidth] = useState(0)
+  const { t } = useTranslation()
+  const first = summary.last ? bestSetOf(summary.last.sets ?? [], summary.bodyweight) : undefined
+  const line = 44
   return (
-    <Pressable
-      {...linkProps(workoutHref(p.workout_id), () => openWorkout(p.workout_id))}
-      accessibilityLabel={`${day} · ${p.name} · ${value}. ${t('exercises.history.openWorkout')}`}
-      className={`min-h-[52px] flex-row items-center gap-2.5 rounded-2xl bg-tx-primary px-3 py-2.5 active:opacity-80 ${interactive('hover:opacity-90')}`}
-    >
-      <Calendar size={18} color={colors.txInverse} />
-      <View className="min-w-0 flex-1">
-        {/* Only the name gives way on a narrow screen: the day and the value are what was picked.
-            At a large font scale there is no room left for it on that line, so it gets its own. */}
-        {largeText ? (
-          <>
-            <AppText variant="subheading" color="inverse">{`${day} · ${value}`}</AppText>
-            <AppText variant="bodySemibold" color="inverse" numberOfLines={2}>{p.name}</AppText>
-          </>
-        ) : (
-          <View className="flex-row items-baseline">
-            <AppText variant="subheading" color="inverse" numberOfLines={1} className="mr-1 shrink-0">{`${day} ·`}</AppText>
-            <AppText variant="subheading" color="inverse" numberOfLines={1} className="min-w-0 shrink">{p.name}</AppText>
-            <AppText variant="subheading" color="inverse" numberOfLines={1} className="ml-1 shrink-0">{`· ${value}`}</AppText>
-          </View>
-        )}
-        {sets ? <AppText variant="caption" color="inverse" className="opacity-80">{sets}</AppText> : null}
-      </View>
-      <AppText variant="bodySemibold" color="inverse" className="text-[13px]">{t('exercises.history.open')}</AppText>
-    </Pressable>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: 78 }} testID="first-session" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      {width > 0 ? (
+        <Svg width={width} height={78}>
+          <Path d={`M24 ${line}C${width * 0.4} ${line} ${width * 0.6} ${line - 22} ${width - 24} ${line - 24}`} fill="none" stroke={colors.txSecondary} strokeWidth={2} strokeDasharray={[2, 7]} strokeLinecap="round" opacity={0.7} />
+          <Circle cx={width - 14} cy={line - 24} r={7} fill="none" stroke={colors.txSecondary} strokeWidth={2} opacity={0.7} />
+          <Circle cx={12} cy={line} r={7} fill={LINE} />
+          {first && unit ? <SvgText x={1} y={line - 16} fontSize={13} fontWeight="700" fill={colors.txPrimary}>{setValue(first, summary.bodyweight, unit, t)}</SvgText> : null}
+          {summary.last ? <SvgText x={1} y={line + 26} fontSize={11} fill={colors.txSecondary}>{formatDay(workoutDay(summary.last), 'monthDay')}</SvgText> : null}
+        </Svg>
+      ) : null}
+    </View>
   )
 }
 
-// "Your progress": a trend, what to chart, the big number, the chart with the workout you tapped,
-// and how far back to look.
-export function ProgressCard({ summary, unit, range, onRange, progress, onRetry }: ProgressCardProps) {
+// "How it moved": the trend, a line with a dot for every session, how far back to look and what to
+// draw. The session pointed at is handed up: the bar over this card takes on its plates.
+export function ProgressCard({ summary, unit, range, onRange, progress, onRetry, onShow }: ProgressCardProps) {
   const { t } = useTranslation()
   const { colors, accent, brand } = useTheme()
   const bodyweight = summary.bodyweight
@@ -94,7 +75,7 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
   // The metric set changes with the exercise's mode: a chosen id the new set lacks falls to its first.
   const [metricId, setMetricId] = useState(metrics[0].id)
   const metric = metrics.find((m) => m.id === metricId) ?? metrics[0]
-  const [pinned, setPinned] = useState<number | null>(null)
+  const [kept, setKept] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [width, setWidth] = useState(0)
   const narrow = useWindowDimensions().width < 360
@@ -103,7 +84,10 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
   const data = progress.status === 'ready' ? progress.data : null
   const series = seriesFor(data?.points, metric)
   const bucket = data?.bucket ?? 'workout'
-  useEffect(() => { setPinned(null); setHover(null) }, [metric.id, range, data])
+  useEffect(() => { setKept(null); setHover(null) }, [metric.id, range, data])
+  const at = hover ?? kept
+  const point = at === null ? undefined : series[at]?.point
+  useEffect(() => { onShow?.(point ? { point, bucket } : null) }, [point, bucket, onShow])
   useEffect(() => { if (!metrics.some((m) => m.id === metricId)) setMetricId(metrics[0].id) }, [bodyweight]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const inRange = summary.range_counts?.[range] ?? 0
@@ -115,6 +99,7 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
     return (
       <View className="gap-2">
         {header}
+        <FirstSession summary={summary} unit={unit} />
         <AppText variant="bodySemibold">{t('exercises.history.one.title')}</AppText>
         <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.one.body')}</AppText>
       </View>
@@ -169,59 +154,54 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
   } else {
     const last = series[series.length - 1]
     const first = series[0]
-    const delta = last.value - first.value
+    const delta = metricChange(metric, first.value, last.value, unit)
     const note = inRange === 1
       ? t('exercises.history.oneInRange')
       : series.length >= 2
-        ? t(`exercises.history.${delta > 0 ? 'up' : delta < 0 ? 'down' : 'same'}`, { amount: metricText(metric, Math.abs(delta), unit), date: formatDayInYear(workoutDay(first.point)) })
+        ? t(`exercises.history.${delta > 0 ? 'up' : delta < 0 ? 'down' : 'same'}`, { amount: metric.kind === 'reps' ? repsText(Math.abs(delta)) : `${metricFigure(metric, Math.abs(delta))} ${wUnit}`.trim(), date: formatDayInYear(workoutDay(first.point)) })
         : formatDayInYear(workoutDay(last.point))
     // An axis that crosses a new year says which year each label is in.
     const spansYears = otherYear(workoutDay(first.point)) !== '' || workoutDay(first.point).slice(0, 4) !== workoutDay(last.point).slice(0, 4)
-    const chartData: ChartPoint[] = series.map((s) => {
+    const sessions: Session[] = series.map((s) => {
       const day = workoutDay(s.point)
+      const top = bestSetOf(s.point.sets ?? [], bodyweight)
       return {
         date: bucket === 'month' ? formatDay(s.point.bucket_day ?? day, spansYears ? 'monthShortYear' : 'monthShort') : formatDay(day, spansYears ? 'monthDayYear' : 'monthDay'),
-        weight: metricNumber(metric, s.value, unit),
-        sub: formatDay(day, 'monthDayYear'),
+        value: metricNumber(metric, s.value, unit),
+        best: s.point.is_record,
+        said: [shownDay({ point: s.point, bucket }, t), metricText(metric, s.value, unit), top ? setSpoken(top, unit, t) : ''].filter(Boolean).join(', '),
       }
     })
-    const highlight = series.flatMap((s, i) => (s.point.is_record ? [i] : []))
-    const picked = pinned != null ? series[pinned] : undefined
-    const fmt = (v: number) => (metric.kind === 'reps' ? formatNumber(v, { decimals: 0, grouped: true }) : `${formatNumber(v, { decimals: metric.kind === 'volume' ? 0 : 1, grouped: true })} ${wUnit}`)
+    const format = (v: number) => (metric.kind === 'reps' ? metricFigure(metric, v) : `${metricFigure(metric, v)} ${wUnit}`.trim())
+    const pointed = at === null ? undefined : series[at]
     body = (
       <>
         {/* One sentence over the line. With no line to draw, the value itself leads it. */}
         {series.length < 2 || inRange === 1 ? <AppText variant="display" style={{ fontVariant: ['tabular-nums'] }}>{metricText(metric, last.value, unit)}</AppText> : null}
-        <AppText variant="bodySemibold">{note}</AppText>
+        <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>{pointed ? `${shownDay({ point: pointed.point, bucket }, t)}: ${metricText(metric, pointed.value, unit)}` : note}</AppText>
         {inRange === 1 || series.length < 2 ? (
           showAll ? <View className="flex-row">{showAll}</View> : null
         ) : (
           <>
             <View testID="progress-chart" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ minHeight: CHART_HEIGHT }}>
-              <ExerciseHistoryChart
-                data={chartData}
+              <SessionLine
+                data={sessions}
                 width={width}
-                unit={wUnit}
                 height={CHART_HEIGHT}
                 label={t(metric.labelKey as 'exercises.history.metric.est_1rm.label')}
-                readoutNote={t(metric.labelKey as 'exercises.history.metric.est_1rm.label')}
-                highlight={highlight}
-                selected={hover}
-                pinned={pinned}
-                integerTicks={metric.kind === 'reps'}
-                onSelect={setHover}
-                onPick={(i) => { setPinned(i); setHover(null) }}
-                formatValue={fmt}
-                hideBubble
-                plain
+                whole={metric.kind === 'reps'}
+                format={format}
+                over={hover}
+                kept={kept}
+                onShow={setHover}
+                onKeep={(i) => { setKept(i); setHover(null) }}
               />
             </View>
-            {picked ? <PickedBar point={picked} metric={metric} unit={unit} bodyweight={bodyweight} bucket={bucket} /> : null}
             <View className="flex-row flex-wrap items-center gap-x-3.5 gap-y-1">
               <AppText variant="caption" color="muted" className="text-[13px]">
                 {t(bucket === 'week' ? 'exercises.history.weekly' : bucket === 'month' ? 'exercises.history.monthly' : 'exercises.history.tapHint')}
               </AppText>
-              {highlight.length > 0 ? (
+              {sessions.some((x) => x.best) ? (
                 <View className="flex-row items-center gap-1.5">
                   <View className="h-3 w-3 rounded-full" style={{ backgroundColor: brand.warning }} />
                   <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.legendRecord')}</AppText>

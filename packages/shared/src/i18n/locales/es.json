@@ -932,8 +932,6 @@
       "invalid": "Ingresa un peso válido",
       "tooHigh": "El peso debe ser menor de {{max}} {{unit}}"
     },
-    "deleteTitle": "¿Eliminar registro?",
-    "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "No se pudo eliminar el registro",
     "log": {
       "submitting": "Registrando…",
@@ -942,12 +940,7 @@
     "detail": {
       "loadFailed": "No se pudo cargar este registro",
       "gone": "Ese registro ya no existe.",
-      "backToWeight": "Volver a peso",
-      "deleteLabel": "Eliminar registro",
-      "entryLabel": "Registro de peso",
-      "editing": "Editando…",
-      "editTitle": "Editar registro",
-      "date": "Fecha"
+      "failedSub": "Revisa la conexión e inténtalo de nuevo."
     },
     "row": {
       "link": "{{weight}} {{unit}}, {{date}}"
@@ -1355,10 +1348,6 @@
       "weekOf": "Semana del {{day}}",
       "weekAverage": "kcal al día, semana del {{day}}",
       "weekNone": "Nada anotado, semana del {{day}}",
-      "today": "kcal hoy hasta ahora",
-      "todayNone": "Nada anotado hoy",
-      "day": "kcal el {{day}}",
-      "dayNone": "Nada anotado el {{day}}",
       "range": {
         "weeks": "2 semanas",
         "month": "Mes",
@@ -1366,7 +1355,8 @@
       },
       "of": "de {{target}} g",
       "average": "Al día, de media.",
-      "averageFiber": "Al día, de media. Fibra {{grams}} g."
+      "averageFiber": "Al día, de media. Fibra {{grams}} g.",
+      "tapDay": "Toca un bol para abrir su día."
     },
     "photo": {
       "credit": "Foto: colaboradores de Open Food Facts, CC BY-SA",
@@ -1413,17 +1403,14 @@
       "minutesUnit": "min"
     },
     "start": {
-      "title": "Empezar entrenamiento",
-      "inProgress": "Entrenamiento en curso",
+      "title": "Empezar un entreno",
       "resume": "Continuar",
       "discard": "Descartar",
-      "quick": "Inicio rápido",
-      "quickHint": "Empieza en blanco y agrega ejercicios sobre la marcha",
-      "fromProgram": "Empezar desde un programa",
+      "createFirst": "Crea tu primer programa",
+      "next": "Siguiente",
+      "addDays": "Agregar días a {{name}}",
       "loadingPrograms": "Cargando programas…",
-      "noPrograms": "Aún no hay programas",
-      "createFirst": "Crea tu primer programa →",
-      "noDays": "Aún no hay días"
+      "noPrograms": "Aún no hay programas"
     },
     "form": {
       "errors": {
@@ -2018,7 +2005,6 @@
     "history": {
       "lastTime": "Última vez · {{when}}",
       "openWorkout": "Abrir ese entrenamiento",
-      "open": "Abrir",
       "metric": {
         "est_1rm": {
           "label": "Máx. est.",
@@ -2061,7 +2047,7 @@
       "lastDone": "Última vez: {{date}}",
       "showAll": "Ver todo",
       "oneInRange": "Solo un entrenamiento en este período",
-      "tapHint": "Toca un punto para ver ese entrenamiento",
+      "tapHint": "Desliza por la línea para cargar ese día",
       "legendRecord": "Marca",
       "weekly": "Un punto por semana",
       "monthly": "Un punto por mes",
@@ -2291,9 +2277,10 @@
     "figure_many": "La mascota de Lyftr sobre una pila de {{count}} discos, uno por entrenamiento",
     "figure_other": "La mascota de Lyftr sobre una pila de {{count}} discos, uno por entrenamiento",
     "passed": "A la altura {{thing}}",
-    "next_one": "A {{count}} día {{thing}}.",
-    "next_many": "A {{count}} días {{thing}}.",
-    "next_other": "A {{count}} días {{thing}}.",
+    "next_one": "Te falta {{count}} día de entreno para llegar a la altura {{thing}}.",
+    "next_many": "Te faltan {{count}} días de entreno para llegar a la altura {{thing}}.",
+    "nextStep_many": "Te faltan {{count}} días de entreno para subir tu primer escalón.",
+    "next_other": "Te faltan {{count}} días de entreno para llegar a la altura {{thing}}.",
     "things": {
       "step": "de un escalón",
       "bench": "de un banco de pesas",
@@ -2324,7 +2311,9 @@
       "shuttle": "del transbordador espacial",
       "board20": "de una plataforma de salto de 20 metros",
       "board27": "de una plataforma de salto de 27 metros"
-    }
+    },
+    "nextStep_one": "Te falta {{count}} día de entreno para subir tu primer escalón.",
+    "nextStep_other": "Te faltan {{count}} días de entreno para subir tu primer escalón."
   },
   "home": {
     "demo": "Cuenta de demostración. Se borra cada hora.",
@@ -2373,8 +2362,8 @@
       "failed": "No pudimos crear tu plan. Inténtalo de nuevo."
     },
     "track": {
-      "food": "Registrar comida",
-      "weight": "Registrar peso corporal",
+      "food": "Comida",
+      "weight": "Peso corporal",
       "logFood": "Registrar comida"
     },
     "day": {
@@ -2416,12 +2405,13 @@
     },
     "first": {
       "title": "El día {{number}} te espera",
-      "size": "{{size}}. Primero, {{first}}.",
-      "on": "{{day}}: {{size}}. Primero, {{first}}.",
+      "size": "{{size}}.\nPrimero, {{first}}.",
+      "on": "{{day}}: {{size}}.\nPrimero, {{first}}.",
       "start": "Empezar el día {{number}}",
       "pick": "Elegir un día",
       "pickOther": "Elegir otro día",
-      "plan": "Ver todo el plan"
+      "plan": "Ver todo el plan",
+      "named": "{{name}}, {{size}}"
     },
     "pickDay": {
       "title": "¿Cuándo quieres entrenar?"

@@ -15,9 +15,9 @@ const DEFAULT_FOOD: DailyStats = {
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
-/** hasOwnTargets, where a phone starts with four zeros, which are none. A server account's 0 stays its own. */
-export const hasChosenTargets = (s: UserSettings, onPhone: boolean) =>
-  hasOwnTargets(s) && (!onPhone || !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target))
+/** hasOwnTargets, where four zeros are none: a phone starts with them, and so does an account made without targets. */
+export const hasChosenTargets = (s: UserSettings) =>
+  hasOwnTargets(s) && !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target)
 
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
@@ -75,7 +75,7 @@ export function useHomeData() {
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))
         .catch((err) => { note('food', err); return DEFAULT_FOOD })
         .then(async (fs): Promise<[DailyStats, boolean]> => {
-          if (hasFood(fs) || hasChosenTargets(useSettingsStore.getState().settings, useAuthStore.getState().place === 'phone')) return [fs, true]
+          if (hasFood(fs) || hasChosenTargets(useSettingsStore.getState().settings)) return [fs, true]
           // A failed read is not "never logs food".
           return [fs, await client.foodAPI.history(90).then((h) => rows(h).length > 0).catch(() => true)]
         }),

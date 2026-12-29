@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, Platform, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native'
-import { useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
-  daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, latestWeighIn, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
+  daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, isNotFound, latestWeighIn, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
   weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
 } from '@lyftr/shared'
 import { edgeBleed } from '../../../src/components/ui/ContentColumn'
@@ -157,6 +157,21 @@ export default function Weight() {
   const [sheet, setSheet] = useState<{ typing: boolean } | null>(null)
   const [editing, setEditing] = useState<WeightLog | null>(null)
   const [gone, setGone] = useState<WeightLog | null>(null)
+  // A link to one weigh-in (/weight/7) opens its sheet over the list. One that did not come says so
+  // on the page, and can be asked for again unless it is gone.
+  const { entry: linked } = useLocalSearchParams<{ entry?: string }>()
+  const [missed, setMissed] = useState<{ id: string; gone: boolean } | null>(null)
+  const openLinked = useCallback((id: string) => {
+    setMissed(null)
+    client.weightAPI.get(Number(id))
+      .then(setEditing)
+      .catch((err) => setMissed({ id, gone: isNotFound(err) }))
+  }, [])
+  useEffect(() => {
+    if (!linked) return
+    openLinked(linked)
+    router.setParams({ entry: undefined })
+  }, [linked, openLinked])
   const [queuedToast, setQueuedToast] = useState(false)
   // Edit and retry: a refused weigh-in is put right on the page's own number and sent again for its
   // own day, in its place. Leaving the page or deleting the entry ends it, and so does Cancel.
@@ -298,8 +313,16 @@ export default function Weight() {
     </View>
   )
 
-  const figures = empty ? top : (
+  const missing = missed ? (
+    <WeightNote
+      title={t('weight.detail.loadFailed')}
+      text={t(missed.gone ? 'weight.detail.gone' : 'weight.detail.failedSub')}
+      action={missed.gone ? undefined : { label: t('common.tryAgain'), onPress: () => openLinked(missed.id) }}
+    />
+  ) : null
+  const figures = empty ? <View>{missing}{top}</View> : (
     <View>
+      {missing}
       {top}
       {pending ? <WeightNote icon={CloudOff} title={words.weighIn} text={words.weighInSub} /> : null}
       {failed ? <WeightNote title={t('weight.page.missing')} text={t('weight.page.missingSub')} action={{ label: t('common.tryAgain'), onPress: retryAll }} /> : null}

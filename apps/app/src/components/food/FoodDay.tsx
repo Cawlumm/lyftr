@@ -48,7 +48,7 @@ export function FoodDay() {
   const wide = Platform.OS === 'web' && lg
   const { width, height } = useWindowDimensions()
   const small = width < 380 || height < 780
-  const params = useLocalSearchParams<{ entry?: string; pending?: string }>()
+  const params = useLocalSearchParams<{ entry?: string; pending?: string; date?: string }>()
   const goals = useTargets()
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const yesterdayKept = useUsualFood((s) => s.yesterday)
@@ -116,7 +116,8 @@ export function FoodDay() {
     lastPending.current = { day, length: pending.length }
   }, [pending.length, day, load])
 
-  // A link to one entry (/nutrition/7, or "edit and retry") opens its sheet over its day.
+  // A link to one entry (/nutrition/7, or "edit and retry") opens its sheet over its day; one to a
+  // day (?date=, a bowl of food over time) shows that day.
   const openEntry = useCallback((entry: FoodLog) => {
     haptic.select()
     setEditing({ food: portionOf(entry), meal: entry.meal, day: entryDay(entry), editing: true, entry })
@@ -133,9 +134,11 @@ export function FoodDay() {
       client.foodAPI.get(Number(params.entry))
         .then((e) => { setDay(entryDay(e)); openEntry(e) })
         .catch((err) => setError({ key: 'food.log.editLoadFailed', cause: err }))
+    } else if (params.date) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(params.date) && params.date <= todayStr() && !Number.isNaN(+dayToLocalDate(params.date))) setDay(params.date)
     } else return
-    router.setParams({ entry: undefined, pending: undefined })
-  }, [params.entry, params.pending, openEntry, openPending])
+    router.setParams({ entry: undefined, pending: undefined, date: undefined })
+  }, [params.entry, params.pending, params.date, openEntry, openPending])
 
   const copy = useAsyncAction(async (foods: FoodPortion[], meal: FoodMeal, on: string) => {
     await addFoods(foods, { meal, day: on })

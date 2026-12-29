@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router'
 import {
   displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
   dayNumber, sessionTitle, todayStr, upcomingDayLabel, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
-  rowOfWorkout, ownServerUrl,
+  rowOfWorkout, ownServerUrl, type Program,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, Toast } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
@@ -22,7 +22,7 @@ import { haptic } from '../../lib/haptics'
 import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../lib/pendingUploads'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { daySize } from '../../lib/daySize'
+import { daySize, namedDay, numberedDay } from '../../lib/daySize'
 import { usePickedDay } from '../../lib/pickedDay'
 import { keepDaysTrained, keepWeek } from '../../lib/weekOnPhone'
 import { useMotion } from '../../lib/useMotion'
@@ -38,13 +38,15 @@ import { QuickWeighInSheet } from './QuickWeighInSheet'
 import { LitLine } from '../ui/LitLine'
 import { useLineInSight } from '../../hooks/useLineInSight'
 import { reached } from '../stack/heights'
+import { heightFor } from '../stack/stage'
 import { StackFigure } from '../stack/StackFigure'
 import { WeekRow } from '../stack/WeekRow'
 import { WeeksLine, weeksOf } from '../stack/WeeksLine'
 import { platesOf, useOlderDays } from '../stack/useStack'
-import { STACK_MOTION } from '../../theme/lyftrMotion'
+import { STACK_MOTION, WEEK_DROP } from '../../theme/lyftrMotion'
 import { useBuildPlan } from './useBuildPlan'
 import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
+import { useArriving } from './useArriving'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, nextWhen, WEEK_WORKOUTS } from './week'
 import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
@@ -72,10 +74,21 @@ function useBackTo(name: string | null): string {
   return name === null ? '' : t('home.day.back', { name, time: formatElapsed(elapsed) })
 }
 
-type Acts = { build: ReturnType<typeof useBuildPlan>; picked: string; onPickDay: () => void }
+// The running workout's day of the plan, by its number too while everything is still new.
+function useLiveName(next: HomeNext, programs: Program[], fresh: boolean): string {
+  const { t } = useTranslation()
+  const programId = useWorkoutSession((s) => s.session?.program_id)
+  const dayId = useWorkoutSession((s) => s.session?.program_day_id)
+  if (next.kind !== 'live') return ''
+  const program = fresh ? programs.find((p) => p.id === programId) : undefined
+  const day = program?.days?.find((d) => d.id === dayId)
+  return program && day ? namedDay(t, dayNumber(program, day), next.name) : next.name
+}
+
+type Acts = { build: ReturnType<typeof useBuildPlan>; liveName: string; picked: string; onPickDay: () => void }
 
 // The words, the button and the quiet way out, for each thing Home can be about.
-function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefined, { build, picked, onPickDay }: Acts) {
+function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefined, { build, liveName, picked, onPickDay }: Acts) {
   const { t } = useTranslation()
   const today = todayStr()
   const backTo = useBackTo(next.kind === 'live' ? next.name : null)
@@ -87,7 +100,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
     case 'live': {
       const [exercises, sets] = liveSummary.split(':').map(Number)
       return {
-        title: next.name,
+        title: liveName,
         sub: t('home.day.counts', counts(exercises || 0, sets || 0)),
         // No way on to another start from here: this one is running.
         main: { title: backTo, play: true, onPress: () => { haptic.commit(); router.navigate('/workouts/active') } } as HeroButton,
@@ -101,7 +114,8 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
       const state = homeDay({ trained, daysPerWeek, today, picked })
       if (state.mode === 'first') {
         const number = dayNumber(program, day)
-        const size = { size: daySize(t, day), first: summary.first }
+        const what = daySize(t, day)
+        const size = { size: name && name !== numberedDay(t, number) ? t('home.first.named', { name, size: what }) : what, first: summary.first }
         return {
           title: t('home.first.title', { number }),
           sub: picked ? t('home.first.on', { ...size, day: upcomingDayLabel(picked) }) : t('home.first.size', size),
@@ -205,7 +219,8 @@ export function Home() {
   const next = homeNext({ sessionName, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })
   const { picked, pick } = usePickedDay(trained, today)
   const [picking, setPicking] = useState(false)
-  const hero = useHero(next, trained, settings.days_per_week, { build, picked, onPickDay: () => { haptic.select(); setPicking(true) } })
+  const liveName = useLiveName(next, programs, trained.length === 0)
+  const hero = useHero(next, trained, settings.days_per_week, { build, liveName, picked, onPickDay: () => { haptic.select(); setPicking(true) } })
 
   const liveSets = plates === null ? null : {
     groups: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[0])),
@@ -217,17 +232,21 @@ export function Home() {
   })
 
   const loaded = !data.loading
-  // The stack as this page last showed it: a workout finished since is seen to arrive.
   const older = useOlderDays(workouts, workouts.length >= WEEK_WORKOUTS, userId)
   const knows = older !== null
   const everTrained = older ? [...trained, ...older] : trained
   const plateCount = platesOf(everTrained, today)
-  const [stack, setStack] = useState<{ plates: number; hop: number } | null>(null)
+  // A workout finished since this page was last seen: the numbers are the new ones from the first
+  // frame, its plate drops onto its day, and he hops as it lands.
+  const [hop, setHop] = useState(0)
+  const shownPlates = useRef<number | null>(null)
+  const arriving = useArriving(days, loaded && !data.error)
   const trainedKey = [...new Set(everTrained)].join()
   useFocusEffect(useCallback(() => {
     if (!loaded || !knows) return
-    const show = () => setStack((s) => (s?.plates === plateCount ? s : { plates: plateCount, hop: s && plateCount > s.plates ? s.hop + 1 : 0 }))
-    const id = setTimeout(show, STACK_MOTION.home.waitMs)
+    const before = shownPlates.current
+    if (before === null || plateCount <= before) { shownPlates.current = plateCount; return }
+    const id = setTimeout(() => { shownPlates.current = plateCount; setHop((h) => h + 1) }, STACK_MOTION.home.waitMs + WEEK_DROP.landMs)
     return () => clearTimeout(id)
   }, [loaded, knows, plateCount]))
   // A failed load knows no days, and must not take away the ones that are held.
@@ -263,12 +282,12 @@ export function Home() {
   }
 
   const foodHidden = !!settings.food_hidden
-  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings, onPhone)
+  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings)
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
   const left = Math.round(settings.calorie_target - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
-  const caloriesNote = hasChosenTargets(settings, onPhone) && (!onPhone || settings.calorie_target > 0)
+  const caloriesNote = hasChosenTargets(settings) && settings.calorie_target > 0
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
   // What waits on this phone counts as weighed, so a second one today is asked about.
@@ -313,22 +332,22 @@ export function Home() {
   )
 
   const low = windowHeight < 700
-  const towerH = low ? 164 : 270
   const towerW = low ? 130 : 176
-  const stackPlates = stack?.plates ?? plateCount
-  const { next: upNext, more } = reached(stackPlates)
+  // With no plan and no workout there is nothing to climb yet: he stands there himself, and whole.
+  const alone = plateCount === 0 && next.kind !== 'plan' && next.kind !== 'live'
+  const most = alone ? (low ? 100 : 140) : low ? 80 : 104
+  const { next: upNext, more } = reached(plateCount)
   // He rests on a day off and waves on a day that is done.
   const pose = hero.buddy ? 'mascotRest' : next.kind === 'plan' && hero.main.outline ? 'mascotBuddy' : 'mascotLookup'
   const tower = {
     low,
-    width: towerW,
-    height: towerH,
-    line: stackPlates && older ? t('stack.count', { count: stackPlates }) : '',
-    ahead: upNext && older ? t('stack.next', { count: more, thing: t(`stack.things.${upNext.key}`) }) : undefined,
+    alone,
+    line: plateCount && older ? t('stack.count', { count: plateCount }) : '',
+    ahead: !upNext || !older ? undefined : upNext.key === 'step' ? t('stack.nextStep', { count: more }) : t('stack.next', { count: more, thing: t(`stack.things.${upNext.key}`) }),
     node: older ? (
       <StackFigure
-        id="home" plates={stackPlates} seen={plateCount} box={{ width: towerW, height: towerH, cx: low ? 46 : 58, most: low ? 80 : 104 }}
-        pose={pose} hop={pose === 'mascotRest' ? 0 : stack?.hop} still={reduced} label={t('stack.figure', { count: stackPlates })}
+        id="home" plates={plateCount} alone={alone} box={{ width: towerW, height: heightFor(plateCount, { most, max: low ? 164 : 270, alone }), cx: alone ? towerW / 2 : low ? 46 : 58, most }}
+        pose={pose} hop={pose === 'mascotRest' ? 0 : hop} still={reduced} label={t('stack.figure', { count: plateCount })}
       />
     ) : null,
   }
@@ -338,7 +357,7 @@ export function Home() {
     <>
       <YearReviewBanner state={yearReview} />
       <HomeHero {...hero} buddy={false} tower={tower} wide={wide} rack={<>{low ? null : weeksLine}<WeekRow
-        days={days} today={today}
+        days={days} today={today} arriving={arriving}
         // Rest days are those after the first workout ever. With older ones still unread, all are.
         since={knows ? everTrained.reduce<string | undefined>((a, d) => (a && a < d ? a : d), undefined) : ''}
       /></>} />

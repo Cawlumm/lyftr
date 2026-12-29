@@ -8,9 +8,19 @@ const HEAP = require('../../../assets/food/th-heap.webp')
 const FRONT = require('../../../assets/food/th-bowl-front.webp')
 const PALE = { light: require('../../../assets/food/th-bowl-pale.webp'), dark: require('../../../assets/food/th-bowl-night.webp') }
 
-export function DayBowl({ eaten, target, width }: { eaten: number; target: number; width: number }) {
+/** How far under the top of the bowl's box its rim is; the box leaves room for what lies on top. */
+export const rimOf = (width: number) => heightOf(width) * 0.2
+const heightOf = (width: number) => (width * 172) / 288
+
+export function DayBowl({ eaten, target, width, line }: {
+  eaten: number
+  target: number
+  width: number
+  /** A line stands at the rim: what is over the target rises past it. */
+  line?: boolean
+}) {
   const { isDark } = useTheme()
-  const height = (width * 172) / 288
+  const height = heightOf(width)
   const share = target > 0 ? eaten / target : 0
   const filled = Math.min(1, Math.max(0, share))
   const over = Math.min(1, Math.max(0, share - 1) / 0.25)
@@ -22,7 +32,7 @@ export function DayBowl({ eaten, target, width }: { eaten: number; target: numbe
       </View>
       {share > 1.02 ? (
         <>
-          <Image source={HEAP} alt="" style={{ position: 'absolute', left: width * 0.1, bottom: height * (0.5 + over * 0.1), width: width * 0.8, height: (width * 0.8 * 94) / 252 }} />
+          <Image source={HEAP} alt="" style={{ position: 'absolute', left: width * 0.1, bottom: height * (line ? 0.66 + over * 0.12 : 0.5 + over * 0.1), width: width * 0.8, height: (width * 0.8 * 94) / 252 }} />
           <Image source={FRONT} alt="" style={{ position: 'absolute', bottom: 0, width, height }} />
         </>
       ) : null}

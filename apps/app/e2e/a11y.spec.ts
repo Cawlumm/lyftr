@@ -241,7 +241,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           await signInAs(page, user)
           await page.goto('/')
           await expect(page.getByTestId('home-next').getByRole('heading', { name: 'Day 1 is ready when you are' })).toBeVisible()
-          await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
+          await expect(page.getByTestId('home-track')).toHaveText(['Food', 'Body weight'])
           expect(await violations(page), 'Home').toEqual([])
 
           await page.getByRole('button', { name: /^Start / }).first().click()

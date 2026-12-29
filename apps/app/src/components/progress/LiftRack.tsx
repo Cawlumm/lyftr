@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { AppText, interactive, linkProps } from '../ui'
 import { haptic } from '../../lib/haptics'
 import { useMotion } from '../../lib/useMotion'
-import { PLATE_SLIDE } from '../../theme/lyftrMotion'
+import { PLATE_SLIDE, PLATE_SWAP } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { PLANK } from '../dashboard/rackArt'
 import { ART, BAR } from './liftArt'
@@ -29,24 +29,40 @@ const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: '
 const BREAK = 'simple' as const
 
 // One plate of one side. It stays mounted and slides off or on; only transform and opacity move.
-function SlidePlate({ plate, side, on, half, line, z, order }: {
+function SlidePlate({ plate, side, on, half, line, z, order, count, before }: {
   plate: BarPlate; side: 1 | -1; on: boolean; half: number; line: number; z: number; order: number
+  /** Plates on a side now, and in the load before this one (left off where every change slides). */
+  count: number; before?: RefObject<number>
 }) {
   const { reduced } = useMotion()
   const off = useSharedValue(on ? 0 : 1)
+  // 0 where it changes in its place, 1 where it slides.
+  const travel = useSharedValue(1)
   useEffect(() => {
     const to = on ? 0 : 1
     if (reduced) { off.value = to; return }
+    if (before) {
+      const swapped = plate.index < (on ? before.current : count)
+      travel.value = swapped ? 0 : 1
+      if (swapped) {
+        off.value = on ? withTiming(0, { duration: PLATE_SWAP.inMs }) : withDelay(PLATE_SWAP.holdMs, withTiming(1, { duration: PLATE_SWAP.outMs }))
+        return
+      }
+      if (on) { off.value = withDelay((plate.index - before.current) * PLATE_SLIDE.onStepMs, withSpring(0, PLATE_SLIDE.spring)); return }
+    }
     off.value = on
       ? withDelay(PLATE_SLIDE.onDelayMs + order * PLATE_SLIDE.onStepMs, withSpring(0, PLATE_SLIDE.spring))
       : withDelay(order * PLATE_SLIDE.offStepMs, withTiming(1, { duration: PLATE_SLIDE.offMs }))
+    // A change of `on` is what moves it; how many there are is read as that happens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, order, off, reduced])
   const moving = useAnimatedStyle(() => ({
     opacity: Math.max(0, 1 - off.value * 1.1),
-    transform: [{ translateX: side * off.value * PLATE_SLIDE.distance * z }, { scaleX: side }],
+    transform: [{ translateX: side * travel.value * off.value * PLATE_SLIDE.distance * z }, { scaleX: side }],
   }))
   return (
     <Animated.View
+      testID={`plate-${plate.key}`}
       style={[{ position: 'absolute', left: half + side * plate.x * z - (plate.w * z) / 2, top: line + (-plate.d / 2 - 2) * z, width: plate.w * z, height: (plate.d + 4) * z, zIndex: 10 + plate.index }, moving]}
     >
       <Image source={plate.image} resizeMode="stretch" style={{ width: '100%', height: '100%' }} />
@@ -70,19 +86,29 @@ function BarEnd({ side, tip, half, line, z }: { side: 1 | -1; tip: number; half:
   )
 }
 
-function Bar({ draw, width, size, z }: { draw: Extract<RackRow['draw'], { kind: 'bar' }>; width: number; size: RowSize; z: number }) {
+/**
+ * A loaded bar whose plates slide off and on as the load changes. `all`: every load it is given.
+ * `steady`, for one that is slid through: a plate that takes another's place changes there, and the
+ * old one stands until it has, so the bar is never empty; only what is more or less slides.
+ */
+export function SlidingBar({ draw, width, size, z, steady = false }: { draw: Extract<RackRow['draw'], { kind: 'bar' }>; width: number; size: RowSize; z: number; steady?: boolean }) {
   const { isDark } = useTheme()
   const half = width / 2
   // Every plate this bar wears on any look, so one that comes back slides the way it left.
   const every = new Map(draw.all.flat().map((p) => [p.key, p]))
   const worn = new Set(draw.on.map((p) => p.key))
   const tip = barTip(draw.on)
+  const count = draw.on.length
+  // The plates' effects run before this one, so they still read the load before.
+  const before = useRef(count)
+  useEffect(() => { before.current = count })
   return (
     <>
       <LinearGradient colors={BAR[isDark ? 'dark' : 'light']} style={{ position: 'absolute', left: 0, right: 0, top: size.line - BAR_H / 2, height: BAR_H, borderRadius: 3 }} />
       {[...every.values()].sort((a, b) => a.index - b.index).map((p) => [1, -1].map((s) => (
         <SlidePlate
           key={`${p.key}:${s}`} plate={p} side={s as 1 | -1} on={worn.has(p.key)} half={half} line={size.line} z={z}
+          count={count} before={steady ? before : undefined}
           order={worn.has(p.key) ? p.index : Math.max(0, p.index - draw.on.length)}
         />
       )))}
@@ -141,7 +167,7 @@ export function LiftRack({ rows, label, short = false, hrefOf }: {
             <View {...HIDDEN} style={{ height: size.box, overflow: 'hidden', pointerEvents: 'none' }}>
               {width ? (
                 row.draw.kind === 'bar'
-                  ? <Bar draw={row.draw} width={width} size={size} z={z} />
+                  ? <SlidingBar draw={row.draw} width={width} size={size} z={z} />
                   : <Shapes shapes={stillShapes(row.draw, width, size)} />
               ) : null}
             </View>

@@ -49,6 +49,7 @@ export const bestPicture = (
 // The set that stands for a window: the highest estimated single, the weight really lifted.
 const best = <T extends LiftSet>(sets: T[], bodyweight: boolean): T | undefined =>
   sets.reduce<T | undefined>((a, b) => (!a || beatsSet(b, a, bodyweight) ? b : a), undefined)
+export const bestSetOf = best
 
 interface Done { day: string; workoutId: number; sets: LiftSet[] }
 interface History { exercise: WorkoutExercise['exercise']; id: number; done: Done[] }

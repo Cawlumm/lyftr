@@ -3,11 +3,14 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { daysAgoStr, i18n, todayStr, type WeightOutboxEntry } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore } from './lyftr'
 import Weight from '../../app/(tabs)/weight/index'
+import WeighInRoute from '../../app/(tabs)/weight/[id]'
 import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
 
+let mockParams: Record<string, string> = {}
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  Redirect: ({ href }: { href: string }) => { const { Text } = require('react-native'); return <Text>{href}</Text> },
+  router: { setParams: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => mockParams,
   useIsFocused: () => true,
   useFocusEffect: (effect: () => void) => { require('react').useEffect(effect, [effect]) },
   useNavigation: () => ({ getParent: () => undefined }),
@@ -27,6 +30,7 @@ const waiting = (id: string, day: string, weight: number, state = 'pending') => 
 }) as WeightOutboxEntry
 
 beforeEach(async () => {
+  mockParams = {}
   await i18n.changeLanguage('en')
   useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
   useServerStore.setState({ serverUrl: '' })
@@ -110,4 +114,28 @@ it('says 3 mo on a narrow phone, where 3 months is cut off', async () => {
   await act(async () => {})
   expect(screen.getByRole('button', { name: '3 mo' })).toBeTruthy()
   size.mockRestore()
+})
+
+it('a link to a weigh-in opens its sheet over the list, and removing it can be undone', async () => {
+  mockParams = { id: '7' }
+  const route = await render(<WeighInRoute />)
+  expect(screen.getByText('/weight?entry=7')).toBeTruthy()
+  await route.unmount()
+  mockParams = { entry: '7' }
+  jest.spyOn(client.weightAPI, 'get').mockResolvedValue(held as never)
+  const remove = jest.spyOn(client.weightAPI, 'delete').mockResolvedValue(undefined as never)
+  await render(<Weight />)
+  await fireEvent.press(await screen.findByRole('button', { name: /^Remove 200/ }))
+  expect(remove).toHaveBeenCalledWith(7)
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy()
+})
+
+it('a linked weigh-in that did not come can be asked for again; one that is gone says so', async () => {
+  mockParams = { entry: '7' }
+  const get = jest.spyOn(client.weightAPI, 'get').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce({ response: { status: 404 } })
+  await render(<Weight />)
+  await fireEvent.press(await screen.findByRole('button', { name: /try again/i }))
+  expect(await screen.findByText('That entry no longer exists.')).toBeTruthy()
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
 })

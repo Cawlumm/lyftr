@@ -1,7 +1,8 @@
-import { memo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { bestPicture, lbsToDisplay, plateLoad, type ExerciseBests, type LiftSet, type PictureExercise, type PlateSet, type UserSettings } from '@lyftr/shared'
 import { barPlates, barScale, barShapes, ROW, stillShapes, type Shape } from '../progress/liftLayout'
+import { SlidingBar } from '../progress/LiftRack'
 import { Shapes } from '../progress/Shapes'
 import { LiftThing as Planned, THING, thingHeight } from '../train/LiftThing'
 
@@ -51,13 +52,23 @@ export const LiftThing = memo(function LiftThing({ lift, plates }: { lift: Lift;
   )
 })
 
-/** The same, as wide as the page. */
-export function LiftStage({ lift, plates }: { lift: Lift; plates: Plates }) {
+/** The same, as wide as the page. `all` is every lift it will be asked to show: their plates slide off
+ *  and on, and none of them makes the bar smaller. */
+export function LiftStage({ lift, plates, all = [] }: { lift: Lift; plates: Plates; all?: LiftSet[] }) {
   const [width, setWidth] = useState(0)
-  const shapes = width ? liftShapes(lift, plates, width) : null
-  if (!bestPicture(lift.of) || bare(lift, plates)) return null
+  const bar = bestPicture(lift.of) === 'bar'
+  const every = useMemo(() => {
+    if (!bar) return []
+    const loads = new Map(all.map((best) => [best.weight, best]))
+    return [...loads.values()].map((best) => barPlates(sidePlates({ best, of: lift.of }, plates), plates.unit || 'lbs'))
+  }, [bar, all, lift.of, plates])
+  const on = bar ? barPlates(sidePlates(lift, plates), plates.unit || 'lbs') : []
+  const shapes = width && !bar ? liftShapes(lift, plates, width) : null
+  // One line with no plates on it, and none to slide on, is not worth its room.
+  if (!bestPicture(lift.of) || (bare(lift, plates) && every.every((load) => !load.length))) return null
   return (
     <View {...HIDDEN} testID="lift-stage" pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: ROW.tall.box, overflow: 'hidden' }}>
+      {width && bar ? <SlidingBar steady draw={{ kind: 'bar', on, all: [...every, on] }} width={width} size={ROW.tall} z={barScale([...every, on], width, ROW.tall)} /> : null}
       {shapes ? <Shapes shapes={shapes} /> : null}
     </View>
   )

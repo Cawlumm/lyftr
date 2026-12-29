@@ -11,7 +11,7 @@ import { TargetsSheet } from './TargetsSheet'
 
 let mockParams: Record<string, string> = {}
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true, setParams: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true, setParams: jest.fn(), dismissTo: jest.fn() },
   useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]),
   useLocalSearchParams: () => mockParams,
   Redirect: () => null,
@@ -167,15 +167,43 @@ it('Undo reads the day again, whichever page added the food', async () => {
   await act(async () => {})
 })
 
-it('over time: a day with nothing written says so, and a tap names the day', async () => {
+it('over time: every bowl says its figure, a day with nothing a dash, and opens its day', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 28, 12), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'nextTick', 'queueMicrotask'] })
+  try {
+    jest.spyOn(client.foodAPI, 'history').mockResolvedValue([
+      { date: '2026-12-28', calories: 640, protein: 40, carbs: 80, fat: 10 },
+      { date: '2026-12-20', calories: 2135, protein: 150, carbs: 200, fat: 60 },
+    ])
+    await render(<FoodOverTime />)
+    await waitFor(() => expect(screen.getByRole('heading', { name: '2,135 kcal a day' })).toBeTruthy())
+    expect(screen.getByText('December 15 to 21')).toBeTruthy()
+    expect(screen.getByText('December 22 to 28')).toBeTruthy()
+    expect(screen.getByText('640')).toBeTruthy()
+    expect(screen.getAllByText('–')).toHaveLength(12)
+    expect(screen.getAllByRole('button', { name: /nothing written down/ })).toHaveLength(12)
+    // Said in words, drawn across each row.
+    expect(screen.getByText('A full bowl is your 2,000. Tap a bowl to open its day.')).toBeTruthy()
+    expect(screen.getAllByTestId('target-line', { includeHiddenElements: true })).toHaveLength(2)
+    await fireEvent.press(screen.getByRole('button', { name: 'December 20, 2,135 kcal' }))
+    expect(router.dismissTo).toHaveBeenCalledWith('/nutrition?date=2026-12-20')
+  } finally { jest.useRealTimers() }
+})
+
+it('over time by week: a tap names the week and stays on the page', async () => {
   jest.spyOn(client.foodAPI, 'history').mockResolvedValue([{ date: todayStr(), calories: 640, protein: 40, carbs: 80, fat: 10 }])
   await render(<FoodOverTime />)
   await waitFor(() => expect(screen.getByRole('heading', { name: '640 kcal a day' })).toBeTruthy())
-  const gaps = screen.getAllByRole('button', { name: /nothing written down/ })
-  expect(gaps).toHaveLength(13)
-  expect(screen.getByLabelText('Protein, 40 g, of 160 g')).toBeTruthy()
-  await fireEvent.press(gaps[0])
-  expect(screen.getByText(/^Nothing written down on /)).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'Month' }))
+  await fireEvent.press(screen.getAllByRole('button', { name: /nothing written down/ })[0])
+  expect(screen.getByText(/^Nothing written down, week of /)).toBeTruthy()
+  expect(router.dismissTo).not.toHaveBeenCalled()
+})
+
+it.each([['2026-01-05', true], ['2999-01-01', false], ['nonsense', false]])('the food page opened for %s', async (date, taken) => {
+  mockParams = { date }
+  await render(<FoodDay />)
+  await waitFor(() => expect(client.foodAPI.list).toHaveBeenLastCalledWith(taken ? date : todayStr()))
+  expect(router.setParams).toHaveBeenCalledWith({ entry: undefined, pending: undefined, date: undefined })
 })
 
 it('over time: one that did not come can be tried again', async () => {

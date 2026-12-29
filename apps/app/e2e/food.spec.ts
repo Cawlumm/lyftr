@@ -103,6 +103,9 @@ test.describe('Food', () => {
       await button(page, range).click()
       await expect(button(page, range)).toHaveAttribute('aria-pressed', 'true')
     }
+    await page.getByRole('button', { name: /nothing written down/ }).last().click()
+    await expect(page).toHaveURL(/\/nutrition$/)
+    await expect(page.getByTestId('day-figure').locator('visible=true').or(page.getByRole('button', { name: 'Next day' }))).not.toHaveCount(0)
   })
 
   test('the targets are changed from the number too', async ({ page }) => {

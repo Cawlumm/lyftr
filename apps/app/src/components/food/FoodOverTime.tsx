@@ -8,9 +8,11 @@ import {
 import { AppText, Button, ErrorState, interactive, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton } from '../ui'
 import { useTabBarInset } from '../shell/barLayout'
 import { client } from '../../lib/lyftr'
+import { dayRange } from '../../lib/dayRange'
 import { haptic } from '../../lib/haptics'
-import { DayBowl } from './DayBowl'
+import { DayBowl, rimOf } from './DayBowl'
 import { Jar } from './Jar'
+import { TargetLine, TargetMark } from './TargetMark'
 import { useTargets } from './useTargets'
 import { whole } from './words'
 
@@ -49,16 +51,19 @@ export function FoodOverTime() {
   const full = target ?? Math.max(0, ...bowls.map((b) => b.kcal ?? 0))
   const byWeek = range !== 'weeks'
   const chosen = bowls.find((b) => b.from === picked) ?? bowls[bowls.length - 1]
-  const bowlWidth = width < 380 ? 40 : 46
-  const rows = Array.from({ length: Math.ceil(bowls.length / 7) }, (_, i) => bowls.slice(i * 7, i * 7 + 7))
-  const label = (from: string) => (byWeek ? String(Number(from.slice(8))) : formatDay(from, 'weekdayNarrow').toUpperCase())
+  const columns = Math.min(7, bowls.length)
+  const cell = { width: `${100 / columns}%` } as const
+  const bowlWidth = columns < 7 ? 64 : width < 380 ? 40 : 46
+  const rows = Array.from({ length: Math.ceil(bowls.length / columns) }, (_, i) => bowls.slice(i * columns, i * columns + columns))
+  const label = (from: string) => (byWeek ? (columns < 7 ? formatDay(from, 'monthDay') : String(Number(from.slice(8)))) : formatDay(from, 'weekdayNarrow').toUpperCase())
+  const marked = (b: typeof chosen) => (byWeek ? b === chosen : b.from === today)
+  const open = (b: typeof chosen) => {
+    if (byWeek) { haptic.select(); setPicked(b.from) } else router.dismissTo(`/nutrition?date=${b.from}`)
+  }
   const said = (b: typeof chosen) => [
     byWeek ? t('food.over.weekOf', { day: formatDay(b.from, 'monthDayLong') }) : formatDay(b.from, 'monthDayLong'),
     b.kcal == null ? t('food.over.nothing') : t('food.over.kcal', { kcal: whole(b.kcal) }),
   ].join(', ')
-  const pickedWords = byWeek ? t(chosen.kcal == null ? 'food.over.weekNone' : 'food.over.weekAverage', { day: formatDay(chosen.from, 'monthDay') })
-    : chosen.from === today ? t(chosen.kcal == null ? 'food.over.todayNone' : 'food.over.today')
-      : t(chosen.kcal == null ? 'food.over.dayNone' : 'food.over.day', { day: formatDay(chosen.from, 'monthDay') })
 
   return (
     <Screen maxWidth={Platform.OS === 'web' ? 'medium' : undefined} tallSky>
@@ -66,47 +71,55 @@ export function FoodOverTime() {
         <PageHeader
           back={{ onPress: () => (router.canGoBack() ? router.back() : router.replace('/nutrition')), label: t('common.goBack') }}
           title={points ? (average ? t('food.over.title', { kcal: whole(average.kcal) }) : t('food.over.empty')) : undefined}
-          subtitle={points && target !== undefined ? t(byWeek ? 'food.over.hintWeek' : 'food.over.hint', { kcal: whole(target) }) : undefined}
+          subtitle={points ? [
+            target === undefined ? '' : t(byWeek ? 'food.over.hintWeek' : 'food.over.hint', { kcal: whole(target) }),
+            byWeek ? '' : t('food.over.tapDay'),
+          ].filter(Boolean).join(' ') || undefined : undefined}
         />
         {points == null ? (
           error ? <ErrorState size="page" title={t('food.over.failed')} message={uiMessage(error)} onRetry={load} />
             : <View className="gap-4"><Skeleton width={240} height={40} /><Skeleton width="100%" height={150} /><Skeleton width="100%" height={110} /></View>
         ) : (
-          <View className="mt-3 gap-3">
-            {rows.map((row) => (
-              <View key={row[0].from}>
-                <View className="flex-row">
-                  {row.map((b) => (
+          <View className="mt-4 gap-4">
+            {/* On the narrowest phone the row runs out a little, so each bowl keeps 44 to press. */}
+            {rows.map((row, n) => (
+              <View key={row[0].from} className={width < 360 ? '-mx-[14px]' : ''}>
+                <View className="flex-row flex-wrap items-center justify-between gap-x-3">
+                  <AppText variant="bodySemibold">{dayRange(row[0].from, row[row.length - 1].to)}</AppText>
+                  {target === undefined || n > 0 ? null : <TargetMark kcal={target} />}
+                </View>
+                <View className="mt-1 flex-row">
+                  {target === undefined ? null : <View testID="target-line" className="absolute left-0" style={{ top: rimOf(bowlWidth) - 1, width: `${(row.length / columns) * 100}%` }}><TargetLine width="100%" /></View>}
+                  {row.map((b, i) => (
                     <Pressable
                       key={b.from}
                       accessibilityRole="button"
                       accessibilityLabel={said(b)}
-                      accessibilityState={{ selected: b === chosen }}
-                      aria-pressed={b === chosen}
-                      onPress={() => { haptic.select(); setPicked(b.from) }}
-                      className={`min-h-11 items-center justify-end rounded-lg ${interactive('hover:opacity-80', { inset: true })}`}
-                      style={{ width: `${100 / 7}%` }}
+                      accessibilityState={byWeek ? { selected: b === chosen } : undefined}
+                      aria-pressed={byWeek ? b === chosen : undefined}
+                      onPress={() => open(b)}
+                      className={`min-h-11 items-center rounded-lg active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
+                      style={cell}
                     >
-                      <DayBowl eaten={b.kcal ?? 0} target={full} width={bowlWidth} />
-                    </Pressable>
-                  ))}
-                </View>
-                <View style={{ height: 8, borderRadius: 4, backgroundColor: BOARD }} />
-                <View className="flex-row pt-1" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-                  {row.map((b) => (
-                    <View key={b.from} style={{ width: `${100 / 7}%` }} className="items-center">
-                      <View className={`min-w-[24px] items-center rounded-full px-1 py-0.5 ${b === chosen ? 'bg-cta' : ''}`}>
-                        <AppText variant="caption" maxFontSizeMultiplier={1.3} color={b === chosen ? 'inverse' : 'secondary'}>{label(b.from)}</AppText>
+                      <DayBowl eaten={b.kcal ?? 0} target={full} width={bowlWidth} line={target !== undefined} />
+                      <View className={`h-2 self-stretch ${i === 0 ? 'rounded-l' : ''} ${i === row.length - 1 ? 'rounded-r' : ''}`} style={{ backgroundColor: BOARD }} />
+                      <AppText variant="caption" color={b.kcal == null ? 'secondary' : 'primary'} maxFontSizeMultiplier={1.2} className="mt-1 text-[12px] leading-[16px]" style={{ fontVariant: ['tabular-nums'] }}>
+                        {b.kcal == null ? '–' : whole(b.kcal)}
+                      </AppText>
+                      <View className={`min-w-[24px] items-center rounded-full px-1.5 py-0.5 ${marked(b) ? 'bg-cta' : ''}`}>
+                        <AppText variant="caption" maxFontSizeMultiplier={1.2} className="text-[12px] leading-[16px]" color={marked(b) ? 'inverse' : 'secondary'}>{label(b.from)}</AppText>
                       </View>
-                    </View>
+                    </Pressable>
                   ))}
                 </View>
               </View>
             ))}
-            <View accessibilityLiveRegion="polite" className="flex-row flex-wrap items-baseline gap-x-2">
-              {chosen.kcal == null ? null : <AppText variant="title" role={undefined} style={{ fontVariant: ['tabular-nums'] }}>{whole(chosen.kcal)}</AppText>}
-              <AppText variant="body" color="secondary">{pickedWords}</AppText>
-            </View>
+            {byWeek ? (
+              <View accessibilityLiveRegion="polite" className="flex-row flex-wrap items-baseline gap-x-2">
+                {chosen.kcal == null ? null : <AppText variant="title" role={undefined} style={{ fontVariant: ['tabular-nums'] }}>{whole(chosen.kcal)}</AppText>}
+                <AppText variant="body" color="secondary">{t(chosen.kcal == null ? 'food.over.weekNone' : 'food.over.weekAverage', { day: formatDay(chosen.from, 'monthDay') })}</AppText>
+              </View>
+            ) : null}
             <SegmentedControl options={RANGES.map((r) => ({ value: r, label: t(`food.over.range.${r}`) }))} value={range} onChange={(r) => { setRange(r); setPicked(null) }} />
             {average ? (
               <View className="gap-2">
