@@ -300,7 +300,7 @@ interface Props {
   inputRef?: (field: SetField, r: TextInputInstance | null) => void
   /** This set on the page's pad, as "exercise:set"; its numbers are typed there. */
   padRow?: string
-  /** The keys are up: the plate may be smaller. */
+  /** The keys are up, or the phone is very short: the plate may be smaller. */
   compact?: boolean
   landing: Landing | null
   /** A stopwatch for a set that is timed beside a distance; a hold is run by the main button. */

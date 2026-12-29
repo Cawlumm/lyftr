@@ -322,8 +322,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const group = groupOf(rows, exIdx)
   const ords = setOrdinals(row.sets)
   const done = row.sets.filter((s) => s.completed && !s.is_warmup).length
-  // The very first set of a new lifter: the plate, the one hint and the button, and nothing else yet.
-  const plain = stage.guided && !list && !!looked?.includes(row.exercise_id) && !rows.some((r) => r.sets.some((s) => s.completed))
+  // The very first set of a new lifter: typing its weight is not lifting it.
+  const veryFirst = stage.guided && !list && !!looked?.includes(row.exercise_id) && !rows.some((r) => r.sets.some((s) => s.completed))
   const setsDone = t('workouts.active.setsDone', { done, count: row.sets.filter((s) => !s.is_warmup).length })
   const here: Step | null = set ? { exIdx, setIdx: shown.setIdx } : null
 
@@ -642,8 +642,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   }
   moveRef.current = move
   // Anywhere between the header and the foot row; the list has nothing to swipe between.
-  const swipeOnPlate = listOnly || plain ? {} : swipe
-  const moves = rows.length > 1 && !plain ? [
+  const swipeOnPlate = listOnly ? {} : swipe
+  const moves = rows.length > 1 ? [
     { name: 'previous', label: t('gym.plate.previousExercise') },
     { name: 'next', label: t('gym.plate.nextExercise') },
   ] : []
@@ -691,12 +691,12 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
 
   const title = (
       <View className="px-5">
-        <View className="min-h-[44px] flex-row items-center" style={{ marginRight: -10 }}>
+        {/* The menu's dots stand in the middle of their box; a picture at the end fills its own. */}
+        <View className="min-h-[44px] flex-row items-center" style={{ marginRight: typing ? 0 : -10 }}>
           <Pressable
             ref={switcherRef}
             testID="gym-exercise-switcher"
             onPress={onSwitcher}
-            disabled={plain}
             accessibilityRole="button"
             accessibilityActions={moves}
             onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'next' ? 1 : -1)}
@@ -709,10 +709,10 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
             ) : null}
           </Pressable>
           {/* While typing, last time stands where the two icons were. */}
-          {typing && last ? <Text testID="last-time" numberOfLines={2} maxFontSizeMultiplier={1.4} accessibilityLabel={last.label} className="shrink pr-2.5 text-right font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
+          {typing && last ? <Text testID="last-time" numberOfLines={2} maxFontSizeMultiplier={1.4} accessibilityLabel={last.label} className={`shrink text-right font-sans-semibold text-base ${stage.guided ? 'pr-2.5' : ''}`} style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
           {unitSwitch}
           {typing && !stage.guided ? null : howToButton}
-          {typing || plain ? null : menu}
+          {typing ? null : menu}
         </View>
         {row.notes && !howTo && !typing && peek == null ? (
           <Pressable onPress={onNote} accessibilityRole="button" accessibilityLabel={`${t('gym.plate.note')}: ${row.notes}`} className="min-h-[44px] justify-center">
@@ -742,7 +742,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       resetKey={stepKey({ exIdx: face, setIdx: faceIdx })}
       inputRef={(field, r) => { inputsAt.current[field] = r }}
       padRow={peek == null ? `${face}:${faceIdx}` : undefined}
-      compact={typing}
+      compact={typing || height < TINY_HEIGHT}
       landing={peek == null ? landing : null}
       onHold={session().holdSaves}
       added={!needsWeight(faceRow.exercise)}
@@ -769,7 +769,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     <Text testID="gym-set-of" numberOfLines={1} maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color: ink.text, fontVariant: ['tabular-nums'] }}>{place()}</Text>
   )
   // Two lines' height in every state, so what stands under it stays put.
-  const setLine = typing || plain ? null : (
+  const setLine = typing ? null : (
     <View testID="gym-info-line" className={`min-h-12 flex-row content-center items-center justify-between gap-x-3 ${large ? 'flex-wrap' : ''}`}>
       {placeText}
       <View testID="gym-last-time" className="min-w-0 shrink grow items-end">
@@ -851,7 +851,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }}
         keyboardShouldPersistTaps="handled"
       >
-        {typing || plain ? null : (
+        {typing ? null : (
           <SetBar
             rows={rows}
             exIdx={exIdx}
@@ -897,12 +897,12 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
 
   // Smaller at large text, where the button needs the room.
   const knob = large ? 48 : small ? 56 : 62
-  const typed = plain && keys.away
+  const typed = veryFirst && keys.away
   const foot = (
       <View className="px-5" style={{ paddingTop: keys.keys ? 8 : 0, paddingBottom: keys.keyboard ? 8 : insets.bottom + 14 }}>
         {/* One row, the same in every state, so the main button never moves. */}
         <View testID="gym-foot" className="flex-row items-center" style={{ gap: 10 }}>
-          {plain ? null : keys.away ? <PutAway pad={pad} size={knob} /> : <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />}
+          {keys.away ? <PutAway pad={pad} size={knob} /> : <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />}
           <View className="min-w-0 flex-1">
             <WorkoutButton
               rest={start && !typed && !next ? { label: start, say: [start, savedWords(row, set!, unit, t)].filter(Boolean).join(', ') } : undefined}
@@ -914,7 +914,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
               hold={action === 'stop' ? { since: set!.timer_started_at!, base: set!.duration, target: set!.target_duration } : undefined}
             />
           </View>
-          {onView && !keys.away && !plain ? <RoundButton testID="gym-view" label={t(list ? 'gym.view.plate' : 'gym.view.list')} icon={list ? OnePlate : Sets} size={knob} onPress={onView} /> : null}
+          {onView && !keys.away ? <RoundButton testID="gym-view" label={t(list ? 'gym.view.plate' : 'gym.view.list')} icon={list ? OnePlate : Sets} size={knob} onPress={onView} /> : null}
         </View>
       </View>
   )
@@ -951,7 +951,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   return (
     <KeyboardAvoid fullBleed>
       {typing && height < TINY_HEIGHT ? null : header}
-      {wide && !plain ? (
+      {wide ? (
         <View className="flex-1 flex-row">
           <View className="min-w-0 flex-1">
             {middle}
