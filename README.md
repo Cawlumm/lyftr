@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://github.com/Cawlumm/lyftr/releases/latest"><img src="https://img.shields.io/github/v/release/Cawlumm/lyftr?label=release&color=1f9fb8" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1f9fb8" alt="AGPL-3.0 license" /></a>
+  <a href="https://github.com/Cawlumm/lyftr/stargazers"><img src="https://img.shields.io/github/stars/Cawlumm/lyftr?label=stars&color=1f9fb8" alt="Stars on GitHub" /></a>
 </p>
 
 <table>
@@ -71,6 +72,8 @@ at startup and only moves forward.
 - Use Lyftr without running a server yourself
 
 ## Contributing
+
+Do you like Lyftr? A star helps other people find it.
 
 Bug reports, ideas, [translations](CONTRIBUTING.md#translations) and pull requests are welcome. Start with
 [CONTRIBUTING.md](CONTRIBUTING.md). Exercises come from
