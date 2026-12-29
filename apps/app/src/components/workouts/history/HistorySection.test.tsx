@@ -21,7 +21,6 @@ jest.mock('../../../lib/lyftr', () => {
 
 import { client } from '../../../lib/lyftr'
 import { HistorySection } from './HistorySection'
-import { PickedBar } from './ProgressCard'
 
 const exercise: Exercise = {
   id: 7, name: 'Landmine Press', muscle_group: 'shoulders', secondary_muscles: [],
@@ -281,7 +280,7 @@ describe('HistorySection', () => {
     it('says one point per week', async () => {
       await setup(full(), progress({ bucket: 'week' }))
       expect(await screen.findByText('One point per week')).toBeTruthy()
-      expect(screen.queryByText('Tap a point to see that workout')).toBeNull()
+      expect(screen.queryByText('Slide along the line to load that day')).toBeNull()
     })
 
     it('says one point per month', async () => {
@@ -289,47 +288,59 @@ describe('HistorySection', () => {
       expect(await screen.findByText('One point per month')).toBeTruthy()
     })
 
-    it('hints at tapping a point when each point is a workout', async () => {
+    it('says what the line does when each point is a workout', async () => {
       await setup(full())
-      expect(await screen.findByText('Tap a point to see that workout')).toBeTruthy()
+      expect(await screen.findByText('Slide along the line to load that day')).toBeTruthy()
     })
   })
 
-  describe('picked workout bar', () => {
-    const p = point(31, 7, 146, { name: 'Upper', sets: [{ weight: 90, reps: 10 }, { weight: 95, reps: 8 }] })
-    const s = { point: p, value: 146 }
-    const metric = { id: 'est_1rm', kind: 'weight', labelKey: '', helpKey: '', value: () => 146 } as never
-    // The jest preset reports a font scale of 2; a phone at its default is 1.
-    const fontScale = (n: number) => {
-      const RN = require('react-native')
-      jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: n })
+  describe('a session pointed at', () => {
+    const tap = async (i: number) => {
+      fireEvent(await screen.findByTestId('progress-chart'), 'layout', { nativeEvent: { layout: { width: 350, height: 176, x: 0, y: 0 } } })
+      await fireEvent.press(await screen.findByTestId(`chart-point-${i}`, { includeHiddenElements: true }))
     }
-    beforeEach(() => fontScale(1))
 
-    it('shows the date, workout and value with its sets and opens that workout', async () => {
-      await render(<PickedBar point={s} metric={metric} unit="lbs" bodyweight={false} bucket="workout" />)
-      // The name is its own text, so a long one is what gets cut on a narrow screen, never the value.
-      expect(screen.getByText('Upper')).toBeTruthy()
-      expect(screen.getByText('· 146 lb')).toBeTruthy()
-      expect(screen.getByText('90 × 10 · 95 × 8')).toBeTruthy()
-      await fireEvent.press(screen.getByText('Open'))
-      expect(mockPush).toHaveBeenCalledWith('/workouts/31')
+    it('puts its best set on the bar at the top, with its day, and opens that workout', async () => {
+      await setup(full(), progress({ points: [point(1, 60, 130, { sets: [{ weight: 90, reps: 10 }, { weight: 95, reps: 8 }] }), point(31, 7, 146)] }))
+      await tap(0)
+      expect(screen.getByText('95 × 8')).toBeTruthy()
+      expect(screen.queryByText(/^Your best, /)).toBeNull()
+      expect(screen.getByText(/: 130 lb$/)).toBeTruthy()
+      await fireEvent.press(screen.getByTestId('best-set'))
+      expect(mockPush).toHaveBeenCalledWith('/workouts/1')
+      // The same dot again: back to the best.
+      await tap(0)
+      expect(screen.getByText('115 × 8')).toBeTruthy()
+      expect(screen.getByText(/^Your best, /)).toBeTruthy()
     })
 
-    it('gives the name its own line at a large font scale, so it is not cut to nothing', async () => {
-      fontScale(2)
-      await render(<PickedBar point={s} metric={metric} unit="lbs" bodyweight={false} bucket="workout" />)
-      expect(screen.getByText(/ · 146 lb$/)).toBeTruthy()
-      expect(screen.getByText('Upper')).toBeTruthy()
+    it('goes back to the best with another range', async () => {
+      await setup(full())
+      await tap(0)
+      expect(screen.queryByText(/^Your best, /)).toBeNull()
+      await fireEvent.press(screen.getByRole('button', { name: 'Year' }))
+      expect(await screen.findByText(/^Your best, /)).toBeTruthy()
     })
 
-    it('names a week with its workout count and has no Open', async () => {
-      const week = { point: { ...p, count: 3, bucket_day: '2026-10-19' }, value: 146 }
-      await render(<PickedBar point={week} metric={metric} unit="lbs" bodyweight={false} bucket="week" />)
-      expect(screen.getByText('Week of Oct 19 · 146 lb')).toBeTruthy()
-      expect(screen.getByText('3 workouts')).toBeTruthy()
-      expect(screen.queryByText('Open')).toBeNull()
+    it('names a week with its workout count, and has no one workout to open', async () => {
+      await setup(full(), progress({ bucket: 'week', points: [point(1, 60, 130, { count: 3, bucket_day: '2026-10-19' }), point(31, 7, 146)] }))
+      await tap(0)
+      expect(screen.getByText('Week of Oct 19, 3 workouts')).toBeTruthy()
+      expect(screen.getByText('Week of Oct 19, 3 workouts: 130 lb')).toBeTruthy()
+      expect(screen.getByTestId('best-set').props.accessibilityLabel).not.toMatch(/Open that workout/)
     })
+  })
+
+  it('writes an estimate without a tenth it does not know', async () => {
+    await setup(full(), progress({ points: [point(1, 60, 130.4), point(31, 7, 146.3)] }))
+    expect(await screen.findByText(/^Up 16 lb since /)).toBeTruthy()
+  })
+
+  it('one record is one line, not a table of dashes', async () => {
+    await setup(full({ records: records([{}, {}, {}, { weight: 115, workout_id: 31, started_at: at(7), tz_offset_minutes: 0, is_new: true }]) }))
+    expect(await screen.findByTestId('record-line')).toBeTruthy()
+    expect(screen.getByLabelText(/^8 reps: 115 lb.*, New$/)).toBeTruthy()
+    expect(screen.queryByText('–')).toBeNull()
   })
 
   describe('failures and servers', () => {

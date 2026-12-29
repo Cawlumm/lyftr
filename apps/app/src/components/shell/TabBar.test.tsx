@@ -3,12 +3,19 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
 import { i18n } from '@lyftr/shared'
+import { useFinished } from '../../lib/finished'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { NAV_TABS, navTabFor } from '../../lib/navTabs'
 import { resetTabToRoot } from '../../lib/tabStacks'
+import { TAB_MOTION } from '../../theme/lyftrMotion'
 import { TabBar, useBarPlacement } from './TabBar'
 
 let mockPath = '/'
+jest.mock('react-native-reanimated', () => {
+  const real = jest.requireActual('react-native-reanimated')
+  return new Proxy(real, { get: (r, k) => (k === 'withSpring' ? mockSpring : r[k]) })
+})
+const mockSpring = jest.fn((to: number, _spring?: object) => to)
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, usePathname: () => mockPath }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
@@ -106,4 +113,20 @@ it('takes the bar away under a running workout, and only there', async () => {
   await act(async () => useWorkoutSession.getState().cancelSession())
   await at.rerender(undefined)
   expect(at.result.current.mode).toBe('floating')
+})
+
+// Left by Done, not by a button: the mark is under Home already when the finish page moves away.
+it('slides the mark to a pressed button, and has it there at once after a finished workout', async () => {
+  const slides = mockSpring
+  const view = await render(bar('nutrition'))
+  await fireEvent(button('Food').parent!, 'layout', { nativeEvent: { layout: { width: 400 } } })
+  await view.rerender(bar('workouts'))
+  expect(slides).toHaveBeenLastCalledWith(100, TAB_MOTION.marker)
+  slides.mockClear()
+  await act(async () => useFinished.setState({ finish: {} as never }))
+  await view.rerender(bar('index'))
+  await act(async () => useFinished.getState().clear())
+  expect(slides).not.toHaveBeenCalledWith(0, TAB_MOTION.marker)
+  await view.rerender(bar('nutrition'))
+  expect(slides).toHaveBeenLastCalledWith(200, TAB_MOTION.marker)
 })

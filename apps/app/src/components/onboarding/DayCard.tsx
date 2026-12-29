@@ -3,7 +3,7 @@ import { shortExerciseName, useTranslation, type ProgramDay, type ProgramExercis
 import { AppText } from '../ui/Typography'
 import { CHOICE, ON_NAVY } from '../ui/objects/hues'
 import { COLORS } from '../ui/lyftrBar/shape'
-import { daySize } from '../../lib/daySize'
+import { daySize, namedDay } from '../../lib/daySize'
 import { useTheme } from '../../theme/useTheme'
 import { EquipmentTile } from '../workouts/EquipmentTile'
 import { ExerciseImage } from '../workouts/ExerciseImage'
@@ -32,7 +32,7 @@ function ExerciseRow({ ex }: { ex: ProgramExercise }) {
   )
 }
 
-// One day of the plan with the exercises it really holds, by its number: a new lifter is told no split.
+// One day of the plan with the exercises it really holds, by its number and the name it goes by later.
 // Its heading is the app icon's navy: the barbell lands as that icon, and the card opens out of it.
 export function DayCard({ day, number }: { day: ProgramDay; number: number }) {
   const { t } = useTranslation()
@@ -41,7 +41,7 @@ export function DayCard({ day, number }: { day: ProgramDay; number: number }) {
   return (
     <View testID="plan-day" className="overflow-hidden rounded-3xl border bg-surface-raised" style={{ borderColor: CHOICE[isDark ? 'dark' : 'light'].edge }}>
       <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 px-4 pb-3.5 pt-4" style={{ backgroundColor: COLORS.navy }}>
-        <AppText variant="heading" headingLevel={2} style={{ fontSize: 24, lineHeight: 28, letterSpacing: -0.4, color: ON_NAVY.text }} numberOfLines={2}>{t('onboarding.plan.dayNumber', { number })}</AppText>
+        <AppText variant="heading" headingLevel={2} style={{ fontSize: 24, lineHeight: 28, letterSpacing: -0.4, color: ON_NAVY.text }} numberOfLines={2}>{namedDay(t, number, day.name)}</AppText>
         <AppText variant="caption" className="font-sans-semibold text-[13px] leading-[18px]" style={{ color: ON_NAVY.quiet }}>{daySize(t, day)}</AppText>
       </View>
       {exercises.map((ex, i) => (

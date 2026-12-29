@@ -57,6 +57,24 @@ describe('rackWeek', () => {
   })
 })
 
+describe('the colour of a day', () => {
+  const named = (id: number, on: string, name: string) => ({ ...workout(id, on, [3]), name }) as Workout
+  const three = { id: 1, days: ['Push', 'Pull', 'Legs'].map((name, i) => ({ ...day(i + 1, [3]), name })), current_day_index: 0 } as unknown as Program
+  const colours = (listed: Workout[]) => rackWeek({ today: WEDNESDAY, listed, queued: [], plan: { program: three, day: three.days![1] }, daysPerWeek: 3 }).map((d) => d.colour)
+
+  it('is its kind of workout, as in the month, and what a planned day will be', () => {
+    const got = colours([named(1, MONDAY, 'Push')])
+    expect(got[0]).toBe(0)
+    expect(got[2]).toBe(1)
+    expect(got.filter((c) => c !== undefined)).toHaveLength(3)
+  })
+
+  it('stays when the plan is another one', () => {
+    const odd = (names: string[]) => rackWeek({ today: WEDNESDAY, listed: [named(2, '2026-12-15', names[1]), named(1, MONDAY, names[0])], queued: [], plan: null }).slice(0, 2).map((d) => d.colour)
+    expect(odd(['Upper', 'Lower'])).toEqual([0, 1])
+  })
+})
+
 describe('homeDay', () => {
   const at = (trained: string[], daysPerWeek?: number) => homeDay({ trained, daysPerWeek, today: WEDNESDAY })
 

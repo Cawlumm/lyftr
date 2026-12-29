@@ -12,7 +12,7 @@ import { HIDDEN } from '../ui/hidden'
 import { MASCOT_LIGHT, MASCOT_SHADOW } from '../ui/objects/hues'
 import { SoftEllipse } from '../ui/SoftEllipse'
 import type { HighThing } from './heights'
-import { OUTLINES } from './outlines'
+import { OUTLINES, stepOf } from './outlines'
 import { FEET, PLATE_PICTURE, stageOf, type Stage, type StageBox } from './stage'
 
 const out = Easing.out(Easing.quad)
@@ -85,18 +85,21 @@ function Pile({ stage, count, id }: { stage: Stage; count: number; id: string })
   )
 }
 
-function Outline({ thing, stage, x, faint, line }: { thing: HighThing; stage: Stage; x: number; faint?: boolean; line?: boolean }) {
+function Outline({ thing, stage, x, faint, line, end }: { thing: HighThing; stage: Stage; x: number; faint?: boolean; line?: boolean; /** Where a step has to end. */ end?: number }) {
   const { colors, isDark } = useTheme()
-  const { d, lines } = OUTLINES[thing.key]
+  const { w, d, lines } = OUTLINES[thing.key]
   const { scale: s, base } = stage
   const wide = (faint ? 1.4 : 1.8) / s
+  // The step is as long as there is room for, and ends in sight.
+  const long = end !== undefined && thing.key === 'step' ? Math.min(w, (end - x) / s) : w
+  const shape = long < w ? stepOf(long) : { d, lines }
   const top = base - thing.cm * s
   return (
     <G opacity={faint ? 0.4 : 1}>
       {line ? <Path d={`M${stage.cx - Math.max(stage.w, stage.figure) / 2 - 10} ${top}H${x}`} stroke={colors.txPrimary} strokeWidth={1.5} strokeDasharray={DASH} opacity={0.55} /> : null}
       <G transform={`translate(${x} ${base}) scale(${s} ${-s})`}>
-        <Path d={d} fill="#fff" fillOpacity={isDark ? 0.07 : 0.5} stroke={colors.txSecondary} strokeWidth={wide} strokeLinejoin="round" />
-        {lines ? <Path d={lines} fill="none" stroke={colors.txSecondary} strokeWidth={wide * 0.75} strokeLinecap="round" strokeLinejoin="round" opacity={0.6} /> : null}
+        <Path d={shape.d} fill="#fff" fillOpacity={isDark ? 0.07 : 0.5} stroke={colors.txSecondary} strokeWidth={wide} strokeLinejoin="round" />
+        {shape.lines ? <Path d={shape.lines} fill="none" stroke={colors.txSecondary} strokeWidth={wide * 0.75} strokeLinecap="round" strokeLinejoin="round" opacity={0.6} /> : null}
       </G>
     </G>
   )
@@ -116,8 +119,8 @@ interface Moves {
 const BOX = StyleSheet.absoluteFill
 
 // One view of it all: the ground, the thing passed and the next one, the plates and him.
-function Scene({ stage, id, width, height, pose, arriving, turns, both, moves, onPicture }: {
-  stage: Stage; id: string; width: number; height: number; pose: MascotPose; arriving: boolean; turns: boolean; both: boolean; moves: Moves; onPicture?: () => void
+function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, moves, onPicture }: {
+  stage: Stage; id: string; width: number; height: number; pose: MascotPose; arriving: boolean; turns: boolean; both: boolean; alone: boolean; moves: Moves; onPicture?: () => void
 }) {
   const { isDark, colors } = useTheme()
   const { slid, lift, seen, air, squash, dip, turned } = moves
@@ -147,11 +150,11 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, moves, o
   const bleed = both ? BLEED_BOTH : BLEED
   return (
     <>
-      <Svg width={width + 2 * bleed} height={height} viewBox={`${-bleed} 0 ${width + 2 * bleed} ${height}`} style={{ position: 'absolute', left: -bleed, top: 0 }}>
+      {alone ? null : <Svg width={width + 2 * bleed} height={height} viewBox={`${-bleed} 0 ${width + 2 * bleed} ${height}`} style={{ position: 'absolute', left: -bleed, top: 0 }}>
         <Path d={`M${both ? -bleed : 0} ${base}H${width + bleed}`} stroke={colors.txSecondary} strokeWidth={1.2} opacity={0.35} />
         {both && last ? <Outline thing={last} stage={stage} x={Math.max(cx - w / 2 - GAP - lastW, -bleed - lastW * 0.4)} faint /> : null}
-        {next ? <Outline thing={next} stage={stage} x={nextX} line /> : null}
-      </Svg>
+        {next ? <Outline thing={next} stage={stage} x={nextX} line end={width} /> : null}
+      </Svg>}
       <SoftEllipse width={glow} height={glow} color={light.color} opacity={light.opacity} style={{ left: cx - glow / 2, top: top - figure * 0.45 - glow / 2 }} />
       <SoftEllipse width={w * 1.5} height={w * 0.5} color={shade.color} opacity={shade.lift + 0.15} style={{ left: cx - w * 0.75, top: base - w * 0.17 }} />
       <Animated.View style={[BOX, pileStyle]}>
@@ -179,7 +182,7 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, moves, o
  * only now on its way, and he is still one lower. `hop`: a new number makes him jump once. `onLand`
  * comes with the plate, on the same frame as the haptic.
  */
-export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, nod = 0, both = false, still, label, onLand }: {
+export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, nod = 0, both = false, alone = false, still, label, onLand }: {
   plates: number
   /** The number whose view this is, when it is already known to be higher. */
   seen?: number
@@ -193,6 +196,8 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   nod?: number
   /** Also what he passed last, at his other side. */
   both?: boolean
+  /** Nothing beside him and no ground: before there is anything to count. */
+  alone?: boolean
   /** Less movement: it all stands as it ends, from the first frame, and there is no landing. */
   still: boolean
   label: string
@@ -200,8 +205,8 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
 }) {
   const { width, height, cx, most } = box
   const falls = drop && plates > 0 && !still
-  const here = useMemo(() => stageOf({ plates, seen: falls ? plates - 1 : seen, width, height, cx, most }), [plates, seen, falls, width, height, cx, most])
-  const then = useMemo(() => stageOf({ plates, width, height, cx, most }), [plates, width, height, cx, most])
+  const here = useMemo(() => stageOf({ plates, seen: falls ? plates - 1 : seen, width, height, cx, most, alone }), [plates, seen, falls, width, height, cx, most, alone])
+  const then = useMemo(() => stageOf({ plates, width, height, cx, most, alone }), [plates, width, height, cx, most, alone])
   const pulls = falls && then.next !== here.next
   const { figure, pitch, w } = here
 
@@ -282,7 +287,7 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   const far = useAnimatedStyle(() => ({ opacity: Math.min(1, back.value * 2.5), transform: [{ translateY: -sinks * (1 - back.value) }, { scale: 1 / ratio + (1 - 1 / ratio) * back.value }] }))
   const ground = (stage: Stage) => ({ transformOrigin: `${cx}px ${stage.base}px` })
 
-  const same = { width, height, pose, both, moves }
+  const same = { width, height, pose, both, alone, moves }
   return (
     <Pressable
       testID="stack-figure"

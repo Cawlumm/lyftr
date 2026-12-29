@@ -58,7 +58,7 @@ it('a plan not begun: ready when they are, on no day, and Start begins it at onc
   server()
   await home()
   expect(screen.getByRole('heading', { name: 'Day 1 is ready when you are' })).toBeTruthy()
-  expect(screen.getByText(/^1 exercise, about 5 min\. .+ first\.$/)).toBeTruthy()
+  expect(screen.getByText(/^Push A, 1 exercise, about 5 min\.\s.+ first\.$/)).toBeTruthy()
   await fireEvent.press(screen.getByText('See the whole plan'))
   expect(router.navigate).toHaveBeenLastCalledWith('/programs/5')
   await fireEvent.press(screen.getByRole('button', { name: 'Start day 1' }))
@@ -66,12 +66,33 @@ it('a plan not begun: ready when they are, on no day, and Start begins it at onc
   expect(router.navigate).toHaveBeenLastCalledWith('/workouts/active')
 })
 
+it('while everything is new, the running day keeps its number', async () => {
+  server()
+  useWorkoutSession.setState({ session: { name: 'Push A', started_at: new Date().toISOString(), tz_offset_minutes: 0, exercises: [], program_id: 5, program_day_id: 1 } as never })
+  await home()
+  expect(screen.getByRole('heading', { name: 'Day 1: Push A' })).toBeTruthy()
+})
+
+it('says what the next thing on the way up takes, in training days', async () => {
+  server()
+  await home()
+  expect(screen.getByText('4 more training days to your first step up.')).toBeTruthy()
+})
+
+it('with no plan and no workout there is nothing to climb yet, only him', async () => {
+  server({ programs: [] })
+  await home()
+  expect(screen.getByTestId('stack-figure')).toBeTruthy()
+  expect(screen.queryByText(/training day/)).toBeNull()
+  expect(screen.queryByTestId('home-plates')).toBeNull()
+})
+
 it('a day picked for it is said, and can be another one', async () => {
   server()
   await home()
   await fireEvent.press(screen.getByText('Pick a day for it'))
   await fireEvent.press(await screen.findByRole('button', { name: 'Tomorrow' }))
-  expect(screen.getByText(/^Tomorrow: 1 exercise, about 5 min/)).toBeTruthy()
+  expect(screen.getByText(/^Tomorrow: Push A, 1 exercise, about 5 min/)).toBeTruthy()
   expect(screen.getByText('Pick another day')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Start day 1' })).toBeTruthy()
 })
@@ -84,7 +105,7 @@ it('something else, and a food line with its quick add', async () => {
   expect(screen.getByText('1,640')).toBeTruthy()
   await fireEvent.press(screen.getByRole('button', { name: 'Log food' }))
   expect(router.navigate).toHaveBeenLastCalledWith('/nutrition/log')
-  expect(screen.getByText('Track body weight')).toBeTruthy()
+  expect(screen.getByText('Body weight')).toBeTruthy()
 })
 
 it('food not tracked: no food line, nor an offer to track it', async () => {
@@ -93,8 +114,8 @@ it('food not tracked: no food line, nor an offer to track it', async () => {
   await home()
   expect(screen.queryByText('1,640')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Log food' })).toBeNull()
-  expect(screen.queryByText('Track food')).toBeNull()
-  expect(screen.getByText('Track body weight')).toBeTruthy()
+  expect(screen.queryByText('Food')).toBeNull()
+  expect(screen.getByText('Body weight')).toBeTruthy()
 })
 
 it('a day off names the next one and only offers to train anyway', async () => {
@@ -165,49 +186,32 @@ it('a workout running: the rest of the week is still kept for the finish page', 
   expect(kept.days.find((d) => d.day === todayStr())).toMatchObject({ how: 'done', groups: [1] })
 })
 
-// A target of 0: an account kept on a server is shown what it always was; on the phone 0 is none.
+// A target of 0 is none, on the phone and on a server.
 const zeros = { calorie_target: 0, protein_target: 0, carb_target: 0, fat_target: 0 }
 const noFood = { ...food, total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0 }
 
-it.each([
-  ['calories only', { ...zeros, protein_target: 150 }],
-  ['all four', zeros],
-])('a server account with 0 (%s) keeps what is over', async (_what, targets) => {
-  useAuthStore.setState({ place: 'server' })
-  settings(targets)
-  server()
-  await home()
-  expect(screen.getByText('1,640 over')).toBeTruthy()
-})
+describe.each(['server', 'phone'] as const)('an account on the %s', (place) => {
+  beforeEach(() => useAuthStore.setState({ place }))
 
-it('a server account with four zeros and no food keeps its line, with no extra request', async () => {
-  useAuthStore.setState({ place: 'server' })
-  settings(zeros)
-  server({ stats: noFood })
-  await home()
-  expect(screen.getByText('0 left')).toBeTruthy()
-  expect(client.foodAPI.history).not.toHaveBeenCalled()
-})
+  it.each([
+    ['calories only', { ...zeros, protein_target: 150 }],
+    ['all four', zeros],
+  ])('nothing is over or left without a calorie target (%s)', async (_what, targets) => {
+    settings(targets)
+    server()
+    await home()
+    expect(screen.getByText('1,640')).toBeTruthy()
+    expect(screen.queryByText(/ (over|left)$/)).toBeNull()
+  })
 
-it.each([
-  ['calories only', { ...zeros, protein_target: 150 }],
-  ['all four', zeros],
-])('on the phone nothing is over without a calorie target (%s)', async (_what, targets) => {
-  useAuthStore.setState({ place: 'phone' })
-  settings(targets)
-  server()
-  await home()
-  expect(screen.getByText('1,640')).toBeTruthy()
-  expect(screen.queryByText(/ over$/)).toBeNull()
-})
-
-it('on the phone four zeros and no food offer to track it', async () => {
-  useAuthStore.setState({ place: 'phone' })
-  settings(zeros)
-  server({ stats: noFood })
-  await home()
-  expect(screen.getByText('Track food')).toBeTruthy()
-  expect(client.foodAPI.history).toHaveBeenCalled()
+  it('four zeros and no food offer to track it', async () => {
+    settings(zeros)
+    server({ stats: noFood })
+    await home()
+    expect(screen.getByText('Food')).toBeTruthy()
+    expect(screen.queryByText(/ left$/)).toBeNull()
+    expect(client.foodAPI.history).toHaveBeenCalled()
+  })
 })
 
 it.each([[1, 0], [2, 1]])('on the phone, %i weigh-in says "no change" %i times', async (total_entries, times) => {

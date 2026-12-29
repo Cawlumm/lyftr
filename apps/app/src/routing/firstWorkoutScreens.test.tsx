@@ -60,8 +60,8 @@ describe('Home', () => {
     expect(screen.getAllByText('Start day 1')).toHaveLength(1)
     // On no day yet: nobody said it was today.
     expect(screen.queryByLabelText(/sets planned/)).toBeNull()
-    expect(screen.getByText('Track food')).toBeTruthy()
-    expect(screen.getByText('Track body weight')).toBeTruthy()
+    expect(screen.getByText('Food')).toBeTruthy()
+    expect(screen.getByText('Body weight')).toBeTruthy()
     expect(screen.queryByText('kcal')).toBeNull()
     expect(useTrainingHistory.getState().finished).toBe(0)
   })
@@ -72,7 +72,7 @@ describe('Home', () => {
     await render(<Home />)
     expect(await screen.findByText('kcal')).toBeTruthy()
     expect(screen.getByText('Today')).toBeTruthy()
-    expect(screen.getByText('Track body weight')).toBeTruthy()
+    expect(screen.getByText('Body weight')).toBeTruthy()
   })
 
   it('shows what is left to someone who set a target', async () => {

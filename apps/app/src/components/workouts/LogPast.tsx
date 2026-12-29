@@ -1,22 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import {
   addDays, dayLabel, dayOfWorkout, dayToInstant, dayToLocalDate, defaultWorkoutName, nextPlannedDay, setInputs, todayStr,
   trackingTypeOf, useAsyncAction, useTranslation, uuidV4, type EditDay, type Exercise, type Program, type ProgramDay, type Workout,
 } from '@lyftr/shared'
-import { Alert, AppText, DateInput, PageHeader, Screen, interactive } from '../ui'
+import { Alert, AppText, DateInput, PageHeader, Screen } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
-import { BookOpen, ChevronRight, Plus, type LucideIcon } from '../ui/icons'
+import { BookOpen, Plus, type LucideIcon } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import type { NumberRule } from '../ui/numberLine'
 import { PadFoot, usePad } from '../ui/Pad'
 import { useTabBarInset } from '../shell/barLayout'
 import { client, lastTimesNow, useSettingsStore } from '../../lib/lyftr'
-import { useTheme } from '../../theme/useTheme'
 import { ExercisePicker } from './ExercisePicker'
-import { LoadedBar } from './finished/LoadedBar'
 import { ProgramPicker } from './ProgramPicker'
+import { BarRow, IconRow } from './StartRows'
 
 const MINUTES: NumberRule = { step: 5, min: 0, max: 1440, mode: 'numeric' }
 const LAST = 3
@@ -32,7 +31,6 @@ const fromDay = (day: ProgramDay, name: string): Source => ({
 /** A workout already done: the day, how long, and what to start from. It opens as a finished workout. */
 export function LogPast() {
   const { t } = useTranslation()
-  const { colors, accent } = useTheme()
   const barInset = useTabBarInset()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -95,35 +93,9 @@ export function LogPast() {
   const working = (source: Source) => source.exercises.map((e) => e.sets.length).filter((n) => n > 0)
 
   const start = (key: string, label: string, source: Source) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      disabled={save.busy}
-      onPress={() => { void save.run(source) }}
-      className={`min-h-[68px] flex-row items-center gap-2 border-b border-surface-border py-1 active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
-    >
-      <View className="min-w-0 flex-1">
-        <AppText variant="subheading">{label}</AppText>
-        <LoadedBar small groups={working(source)} />
-      </View>
-      <ChevronRight size={17} color={colors.txMuted} />
-    </Pressable>
+    <BarRow key={key} label={label} groups={working(source)} disabled={save.busy} onPress={() => { void save.run(source) }} />
   )
-  const other = (icon: LucideIcon, label: string, onPress: () => void) => {
-    const Glyph = icon
-    return (
-      <Pressable
-        accessibilityRole="button"
-        disabled={save.busy}
-        onPress={onPress}
-        className={`min-h-14 flex-row items-center gap-3 border-b border-surface-border active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
-      >
-        <Glyph size={20} color={accent} />
-        <AppText variant="bodySemibold" className="min-w-0 flex-1">{label}</AppText>
-        <ChevronRight size={17} color={colors.txMuted} />
-      </Pressable>
-    )
-  }
+  const other = (icon: LucideIcon, label: string, onPress: () => void) => <IconRow icon={icon} label={label} disabled={save.busy} onPress={onPress} />
   const pickProgram = () => setPicking('program')
   const pickExercises = () => setPicking('exercises')
   const closePicker = () => setPicking(null)

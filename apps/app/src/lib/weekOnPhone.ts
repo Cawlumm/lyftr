@@ -46,7 +46,7 @@ export async function weekOnPhone(owner: SessionOwner | null, today: string): Pr
 export const withFinished = (week: RackDay[], day: string, groups: number[]): RackDay[] =>
   week.map((d) => {
     if (d.day !== day) return d.how === 'plan' ? { ...d, how: 'later' } : d
-    return { day, how: 'done', groups: [...(d.how === 'done' ? d.groups : []), ...groups] }
+    return { day, how: 'done', ...(d.colour !== undefined && { colour: d.colour }), groups: [...(d.how === 'done' ? d.groups : []), ...groups] }
   })
 
 const platesDone = (d: RackDay) => (d.how === 'done' ? d.groups.reduce((a, b) => a + b, 0) : 0)

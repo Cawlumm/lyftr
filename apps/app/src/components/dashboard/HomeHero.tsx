@@ -6,6 +6,8 @@ import { PRESS, TOUCH_MIN } from '../ui/interaction'
 import { BRAND_IMAGES, MASCOT_FIGURE } from '../ui/brand'
 
 const MASCOT = 150
+// A longer sentence is set smaller, so it stays on one line of a usual phone.
+const LONG = 24
 
 export interface HeroButton {
   title: string
@@ -31,8 +33,8 @@ interface Props {
   error?: string
   /** The mascot stands beside the words, on a day off only. */
   buddy?: boolean
-  /** The stack with him on it, at the right of the words, `width` and `height` its room. */
-  tower?: { node: ReactNode; width: number; height: number; line: string; /** What comes next on the way up. */ ahead?: string; /** A short phone: smaller words, so the button stays in sight. */ low: boolean }
+  /** The stack with him on it, under the words: `line` and `ahead` stand at its left. */
+  tower?: { node: ReactNode; line: string; /** What comes next on the way up. */ ahead?: string; /** He stands alone, in the middle. */ alone?: boolean; /** A short phone: smaller words, so the button stays in sight. */ low: boolean }
   /** The wide window: the button stands at the left of its column. */
   wide?: boolean
 }
@@ -41,8 +43,8 @@ interface Props {
 export function HomeHero({ title, sub, rack, main, quiet, also, error, buddy = false, tower, wide = false }: Props) {
   return (
     <View testID="home-next">
-      <View className={buddy ? 'min-h-[112px] pr-[128px]' : ''} style={tower ? { minHeight: tower.height, paddingRight: tower.width + 4 } : undefined}>
-        <AppText variant="display" headingLevel={1} numberOfLines={tower ? 5 : 3} className={`mt-1 font-display ${tower?.low ? 'text-[27px] leading-[32px]' : tower ? 'text-[31px] leading-[37px]' : 'text-[40px] leading-[48px]'}`}>{title}</AppText>
+      <View className={buddy ? 'min-h-[112px] pr-[128px]' : ''} >
+        <AppText variant="display" headingLevel={1} numberOfLines={3} className={`mt-1 font-display ${tower?.low ? 'text-[27px] leading-[32px]' : tower && title.length > LONG ? 'text-[28px] leading-[34px]' : tower ? 'text-[31px] leading-[37px]' : 'text-[40px] leading-[48px]'}`}>{title}</AppText>
         {sub ? <AppText variant="body" color="secondary" className="mt-1">{sub}</AppText> : null}
         {buddy ? (
           <Image
@@ -52,12 +54,16 @@ export function HomeHero({ title, sub, rack, main, quiet, also, error, buddy = f
             style={{ position: 'absolute', right: -MASCOT * (1 - MASCOT_FIGURE.mascotRest.right), top: -10, width: MASCOT, height: MASCOT }}
           />
         ) : null}
-        {tower ? <View style={{ position: 'absolute', right: 0, bottom: 0 }}>{tower.node}</View> : null}
       </View>
       {tower ? (
-        <View className="mt-2" testID="home-plates">
-          {tower.line ? <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{tower.line}</AppText> : null}
-          {tower.ahead ? <AppText variant="body" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>{tower.ahead}</AppText> : null}
+        <View className={`${tower.low ? 'mt-1' : 'mt-3'} flex-row items-end gap-3 ${tower.alone ? 'justify-center' : 'justify-between'}`}>
+          {tower.alone ? null : (
+            <View className="min-w-0 flex-1 pb-3" testID="home-plates">
+              {tower.line ? <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{tower.line}</AppText> : null}
+              {tower.ahead ? <AppText variant="body" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>{tower.ahead}</AppText> : null}
+            </View>
+          )}
+          {tower.node}
         </View>
       ) : null}
       <View className={tower ? 'mt-4' : 'mt-3'}>{rack}</View>

@@ -156,7 +156,7 @@ describe('FinishScreen', () => {
     useFinished.getState().set(finished(session([true]), { first: false, trained: ['2026-12-14', '2026-12-16', '2026-12-18'] }))
     await render(<FinishScreen />)
     // For a screen reader the headline is there from the start and the old number never is.
-    expect(screen.getByRole('heading', { name: 'As high as a stair' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'As high as a step' })).toBeTruthy()
     expect(screen.queryByTestId('stack-count')).toBeNull()
     expect(screen.getByTestId('stack-count', { includeHiddenElements: true })).toHaveTextContent('3 training days')
     expect(landed).not.toHaveBeenCalled()
