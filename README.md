@@ -32,7 +32,7 @@
 ## Features
 
 - **Workouts:** one tap a set, with last time’s numbers beside it. Rest timer, supersets, warm-ups and cardio
-- **Plans:** answer three questions for a first plan, or build your own
+- **Plans:** answer four questions for a first plan, or build your own
 - **Exercises:** over 800 with pictures and instructions, and you can add your own
 - **Food:** meals against your own targets, with search and barcode scanning. You can also turn it off
 - **Progress:** personal bests, trends, body weight and a year in review
