@@ -7,7 +7,7 @@ import {
   ArrowUpDown, Dots, Flag, Minimise,
   Link2, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2, Flame, Gauge, Minus,
 } from '../ui/icons'
-import {
+import { shortExerciseName,
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, occurrenceKeys, weightShort, useTranslation, type Exercise,
   groupColorIndex, restLabel, formatInstant, formatNumber, leftOpenEnd,
 } from '@lyftr/shared'
@@ -20,6 +20,7 @@ import { RestSheet } from './gym/RestSheet'
 import { RestStrip } from './gym/RestStrip'
 import { pairLive } from '../../lib/pairLiveSession'
 import { UnitAsk } from '../settings/UnitQuestion'
+import { TapGuard } from './TapGuard'
 import { ExercisePicker } from './ExercisePicker'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock } from './GymProgress'
@@ -47,6 +48,7 @@ import { SupersetSheet, useGroupColors } from './superset'
 import { useClockStart, useLookFirst } from '../../lib/useLookFirst'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { PadContext, PadFoot, putAway } from '../ui/Pad'
+import { SupersetLine } from './gym/SupersetLine'
 import { useGymPad } from './gym/useGymPad'
 
 const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => {
@@ -266,7 +268,7 @@ export function GymModeWorkout() {
 
   // At once, with Undo: no question first.
   const removeAt = (i: number) => {
-    const name = session.exercises[i]?.exercise.name ?? ''
+    const name = shortExerciseName(session.exercises[i]?.exercise.name ?? '')
     const undo = removeExercise(i)
     if (!undo) return
     setGymState('exercise', Math.max(0, Math.min(i < activeIdx ? activeIdx - 1 : activeIdx, session.exercises.length - 2)), 0)
@@ -322,6 +324,7 @@ export function GymModeWorkout() {
         <Text role="status" aria-live="polite" testID="gym-announcement" style={UNSEEN}>{announcement}</Text>
       ) : null}
       {look ? null : <UnitAsk />}
+      <TapGuard />
       <ConfirmSheet
         open={confirmFinish}
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
@@ -412,14 +415,14 @@ export function GymModeWorkout() {
     const rows = session.exercises
     setSupersetOpen(false)
     if (!pairLive(activeIdx, partner).length && groupOf(useWorkoutSession.getState().session!.exercises, activeIdx) == null) return
-    announce(t('workouts.superset.linkedA11y', { a: rows[activeIdx].exercise.name, b: rows[partner].exercise.name }))
+    announce(t('workouts.superset.linkedA11y', { a: shortExerciseName(rows[activeIdx].exercise.name), b: shortExerciseName(rows[partner].exercise.name) }))
   }
 
   // Taking one member out: split after it, and before it when it is not the first.
   const removeFromSuperset = (i: number) => {
     const group = groupOf(session.exercises, i)
     if (!group) return
-    const names = { a: session.exercises[i].exercise.name, b: session.exercises[i + 1]?.exercise.name ?? session.exercises[i - 1]?.exercise.name ?? '' }
+    const names = { a: shortExerciseName(session.exercises[i].exercise.name), b: shortExerciseName(session.exercises[i + 1]?.exercise.name ?? session.exercises[i - 1]?.exercise.name ?? '') }
     if (i < group.end) unlinkFromNext(i)
     if (i > group.start) unlinkFromNext(i - 1)
     announce(t('workouts.superset.unlinkedA11y', names))
@@ -451,7 +454,8 @@ export function GymModeWorkout() {
         : session.exercises.length > 1
           ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { take(); setSupersetOpen(true) } }]
           : []),
-      { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(i) },
+      // The bin is for the whole workout only.
+      { label: t('gym.removeExercise'), icon: Minus, onSelect: () => removeAt(i) },
     ]
   }
   const requests: ListRequests = {
@@ -487,7 +491,7 @@ export function GymModeWorkout() {
   const openSet = !listOnly && face === activeIdx && ex && !ex.sets[shownIdx]?.completed ? ex.sets[shownIdx] : undefined
   const setItems: MenuItem[] = openSet ? [
     { label: openSet.is_warmup ? t('gym.menu.warmupOff') : t('workouts.set.warmupToggle'), icon: Flame, onSelect: () => { haptic.select(); setWarmup(activeIdx, shownIdx, !openSet.is_warmup) } },
-    { label: openSet.rpe ? `${t('workouts.set.rpe')} ${openSet.rpe}` : t('workouts.set.rpe'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
+    { label: openSet.rpe ? `${t('gym.menu.effort')} ${openSet.rpe}` : t('gym.menu.effort'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
     ...(ex.sets.length > 1
       ? [{ label: t('workouts.form.removeSet'), icon: Minus, onSelect: () => { haptic.tap(); announce(t('gym.set.removed', { set: setOrdinalLabel(t, setOrdinals(ex.sets)[shownIdx]) })); removeSet(activeIdx, shownIdx) } }]
       : []),
@@ -557,6 +561,7 @@ export function GymModeWorkout() {
           exercise={ex.exercise}
           onReady={() => { haptic.commit(); setUp(ex.exercise_id) }}
           onSwap={() => setSwapFor(activeIdx)}
+          superset={groupOf(session.exercises, activeIdx) ? <SupersetLine rows={session.exercises} exIdx={activeIdx} onOpen={(i) => { haptic.select(); openAt(i) }} /> : null}
           rest={restShown ? <RestStrip small next={0} overWords="" announce={announce} /> : null}
         />
         <View>{notice}</View>
@@ -591,7 +596,7 @@ export function GymModeWorkout() {
       </PadContext.Provider>
       <RestSheet
         open={!!resting}
-        name={resting?.exercise.name ?? ''}
+        name={shortExerciseName(resting?.exercise.name ?? '')}
         value={resting?.rest_seconds ?? settings.rest_seconds_default ?? 90}
         onChange={(seconds) => setExerciseRest(restFor!, seconds)}
         onClose={() => setRestFor(null)}
@@ -608,7 +613,7 @@ export function GymModeWorkout() {
         open={optionsFor != null}
         onClose={() => setOptionsFor(null)}
         setLabel={ex.sets[optionsFor ?? shownIdx] ? setOrdinalLabel(t, setOrdinals(ex.sets)[optionsFor ?? shownIdx]) : ''}
-        exerciseName={ex.exercise.name}
+        exerciseName={shortExerciseName(ex.exercise.name)}
         isWarmup={!!ex.sets[optionsFor ?? shownIdx]?.is_warmup}
         rpe={ex.sets[optionsFor ?? shownIdx]?.rpe}
         onWarmupChange={(on) => setWarmup(activeIdx, optionsFor ?? shownIdx, on)}

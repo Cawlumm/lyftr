@@ -43,11 +43,12 @@ const BASE_DEFAULTS: types.UserSettings = {
   less_motion: false,
 }
 
-// Whether these are targets a person set. A new account is given the defaults, so numbers equal to
-// them are nobody's choice.
-export const hasOwnTargets = (s: types.UserSettings): boolean =>
-  s.calorie_target !== BASE_DEFAULTS.calorie_target || s.protein_target !== BASE_DEFAULTS.protein_target ||
-  s.carb_target !== BASE_DEFAULTS.carb_target || s.fat_target !== BASE_DEFAULTS.fat_target
+const TARGETS = ['calorie_target', 'protein_target', 'carb_target', 'fat_target'] as const
+
+/** The targets a person chose, the one rule Home, the food pages and Settings read: none where the
+ *  account says nobody saved one (`targets_chosen`), and a zero is none. */
+export const chosenTargets = (s: types.UserSettings): Partial<Record<typeof TARGETS[number], number>> =>
+  s.targets_chosen === false ? {} : Object.fromEntries(TARGETS.filter((k) => s[k]).map((k) => [k, s[k]]))
 
 // The last settings the server confirmed, kept on the phone so a start on a slow or dead network
 // stands on the person's own values and not on the defaults.
@@ -82,6 +83,7 @@ const STORED: Record<string, (v: unknown) => boolean> = {
   protein_target: isNumber,
   carb_target: isNumber,
   fat_target: isNumber,
+  targets_chosen: isFlag,
   timezone: isText,
   display_name: isText,
   goal: isText,
@@ -96,7 +98,7 @@ const STORED: Record<string, (v: unknown) => boolean> = {
 }
 // Fields an older server does not know: an answer without one says nothing about it, so what the
 // phone holds (its stored copy, else the default) stays.
-const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'less_motion']
+const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'less_motion', 'targets_chosen']
 const ANSWERS = ['goal', 'days_per_week', 'experience', 'equipment', 'weight_unit']
 const readFields = (from: unknown, keys: string[] = Object.keys(STORED)): Fields =>
   isRecord(from) ? (Object.fromEntries(keys.filter((k) => STORED[k](from[k])).map((k) => [k, from[k]])) as Fields) : {}
@@ -436,7 +438,12 @@ export function createSettingsStore(
         const updated = await answer
         if (owner !== account) return
         if (foreign(updated)) throw new Error('settings of another account')
-        const settledKeys = patch.onboarding_done ? [...keys, 'onboarded_at'] : keys
+        // What the server sets by itself on such a save.
+        const also = [
+          ...(patch.onboarding_done ? ['onboarded_at'] : []),
+          ...(TARGETS.some((k) => k in patch) ? ['targets_chosen'] : []),
+        ]
+        const settledKeys = [...keys, ...also]
         Object.assign(confirmed, fields, pick(updated, settledKeys))
         server = server ? { ...server, ...fields, ...pick(updated, settledKeys) } : { ...updated }
         for (const k of settledKeys) savedSince.add(k)
@@ -447,7 +454,7 @@ export function createSettingsStore(
               // Standing on defaults after a failed read: anything the server says is better.
               ...(state.loadFailed ? { ...pick(state.settings, SYNCED), ...updated, workout_layout, rest_enabled, rest_seconds_default, ...pending?.answers, ...pick(state.settings, [...newest.keys()]) } : state.settings),
               ...pick(updated, mine()),
-              ...(patch.onboarding_done ? pick(updated, ['onboarded_at']) : {}),
+              ...pick(updated, also),
             },
             ...(fields.weight_unit && state.assumedUnit ? { assumedUnit: fields.weight_unit } : {}),
             ...(patch.onboarding_done ? { debugReplayOnboarding: false } : {}),

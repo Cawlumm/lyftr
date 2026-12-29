@@ -1,4 +1,4 @@
-import { Linking } from 'react-native'
+import { Linking, TextInput } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { RegisterScreen } from './RegisterScreen'
 import { useServerStore } from '../../lib/lyftr'
@@ -90,6 +90,24 @@ describe('RegisterScreen (en-US)', () => {
     await fireEvent.press(submit())
     await waitFor(() => expect(mockRegister).toHaveBeenCalled())
     expect(mockRegister).toHaveBeenCalledWith('a@example.com', 'password123', { inviteCode: undefined, consent: undefined })
+  })
+
+  // A dead button says nothing about why. It stays live and goes to what is missing.
+  it('goes to the first field still missing when Create account is pressed too soon', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockImplementation(() => {})
+    const went = () => (focus.mock.contexts.at(-1) as unknown as { props: { id: string } }).props.id
+    await render(<RegisterScreen />)
+    expect(submit().props.accessibilityState.disabled).toBe(false)
+    await fireEvent.press(submit())
+    expect(went()).toBe('email')
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'a@example.com')
+    await fireEvent.press(submit())
+    expect(went()).toBe('password')
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'password123')
+    await fireEvent.press(submit())
+    expect(went()).toBe('password-confirm')
+    expect(mockRegister).not.toHaveBeenCalled()
+    focus.mockRestore()
   })
 
   it('asks for an invite code, and says so instead of sending without one', async () => {

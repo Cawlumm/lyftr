@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
-import {
+import { shortExerciseName,
   formatRpe, liftKindOf, platesFor, semanticInk, trackingTypeOf, useTranslation,
   type EditExercise, type EditSet, type SetPatch,
 } from '@lyftr/shared'
@@ -106,7 +106,7 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
         <>
           <SheetHead
             title={head}
-            sub={exercise.exercise?.name}
+            sub={shortExerciseName(exercise.exercise?.name ?? '')}
             titleId={titleId}
             onClose={typing ? undefined : done}
             closeLabel={t('common.done')}

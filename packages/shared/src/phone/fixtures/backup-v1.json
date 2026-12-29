@@ -12,6 +12,7 @@
   "weight_unit": "kg",
   "calorie_target": 2400,
   "protein_target": 0,
+  "targets_chosen": true,
   "carb_target": 0,
   "fat_target": 0,
   "timezone": "UTC",

@@ -239,3 +239,9 @@ it('takes no weight while the account\'s unit is unknown', async () => {
   expect(screen.queryByRole('button', { name: 'Increase weight' })).toBeNull()
   expect(updateSet).not.toHaveBeenCalled()
 })
+
+it('waits as the page\'s own shapes, not as the app starting again', async () => {
+  jest.spyOn(client.workoutAPI, 'get').mockImplementation(() => new Promise(() => {}))
+  await render(<WorkoutDetail />)
+  expect(screen.getByTestId('workout-skeleton')).toBeTruthy()
+})

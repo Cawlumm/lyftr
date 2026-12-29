@@ -40,6 +40,7 @@ const set = (ex = 0, i = 0) => store().session!.exercises[ex].sets[i]
 const main = () => screen.getByTestId('gym-main-button')
 const says = () => main().props.accessibilityLabel as string
 const press = () => fireEvent.press(main())
+const log = async () => { await wait(1000); await press(); await wait(1000); await press() }
 const tap = (label: string | RegExp) => fireEvent.press(screen.getByLabelText(label))
 const turn = (actionName: 'next' | 'previous') => fireEvent(screen.getByTestId('gym-exercise-switcher'), 'accessibilityAction', { nativeEvent: { actionName } })
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms) })
@@ -64,8 +65,10 @@ describe('How to', () => {
     expect(screen.getByTestId('how-to-view')).toBeTruthy()
     expect(screen.getByText('Lie back on the bench.')).toBeTruthy()
     expect(screen.queryByText('Hold the bar wide.')).toBeNull()
-    expect(main()).toHaveTextContent('Set 2 done, 185 × 8')
+    expect(main()).toHaveTextContent('Start set 2')
     expect(screen.getByTestId('gym-rest-clock')).toBeTruthy()
+    await tap('Skip')
+    expect(main()).toHaveTextContent('Set 2 done, 185 × 8')
     await fireEvent.press(screen.getByText('Lie back on the bench.'))
     expect(screen.getByText('Hold the bar wide.')).toBeTruthy()
     await tap('Close')
@@ -229,8 +232,7 @@ describe('a done set', () => {
   it('comes back with Undo after Remove', async () => {
     await two()
     await press()
-    await wait(1000)
-    await press()
+    await log()
     await fireEvent.press(screen.getByTestId('gym-plate-slot-0-0'))
     await tap('Remove')
     expect(store().session!.exercises[0].sets).toHaveLength(2)
@@ -246,7 +248,7 @@ describe('a done set', () => {
     // As the exercises sheet and a reorder move: straight through the store.
     await act(async () => { store().setGymState('exercise', 1, 0) })
     await act(async () => { store().setGymState('exercise', 0, 1) })
-    expect(says()).toMatch(/^Set 2 done/)
+    expect(says()).toMatch(/^Start set 2/)
   })
 
   it('is announced, with the rest it starts', async () => {

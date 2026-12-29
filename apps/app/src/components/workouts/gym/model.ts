@@ -1,4 +1,4 @@
-import { groupOf, needsWeight, nextOpenExercise, nextOpenSet, trackingTypeOf, setInputs, type ActiveSessionExercise } from '@lyftr/shared'
+import { groupOf, needsWeight, nextOpenExercise, nextOpenSet, trackingTypeOf, setInputs, totalRounds, type ActiveSessionExercise } from '@lyftr/shared'
 import type { PlateColour } from './art'
 
 // What the exercise page is about, worked out from the session alone, so the screen and the main
@@ -48,6 +48,18 @@ export function plateColour(rows: ActiveSessionExercise[], exIdx: number, warmup
   if (warmup) return 'pale'
   const g = groupOf(rows, exIdx)
   return g && (exIdx - g.start) % 2 === 1 ? 'blue' : 'bright'
+}
+
+/** Which round of its superset a set belongs to, from 1; rounds of nothing but warm-ups do not count.
+ *  Null outside a superset, and in such a round. */
+export function roundOf(rows: ActiveSessionExercise[], exIdx: number, setIdx: number): { n: number; total: number } | null {
+  const g = groupOf(rows, exIdx)
+  if (!g) return null
+  const members = rows.slice(g.start, g.end + 1)
+  const rounds = Array.from({ length: totalRounds(members, 0, members.length - 1) }, (_, r) => r)
+    .filter((r) => members.some((m) => m.sets[r] && !m.sets[r].is_warmup))
+  const at = rounds.indexOf(setIdx)
+  return at < 0 ? null : { n: at + 1, total: rounds.length }
 }
 
 export interface Step { exIdx: number; setIdx: number }

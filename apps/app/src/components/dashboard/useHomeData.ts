@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import {
-  entryDay, hasOwnTargets, isDailyStats,
-  type DailyStats, type Program, type UiMessage, type WeightLog, type WeightStats, type Workout,
+  chosenTargets, entryDay, isDailyStats,
+  type DailyStats, type Program, type UiMessage, type WeightLog, type Workout,
   todayStr,
-  type UserSettings, type WeeksHeld,
+  type WeeksHeld,
 } from '@lyftr/shared'
 import { client, phoneData, useAuthStore, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
 import { useOnReceived } from '../../lib/received'
@@ -15,12 +15,12 @@ const DEFAULT_FOOD: DailyStats = {
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
-/** hasOwnTargets, where four zeros are none: a phone starts with them, and so does an account made without targets. */
-export const hasChosenTargets = (s: UserSettings) =>
-  hasOwnTargets(s) && !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target)
-
+const hasChosenTargets = () => Object.keys(chosenTargets(useSettingsStore.getState().settings)).length > 0
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
+
+// Enough weigh-ins for the average of 7 days a week ago to be whole, two on a day included.
+const WEIGH_INS = 60
 
 // Everything Home reads, and how it fails: the workouts carry the page, each other read its own part.
 export function useHomeData() {
@@ -36,7 +36,6 @@ export function useHomeData() {
   // the food line belongs to people who use it, in the morning too.
   const [ateLately, setAteLately] = useState(false)
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([])
-  const [weightStats, setWeightStats] = useState<WeightStats | null>(null)
   // What the weeks in a row are counted from; null where the phone's data is not in use.
   const [weeksHeld, setWeeksHeld] = useState<WeeksHeld | null>(null)
   const [loading, setLoading] = useState(true)
@@ -60,7 +59,7 @@ export function useHomeData() {
     const note = (what: HomePart, err: unknown) => {
       absent[what] = { key: 'errors.unknown', cause: err }
     }
-    const [ws, ps, [fs, lately], wl, wst, held] = await Promise.all([
+    const [ws, ps, [fs, lately], wl, held] = await Promise.all([
       // Uncaught on purpose, mirroring web: this is the primary request, and it is
       // what lets a total outage reject load() and reach the ErrorState below. With
       // all five caught, load() could never fail, so the error screen was
@@ -73,12 +72,11 @@ export function useHomeData() {
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))
         .catch((err) => { note('food', err); return DEFAULT_FOOD })
         .then(async (fs): Promise<[DailyStats, boolean]> => {
-          if (hasFood(fs) || hasChosenTargets(useSettingsStore.getState().settings)) return [fs, true]
+          if (hasFood(fs) || hasChosenTargets()) return [fs, true]
           // A failed read is not "never logs food".
           return [fs, await client.foodAPI.history(90).then((h) => rows(h).length > 0).catch(() => true)]
         }),
-      client.weightAPI.list({ limit: 14 }).then(rows).catch((err) => { note('weight', err); return [] as WeightLog[] }),
-      client.weightAPI.stats().catch((err) => { note('weight', err); return null }),
+      client.weightAPI.list({ limit: WEIGH_INS }).then(rows).catch((err) => { note('weight', err); return [] as WeightLog[] }),
       phoneData && useAuthStore.getState().place === 'phone' ? phoneData.weeks.held().catch(() => null) : null,
     ])
     setWeeksHeld(held)
@@ -90,7 +88,6 @@ export function useHomeData() {
     // A read that works ends an earlier failure, whichever way it was asked for.
     setError(null)
     setWeightLogs(wl)
-    setWeightStats(wst)
     setMissing(absent)
   }, [])
 
@@ -134,13 +131,10 @@ export function useHomeData() {
     // where the next refetch will put it. Sorting by the instant alone can place a cross-zone entry
     // above or below its own label.
     setWeightLogs((prev) => [log, ...prev.filter((p) => p.id !== log.id)].sort((a, b) => entryDay(b).localeCompare(entryDay(a)) || new Date(b.logged_at).getTime() - new Date(a.logged_at).getTime()))
-    // Dropping the stats rather than keeping them: the entry just logged is in them, so a failed
-    // refetch leaves a 7d trend that is wrong, not merely old. The change hides when they are absent.
-    client.weightAPI.stats().then(setWeightStats).catch(() => setWeightStats(null))
   }, [])
 
   return {
-    now, addWeight, workouts, programs, food, ateLately, weightLogs, weightStats, weeksHeld, loading, error, missing,
+    now, addWeight, workouts, programs, food, ateLately, weightLogs, weeksHeld, loading, error, missing,
     refreshing, onRefresh, retry, load,
     /** A plan just built belongs on the page at once. */
     addProgram: useCallback((program: Program) => setPrograms((ps) => [program, ...ps]), []),

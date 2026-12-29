@@ -37,7 +37,7 @@ const defaults = (): UserSettings => ({
 const WHOLE = ['calorie_target', 'protein_target', 'carb_target', 'fat_target', 'days_per_week'] as const
 const KEPT = [
   ...WHOLE, 'weight_unit', 'timezone', 'display_name', 'goal', 'experience',
-  'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'less_motion',
+  'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'less_motion', 'targets_chosen',
 ] as const
 
 export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings> {
@@ -51,6 +51,8 @@ export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings>
   refuseAs(settingsRefusal(body))
   const stored = normaliseSettings(body)
   const sent = Object.fromEntries(KEPT.filter((k) => stored[k] != null).map((k) => [k, stored[k]])) as Partial<UserSettings>
+  // As the server does: saving any target is choosing.
+  if (['calorie_target', 'protein_target', 'carb_target', 'fat_target'].some((k) => k in sent)) sent.targets_chosen = true
   // Kept as the server keeps plates: largest first, each size once.
   for (const key of ['plates_lbs', 'plates_kg'] as const) {
     const set = sent[key]

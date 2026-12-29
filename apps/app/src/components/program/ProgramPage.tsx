@@ -48,6 +48,9 @@ const PLATE = require('../../../assets/lift/load-2.5.webp')
 type Menu = 'program' | 'day' | 'addDay'
 type Text = 'name' | 'notes' | 'dayName' | { note: string }
 
+// Past this the Start button wraps onto a second line, and the day is named above it anyway.
+const LONG_DAY_NAME = 20
+
 /** One program and everything that changes it, each change saved by itself. */
 export function ProgramPage({ id }: { id: number }) {
   const { t } = useTranslation()
@@ -215,7 +218,7 @@ export function ProgramPage({ id }: { id: number }) {
     <Button
       size="pill" className="min-h-[56px]"
       icon={running ? undefined : Play}
-      title={running ? t('train.back') : t('programs.page.start', { name })}
+      title={running ? t('train.back') : name.length > LONG_DAY_NAME ? t('programs.page.startWorkout') : t('programs.page.start', { name })}
       onPress={start}
     />
   ) : null
@@ -456,7 +459,7 @@ export function ProgramPage({ id }: { id: number }) {
       ) : text && typeof text === 'object' && day ? (
         <TextSheet
           open multiline title={t('common.notes')}
-          sub={rows.find((r) => r.key === text.note)?.exercise?.name}
+          sub={shortExerciseName(rows.find((r) => r.key === text.note)?.exercise?.name ?? '')}
           value={rows.find((r) => r.key === text.note)?.notes ?? ''}
           onSave={(next) => changeRow(text.note, { notes: next })}
           onClose={() => setText(null)}

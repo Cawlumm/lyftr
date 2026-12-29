@@ -106,7 +106,7 @@ export function Training() {
     return frame(
       <>
         {header}
-        <ErrorState title={t('workouts.list.loadFailed')} message={uiMessage(error)} onRetry={retry} />
+        <ErrorState size="page" title={t('workouts.list.loadFailed')} message={uiMessage(error)} onRetry={retry} />
       </>,
     )
   }

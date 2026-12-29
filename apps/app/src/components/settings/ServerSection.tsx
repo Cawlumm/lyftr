@@ -44,7 +44,7 @@ export function ServerSection({ page = false }: { page?: boolean }) {
             {form.insecure
               ? <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} />
               : <View className="h-1.5 w-1.5 rounded-full bg-success-500" />}
-            <AppText variant="body" color={form.insecure ? 'warning' : 'muted'} numberOfLines={1}>
+            <AppText variant="body" color={form.insecure ? 'warning' : 'muted'} className="shrink text-right">
               {form.savedUrl || t('settings.server.backend.default')}
             </AppText>
           </View>

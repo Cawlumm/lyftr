@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
-import {
+import { shortExerciseName,
   formatSet, liftKindOf, platesFor, semanticInk, setsDelta, trackingTypeOf, useTranslation, uuidV4, weightShort,
   type EditRow, type EditTarget, type RowPatch, type SetsDelta,
 } from '@lyftr/shared'
@@ -123,7 +123,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const restRule = numberRule('rest')
   const barWeight = parseFloat(textOf('weight', storedFor(shown.set).weight, shown.typed, unit)) || 0
   const danger = semanticInk[isDark ? 'dark' : 'light'].error
-  const name = row.exercise?.name ?? t('workouts.form.exerciseFallback')
+  const name = shortExerciseName(row.exercise?.name ?? t('workouts.form.exerciseFallback'))
 
   return (
     <Sheet open={open} onClose={orAway(pad, done)} haptic="selection" labelledBy={titleId}>

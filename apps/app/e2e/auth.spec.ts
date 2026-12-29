@@ -286,14 +286,18 @@ test('a password too long for bcrypt is refused before it can be submitted', asy
   // "At least 8 characters" under a 100-character password points the wrong way, so the
   // rule states the bound it actually failed.
   await expect(page.getByText(/at most 72 characters/i)).toBeVisible()
-  await expect(page.getByRole('button', { name: /create account/i })).toBeDisabled()
+  // The button stays live and takes the person back to the field that is wrong.
+  await page.getByRole('button', { name: /create account/i }).click()
+  await expect(passwordField(page)).toBeFocused()
 
   // And the limit is bytes, so a passphrase that reads as short is still refused.
   const emoji = '\u{1F3CB}'.repeat(19)
   await passwordField(page).fill(emoji)
   await confirmField(page).fill(emoji)
   await expect(page.getByText(/at most 72 characters/i)).toBeVisible()
-  await expect(page.getByRole('button', { name: /create account/i })).toBeDisabled()
+  // The button stays live and takes the person back to the field that is wrong.
+  await page.getByRole('button', { name: /create account/i }).click()
+  await expect(passwordField(page)).toBeFocused()
 })
 
 // The demo button used to be gated on import.meta.env.DEV, which is decided when the bundle

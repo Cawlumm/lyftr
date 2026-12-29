@@ -53,6 +53,10 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   const view = await render(<GymModeWorkout />)
   await act(async () => { jest.advanceTimersByTime(15_000) })
 
+  // Started first, so a stray tap in the rest logs nothing.
+  await fireEvent.press(screen.getByText('Start set 2'))
+  expect(useWorkoutSession.getState().session!.exercises[0].sets[1].completed).toBe(false)
+  await act(async () => { jest.advanceTimersByTime(1000) })
   await fireEvent.press(screen.getByText('Set 2 done'))
 
   const state = useWorkoutSession.getState()
@@ -61,7 +65,7 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   expect(state.restSetIdx).toBe(1)
   expect(state.restEndsAt).toBe(Date.now() + 90_000)
   expect(state.restPausedRemainingMs).toBeNull()
-  expect(screen.getByText('Set 3 done')).toBeTruthy()
+  expect(screen.getByText('Start set 3')).toBeTruthy()
 
   // Undoing the set that owns the new timer still clears that timer: a tap on its plate, then Not done.
   await fireEvent.press(screen.getByLabelText('Set 2, done, resting'))
@@ -147,7 +151,7 @@ describe('top bar', () => {
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     // The set's rows, the exercise's, then the workout's; what is on the screen already is not said again.
-    const labels = ['Warm-up set', 'RPE', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
+    const labels = ['Warm-up set', 'Effort (RPE)', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
     for (const l of ['All exercises', 'Add set', 'Set options']) expect(screen.queryByText(l)).toBeNull()
     expect(screen.getAllByTestId('action-group')).toHaveLength(3)
@@ -296,7 +300,7 @@ describe('top bar', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     expect(screen.getByText('Warm-up set')).toBeTruthy()
     expect(screen.getByText('Remove set')).toBeTruthy()
-    await fireEvent.press(screen.getByText('RPE'))
+    await fireEvent.press(screen.getByText('Effort (RPE)'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(screen.getByRole('switch', { name: 'Warm-up set' })).toBeTruthy()
     const before = names()
@@ -442,11 +446,12 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     const pos = () => { const s = useWorkoutSession.getState(); return [s.gymPhase, s.gymExIdx, s.gymSetIdx, s.restEndsAt != null] }
 
-    await fireEvent.press(screen.getByText('A1 done'))
+    await fireEvent.press(screen.getByText('Set 1 done'))
     expect(pos()).toEqual(['exercise', 1, 0, false])
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Row, set 1'))
+    await act(async () => { jest.advanceTimersByTime(1000) })
 
-    await fireEvent.press(screen.getByText('B1 done'))
+    await fireEvent.press(screen.getByText('Set 1 done'))
     expect(pos()).toEqual(['exercise', 0, 1, true])
     expect(useWorkoutSession.getState().restDurationSec).toBe(75)
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Bench Press, set 2'))
@@ -457,7 +462,7 @@ describe('supersets', () => {
   it('tags the members, names the partner, and offers Remove from superset in the menu', async () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getByText('A')).toBeTruthy()
-    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 1 of 2')
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Round 1 of 2')
     expect(screen.getByText('then Row')).toBeTruthy()
     expect(screen.getByLabelText('Straight to Row · set 1, no rest')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
@@ -487,7 +492,7 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
     expect(screen.getByText('1:15')).toBeTruthy()
-    expect(screen.getByText('A2 done')).toBeTruthy()
+    expect(screen.getByText('Start set 2')).toBeTruthy()
     await view.unmount()
   })
 

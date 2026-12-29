@@ -22,6 +22,9 @@ export interface UserSettings {
   protein_target: number
   carb_target: number
   fat_target: number
+  /** Whether a person saved a target. False: the numbers were handed out and are not shown. Set by the
+   *  server, never sent; absent from a server older than it, which shows them. */
+  targets_chosen?: boolean
   workout_layout?: 'list' | 'gym'
   // Client-only (device storage, not persisted server-side):
   rest_enabled?: boolean        // master rest-timer on/off

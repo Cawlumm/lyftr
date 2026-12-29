@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { render, screen } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
-import { ArrowLeft } from './icons'
+import { ChevronLeft } from './icons'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
@@ -23,7 +23,7 @@ import { AuthField } from '../authui'
 // (the test default), so these are the English strings.
 describe('accessibility labels and roles (en)', () => {
   it('IconButton is a button named by its label', async () => {
-    await render(<IconButton icon={ArrowLeft} label="Go back" onPress={jest.fn()} />)
+    await render(<IconButton icon={ChevronLeft} label="Go back" onPress={jest.fn()} />)
     expect(screen.getByRole('button', { name: 'Go back' })).toBeTruthy()
     expect(screen.getByLabelText('Go back')).toBeTruthy()
   })

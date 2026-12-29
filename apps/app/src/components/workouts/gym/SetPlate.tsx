@@ -7,17 +7,19 @@ import { decimalMark } from '../../ui/numberLine'
 import { NO_KEYBOARD } from '../../ui/Pad'
 import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
 import { Timer, TimerOff } from '../../ui/icons'
+import { HIDDEN } from '../../ui/hidden'
 import { NO_INPUT_OUTLINE, WEB_BUTTON } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
-import { useMotion } from '../../../lib/useMotion'
 import { useUnitKnown } from '../../../lib/useUnitKnown'
 import { haptic } from '../../../lib/haptics'
-import { GYM_SET as M } from '../../../theme/lyftrMotion'
+import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
 import { UnitLock } from '../../settings/UnitQuestion'
 import { useDistanceText, parseField, valueText, type SetField, type SetFieldValues } from '../SetFields'
 import { useRunningSeconds } from './useRunningSeconds'
 import { useDurationText } from '../../ui/useDurationText'
 import { FACE, SHADOW, SIGN, type PlateColour } from './art'
+import { hopPlace, turnShare, useTurns } from './hop'
+import { useGymMotion } from './moments'
 import type { Landing } from './SetBar'
 
 /** The order the numbers stand on the plate, top first. Which there are is setInputs' business. */
@@ -25,6 +27,12 @@ const ORDER: SetField[] = ['weight', 'distance', 'reps', 'duration']
 export const plateFields = (type: TrackingType): SetField[] => ORDER.filter((f) => setInputs(type)[f])
 
 const SIZE = 360
+// The middle of the grips in the picture, from its left (the right ones mirror it) and its top.
+const GRIP_X = { one: 46, two: 54 } as const
+const GRIP_Y = { one: 180, upper: 134, lower: 226 } as const
+const SIGN_SIZE = 29.3
+// How much of the plate behind shows over the front one.
+const PEEK = GYM_MOMENT.hop.up - (SIZE * (1 - GYM_MOMENT.hop.scale)) / 2
 
 // A press is one step; holding runs, in double steps after a dozen. onPress and onLongPress rather
 // than the touch going down, so a scroll that starts on a grip changes nothing and a screen
@@ -73,7 +81,7 @@ function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
       className="items-center justify-center rounded-[36px] active:bg-white/20"
       style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
     >
-      <Image source={up ? SIGN.plus : SIGN.minus} fadeDuration={0} style={{ width: 29.3, height: 29.3 }} />
+      <Image source={up ? SIGN.plus : SIGN.minus} fadeDuration={0} style={{ width: SIGN_SIZE, height: SIGN_SIZE }} />
     </Pressable>
   )
 }
@@ -114,7 +122,7 @@ interface NumberProps {
   padId?: string
   /** Under UnitLock: read only as well, for a keyboard that gets to it some other way. */
   locked: boolean
-  /** A weight added to the body's own: none is a dash, not something to fill in. */
+  /** A weight added to the body's own: none is +0, not something to fill in. */
   added: boolean
 }
 
@@ -178,7 +186,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
   const text = field === 'distance' && unit ? distance : valueText(field, value, unit)
   const typed = usePadText(pad, padId, field === 'duration' ? String(value.duration ?? '') : text)
   const at = usePadState(pad, (s) => s.at === padId)
-  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' && (!unit || added) ? '–' : '0')
+  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' && !unit ? '–' : field === 'weight' && added ? '+0' : '0')
   const label = t(({ weight: 'gym.labels.weight', reps: 'gym.labels.reps', distance: 'gym.labels.distance', duration: 'gym.labels.time' } as const)[field])
   // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
@@ -300,7 +308,7 @@ interface Props {
   inputRef?: (field: SetField, r: TextInputInstance | null) => void
   /** This set on the page's pad, as "exercise:set"; its numbers are typed there. */
   padRow?: string
-  /** The keys are up: the plate may be smaller. */
+  /** The keys are up, or the phone is very short: the plate may be smaller. */
   compact?: boolean
   landing: Landing | null
   /** A stopwatch for a set that is timed beside a distance; a hold is run by the main button. */
@@ -310,21 +318,52 @@ interface Props {
   onHold?: (on: boolean) => void
   /** The exercise needs no weight: what is typed is added to the body's own. */
   added?: boolean
+  /** In a superset: whose plate this is, of which one, and the plate that waits behind it. */
+  member?: { group: number; exIdx: number; behind: PlateColour; /** Its partner is not drawn, for as long as a number is typed. */ alone?: boolean }
 }
+
+/** A plate as it was last seen, to go to the back with its numbers on it. */
+interface Seen { colour: PlateColour; one: boolean; group?: number; texts: { field: SetField; text: string; unit: string; planned: boolean }[] }
+
+// The plate behind the front one: nothing on it can be pressed or read out.
+function StillPlate({ colour, one, texts }: Omit<Seen, 'group'>) {
+  const ink = colour === 'blue' ? PLATE.onBlue : PLATE.onFelt
+  return (
+    <>
+      <Image fadeDuration={0} source={FACE[one ? 'two' : 'four'][colour]} style={{ width: SIZE, height: SIZE }} />
+      {texts.map(({ field, text, unit, planned }, i) => {
+        const lower = i > 0
+        const [x, y] = [one ? GRIP_X.one : GRIP_X.two, one ? GRIP_Y.one : lower ? GRIP_Y.lower : GRIP_Y.upper]
+        const { left } = place(one, lower)
+        return (
+          <View key={field} style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+            <Text maxFontSizeMultiplier={1.3} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: one ? 216 : lower ? 272 : 52, color: ink, fontSize: one ? 27 : 16 }}>{unit}</Text>
+            <View className="items-center justify-center" style={{ position: 'absolute', left, right: left, top: lower ? 193 : 70, height: 86 }}>
+              <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: numberSize(text, one, lower), color: planned ? `${ink}99` : ink, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{text}</Text>
+            </View>
+            {[SIGN.minus, SIGN.plus].map((sign, k) => <Image key={k} source={sign} fadeDuration={0} style={{ position: 'absolute', left: (k ? SIZE - x : x) - SIGN_SIZE / 2, top: y - SIGN_SIZE / 2, width: SIGN_SIZE, height: SIGN_SIZE }} />)}
+          </View>
+        )
+      })}
+    </>
+  )
+}
+
+const WHOLE = { position: 'absolute', left: 0, top: 0, width: SIZE, height: SIZE } as const
 
 // The room the plate last had, so the next one to mount is the right size from its first frame.
 let lastRoom: { width: number; height: number } | undefined
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false }: Props) {
+export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false, member }: Props) {
   const { t } = useTranslation()
-  const { reduced } = useMotion()
+  const { still: reduced, less } = useGymMotion()
   const known = useUnitKnown()
   const window = useWindowDimensions()
   const fontScale = window.fontScale
   const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
-  const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / SIZE))
+  const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / (member && !member.alone ? SIZE + PEEK * 2 : SIZE)))
   const fields = plateFields(type)
   const one = fields.length === 1
   const ink = colour === 'blue' ? PLATE.onBlue : PLATE.onFelt
@@ -356,8 +395,8 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     const left = one ? 8 : 16
     const width = SIZE - left * 2
     // The middle of the grips in the picture, and the captions clear of the hub.
-    const gripY = (one ? 180 : lower ? 226 : 134) - top
-    const gripX = one ? 46 : 54
+    const gripY = (one ? GRIP_Y.one : lower ? GRIP_Y.lower : GRIP_Y.upper) - top
+    const gripX = one ? GRIP_X.one : GRIP_X.two
     // Over the upper number the unit stands 6 clear of its line, for a descender over the typed number's
     // pocket, and larger text grows upwards, away from it.
     const caption = one ? 216 - top : lower ? 272 - top : 52 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
@@ -399,6 +438,33 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     )
   }
 
+  // In a superset the lift just done goes round to the back and its partner comes forward.
+  const { turn, at } = useTurns(member?.exIdx, GYM_MOMENT.hop.ms)
+  const last = useRef<Seen | null>(null)
+  const [gone, setGone] = useState<{ turn: number; plate: Seen | null }>({ turn: 0, plate: null })
+  if (gone.turn !== turn) setGone({ turn, plate: member && last.current?.group === member.group ? last.current : null })
+  useEffect(() => {
+    last.current = {
+      colour, one, group: member?.group,
+      texts: fields.map((f) => {
+        const own = f === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(f, value, unit)
+        return { field: f, text: (own || targets[f] || (f === 'duration' ? '0:00' : '0')).replace('.', decimalMark()), unit: unitName(f), planned: !own }
+      }),
+    }
+  })
+  const hops = !!gone.plate && !less
+  const forward = useAnimatedStyle(() => {
+    const { x, y, scale: by } = hopPlace(hops ? 1 - turnShare(at.value, turn) : 0, -1, SIZE)
+    return { transform: [{ translateX: x }, { translateY: y }, { scale: by }] }
+  }, [hops, turn])
+  const backward = useAnimatedStyle(() => {
+    const { x, y, scale: by } = hopPlace(hops ? turnShare(at.value, turn) : 1, 1, SIZE)
+    return { transform: [{ translateX: x }, { translateY: y }, { scale: by }] }
+  }, [hops, turn])
+  // Over the other until they are apart, under it from there.
+  const over = useAnimatedStyle(() => ({ opacity: hops && turnShare(at.value, turn) < 0.5 ? 1 : 0 }), [hops, turn])
+  const back = gone.plate ?? (member ? { colour: member.behind, one, texts: [] } : null)
+
   const WatchIcon = watch?.running ? TimerOff : Timer
   return (
     <View
@@ -407,6 +473,10 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
       className={`${compact ? 'min-h-[198px]' : 'min-h-[216px]'} flex-1 items-center justify-center`}
     >
       <Animated.View style={[{ position: 'absolute', width: SIZE, height: SIZE }, pressed]}>
+        {member && !member.alone && back ? (
+          <Animated.View testID="gym-plate-behind" pointerEvents="none" {...HIDDEN} style={[WHOLE, backward]}><StillPlate {...back} /></Animated.View>
+        ) : null}
+        <Animated.View style={[WHOLE, forward]}>
         <Image source={SHADOW} fadeDuration={0} style={{ position: 'absolute', left: -45, top: -45, width: 450, height: 450 }} />
         <Image testID={`gym-plate-${colour}`} fadeDuration={0} source={FACE[one ? 'two' : 'four'][colour]} style={{ position: 'absolute', width: SIZE, height: SIZE }} />
         {rim}
@@ -423,6 +493,10 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
             <WatchIcon size={18} color={ink} />
             <Text maxFontSizeMultiplier={1.2} className="font-sans-bold text-sm" style={{ color: ink }}>{t(watch.running ? 'gym.timer.stop' : 'gym.timer.start')}</Text>
           </Pressable>
+        ) : null}
+        </Animated.View>
+        {hops ? (
+          <Animated.View pointerEvents="none" {...HIDDEN} style={[WHOLE, over]}><Animated.View style={[WHOLE, backward]}><StillPlate {...gone.plate!} /></Animated.View></Animated.View>
         ) : null}
       </Animated.View>
     </View>

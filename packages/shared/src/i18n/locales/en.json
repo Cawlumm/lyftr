@@ -100,7 +100,7 @@
         "failed": "Couldn't export your data. Try again.",
         "shareTitle": "Your Lyftr export",
         "saved": "Saved {{name}}",
-        "takeOut": "Take everything out"
+        "takeOut": "Export data"
       },
       "import": {
         "busy": "Reading your file",
@@ -268,7 +268,7 @@
           "busy": "Importing…"
         },
         "bring": {
-          "title": "Bring workouts in",
+          "title": "Import workouts",
           "subtitle": "From a CSV file with one row per set.",
           "skipped": "What is already here is skipped",
           "skippedHint": "You can do it twice without doubles.",
@@ -290,10 +290,10 @@
     },
     "server": {
       "title": "Server",
-      "footnote": "The self-hosted backend this app talks to. Leave the URL blank to use the default.",
+      "footnote": "The server this app talks to. Leave the address blank to use the default.",
       "backend": {
-        "label": "Backend",
-        "default": "Default backend"
+        "label": "Address",
+        "default": "Default server"
       },
       "url": {
         "label": "Server URL",
@@ -364,7 +364,8 @@
       "title": "Food",
       "track": "Show food",
       "hidden": "Hidden everywhere. Nothing is deleted.",
-      "targets": "Daily targets"
+      "targets": "Daily targets",
+      "noTarget": "Not set"
     },
     "look": {
       "title": "Appearance",
@@ -793,9 +794,9 @@
         "certificateUntrustedIos": "The server's certificate isn't trusted by this device. Best fix: give the server a real certificate — a reverse proxy can issue one for a LAN-only hostname with no ports open. Or install your own CA as a profile, then turn it on under Settings → General → About → Certificate Trust Settings, which trusts it for every app on the device, not just Lyftr.",
         "hostnameMismatch": "The server's certificate doesn't cover this address. Reissue it with this hostname or IP listed in the certificate's Subject Alternative Name (SAN).",
         "timeout": "The server didn't respond in time. Check that it's running and reachable from this device.",
-        "unreachable": "Couldn't connect to the server. Check the URL and that the backend is running.",
+        "unreachable": "Couldn't connect to the server. Check your connection and the server address.",
+        "unknown": "Can't reach the server. Check your connection and the server address.",
         "unknownWeb": "Can't reach the server. Check the URL, that the backend is running, and that it allows this app's origin (CORS).",
-        "unknownNative": "Can't reach the server. Check the URL and that the backend is running and reachable from this device.",
         "withDetail": "{{message}} ({{detail}})"
       }
     },
@@ -922,8 +923,8 @@
       "same": "About the same as a week ago",
       "averageNote": "The line is the average of 7 days, the dots are single days.",
       "chartLabel": "Average of 7 days, from {{from}} on {{start}} to {{to}} on {{end}}",
-      "todayMark": "today, {{weight}}",
-      "dayMark": "{{day}}, {{weight}}",
+      "todayMark": "7-day average {{weight}}",
+      "dayMark": "{{day}}, average {{weight}}",
       "range": {
         "month": "Month",
         "quarter": "3 months",
@@ -958,7 +959,8 @@
       "removed": "{{weight}} {{unit}} removed",
       "undo": "Undo",
       "keepFirst": "Keep the first one",
-      "first": "Your first one"
+      "first": "Your first one",
+      "quarterShort": "3 mo"
     }
   },
   "programs": {
@@ -1085,7 +1087,8 @@
       "workouts_one": "{{count}} workout",
       "workouts_other": "{{count}} workouts",
       "restShort": "Rest",
-      "best": "A new best"
+      "best": "A new best",
+      "startWorkout": "Start workout"
     },
     "new": {
       "numbered": "Program {{n}}",
@@ -1279,7 +1282,7 @@
       "refused_other": "{{count}} were not accepted",
       "done": "Done, {{kcal}} kcal added",
       "all": "All your food",
-      "allHint": "Starred, yesterday, written down",
+      "allHint": "Favorites, yesterday, your own",
       "notHere": "Not here? Create it",
       "figures": "{{kcal}} kcal, {{protein}} protein",
       "allFigures": "All the figures",
@@ -1558,6 +1561,8 @@
       "rpeClear": "Clear"
     },
     "finished": {
+      "bar_one": "Your bar: {{count}} set",
+      "bar_other": "Your bar: {{count}} sets",
       "mascot": "The Lyftr mascot lifting a barbell",
       "title": "First workout done!",
       "titleStart": "You made a start",
@@ -1601,6 +1606,7 @@
       "noSignal": "The pictures need signal. The steps are on this phone.",
       "noSignalOnly": "The pictures need signal.",
       "nothingWritten": "Nothing written down yet.",
+      "more": "More detail",
       "addPhoto": "Add a photo",
       "writeStep": "Write a step",
       "restLength": "Rest length",
@@ -1683,6 +1689,7 @@
     },
     "menu": {
       "more": "More options",
+      "effort": "Effort (RPE)",
       "addExercise": "Add exercise",
       "subtitle": "{{name}} · {{sets}}",
       "warmupOff": "Make it a working set"
@@ -1716,7 +1723,11 @@
     "superset": {
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
       "thenStraight": "Straight to {{name}} · {{set}}, no rest",
-      "next": "Next: {{name}}, {{set}}"
+      "next": "Next: {{name}}, {{set}}",
+      "with": "Superset with {{name}}",
+      "noRest": "No rest between",
+      "short": "Superset, no rest between",
+      "open": "Goes to {{name}}"
     },
     "timer": {
       "start": "Start timer",
@@ -1731,9 +1742,11 @@
       "added": "added {{unit}}",
       "setDone": "Set {{n}} done",
       "warmupDone": "Warm-up done",
-      "tagDone": "{{tag}} done",
       "runDone": "Run done",
       "startHold": "Start the hold",
+      "startSet": "Start set {{n}}",
+      "startWarmup": "Start warm-up",
+      "started": "{{set}} started",
       "stopAt": "Stop at {{time}}",
       "next": "Next: {{name}}",
       "finish": "Finish workout",
@@ -1804,8 +1817,7 @@
       "do_one": "Do {{count}}, then tap here.",
       "do_other": "Do {{count}}, then tap here.",
       "hold": "Get into position, then tap to start. Hold for {{time}}.",
-      "stop": "Hold for {{time}}, then tap to stop.",
-      "rest": "Rest. Then set {{n}} of {{total}}."
+      "stop": "Hold for {{time}}, then tap to stop."
     },
     "unit": {
       "change": "Weight in {{unit}}. Change to {{other}}"
@@ -1881,8 +1893,8 @@
       "chips": "Which exercises",
       "show_one": "Show {{count}}",
       "show_other": "Show {{count}}",
-      "showMore_one": "Show {{count}}+",
-      "showMore_other": "Show {{count}}+",
+      "showMore_one": "Show results",
+      "showMore_other": "Show results",
       "oneMuscle": "One muscle of {{part}}",
       "onlyMine": "Only my own exercises",
       "yoursMark": "Yours",
@@ -1928,7 +1940,6 @@
       "muscles": "Muscles",
       "howTo": "How to",
       "also": "also {{list}}",
-      "showMuscles": "Show the muscles",
       "addTo": "Add to {{day}}",
       "added": "Added to {{day}}",
       "addFailed": "Couldn't add it to your program",
@@ -2015,7 +2026,7 @@
         "record": "Best"
       },
       "list": {
-        "title": "Workouts with {{name}}",
+        "title": "Every time",
         "loadMore": "Load more"
       },
       "empty": {
@@ -2305,10 +2316,7 @@
     "line": {
       "kcal": "kcal",
       "left": "{{amount}} left",
-      "over": "{{amount}} over",
-      "down": "−{{amount}} in 7 days",
-      "up": "+{{amount}} in 7 days",
-      "noChange": "No change in 7 days"
+      "over": "{{amount}} over"
     },
     "missing": {
       "programs": "Your programs did not come",
@@ -2432,7 +2440,8 @@
       "more_one": "Log {{count}} more to unlock your recap.",
       "more_other": "Log {{count}} more to unlock your recap.",
       "closed": "A recap needs at least {{min}} workouts in the year.",
-      "start": "Start a workout"
+      "start": "Start a workout",
+      "none": "Your year starts with one workout."
     },
     "sheet": {
       "title": "Share your year",
@@ -2617,7 +2626,6 @@
     },
     "plan": {
       "title": "Your plan is ready",
-      "subtitle": "Tap an answer to change it.",
       "changeAnswer": "{{answer}}. Change this answer",
       "dayNumber": "Day {{number}}",
       "size": "{{exercises}}, about {{minutes}} min",
@@ -2802,7 +2810,8 @@
     "dayLabel": "{{date}}, {{names}}",
     "count_one": "{{count}} workout",
     "count_other": "{{count}} workouts",
-    "weekInMonth": "{{month}} {{from}} to {{to}}"
+    "weekInMonth": "{{month}} {{from}} to {{to}}",
+    "legendOther": "Other"
   },
   "pad": {
     "next": "Next, {{name}}",

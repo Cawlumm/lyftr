@@ -281,6 +281,7 @@ func alterMigrations() {
 	workoutExercisesIndexMigration()
 	firstWeightMigration()
 	goneIdentityMigration()
+	targetsChosenMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1717,4 +1718,37 @@ func goneIdentityMigration() {
 		) WITHOUT ROWID`); err != nil {
 		log.Fatalf("create gone_identities: %v", err)
 	}
+}
+
+// targetsChosenMigration records whether an account's food targets were chosen. A new account is handed
+// numbers it did not choose, which the app does not show. Every account there is when the column comes
+// has been shown its numbers and keeps them, one that never saved a setting (no row) included.
+func targetsChosenMigration() {
+	has, err := hasColumn("user_settings", "targets_chosen")
+	if err != nil {
+		log.Printf("migrations: check user_settings.targets_chosen: %v (skipping this boot)", err)
+		return
+	}
+	if has {
+		return
+	}
+	// One transaction: a column without the rows marked would not be gone over again.
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("targets_chosen: %v", err)
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`ALTER TABLE user_settings ADD COLUMN targets_chosen INTEGER NOT NULL DEFAULT 0`,
+		`UPDATE user_settings SET targets_chosen = 1`,
+		`INSERT INTO user_settings (user_id, targets_chosen) SELECT id, 1 FROM users WHERE id NOT IN (SELECT user_id FROM user_settings)`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			log.Fatalf("targets_chosen: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("targets_chosen commit: %v", err)
+	}
+	log.Printf("migration: added user_settings.targets_chosen")
 }

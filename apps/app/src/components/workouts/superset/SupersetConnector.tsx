@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { useTranslation } from '@lyftr/shared'
+import { shortExerciseName, useTranslation } from '@lyftr/shared'
 import { Icon } from '../../ui/Icon'
 import { ArrowDown } from '../../ui/icons'
 import { useGroupColors } from './colors'
@@ -16,7 +16,7 @@ export interface SupersetConnectorProps {
 export function SupersetConnector({ nextName, colorIndex }: SupersetConnectorProps) {
   const { t } = useTranslation()
   const c = useGroupColors(colorIndex)
-  const label = t('workouts.superset.straightTo', { name: nextName })
+  const label = t('workouts.superset.straightTo', { name: shortExerciseName(nextName) })
   return (
     <View className="flex-row items-center gap-2 px-3.5 py-1">
       <View className="h-px flex-1" style={{ backgroundColor: c.border }} />

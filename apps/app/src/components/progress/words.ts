@@ -11,9 +11,10 @@ export type Say = (key: string, opts?: Record<string, unknown>) => string
 // said, down is left to the two numbers one tap apart.
 
 /** A set as it is written: the weight really lifted and the reps, or the reps alone. */
-export function setValue(set: LiftSet, bodyweight: boolean, unit: string, t: TFunction): string {
+// `named`: where nothing near says the unit, it stands beside the weight.
+export function setValue(set: LiftSet, bodyweight: boolean, unit: string, t: TFunction, named = false): string {
   if (!(set.weight > 0)) return formatSet({ reps: set.reps }, { unit, t })
-  return `${bodyweight ? '+' : ''}${formatNumber(displayWeight(set.weight, unit))} × ${set.reps}`
+  return `${bodyweight ? '+' : ''}${formatNumber(displayWeight(set.weight, unit))}${named ? ` ${weightShort(unit)}` : ''} × ${set.reps}`
 }
 
 /** The same for a screen reader, with the unit. */

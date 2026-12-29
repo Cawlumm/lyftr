@@ -13,6 +13,7 @@ import { BRAND_IMAGES } from '../ui/brand'
 import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, Copy, ScanBarcode } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
 import { RoundButton } from '../ui/RoundButton'
+import { Notice } from '../ui/Notice'
 import { MEALS } from '../nutrition/nutritionMeta'
 import { cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { useTabBarInset } from '../shell/barLayout'
@@ -183,14 +184,14 @@ export function FoodDay() {
   const nothingYet = isToday && answered && !counted.length && !pending.length && !usual.length && !yesterday.length
 
   const header = (
-    <View className="min-w-0 flex-row items-center">
+    <View className="min-w-0 flex-row items-center self-center">
       <IconButton icon={ChevronLeft} size="md" onSky label={t('food.diary.previousDay')} onPress={() => move(-1)} />
       <DateInput value={day} onChange={setDay} maximumDate={new Date()}>
         <View className="min-h-11 justify-center px-1">
           <AppText variant="title" className="text-[24px] leading-[30px]" headingLevel={1}>{relativeDayLabel(day)}</AppText>
         </View>
       </DateInput>
-      {isToday ? null : <IconButton icon={ChevronRight} size="md" onSky label={t('food.diary.nextDay')} onPress={() => move(1)} />}
+      <IconButton icon={ChevronRight} size="md" onSky disabled={isToday} label={t('food.diary.nextDay')} onPress={() => move(1)} />
     </View>
   )
 
@@ -206,15 +207,13 @@ export function FoodDay() {
   const top = (
     <View className="gap-2">
       {error ? (
-        <View role="alert" className="flex-row items-center gap-3 rounded-[20px] border border-surface-border bg-surface-raised py-2 pl-4 pr-1">
-          <CloudOff size={20} color={accent} />
-          <View className="min-w-0 flex-1">
-            <AppText variant="bodySemibold">{t('food.diary.loadFailed')}</AppText>
-            <AppText variant="caption">{uiMessage(error)}</AppText>
-            <AppText variant="caption">{t('food.day.offlineHint')}</AppText>
-          </View>
-          <Button size="sm" variant="ghost" title={t('common.tryAgain')} onPress={() => { void reload() }} />
-        </View>
+        <Notice
+          alert
+          icon={<CloudOff size={20} color={accent} />}
+          title={t('food.diary.loadFailed')}
+          text={[uiMessage(error), t('food.day.offlineHint')]}
+          action={{ label: t('common.tryAgain'), onPress: () => { void reload() } }}
+        />
       ) : null}
       {nothingYet ? (
         <View className="flex-row items-center gap-3 py-2">

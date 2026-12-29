@@ -8,7 +8,7 @@ import { shortExerciseName, workoutTitle,
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
 } from '@lyftr/shared'
 import {
-  Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Icon, Loading, Menu, PageHeader, Screen, Toast, deleteConfirmProps,
+  Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Icon, Menu, PageHeader, Screen, Toast, deleteConfirmProps,
   interactive, linkProps,
 } from '../../ui'
 import { edgeBleed } from '../../ui/ContentColumn'
@@ -27,6 +27,7 @@ import { DetailSheet, type Detail } from './DetailSheets'
 import { LoadedBar } from './LoadedBar'
 import { ProgramDaySheet, type AddedDay } from './ProgramDaySheet'
 import { SetDisc } from './SetDisc'
+import { WorkoutSkeleton } from './WorkoutSkeleton'
 import { SetSheet, type SetTarget } from './SetSheet'
 import { ShareWorkout } from './ShareWorkout'
 import { useDraftOrder } from '../../../hooks/useDraftOrder'
@@ -96,7 +97,7 @@ export function FinishedWorkout({ id }: { id: number }) {
     goBack()
   }, t('workouts.deleteFailed'))
 
-  if (edits.loading) return <Loading />
+  if (edits.loading) return <WorkoutSkeleton />
   if (!workout) {
     return (
       <Screen maxWidth="medium">
@@ -182,8 +183,8 @@ export function FinishedWorkout({ id }: { id: number }) {
       { label: t('workouts.page.addSet'), icon: Plus, onSelect: () => addSet(ex) },
       { label: t('workouts.page.restTitle'), icon: Clock, onSelect: () => setDetail({ ex: ex.key, line: 'rest' }) },
       { label: t('common.notes'), icon: FileText, onSelect: () => setDetail({ ex: ex.key, line: 'note' }) },
-      ...(!last && !linked ? [{ label: t('workouts.page.supersetNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Link2, onSelect: () => rows(linkWithNext(workout.exercises, i)) }] : []),
-      ...(linked ? [{ label: t('workouts.page.unlinkNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Unlink2, onSelect: () => rows(unlinkFromNext(workout.exercises, i)) }] : []),
+      ...(!last && !linked ? [{ label: t('workouts.page.supersetNext', { name: shortExerciseName(workout.exercises[i + 1].exercise?.name ?? '') }), icon: Link2, onSelect: () => rows(linkWithNext(workout.exercises, i)) }] : []),
+      ...(linked ? [{ label: t('workouts.page.unlinkNext', { name: shortExerciseName(workout.exercises[i + 1].exercise?.name ?? '') }), icon: Unlink2, onSelect: () => rows(unlinkFromNext(workout.exercises, i)) }] : []),
       { label: t('workouts.page.removeExercise'), icon: Trash2, destructive: true, onSelect: () => removeExercise(ex) },
     ]
   }
@@ -215,7 +216,7 @@ export function FinishedWorkout({ id }: { id: number }) {
             <AppText variant="subheading" headingLevel={2} className="shrink text-[17px] leading-[22px]">{shortExerciseName(name)}</AppText>
             <ChevronRight size={17} color={colors.txMuted} />
           </Pressable>
-          <Menu label={t('workouts.page.exerciseOptions', { name })} title={name} items={exerciseActions(ex)} className={MENU_BOX}>
+          <Menu label={t('workouts.page.exerciseOptions', { name })} title={shortExerciseName(name)} items={exerciseActions(ex)} className={MENU_BOX}>
             <Icon icon={MoreHorizontal} size="md" color={colors.txSecondary} />
           </Menu>
         </View>

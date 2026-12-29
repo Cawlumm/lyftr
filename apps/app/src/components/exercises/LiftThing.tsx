@@ -23,10 +23,13 @@ export function sidePlates({ best, of }: Lift, { unit, set }: Plates): number[] 
   return plateLoad(lbsToDisplay(best.weight, unit), set).side
 }
 
+// A bar with no plates is one flat line, which reads as a picture that did not load.
+const bare = (lift: Lift, plates: Plates): boolean => bestPicture(lift.of) === 'bar' && !sidePlates(lift, plates).length
+
 /** What is drawn for a lift in a box `width` wide; null when a drawing would claim too much. */
 export function liftShapes(lift: Lift, plates: Plates, width: number): Shape[] | null {
   const picture = bestPicture(lift.of)
-  if (!picture) return null
+  if (!picture || bare(lift, plates)) return null
   if (picture === 'bar') {
     const on = barPlates(sidePlates(lift, plates), plates.unit || 'lbs')
     return barShapes(on, width, ROW.tall.line, barScale([on], width, ROW.tall))
@@ -41,7 +44,7 @@ const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: '
 
 export const LiftThing = memo(function LiftThing({ lift, plates }: { lift: Lift; plates: Plates }) {
   const picture = bestPicture(lift.of)
-  if (!picture) return null
+  if (!picture || bare(lift, plates)) return null
   return (
     <View {...HIDDEN} testID="lift-thing" pointerEvents="none" style={{ width: THING_WIDTH, height: thingHeight(picture, SMALL, true) }}>
       <Planned row scale={SMALL} picture={picture} lbs={lift.best.weight} unit={plates.unit} settings={plates.settings} heaviest={lift.of.heaviest} />
@@ -61,7 +64,8 @@ export function LiftStage({ lift, plates, all = [] }: { lift: Lift; plates: Plat
   }, [bar, all, lift.of, plates])
   const on = bar ? barPlates(sidePlates(lift, plates), plates.unit || 'lbs') : []
   const shapes = width && !bar ? liftShapes(lift, plates, width) : null
-  if (!bestPicture(lift.of)) return null
+  // One line with no plates on it, and none to slide on, is not worth its room.
+  if (!bestPicture(lift.of) || (bare(lift, plates) && every.every((load) => !load.length))) return null
   return (
     <View {...HIDDEN} testID="lift-stage" pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: ROW.tall.box, overflow: 'hidden' }}>
       {width && bar ? <SlidingBar steady draw={{ kind: 'bar', on, all: [...every, on] }} width={width} size={ROW.tall} z={barScale([...every, on], width, ROW.tall)} /> : null}

@@ -4,6 +4,7 @@ import { AppText, Button, interactive } from '../ui'
 import { Play } from '../ui/icons'
 import { PRESS, TOUCH_MIN } from '../ui/interaction'
 import { BRAND_IMAGES, MASCOT_FIGURE } from '../ui/brand'
+import { useNarrow } from '../../lib/useNarrow'
 
 const MASCOT = 150
 // A longer sentence is set smaller, so it stays on one line of a usual phone.
@@ -41,6 +42,8 @@ interface Props {
 
 // The top of Home: the day's name, what it holds, the week, and the one main button.
 export function HomeHero({ title, sub, rack, main, quiet, also, error, buddy = false, tower, wide = false }: Props) {
+  // Beside the figure a small phone leaves the words a word to a line: there they stand over it.
+  const over = useNarrow()
   return (
     <View testID="home-next">
       <View className={buddy ? 'min-h-[112px] pr-[128px]' : ''} >
@@ -56,9 +59,9 @@ export function HomeHero({ title, sub, rack, main, quiet, also, error, buddy = f
         ) : null}
       </View>
       {tower ? (
-        <View className={`${tower.low ? 'mt-1' : 'mt-3'} flex-row items-end gap-3 ${tower.alone ? 'justify-center' : 'justify-between'}`}>
+        <View testID="home-tower" className={`${tower.low ? 'mt-1' : 'mt-3'} ${over ? 'items-center gap-1' : `flex-row items-end gap-3 ${tower.alone ? 'justify-center' : 'justify-between'}`}`}>
           {tower.alone ? null : (
-            <View className="min-w-0 flex-1 pb-3" testID="home-plates">
+            <View className={over ? 'self-stretch' : 'min-w-0 flex-1 pb-3'} testID="home-plates">
               {tower.line ? <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{tower.line}</AppText> : null}
               {tower.ahead ? <AppText variant="body" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>{tower.ahead}</AppText> : null}
             </View>

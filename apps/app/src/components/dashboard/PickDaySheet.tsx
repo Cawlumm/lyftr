@@ -1,4 +1,4 @@
-import { addDays, upcomingDayLabel, useTranslation } from '@lyftr/shared'
+import { addDays, sentenceCase, upcomingDayLabel, useTranslation } from '@lyftr/shared'
 import { haptic } from '../../lib/haptics'
 import { PickSheet } from '../program/PickSheet'
 
@@ -6,7 +6,7 @@ import { PickSheet } from '../program/PickSheet'
 export function PickDaySheet({ open, from, onPick, onClose }: { open: boolean; from: string; onPick: (day: string) => void; onClose: () => void }) {
   const { t } = useTranslation()
   // Weekdays are written small in Spanish; here each starts its own line.
-  const line = (day: string) => { const words = upcomingDayLabel(day); return words.charAt(0).toLocaleUpperCase() + words.slice(1) }
+  const line = (day: string) => sentenceCase(upcomingDayLabel(day))
   const days = async () => Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((day) => ({
     key: day, title: line(day), onPress: () => { haptic.select(); onPick(day) },
   }))

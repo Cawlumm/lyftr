@@ -125,3 +125,12 @@ it('keeps the unit clear of a window\'s frame', async () => {
   const digits = RN.StyleSheet.flatten(screen.getByText('9', hidden).props.style).fontSize as number
   expect(2 * 20 + '181.9'.length * 0.62 * digits).toBeLessThanOrEqual(164 - 12)
 })
+
+// "g de carbos" and its unseen twin left the number three points of type on a 390 phone.
+it('puts a long unit under the number rather than shrink the number to a speck', async () => {
+  await render(<NumberLine rule={numberRule('kcal')} value="250" onChange={changes} name="carbs" unit="g de carbos" size={32} />)
+  await fireEvent(screen.getByTestId('number-room', hidden), 'layout', { nativeEvent: { layout: { width: 202 } } })
+  await fireEvent(screen.getByTestId('number-unit', hidden), 'layout', { nativeEvent: { layout: { width: 92 } } })
+  expect(screen.queryByTestId('number-ghost', hidden)).toBeNull()
+  expect(RN.StyleSheet.flatten(screen.getByText('2', hidden).props.style).fontSize).toBe(32)
+})

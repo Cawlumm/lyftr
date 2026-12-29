@@ -1,0 +1,47 @@
+name: Task
+description: A piece of work that is ready for someone to pick up. Mostly for maintainers.
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What is wrong or missing, who notices it, and how to see it.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where in the code
+      description: The files to change, and an example in the repository to follow.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: What a reviewer will check, tests included.
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: How to test
+      description: The exact commands, and what to look at. Say so if it needs a phone or a Mac.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Not part of this
+      description: What to leave alone, or what belongs in an issue of its own.
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Effort
+      description: How much it touches, not how many hours it takes.
+      options:
+        - Small (one or two files, with an example to follow)
+        - Medium (several files or one layer, with tests)
+        - Large (several layers, or a decision to make first)
+    validations:
+      required: true

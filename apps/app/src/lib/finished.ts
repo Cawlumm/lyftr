@@ -1,10 +1,15 @@
 import { create } from 'zustand'
 import {
-  finishRecap, isSetSaved, sessionTitle, trackingTypeOf, workoutDay,
+  finishRecap, groupOf, isSetSaved, sessionTitle, trackingTypeOf, workoutDay,
   type ActiveSession, type FinishRecap, type ProgressionResult, type SessionPlan, type WeeksHeld,
 } from '@lyftr/shared'
 import type { RackDay } from '../components/dashboard/week'
+import type { PlateColour } from '../components/workouts/gym/art'
+import { barSteps } from '../components/workouts/gym/model'
 import { withFinished } from './weekOnPhone'
+
+/** A set done, as a plate: a colour an exercise, cream for a new best, pale for a warm-up. */
+export interface BarPlate { colour: PlateColour; /** The first of another exercise, or superset. */ apart: boolean }
 
 // What the finish page shows, taken from the session before it is cleared. All of it comes from the
 // phone, so the page is the same whether or not the server has answered.
@@ -26,6 +31,8 @@ export interface Finished {
   workoutId?: number
   /** New bests as the phone counted them; null when it holds no bests to tell by. */
   bests: number | null
+  /** This workout's sets as they were done, for the bar. */
+  plates: BarPlate[]
   /** The week's rack with this workout on it. */
   week: RackDay[]
   /** The days trained before it; null when the phone holds none, so there is no stack to put a plate on. */
@@ -55,9 +62,24 @@ export const useFinished = create<FinishedStore>((set) => ({
 
 const nextDayOf = (plan: SessionPlan | undefined) => (typeof plan?.next_day_name === 'string' ? plan.next_day_name : null)
 
+/** The session's done sets in the order they went on, a superset's in turns. */
+export function platesOf(session: Pick<ActiveSession, 'exercises'>, bests: ReadonlySet<string>): BarPlate[] {
+  const rows = session.exercises
+  const colours = new Map<number, PlateColour>()
+  const out: BarPlate[] = []
+  for (let i = 0; i < rows.length; i = (groupOf(rows, i)?.end ?? i) + 1) {
+    barSteps(rows, i).filter((s) => isSetSaved(rows[s.exIdx].sets[s.setIdx], trackingTypeOf(rows[s.exIdx].exercise))).forEach((s, k) => {
+      if (!colours.has(s.exIdx)) colours.set(s.exIdx, colours.size % 2 ? 'blue' : 'bright')
+      const warmup = rows[s.exIdx].sets[s.setIdx].is_warmup
+      out.push({ colour: bests.has(`${s.exIdx}:${s.setIdx}`) ? 'cream' : warmup ? 'pale' : colours.get(s.exIdx)!, apart: k === 0 && out.length > 0 })
+    })
+  }
+  return out
+}
+
 export function finishedOf(
   session: ActiveSession, finishedAt: number,
-  { week, trained = null, weeksHeld = null, first, bests, workoutId, progression }: { week: RackDay[]; trained?: string[] | null; weeksHeld?: WeeksHeld | null; first: boolean; bests: number | null; workoutId?: number; progression?: ProgressionResult },
+  { week, trained = null, weeksHeld = null, first, bests, bestSets, workoutId, progression }: { week: RackDay[]; trained?: string[] | null; weeksHeld?: WeeksHeld | null; first: boolean; bests: number | null; /** Which sets they are, as "exercise:set". */ bestSets?: ReadonlySet<string>; workoutId?: number; progression?: ProgressionResult },
 ): Finished {
   const day = workoutDay(session)
   const groups = session.exercises
@@ -73,6 +95,7 @@ export function finishedOf(
     weighted: session.exercises.some((ex) => ex.sets.some((s) => s.completed && (s.actual_weight > 0 || s.target_weight > 0))),
     clientId: session.client_id ?? null,
     bests,
+    plates: platesOf(session, bestSets ?? new Set()),
     week: withFinished(week, day, groups),
     trained,
     weeksHeld,

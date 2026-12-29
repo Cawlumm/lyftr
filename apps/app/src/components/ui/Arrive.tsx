@@ -29,7 +29,7 @@ export const useArriving = () => useContext(ArrivingContext)
 
 // One block of a screen arriving: it fades in and springs up into place, `at` its turn in reading
 // order. It is there, and takes taps, from the first frame. Outside a moving one it is a plain view.
-export function Arrive({ at, delay, fill = false, children, className }: { at: number; /** Its own start, ms, in place of its turn's. */ delay?: number; /** Takes the height its parent gives it. */ fill?: boolean; children: ReactNode; className?: string }) {
+export function Arrive({ at, delay, fadeMs = M.arrive.fadeMs, fill = false, children, className }: { at: number; /** Its own start, ms, in place of its turn's. */ delay?: number; fadeMs?: number; /** Takes the height its parent gives it. */ fill?: boolean; children: ReactNode; className?: string }) {
   const layer = useLayer()
   const { reduced } = useMotion()
   const n = Math.min(at, M.arrive.y.length - 1)
@@ -44,9 +44,9 @@ export function Arrive({ at, delay, fill = false, children, className }: { at: n
       opacity.value = withDelay(M.reduced.delay, withTiming(1, { duration: M.reduced.inMs, reduceMotion: FADE_ALWAYS }), FADE_ALWAYS)
       return
     }
-    opacity.value = withDelay(start.wait, withTiming(1, { duration: M.arrive.fadeMs, easing: fade }))
+    opacity.value = withDelay(start.wait, withTiming(1, { duration: fadeMs, easing: fade }))
     y.value = withDelay(start.wait, start.quiet ? withTiming(0, { duration: M.quiet.ms, easing: fade }) : withSpring(0, M.arrive.spring))
-  }, [start, reduced, opacity, y])
+  }, [start, reduced, fadeMs, opacity, y])
 
   const moving = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: y.value }] }))
   return (

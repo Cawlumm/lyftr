@@ -86,7 +86,7 @@ export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
   const weeksHeld = phoneData && useAuthStore.getState().place === 'phone' ? await phoneData.weeks.held().catch(() => null) : null
   const week = await weekOnPhone(owner, session ? workoutDay(session) : todayStr())
   const held = useBests.getState().bests
-  const bests = session && held ? newBestSets(session, (id) => held.find((b) => b.exercise_id === id)).size : null
+  const bestSets = session && held ? newBestSets(session, (id) => held.find((b) => b.exercise_id === id)) : undefined
   const result = await runFinish({
     // It stays in sight, under "Saving…", until its finish page is there and puts it away.
     session: () => { const { session: now, buildPayload, letGo } = useWorkoutSession.getState(); return { session: now, buildPayload, cancelSession: letGo } },
@@ -100,7 +100,7 @@ export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
     const { outcome } = useWorkoutOutcome.getState()
     const saved = outcome?.kind === 'saved' ? outcome : undefined
     // Only a count known to be zero is a first workout; an unknown one makes no claim.
-    useFinished.getState().set(finishedOf(session, finishedAt, { week, trained, weeksHeld, first: before === 0, bests, workoutId: saved?.workoutId, progression: saved?.progression }))
+    useFinished.getState().set(finishedOf(session, finishedAt, { week, trained, weeksHeld, first: before === 0, bests: bestSets?.size ?? null, bestSets, workoutId: saved?.workoutId, progression: saved?.progression }))
     if (owner && trained) void keepDaysTrained(owner, [...new Set([...trained, workoutDay(session)])])
     // The page says all the toast would: that it was saved, and that there are targets to review.
     useWorkoutOutcome.getState().clear()

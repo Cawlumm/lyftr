@@ -3,12 +3,12 @@ import { router, usePathname, type Href } from 'expo-router'
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { ArrowLeft, Dumbbell, Plus, X } from '../ui/icons'
+import { Dumbbell, Plus, X } from '../ui/icons'
 import {
   activeFilterCount, emptyFilters, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, setFilter,
   EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise, type FilterValues,
 } from '@lyftr/shared'
-import { ActiveFilters, AppText, Button, EmptyState, ErrorState, FilterButton, IconButton, SearchField } from '../ui'
+import { ActiveFilters, AppText, BackButton, Button, EmptyState, ErrorState, FilterButton, SearchField } from '../ui'
 import { interactive } from '../ui/interaction'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
@@ -227,8 +227,8 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
         <Sky page />
         {/* The keyboard takes its room from the list: never over it, nor over the button under it. */}
         <KeyboardAvoid fullBleed>
-        <View className="flex-row items-center gap-2 px-3 pt-2">
-          <IconButton icon={ArrowLeft} label={t('exercises.picker.close')} variant="ghost" size="md" onPress={onClose} />
+        <View className="flex-row items-center gap-2 pl-5 pr-3 pt-2">
+          <BackButton label={t('exercises.picker.close')} onPress={onClose} />
           <View className="flex-1">
             {/* A caller's title carries a name ("Merge “…” into"), so it wraps rather than running off. */}
             <AppText variant="title" headingLevel={2} numberOfLines={2}>{title ?? t('exercises.picker.title')}</AppText>

@@ -204,3 +204,12 @@ describe('YearReviewScreen', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'))
   })
 })
+
+it('counts no workouts back at someone who has none', async () => {
+  mockYear.mockResolvedValue(review({ eligible: false, workouts: 0 }))
+  await render(<YearReviewScreen year={2026} />)
+  await screen.findByLabelText('Close').catch(() => null)
+  await layOut()
+  expect(await screen.findByText('Your year starts with one workout.')).toBeTruthy()
+  expect(screen.queryByText(/logged 0/)).toBeNull()
+})

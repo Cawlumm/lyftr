@@ -119,7 +119,7 @@ describe('Settings on the phone', () => {
   it('the server page shows no address either', async () => {
     await onThePhone()
     await render(<ServerPage />)
-    expect(screen.queryByText('Backend')).toBeNull()
+    expect(screen.queryByText('Address')).toBeNull()
     expect(screen.queryByText('Server URL')).toBeNull()
     expect(screen.getAllByText('Connect my own server').length).toBeGreaterThan(0)
   })

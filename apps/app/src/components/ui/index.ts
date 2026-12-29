@@ -23,6 +23,7 @@ export { PageHeader } from './PageHeader'
 // Controls
 export { Button } from './Button'
 export { IconButton } from './IconButton'
+export { BackButton } from './BackButton'
 export { Icon, ICON_SIZE, ICON_STROKE } from './Icon'
 export type { IconSize } from './Icon'
 export { COMPACT_MAX_FONT_SCALE, interactive, SR_ONLY, TOUCH_MIN, touchPad, touchTarget } from './interaction'

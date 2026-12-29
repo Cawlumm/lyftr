@@ -53,7 +53,7 @@ export function Skeleton({ width, height = 14, radius = 12, style, className }: 
   return (
     <View
       onLayout={typeof width === 'number' ? undefined : (e) => setW(e.nativeEvent.layout.width)}
-      style={[{ width: width as ViewStyle['width'], height, borderRadius: radius, backgroundColor: colors.muted, overflow: 'hidden' }, style]}
+      style={[{ width: width as ViewStyle['width'], height, borderRadius: radius, backgroundColor: colors.border, overflow: 'hidden' }, style]}
       className={className}
     >
       {w > 0 ? (

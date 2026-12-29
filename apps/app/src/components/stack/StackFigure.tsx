@@ -4,7 +4,7 @@ import Svg, { Defs, G, Image as SvgImage, LinearGradient as SvgGradient, Path, S
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptic } from '../../lib/haptics'
-import { FADE_ALWAYS, STACK_MOTION as M } from '../../theme/lyftrMotion'
+import { STACK_MOTION as M } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { WIDE } from '../progress/liftArt'
 import { BRAND_IMAGES, MASCOT_FIGURE, type MascotPose } from '../ui/brand'
@@ -111,7 +111,6 @@ interface Moves {
   lift: SharedValue<number>
   seen: SharedValue<number>
   air: SharedValue<number>
-  shown: SharedValue<number>
   squash: SharedValue<number>
   dip: SharedValue<number>
   turned: SharedValue<number>
@@ -124,7 +123,7 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, m
   stage: Stage; id: string; width: number; height: number; pose: MascotPose; arriving: boolean; turns: boolean; both: boolean; alone: boolean; moves: Moves; onPicture?: () => void
 }) {
   const { isDark, colors } = useTheme()
-  const { slid, lift, seen, air, shown, squash, dip, turned } = moves
+  const { slid, lift, seen, air, squash, dip, turned } = moves
   const { cx, w, figure, top, base, plates, last, next } = stage
   const box = MASCOT_FIGURE[pose]
   const light = MASCOT_LIGHT[isDark ? 'dark' : 'light']
@@ -133,12 +132,11 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, m
   const pileStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dip.value }] }))
   const plateStyle = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateX: slid.value }, { translateY: dip.value - lift.value }] }))
   const him = useAnimatedStyle(() => ({
-    opacity: shown.value,
     transform: [{ translateY: dip.value * (air.value > 0 ? 0 : 1) - air.value }, { scaleX: 1 + squash.value * 0.7 }, { scaleY: 1 - squash.value }],
   }))
   const shadow = useAnimatedStyle(() => {
     const up = Math.max(0, air.value) / figure
-    return { opacity: shown.value * Math.max(0, 1 - up * 3), transform: [{ translateY: dip.value + Math.min(0, air.value) * -1 }] }
+    return { opacity: Math.max(0, 1 - up * 3), transform: [{ translateY: dip.value + Math.min(0, air.value) * -1 }] }
   })
   // Whole until the other pose covers it, or he would be glass for a moment.
   const before = useAnimatedStyle(() => ({ opacity: turned.value < 1 ? 1 : 0 }))
@@ -184,7 +182,7 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, m
  * only now on its way, and he is still one lower. `hop`: a new number makes him jump once. `onLand`
  * comes with the plate, on the same frame as the haptic.
  */
-export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, both = false, alone = false, still, label, onLand }: {
+export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, nod = 0, both = false, alone = false, still, label, onLand }: {
   plates: number
   /** The number whose view this is, when it is already known to be higher. */
   seen?: number
@@ -194,32 +192,33 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   pose: MascotPose
   drop?: boolean
   hop?: number
+  /** Goes up: he and the stack give a little, as under a weight. */
+  nod?: number
   /** Also what he passed last, at his other side. */
   both?: boolean
   /** Nothing beside him and no ground: before there is anything to count. */
   alone?: boolean
-  /** Less movement: the plate fades in where it lies. */
+  /** Less movement: it all stands as it ends, from the first frame, and there is no landing. */
   still: boolean
   label: string
   onLand?: () => void
 }) {
   const { width, height, cx, most } = box
-  const falls = drop && plates > 0
+  const falls = drop && plates > 0 && !still
   const here = useMemo(() => stageOf({ plates, seen: falls ? plates - 1 : seen, width, height, cx, most, alone }), [plates, seen, falls, width, height, cx, most, alone])
   const then = useMemo(() => stageOf({ plates, width, height, cx, most, alone }), [plates, width, height, cx, most, alone])
   const pulls = falls && then.next !== here.next
   const { figure, pitch, w } = here
 
-  const slid = useSharedValue(falls && !still ? width - cx + w : 0)
-  const lift = useSharedValue(falls && !still ? M.lift : 0)
+  const slid = useSharedValue(falls ? width - cx + w : 0)
+  const lift = useSharedValue(falls ? M.lift : 0)
   const visible = useSharedValue(falls ? 0 : 1)
   // Above his place on the stack as it will be, px; below it while he waits on the old top.
   const air = useSharedValue(falls ? -pitch : 0)
-  const shown = useSharedValue(1)
   const squash = useSharedValue(0)
   const dip = useSharedValue(0)
-  const turned = useSharedValue(falls && !still ? 0 : 1)
-  const moves = { slid, lift, seen: visible, air, shown, squash, dip, turned }
+  const turned = useSharedValue(falls ? 0 : 1)
+  const moves = { slid, lift, seen: visible, air, squash, dip, turned }
   const back = useSharedValue(0)
 
   const land = useCallback(() => { haptic.commit(); onLand?.() }, [onLand])
@@ -249,19 +248,6 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
       'worklet'
       if (done) scheduleOnRN(land)
     }
-    if (still) {
-      // He goes with the old top and is there again with the new one.
-      const fade = { duration: M.fadeMs / 2, reduceMotion: FADE_ALWAYS }
-      shown.value = withDelay(M.waitMs, withTiming(0, fade, (done) => {
-        'worklet'
-        if (!done) return
-        air.value = 0
-        shown.value = withTiming(1, fade)
-        visible.value = withTiming(1, fade, landed)
-      }), FADE_ALWAYS)
-      if (pulls) back.value = withDelay(M.waitMs + M.fadeMs + M.pull.waitMs, withTiming(1, { duration: M.fadeMs, reduceMotion: FADE_ALWAYS }), FADE_ALWAYS)
-      return
-    }
     const off = M.waitMs + M.crouchMs
     const lands = off + M.slideAfterMs + M.slideMs
     const down = off + M.upMs + M.hangMs + M.downMs
@@ -275,7 +261,7 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
       withTiming(M.dipHim, { duration: M.dipMs, easing: out }), withSpring(0, M.dipSpring),
     ))
     if (pulls) back.value = withDelay(down + M.pull.waitMs, withTiming(1, { duration: M.pull.ms, easing: Easing.inOut(Easing.cubic) }))
-  }, [falls, ready, still, pulls, land, jump, visible, slid, lift, turned, dip, figure, air, shown, back])
+  }, [falls, ready, pulls, land, jump, visible, slid, lift, turned, dip, figure, back])
 
   const hopped = useRef(hop)
   useEffect(() => {
@@ -284,8 +270,18 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
     if (!still) jump(0, figure * M.home.over, M.home)
   }, [hop, still, jump, figure])
 
+  const nodded = useRef(nod)
+  useEffect(() => {
+    if (nod === nodded.current) return
+    nodded.current = nod
+    // In the air he has nothing to give under.
+    if (still || air.value !== 0) return
+    dip.value = withSequence(withTiming(M.dip, { duration: M.dipMs, easing: out }), withSpring(0, M.dipSpring))
+    squash.value = withSequence(withTiming(M.squash, { duration: M.squashMs, easing: out }), withSpring(0, M.spring))
+  }, [nod, still, air, dip, squash])
+
   // Both views stand on the same spot of ground, so one runs into the other as it shrinks.
-  const ratio = still ? 1 : then.scale / here.scale
+  const ratio = then.scale / here.scale
   const sinks = then.base - here.base
   const near = useAnimatedStyle(() => ({ opacity: 1 - Math.max(0, Math.min(1, back.value * 2 - 0.6)), transform: [{ translateY: sinks * back.value }, { scale: 1 + (ratio - 1) * back.value }] }))
   const far = useAnimatedStyle(() => ({ opacity: Math.min(1, back.value * 2.5), transform: [{ translateY: -sinks * (1 - back.value) }, { scale: 1 / ratio + (1 - 1 / ratio) * back.value }] }))
@@ -306,7 +302,7 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
         </Animated.View>
       ) : null}
       <Animated.View style={[BOX, ground(here), near]} pointerEvents="none" {...HIDDEN}>
-        <Scene {...same} stage={here} id={`${id}near`} arriving={falls} turns={falls && !still} onPicture={() => setReady(true)} />
+        <Scene {...same} stage={here} id={`${id}near`} arriving={falls} turns={falls} onPicture={() => setReady(true)} />
       </Animated.View>
     </Pressable>
   )

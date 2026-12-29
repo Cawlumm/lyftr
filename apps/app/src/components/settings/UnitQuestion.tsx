@@ -41,17 +41,19 @@ export const ASK_AFTER_MS = 1500
 
 // The screen's one sheet for the question: up when a screen with weight fields is in front and the
 // unit is unknown, and again when a locked field is pressed. Closing it leaves the rest usable.
-export function UnitAsk() {
-  return useUnitKnown() ? null : <Asking />
+// `quiet`: the page behind could not load, and a question must not cover that. A press on a locked
+// field still asks.
+export function UnitAsk({ quiet = false }: { quiet?: boolean }) {
+  return useUnitKnown() ? null : <Asking quiet={quiet} />
 }
 
-function Asking() {
+function Asking({ quiet }: { quiet: boolean }) {
   const titleId = useId()
   const focused = useIsFocused()
   const asking = useUnitAsk((s) => s.asking)
   const ask = useUnitAsk((s) => s.ask)
   useEffect(() => {
-    if (!focused) return
+    if (!focused || quiet) return
     const timer = setTimeout(() => ask(true), ASK_AFTER_MS)
     // A locked field pressed first has already asked, and closing that must stay closed.
     const off = useUnitAsk.subscribe((s) => { if (s.asking) clearTimeout(timer) })
@@ -60,7 +62,7 @@ function Asking() {
       off()
       ask(false)
     }
-  }, [focused, ask])
+  }, [focused, quiet, ask])
   return (
     <Sheet open={focused && asking} onClose={() => ask(false)} haptic="selection" labelledBy={titleId} width="sm">
       <UnitQuestion titleId={titleId} />

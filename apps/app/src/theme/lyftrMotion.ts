@@ -86,6 +86,8 @@ export const STEP_MOTION = {
   arrive: { y: [18, 34, 30, 26, 22, 20], delay: [70, 92, 112, 130, 145, 157], fadeMs: 140, spring: spring(320, 26) },
   // Nothing was answered: everything together, barely moving.
   quiet: { y: 6, delay: 60, ms: 180 },
+  // The next question's words wait for the answer flying over their place to land.
+  heading: { delay: 420, fadeMs: 180 },
   // Into Building the words wait for the bar to pass them.
   buildingDelay: 100,
   chromeMs: 160, chromeOutMs: 110,
@@ -175,6 +177,10 @@ export const GYM_MOMENT = {
     flyMs: 260, flyPx: 170, flyScale: 0.16,
     threads: 12, threadMs: 520, threadPx: 34,
   },
+  // A superset's two plates, one behind the other: after a set the front one goes round to the back.
+  // `reach` is how far each is out to its side half way, a share of the plate, so they pass each other;
+  // `up` (of 360) and `scale` are how the back one stands.
+  hop: { ms: 320, reach: 0.4, up: 27, scale: 0.93, nameMs: 200 },
   done: { closeMs: 160, knockPx: 6, knock: spring(900, 34), rollMs: 500, rollPx: 360, rollDeg: 90 },
 } as const
 
@@ -184,6 +190,10 @@ export const TAB_MOTION = { marker: spring(520, 40) } as const
 // Today's peg after a finished workout: its plates fall on one after another. Seen once, on Home,
 // and nothing waits for it.
 export const RACK_MOTION = { stepMs: 35, ms: 180 } as const
+
+// The finish page: the session's own plates drop onto the bar one after another. All of them are on
+// within `mostMs`, however many; haptics keep `buzzMs` apart, or they run into one buzz.
+export const FINISH_BAR = { waitMs: 350, stepMs: 90, mostMs: 1100, dropMs: 170, dropPx: 46, buzzMs: 60, /** Not waited for longer than this. */ latestMs: 4000 } as const
 
 // Home after a finished workout: its plate drops into the week, once. From how far above, px.
 export const WEEK_DROP = { waitMs: 380, from: 30, fadeMs: 110, spring: spring(210, 17), landMs: 190, doneMs: 1100 } as const
