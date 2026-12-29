@@ -175,6 +175,10 @@ export const GYM_MOMENT = {
     flyMs: 260, flyPx: 170, flyScale: 0.16,
     threads: 12, threadMs: 520, threadPx: 34,
   },
+  // A superset's two plates, one behind the other: after a set the front one goes round to the back.
+  // `reach` is how far each is out to its side half way, a share of the plate, so they pass each other;
+  // `up` (of 360) and `scale` are how the back one stands.
+  hop: { ms: 320, reach: 0.4, up: 27, scale: 0.93, nameMs: 200 },
   done: { closeMs: 160, knockPx: 6, knock: spring(900, 34), rollMs: 500, rollPx: 360, rollDeg: 90 },
 } as const
 

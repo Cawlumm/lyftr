@@ -504,6 +504,46 @@ describe('the plate and the bar', () => {
     expect([store().gymExIdx, store().restEndsAt]).toEqual([1, null])
   })
 
+  it('a superset says with what, that no rest comes between, and the round; the partner is a tap away', async () => {
+    await open(
+      exercise(1, 'Bench Press', sets(3), { superset_group: 1 }),
+      exercise(2, 'Barbell Row', sets(3), { superset_group: 1 }),
+      exercise(3, 'Curl', sets(3)),
+    )
+    const line = () => screen.queryByTestId('gym-superset-line')
+    const round = () => screen.getByTestId('gym-set-of')
+    const front = () => screen.getByTestId('gym-exercise-switcher')
+    expect(line()).toHaveTextContent('Superset with Barbell RowNo rest between')
+    expect(round()).toHaveTextContent('Round 1 of 3')
+    // Its partner's plate stands behind, in its own colour, for the eye only.
+    expect(screen.queryByTestId('gym-plate-behind')).toBeNull()
+    expect(screen.getByTestId('gym-plate-behind', { includeHiddenElements: true })).toBeTruthy()
+    // Three rings to come for one and three for the other, less the one being done.
+    const rings = screen.getAllByTestId('gym-set-planned', { includeHiddenElements: true }).map((r) => StyleSheet.flatten(r.props.style).borderColor)
+    expect(rings).toHaveLength(5)
+    expect(new Set(rings).size).toBe(2)
+    await fireEvent.press(line()!)
+    expect(front()).toHaveTextContent(/Barbell Row/)
+    expect(line()).toHaveTextContent('Superset with Bench PressNo rest between')
+    expect(round()).toHaveTextContent('Round 1 of 3')
+    await act(async () => { store().setGymState('exercise', 2, 0) })
+    expect(line()).toBeNull()
+    expect(round()).toHaveTextContent('Set 1 of 3')
+    expect(screen.queryByTestId('gym-plate-behind', { includeHiddenElements: true })).toBeNull()
+  })
+
+  it('the lift done goes to the back with its numbers on, and none of it can be pressed or read', async () => {
+    await open(
+      exercise(1, 'Bench Press', sets(2), { superset_group: 1 }),
+      exercise(2, 'Barbell Row', sets(2, { target_weight: 90, actual_weight: 90 }), { superset_group: 1 }),
+    )
+    const behind = () => screen.getByTestId('gym-plate-behind', { includeHiddenElements: true })
+    expect(behind()).toHaveTextContent('')
+    await press()
+    expect(behind()).toHaveTextContent('lb185reps8')
+    expect(screen.queryByText('185')).toBeNull()
+  })
+
   it('at sixteen sets and four moves on, ends at Finish, which saves with no question', async () => {
     await open(exercise(1, 'A', sets(4)), exercise(2, 'B', sets(3)), exercise(3, 'C', sets(3)), exercise(4, 'D', sets(3)), exercise(5, 'E', sets(3)))
     for (let i = 0; i < 16 + 4; i++) await log()

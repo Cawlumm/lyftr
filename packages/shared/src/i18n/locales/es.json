@@ -1787,7 +1787,10 @@
     "superset": {
       "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
       "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
-      "next": "Siguiente: {{name}}, {{set}}"
+      "next": "Siguiente: {{name}}, {{set}}",
+      "with": "Superserie con {{name}}",
+      "noRest": "Sin descanso entre ellos",
+      "open": "Va a {{name}}"
     },
     "timer": {
       "start": "Iniciar temporizador",

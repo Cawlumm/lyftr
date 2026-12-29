@@ -38,6 +38,12 @@ export const PLATE = {
   light: { text: '#0F172A', quiet: '#334A6B', on: '#0F172A', ghost: '#6E93B6', fill: 'rgba(255,255,255,0.75)', bar: '#2C4488', line: 'rgba(20,60,110,0.14)' },
   dark: { text: '#F1F5F9', quiet: '#B9C7DC', on: '#F1F5F9', ghost: '#5F83B3', fill: 'rgba(20,48,90,0.6)', bar: '#6C86C8', line: 'rgba(148,190,235,0.16)' },
 } as const
+// A superset's two lifts, told apart by their plates' colours: the rings of the sets to come and the
+// letter by the name. Each stands 3:1 off the sky and carries the page's inverse ink.
+export const MEMBER = {
+  light: { bright: '#08708A', blue: '#3F4FB8' },
+  dark: { bright: '#3ED5EA', blue: '#9AA8FF' },
+} as const
 // The steel a bar is turned from, lit along its top: shade, body, light. `pip` is the middle of a set
 // still to come, `spot` the light inside the current set's oval.
 export const STEEL = {

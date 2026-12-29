@@ -16,7 +16,7 @@ import { useOnPhone } from '../../../lib/onPhone'
 import { writeSetValue, gymFieldId, type GymPad } from './useGymPad'
 import { About, Back, Flame, Gauge, OnePlate, Sets, Trash2, Undo2, X } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
-import { PLATE } from '../../ui/objects/hues'
+import { MEMBER, PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
 import { DURATION, EASING } from '../../../theme/motion'
 import { useMotion } from '../../../lib/useMotion'
@@ -43,12 +43,14 @@ import type { SetField } from '../SetFields'
 import { HollowPlate, SetPlate } from './SetPlate'
 import { plateNumberText, shortWords } from './words'
 import { SetBar, stepKey, type Landing } from './SetBar'
+import { SupersetLine } from './SupersetLine'
+import { turnShare, useTurns } from './hop'
 import { RestStrip, Rim, type Then } from './RestStrip'
 import { WorkoutButton } from './MainButton'
 import { ActionRow, type Act } from './ActionRow'
 import { RoundButton } from '../../ui/RoundButton'
 import { useSwipe } from './useSwipe'
-import { actionFor, memberTag, plateColour, shownSet, type Step } from './model'
+import { actionFor, memberTag, plateColour, roundOf, shownSet, type Step } from './model'
 import { BestMoment, type Best } from './BestMoment'
 import { newBestsOf, useGymMotion } from './moments'
 import { SetList, type SetListActions, type SetListHandle } from './SetList'
@@ -119,6 +121,13 @@ function thanLast(found: NonNullable<ReturnType<typeof againstLast>>, unit: stri
   const reps = top.reps - was.reps
   if (reps) return t(reps > 0 ? 'gym.done.upReps' : 'gym.done.downReps', { count: Math.abs(reps) })
   return t('gym.done.same')
+}
+
+// A superset's name comes up with its plate.
+function ComesIn({ id, still, children }: { id: number; still: boolean; children: ReactNode }) {
+  const { turn, at } = useTurns(id, GYM_MOMENT.hop.nameMs)
+  const style = useAnimatedStyle(() => ({ opacity: still ? 1 : turnShare(at.value, turn) }), [still, turn])
+  return <Animated.View style={[{ flexShrink: 1 }, style]}>{children}</Animated.View>
 }
 
 // The next lift's plate comes in from the right and stays.
@@ -689,6 +698,14 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     </Pressable>
   )
 
+  // A superset's lifts take turns up here every set: one size for all of them, and room for the longest,
+  // or the page would jump with each.
+  const readGroup = groupOf(rows, readIdx)
+  const names = (readGroup ? rows.slice(readGroup.start, readGroup.end + 1) : [read]).map((r) => shortExerciseName(r.exercise.name).length)
+  const longest = Math.max(...names)
+  const titleSize = longest > 26 ? 21 : longest > 18 || small || readGroup ? 23 : 29
+  const twoLines = !!readGroup && longest * titleSize * 0.56 > width - 40 - 88 - 32
+
   const title = (
       <View className="px-5">
         {/* The menu's dots stand in the middle of their box; a picture at the end fills its own. */}
@@ -702,10 +719,13 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
             onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'next' ? 1 : -1)}
             accessibilityLabel={[t('gym.exercises.switcher', { current: readIdx + 1, total: rows.length, name: read.exercise.name }), ...(group && readIdx === exIdx ? [t('workouts.superset.position', { letter: group.letter, position: exIdx - group.start + 1, total: group.end - group.start + 1 })] : []), ...(upNext ? [t('workouts.howTo.next')] : []), muscleLabel(read.exercise.muscle_group), ...(readIdx === exIdx ? [setsDone] : [])].join(', ')}
             className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 active:opacity-60"
+            style={twoLines && !typing ? { minHeight: 60 } : undefined}
           >
-            <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="shrink font-display text-tx-primary" style={{ fontSize: shortExerciseName(read.exercise.name).length > 26 ? 21 : shortExerciseName(read.exercise.name).length > 18 || small ? 23 : 29 }}>{shortExerciseName(read.exercise.name)}</Text>
+            <ComesIn id={readIdx} still={!readGroup || motion.less}>
+              <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-display text-tx-primary" style={{ fontSize: titleSize }}>{shortExerciseName(read.exercise.name)}</Text>
+            </ComesIn>
             {readTag || upNext ? (
-              <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5"><Text className="font-sans-bold text-sm text-tx-inverse">{upNext ? t('workouts.howTo.next') : readTag}</Text></View>
+              <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5" style={readGroup && !upNext ? { backgroundColor: MEMBER[isDark ? 'dark' : 'light'][plateColour(rows, readIdx, false) === 'blue' ? 'blue' : 'bright'] } : undefined}><Text className="font-sans-bold text-sm text-tx-inverse">{upNext ? t('workouts.howTo.next') : readTag}</Text></View>
             ) : null}
           </Pressable>
           {/* While typing, last time stands where the two icons were. */}
@@ -714,6 +734,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
           {typing && !stage.guided ? null : howToButton}
           {typing ? null : menu}
         </View>
+        {typing ? null : <SupersetLine rows={rows} exIdx={readIdx} onOpen={(i) => { haptic.select(); if (howTo) setPick(i); else goTo(i) }} />}
         {row.notes && !howTo && !typing && peek == null ? (
           <Pressable onPress={onNote} accessibilityRole="button" accessibilityLabel={`${t('gym.plate.note')}: ${row.notes}`} className="min-h-[44px] justify-center">
             <AppText variant="caption" color="secondary" numberOfLines={1}>{row.notes}</AppText>
@@ -745,6 +766,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       compact={typing || height < TINY_HEIGHT}
       landing={peek == null ? landing : null}
       onHold={session().holdSaves}
+      member={group && peek == null ? { group: group.start, exIdx, behind: plateColour(rows, exIdx < group.end ? exIdx + 1 : group.start, false), alone: typing } : undefined}
       added={!needsWeight(faceRow.exercise)}
       // A hold stopped by mistake goes on from here; the main button only logs what it has.
       watch={peek == null && !faceSet.completed && (faceInputs.distance || (faceInputs.duration && !!faceSet.duration && faceSet.timer_started_at == null)) ? {
@@ -762,6 +784,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const place = (): string => {
     if (peek != null || !set) return peek != null ? '' : setsDone
     const o = ords[shown.setIdx]
+    const round = o.warmup ? null : roundOf(rows, exIdx, shown.setIdx)
+    if (round) return t('workouts.superset.round', round)
     return o.warmup ? setOrdinalLabel(t, o) : t('gym.plate.setOf', { n: o.ordinal, total: row.sets.filter((s) => !s.is_warmup).length })
   }
   const bestNow = bestLine?.exIdx === exIdx ? bestLine.text : ''

@@ -132,6 +132,14 @@ it('a hold says when its time is reached, and goes on until it is stopped', asyn
   expect(main()).toHaveTextContent('Done! Stop at 0:22')
 })
 
+it('says on the card that it is one half of a superset', async () => {
+  await two()
+  expect(screen.queryByTestId('gym-superset-line')).toBeNull()
+  await act(async () => { useWorkoutSession.setState(({ session: s }) => ({ session: { ...s!, exercises: s!.exercises.map((e) => ({ ...e, superset_group: 1 })) } })) })
+  expect(screen.getByTestId('look-first')).toBeTruthy()
+  expect(screen.getByTestId('gym-superset-line')).toHaveTextContent(/^Superset with .+No rest between$/)
+})
+
 it('after a set without a weight the next one does not ask again', async () => {
   await two()
   await press()

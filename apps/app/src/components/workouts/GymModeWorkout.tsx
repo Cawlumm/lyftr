@@ -47,6 +47,7 @@ import { SupersetSheet, useGroupColors } from './superset'
 import { useClockStart, useLookFirst } from '../../lib/useLookFirst'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { PadContext, PadFoot, putAway } from '../ui/Pad'
+import { SupersetLine } from './gym/SupersetLine'
 import { useGymPad } from './gym/useGymPad'
 
 const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => {
@@ -558,6 +559,7 @@ export function GymModeWorkout() {
           exercise={ex.exercise}
           onReady={() => { haptic.commit(); setUp(ex.exercise_id) }}
           onSwap={() => setSwapFor(activeIdx)}
+          superset={groupOf(session.exercises, activeIdx) ? <SupersetLine rows={session.exercises} exIdx={activeIdx} onOpen={(i) => { haptic.select(); openAt(i) }} /> : null}
           rest={restShown ? <RestStrip small next={0} overWords="" announce={announce} /> : null}
         />
         <View>{notice}</View>

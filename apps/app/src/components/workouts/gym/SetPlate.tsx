@@ -7,17 +7,19 @@ import { decimalMark } from '../../ui/numberLine'
 import { NO_KEYBOARD } from '../../ui/Pad'
 import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
 import { Timer, TimerOff } from '../../ui/icons'
+import { HIDDEN } from '../../ui/hidden'
 import { NO_INPUT_OUTLINE, WEB_BUTTON } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
-import { useMotion } from '../../../lib/useMotion'
 import { useUnitKnown } from '../../../lib/useUnitKnown'
 import { haptic } from '../../../lib/haptics'
-import { GYM_SET as M } from '../../../theme/lyftrMotion'
+import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
 import { UnitLock } from '../../settings/UnitQuestion'
 import { useDistanceText, parseField, valueText, type SetField, type SetFieldValues } from '../SetFields'
 import { useRunningSeconds } from './useRunningSeconds'
 import { useDurationText } from '../../ui/useDurationText'
 import { FACE, SHADOW, SIGN, type PlateColour } from './art'
+import { hopPlace, turnShare, useTurns } from './hop'
+import { useGymMotion } from './moments'
 import type { Landing } from './SetBar'
 
 /** The order the numbers stand on the plate, top first. Which there are is setInputs' business. */
@@ -25,6 +27,8 @@ const ORDER: SetField[] = ['weight', 'distance', 'reps', 'duration']
 export const plateFields = (type: TrackingType): SetField[] => ORDER.filter((f) => setInputs(type)[f])
 
 const SIZE = 360
+// How much of the plate behind shows over the front one.
+const PEEK = GYM_MOMENT.hop.up - (SIZE * (1 - GYM_MOMENT.hop.scale)) / 2
 
 // A press is one step; holding runs, in double steps after a dozen. onPress and onLongPress rather
 // than the touch going down, so a scroll that starts on a grip changes nothing and a screen
@@ -310,21 +314,50 @@ interface Props {
   onHold?: (on: boolean) => void
   /** The exercise needs no weight: what is typed is added to the body's own. */
   added?: boolean
+  /** In a superset: whose plate this is, of which one, and the plate that waits behind it. */
+  member?: { group: number; exIdx: number; behind: PlateColour; /** Its partner is not drawn, for as long as a number is typed. */ alone?: boolean }
 }
+
+/** A plate as it was last seen, to go to the back with its numbers on it. */
+interface Seen { colour: PlateColour; one: boolean; group?: number; texts: { field: SetField; text: string; unit: string; planned: boolean }[] }
+
+// The plate behind the front one: nothing on it can be pressed or read out.
+function StillPlate({ colour, one, texts }: Omit<Seen, 'group'>) {
+  const ink = colour === 'blue' ? PLATE.onBlue : PLATE.onFelt
+  return (
+    <>
+      <Image fadeDuration={0} source={FACE[one ? 'two' : 'four'][colour]} style={{ width: SIZE, height: SIZE }} />
+      {texts.map(({ field, text, unit, planned }, i) => {
+        const lower = i > 0
+        const { left } = place(one, lower)
+        return (
+          <View key={field} style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+            <Text maxFontSizeMultiplier={1.3} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: one ? 216 : lower ? 272 : 52, color: ink, fontSize: one ? 27 : 16 }}>{unit}</Text>
+            <View className="items-center justify-center" style={{ position: 'absolute', left, right: left, top: lower ? 193 : 70, height: 86 }}>
+              <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: numberSize(text, one, lower), color: planned ? `${ink}99` : ink, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{text}</Text>
+            </View>
+          </View>
+        )
+      })}
+    </>
+  )
+}
+
+const WHOLE = { position: 'absolute', left: 0, top: 0, width: SIZE, height: SIZE } as const
 
 // The room the plate last had, so the next one to mount is the right size from its first frame.
 let lastRoom: { width: number; height: number } | undefined
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false }: Props) {
+export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false, member }: Props) {
   const { t } = useTranslation()
-  const { reduced } = useMotion()
+  const { still: reduced, less } = useGymMotion()
   const known = useUnitKnown()
   const window = useWindowDimensions()
   const fontScale = window.fontScale
   const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
-  const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / SIZE))
+  const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / (member && !member.alone ? SIZE + PEEK * 2 : SIZE)))
   const fields = plateFields(type)
   const one = fields.length === 1
   const ink = colour === 'blue' ? PLATE.onBlue : PLATE.onFelt
@@ -399,6 +432,33 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     )
   }
 
+  // In a superset the lift just done goes round to the back and its partner comes forward.
+  const { turn, at } = useTurns(member?.exIdx, GYM_MOMENT.hop.ms)
+  const last = useRef<Seen | null>(null)
+  const [gone, setGone] = useState<{ turn: number; plate: Seen | null }>({ turn: 0, plate: null })
+  if (gone.turn !== turn) setGone({ turn, plate: member && last.current?.group === member.group ? last.current : null })
+  useEffect(() => {
+    last.current = {
+      colour, one, group: member?.group,
+      texts: fields.map((f) => {
+        const own = f === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(f, value, unit)
+        return { field: f, text: own || targets[f] || (f === 'duration' ? '0:00' : '0'), unit: unitName(f), planned: !own }
+      }),
+    }
+  })
+  const hops = !!gone.plate && !less
+  const forward = useAnimatedStyle(() => {
+    const { x, y, scale: by } = hopPlace(hops ? 1 - turnShare(at.value, turn) : 0, -1, SIZE)
+    return { transform: [{ translateX: x }, { translateY: y }, { scale: by }] }
+  }, [hops, turn])
+  const backward = useAnimatedStyle(() => {
+    const { x, y, scale: by } = hopPlace(hops ? turnShare(at.value, turn) : 1, 1, SIZE)
+    return { transform: [{ translateX: x }, { translateY: y }, { scale: by }] }
+  }, [hops, turn])
+  // Over the other until they are apart, under it from there.
+  const over = useAnimatedStyle(() => ({ opacity: hops && turnShare(at.value, turn) < 0.5 ? 1 : 0 }), [hops, turn])
+  const back = gone.plate ?? (member ? { colour: member.behind, one, texts: [] } : null)
+
   const WatchIcon = watch?.running ? TimerOff : Timer
   return (
     <View
@@ -407,6 +467,10 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
       className={`${compact ? 'min-h-[198px]' : 'min-h-[216px]'} flex-1 items-center justify-center`}
     >
       <Animated.View style={[{ position: 'absolute', width: SIZE, height: SIZE }, pressed]}>
+        {member && !member.alone && back ? (
+          <Animated.View testID="gym-plate-behind" pointerEvents="none" {...HIDDEN} style={[WHOLE, backward]}><StillPlate {...back} /></Animated.View>
+        ) : null}
+        <Animated.View style={[WHOLE, forward]}>
         <Image source={SHADOW} fadeDuration={0} style={{ position: 'absolute', left: -45, top: -45, width: 450, height: 450 }} />
         <Image testID={`gym-plate-${colour}`} fadeDuration={0} source={FACE[one ? 'two' : 'four'][colour]} style={{ position: 'absolute', width: SIZE, height: SIZE }} />
         {rim}
@@ -423,6 +487,10 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
             <WatchIcon size={18} color={ink} />
             <Text maxFontSizeMultiplier={1.2} className="font-sans-bold text-sm" style={{ color: ink }}>{t(watch.running ? 'gym.timer.stop' : 'gym.timer.start')}</Text>
           </Pressable>
+        ) : null}
+        </Animated.View>
+        {hops ? (
+          <Animated.View pointerEvents="none" {...HIDDEN} style={[WHOLE, over]}><Animated.View style={[WHOLE, backward]}><StillPlate {...gone.plate!} /></Animated.View></Animated.View>
         ) : null}
       </Animated.View>
     </View>

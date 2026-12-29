@@ -462,7 +462,7 @@ describe('supersets', () => {
   it('tags the members, names the partner, and offers Remove from superset in the menu', async () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getByText('A')).toBeTruthy()
-    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 1 of 2')
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Round 1 of 2')
     expect(screen.getByText('then Row')).toBeTruthy()
     expect(screen.getByLabelText('Straight to Row · set 1, no rest')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))

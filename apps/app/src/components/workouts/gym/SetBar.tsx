@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Image, Platform, Pressable, Text, View } from 'react-native'
 import Svg, { Ellipse } from 'react-native-svg'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { removableSet, setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
+import { groupOf, removableSet, setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
 import { setOrdinalLabel } from '../SetOptionsSheet'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { Minus, Plus } from '../../ui/icons'
 import { SoftEllipse } from '../../ui/SoftEllipse'
 import { Rod } from '../../ui/objects/steel'
-import { PLATE, STEEL } from '../../ui/objects/hues'
+import { MEMBER, PLATE, STEEL } from '../../ui/objects/hues'
 import { useMotion } from '../../../lib/useMotion'
 import { useTheme } from '../../../theme/useTheme'
 import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
@@ -79,12 +79,12 @@ function Threaded({ source, small, arrive }: { source: number; small: boolean; a
 }
 
 // A set still to do: a small ring on the bar.
-function Pip({ small, room }: { small: boolean; room: number }) {
+function Pip({ small, room, colour }: { small: boolean; room: number; /** In a superset: whose set it is. */ colour?: string }) {
   const { isDark } = useTheme()
   const steel = STEEL[isDark ? 'dark' : 'light']
   const { k, mid, w } = sizes(small)
   const d = Math.max(8, Math.min(15 * Math.max(0.8, k), room - 2))
-  return <View testID="gym-set-planned" style={{ position: 'absolute', left: (w - d) / 2 - k / 2, top: mid - d / 2, width: d, height: d, borderRadius: d / 2, borderWidth: d / 5, borderColor: steel.body, backgroundColor: steel.pip }} />
+  return <View testID="gym-set-planned" style={{ position: 'absolute', left: (w - d) / 2 - k / 2, top: mid - d / 2, width: d, height: d, borderRadius: d / 2, borderWidth: d / 5, borderColor: colour ?? steel.body, backgroundColor: steel.pip }} />
 }
 
 // Around the one set the big plate is about: empty until it is done.
@@ -200,6 +200,10 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
 
   const set = (s: Step) => rows[s.exIdx].sets[s.setIdx]
   const source = (s: Step) => SET[bests.has(stepKey(s)) ? 'cream' : plateColour(rows, s.exIdx, set(s).is_warmup)]
+  const member = (s: Step) => {
+    const colour = groupOf(rows, s.exIdx) && plateColour(rows, s.exIdx, false)
+    return colour === 'blue' || colour === 'bright' ? MEMBER[isDark ? 'dark' : 'light'][colour] : undefined
+  }
   const spoken = (s: Step) => {
     const name = setOrdinalLabel(t, setOrdinals(rows[s.exIdx].sets)[s.setIdx])
     const key = set(s).completed
@@ -215,7 +219,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     const on = at >= 0 && stepKey(s) === stepKey(steps[at])
     return (
       <View key={stepKey(s)} pointerEvents="none" style={{ position: 'absolute', top: 0, left, width: w, height }}>
-        {set(s).completed ? <Threaded source={source(s)} small={small} arrive={arrival(s)} /> : on ? null : <Pip small={small} room={room} />}
+        {set(s).completed ? <Threaded source={source(s)} small={small} arrive={arrival(s)} /> : on ? null : <Pip small={small} room={room} colour={member(s)} />}
         {on && (editing || !set(s).completed) ? <Oval small={small} clear={set(s).completed} /> : null}
       </View>
     )
@@ -241,7 +245,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
             <Stop small={small} />
             {steps.map((s, i) => (
               <Closing key={stepKey(s)} from={LEAD + i * apartPitch} to={first + i * gap} small={small} still={closed.still} delay={closed.delay}>
-                {set(s).completed ? <Threaded source={source(s)} small={small} /> : <Pip small={small} room={gap} />}
+                {set(s).completed ? <Threaded source={source(s)} small={small} /> : <Pip small={small} room={gap} colour={member(s)} />}
               </Closing>
             ))}
             <Cap small={small} left={end - 4 * k} />

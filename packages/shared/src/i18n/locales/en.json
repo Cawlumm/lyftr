@@ -1731,7 +1731,10 @@
     "superset": {
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
       "thenStraight": "Straight to {{name}} · {{set}}, no rest",
-      "next": "Next: {{name}}, {{set}}"
+      "next": "Next: {{name}}, {{set}}",
+      "with": "Superset with {{name}}",
+      "noRest": "No rest between",
+      "open": "Goes to {{name}}"
     },
     "timer": {
       "start": "Start timer",
