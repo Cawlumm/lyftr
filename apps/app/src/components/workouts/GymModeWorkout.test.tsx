@@ -53,6 +53,10 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   const view = await render(<GymModeWorkout />)
   await act(async () => { jest.advanceTimersByTime(15_000) })
 
+  // Started first, so a stray tap in the rest logs nothing.
+  await fireEvent.press(screen.getByText('Start set 2'))
+  expect(useWorkoutSession.getState().session!.exercises[0].sets[1].completed).toBe(false)
+  await act(async () => { jest.advanceTimersByTime(1000) })
   await fireEvent.press(screen.getByText('Set 2 done'))
 
   const state = useWorkoutSession.getState()
@@ -61,7 +65,7 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   expect(state.restSetIdx).toBe(1)
   expect(state.restEndsAt).toBe(Date.now() + 90_000)
   expect(state.restPausedRemainingMs).toBeNull()
-  expect(screen.getByText('Set 3 done')).toBeTruthy()
+  expect(screen.getByText('Start set 3')).toBeTruthy()
 
   // Undoing the set that owns the new timer still clears that timer: a tap on its plate, then Not done.
   await fireEvent.press(screen.getByLabelText('Set 2, done, resting'))
@@ -445,6 +449,7 @@ describe('supersets', () => {
     await fireEvent.press(screen.getByText('Set 1 done'))
     expect(pos()).toEqual(['exercise', 1, 0, false])
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Row, set 1'))
+    await act(async () => { jest.advanceTimersByTime(1000) })
 
     await fireEvent.press(screen.getByText('Set 1 done'))
     expect(pos()).toEqual(['exercise', 0, 1, true])
@@ -487,7 +492,7 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
     expect(screen.getByText('1:15')).toBeTruthy()
-    expect(screen.getByText('Set 2 done')).toBeTruthy()
+    expect(screen.getByText('Start set 2')).toBeTruthy()
     await view.unmount()
   })
 

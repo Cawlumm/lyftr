@@ -44,7 +44,7 @@ import { HollowPlate, SetPlate } from './SetPlate'
 import { plateNumberText, shortWords } from './words'
 import { SetBar, stepKey, type Landing } from './SetBar'
 import { RestStrip, Rim, type Then } from './RestStrip'
-import { MainButton } from './MainButton'
+import { WorkoutButton } from './MainButton'
 import { ActionRow, type Act } from './ActionRow'
 import { RoundButton } from '../../ui/RoundButton'
 import { useSwipe } from './useSwipe'
@@ -55,6 +55,8 @@ import { SetList, type SetListActions, type SetListHandle } from './SetList'
 
 // Two sets logged within this are one breath: the plate is simply on the bar.
 const QUICK_MS = 700
+// A second tap this soon after the button did something is the same tap.
+const DOUBLE_MS = 400
 // Under this a phone gets the smaller bar, strip and button.
 const SHORT_HEIGHT = 760
 // Under this the plate needs every line: the top one goes while the keys are up, and the slot is lower.
@@ -82,6 +84,10 @@ const rowsNow = () => session().session?.exercises ?? []
 const openHowTo = () => session().setGymState('exercise-info', session().gymExIdx, session().gymSetIdx)
 const closeHowTo = () => session().setGymState('exercise', session().gymExIdx, session().gymSetIdx)
 const howToOpen = () => session().gymPhase === 'exercise-info'
+const restRuns = () => {
+  const { restEndsAt, restPausedRemainingMs } = session()
+  return restPausedRemainingMs != null || (restEndsAt != null && restEndsAt > Date.now())
+}
 
 // The numbers a set would be saved with if it were ticked now. With the unit unknown no weight or
 // distance is among them.
@@ -202,6 +208,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const setEdit = (next: typeof edit) => { editRef.current = next; setEditState(next) }
   const [landing, setLanding] = useState<Landing | null>(null)
   const lastLog = useRef(0)
+  const lastStart = useRef(0)
   // The set whose weight was asked for: pressing again logs it without one.
   const asked = useRef('')
   const [, setAsked] = useState('')
@@ -401,9 +408,6 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     const all = rowsNow()
     const i = now.gymExIdx
     if (!all[i]) return
-    // Logging puts How to away: then the plate and the rest are what counts.
-    const wasReading = howToOpen()
-    if (wasReading) closeHowTo()
     const picked = editRef.current
     const at = shownSet(all[i].sets, now.gymSetIdx, picked?.exIdx === i ? picked.setIdx : null)
     const current = all[i].sets[at.setIdx]
@@ -412,7 +416,24 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     // The second tap of a double tap is not the answer to what the first one asked.
     const asking = all[i].sets[at.setIdx]
     if (weightAsked && !(asking?.actual_weight > 0) && Date.now() - askedAt.current < QUICK_MS) return
+    const does = actionFor(all, i, at, weightAsked)
+    // A tick in the list names its set, so it is always meant.
+    const ticked = fromList.current
+    const again = Date.now() - Math.max(lastLog.current, lastStart.current) < DOUBLE_MS
+    if (again && !ticked && (does === 'log' || does === 'hold' || does === 'next')) return
+    // Logging puts How to away: then the plate and the rest are what counts.
+    const wasReading = howToOpen()
+    if (wasReading) closeHowTo()
     setMoment(null)
+    // A tap in the rest starts the set; only the next one says it was done.
+    if (does === 'log' && !ticked && restRuns()) {
+      lastStart.current = Date.now()
+      haptic.tap()
+      pad.close()
+      now.clearRest()
+      announce(t('gym.plate.started', { set: setOrdinalLabel(t, setOrdinals(all[i].sets)[at.setIdx]) }))
+      return
+    }
     const focus = (field: 'weight' | 'reps') => {
       if (drawnKeys) { pad.open(gymFieldId(i, at.setIdx, field)); return }
       if (listOnly || fromList.current) { listRef.current?.focus(i, at.setIdx, field); return }
@@ -420,7 +441,6 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       if (wasReading) setTimeout(() => inputsAt.current[field]?.focus())
       else inputsAt.current[field]?.focus()
     }
-    const does = actionFor(all, i, at, weightAsked)
     if (does !== 'weight' && does !== 'reps') pad.close()
     switch (does) {
       case 'back': setEdit(null); Keyboard.dismiss(); return
@@ -534,6 +554,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
         return t('gym.plate.setDone', { n: nth })
     }
   })()
+  // While the rest runs the button starts the set, and looks like it: logging is for afterwards.
+  const start = action === 'log' && set ? (set.is_warmup ? t('gym.plate.startWarmup') : t('gym.plate.startSet', { n: nth })) : action === 'hold' ? label : ''
   // With the plate out of sight the button names what it logs.
   const logs = ((): string => {
     if (!howTo || action !== 'log' || !set) return label
@@ -779,11 +801,9 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const restGroup = restEx >= 0 ? groupOf(rows, restEx) : null
   const restOver = restEx >= 0 && rows.slice(restGroup?.start ?? restEx, (restGroup?.end ?? restEx) + 1).every((r) => exerciseDone(r.sets))
   const afterRest = restOver ? nextOpenExercise(rows, restGroup?.end ?? restEx) : -1
-  // Someone new is told what the clock is for, and which set it leads to.
-  const restSet = stage.guided && set && !ords[shown.setIdx].warmup ? t('gym.first.rest', { n: ords[shown.setIdx].ordinal, total: row.sets.filter((s) => !s.is_warmup).length }) : ''
   // The strip does not say a lift that is on screen already: the next one's, or the one being done.
   const said = (i: number) => (action === 'next' && i === nextIdx) || i === face
-  const restNext = afterRest >= 0 ? (said(afterRest) ? '' : nextWords(afterRest)) : restSet
+  const restNext = afterRest >= 0 && !said(afterRest) ? nextWords(afterRest) : ''
   const restStrip = (
     <RestStrip
       next={nextRest}
@@ -792,7 +812,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       onLength={peek == null ? onRestLength : undefined}
       then={then}
       upNext={restNext}
-      overWords={(afterRest >= 0 && restNext) || (set ? place() : nextIdx >= 0 && !said(nextIdx) ? nextWords(nextIdx) : '')}
+      overWords={restNext || (set ? place() : nextIdx >= 0 && !said(nextIdx) ? nextWords(nextIdx) : '')}
       announce={announce}
     />
   )
@@ -884,7 +904,8 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
         <View testID="gym-foot" className="flex-row items-center" style={{ gap: 10 }}>
           {plain ? null : keys.away ? <PutAway pad={pad} size={knob} /> : <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />}
           <View className="min-w-0 flex-1">
-            <MainButton
+            <WorkoutButton
+              rest={start && !typed && !next ? { label: start, say: [start, savedWords(row, set!, unit, t)].filter(Boolean).join(', ') } : undefined}
               // The set is still to be done: with the keys up the first one is not logged by its button.
               label={typed ? t('gym.plate.ok') : next ?? logs}
               say={typed ? t('gym.plate.ok') : next ?? say}

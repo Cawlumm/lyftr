@@ -139,6 +139,9 @@ it('after a set without a weight the next one does not ask again', async () => {
   expect(main()).toHaveTextContent('Log without weight')
   await press()
   await wait(1000)
+  // Its rest runs; then it is the set, with no question about the weight.
+  expect(main()).toHaveTextContent('Start set 2')
+  await press()
   expect(main()).toHaveTextContent('Set 2 done')
 })
 

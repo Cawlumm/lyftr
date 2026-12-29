@@ -38,6 +38,12 @@ const store = () => useWorkoutSession.getState()
 const done = (ex = 0) => store().session!.exercises[ex].sets.map((s) => s.completed)
 const main = () => screen.getByTestId('gym-main-button')
 const press = () => fireEvent.press(main())
+// A set as a person logs it: the rest before it is over with first, and no two taps are one.
+const log = async () => {
+  await wait(1000)
+  if (store().restEndsAt != null) { await press(); await wait(1000) }
+  await press()
+}
 // The name's own actions, which a screen reader offers in place of the swipe.
 const turn = (actionName: 'next' | 'previous') => fireEvent(screen.getByTestId('gym-exercise-switcher'), 'accessibilityAction', { nativeEvent: { actionName } })
 // A finger across the plate, through the view's own responder handlers as RN's touch system would.
@@ -85,21 +91,54 @@ describe('the main button', () => {
     for (let i = 0; i < 5; i++) {
       heights.add(StyleSheet.flatten(main().props.style).height as number)
       words.push(main().props.accessibilityLabel)
-      await press()
-      await wait(1000)
+      await log()
     }
     expect(heights.size).toBe(1)
     expect(words[0]).toBe('Set 1 done, 185 lb × 8')
+    expect(words[1]).toBe('Start set 2, 185 lb × 8')
     expect(words.slice(4)).toEqual(['Next: Overhead Press'])
   })
 
-  it('counts eight presses in one frame as seven sets and one move on', async () => {
+  it('counts eight presses in one frame as one set, and leaves its rest running', async () => {
     await two()
     const button = main()
     await act(async () => { for (let i = 0; i < 8; i++) button.props.onClick?.({ nativeEvent: {} }) })
-    expect(done()).toEqual([true, true, true, true])
-    expect(done(1)).toEqual([true, true, true])
-    expect(screen.getByText('Finish workout')).toBeTruthy()
+    expect(done()).toEqual([true, false, false, false])
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('logs nothing while the rest runs: the first tap starts the set, a double tap no more than that', async () => {
+    await two()
+    await press()
+    await wait(1000)
+    expect(main()).toHaveTextContent('Start set 2')
+    expect(StyleSheet.flatten(main().props.style).backgroundColor).toBe('transparent')
+    await press()
+    await press()
+    expect(done()).toEqual([true, false, false, false])
+    expect(store().restEndsAt).toBeNull()
+    expect(main()).toHaveTextContent('Set 2 done')
+    expect(StyleSheet.flatten(main().props.style).backgroundColor).not.toBe('transparent')
+    await wait(1000)
+    await press()
+    expect(done()).toEqual([true, true, false, false])
+  })
+
+  it('says a paused rest is one too, and logs again by itself once a rest is over', async () => {
+    await two()
+    await press()
+    await fireEvent.press(screen.getByLabelText('Pause rest timer'))
+    expect(main()).toHaveTextContent('Start set 2')
+    await fireEvent.press(screen.getByLabelText('Resume rest timer'))
+    await wait(120_500)
+    expect(main()).toHaveTextContent('Set 2 done')
+  })
+
+  it('a double tap does not log both halves of a superset round', async () => {
+    await open(exercise(1, 'Bench Press', sets(2), { superset_group: 1 }), exercise(2, 'Row', sets(2), { superset_group: 1 }))
+    await press()
+    await press()
+    expect([done(), done(1)]).toEqual([[true, false], [false, false]])
   })
 
   it('buzzes a set, and doubly the last of an exercise', async () => {
@@ -108,14 +147,14 @@ describe('the main button', () => {
     await open(exercise(1, 'Bench Press', sets(2)))
     await press()
     expect([commit.mock.calls.length, success.mock.calls.length]).toEqual([1, 0])
-    await press()
+    await log()
     expect([commit.mock.calls.length, success.mock.calls.length]).toEqual([1, 1])
     commit.mockRestore(); success.mockRestore()
   })
 })
 
 describe('rest', () => {
-  it('never takes the screen: the next set ends it and starts its own', async () => {
+  it('never takes the screen: the next set starts its own', async () => {
     await two()
     expect(screen.getByText('Rest 2:00')).toBeTruthy()
     await press()
@@ -123,7 +162,7 @@ describe('rest', () => {
     expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
     expect(screen.getByTestId('gym-rest-clock').props.children).toBe('0:07')
     expect(screen.getByTestId('gym-rim', { includeHiddenElements: true })).toBeTruthy()
-    await press()
+    await log()
     expect([store().restSetIdx, screen.getByTestId('gym-rest-clock').props.children]).toEqual([1, '2:00'])
     await fireEvent.press(screen.getByLabelText('Pause rest timer'))
     expect(store().restPausedRemainingMs).not.toBeNull()
@@ -165,8 +204,7 @@ describe('rest', () => {
     await open(exercise(1, 'Bench Press', sets(2)))
     await press()
     expect(store().restEndsAt).not.toBeNull()
-    await wait(1000)
-    await press()
+    await log()
     expect(store().restEndsAt).toBeNull()
     expect(screen.queryByTestId('gym-rest-clock')).toBeNull()
     expect(screen.getByText('Finish workout')).toBeTruthy()
@@ -206,7 +244,7 @@ describe('on the phone', () => {
     await act(async () => { store().removeSet(0, 2) })
     await fireEvent.press(screen.getByTestId('gym-undo'))
     expect([store().session!.exercises[0].sets.length, store().gymSetIdx]).toEqual([4, 1])
-    expect(screen.getByText('Set 2 done, 185 lb × 8'.split(',')[0])).toBeTruthy()
+    expect(main()).toHaveTextContent('Start set 2')
   })
 
   it('says its last ten seconds in a colour that reads', async () => {
@@ -233,7 +271,7 @@ describe('the one place under the plate', () => {
     expect(inSlot().getByTestId('gym-rest-clock')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Skip'))
     expect(inSlot().getByTestId('gym-first-time')).toBeTruthy()
-    await press()
+    await log()
     await fireEvent.press(screen.getByLabelText('Skip'))
     expect(inSlot().queryByTestId('gym-first-time')).toBeNull()
     expect(inSlot().getByTestId('gym-rest-line')).toBeTruthy()
@@ -284,14 +322,19 @@ describe('the row under it', () => {
   it('undo takes the last set back, from wherever one is, with the rest it had ended', async () => {
     await two()
     await press()
-    await wait(36_000)
-    await press()
+    await wait(35_500)
+    // Ticked in the list, which needs no start.
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'list' } }))
+    await wait(500)
+    await fireEvent.press(screen.getByLabelText('Complete set 2, Bench Press'))
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'gym' } }))
+    await wait(500)
     await wait(1100)
     await turn('next')
     await fireEvent.press(screen.getByLabelText('Undo'))
     expect([store().gymExIdx, store().gymSetIdx, ...done()]).toEqual([0, 1, true, false, false, false])
     expect(screen.getByTestId('gym-rest-clock').props.children).toBe('1:23')
-    expect(screen.getByText('Set 2 done')).toBeTruthy()
+    expect(main()).toHaveTextContent('Start set 2')
   })
 
   it('has nothing to undo before a set', async () => {
@@ -305,14 +348,14 @@ describe('the row under it', () => {
 
   it('changing a done set changes only it and keeps it done', async () => {
     await open(exercise(1, 'Bench Press', sets(4)))
-    for (let i = 0; i < 3; i++) await press()
+    for (let i = 0; i < 3; i++) await log()
     await fireEvent.press(screen.getByLabelText(/^Set 2, done/))
     await fireEvent.press(screen.getByLabelText('Increase reps'))
     expect(screen.getByText('Back to set 4')).toBeTruthy()
     for (const name of ['Not done', 'Warm-up', 'RPE', 'Remove']) expect(screen.getByLabelText(name)).toBeTruthy()
     await press()
     expect(store().session!.exercises[0].sets.map((s) => [s.actual_reps, s.completed])).toEqual([[8, true], [9, true], [8, true], [8, false]])
-    expect(screen.getByText('Set 4 done')).toBeTruthy()
+    expect(main()).toHaveTextContent('Start set 4')
   })
 })
 
@@ -436,7 +479,7 @@ describe('the plate and the bar', () => {
 
   it('packs the done plates when there are more than six, and steps back through them', async () => {
     await open(exercise(1, 'Back Squat', sets(8)))
-    for (let i = 0; i < 4; i++) await press()
+    for (let i = 0; i < 4; i++) await log()
     const bar = () => within(screen.getByTestId('gym-set-bar'))
     expect(bar().getByLabelText('4 done')).toBeTruthy()
     expect(bar().getByLabelText('3 to go')).toBeTruthy()
@@ -455,15 +498,15 @@ describe('the plate and the bar', () => {
     )
     await press()
     expect([store().gymExIdx, store().restEndsAt]).toEqual([1, null])
-    await press()
+    await log()
     expect([store().gymExIdx, store().restEndsAt != null]).toEqual([0, true])
-    await press()
+    await log()
     expect([store().gymExIdx, store().restEndsAt]).toEqual([1, null])
   })
 
   it('at sixteen sets and four moves on, ends at Finish, which saves with no question', async () => {
     await open(exercise(1, 'A', sets(4)), exercise(2, 'B', sets(3)), exercise(3, 'C', sets(3)), exercise(4, 'D', sets(3)), exercise(5, 'E', sets(3)))
-    for (let i = 0; i < 16 + 4; i++) await press()
+    for (let i = 0; i < 16 + 4; i++) await log()
     expect(store().session!.exercises.flatMap((e) => e.sets).every((s) => s.completed)).toBe(true)
     const finish = jest.spyOn(finishModule, 'finishWorkout').mockReturnValue(new Promise(() => {}))
     // Not at once: a double tap on the last set is not an answer to Finish.

@@ -1746,6 +1746,9 @@
       "warmupDone": "Warm-up done",
       "runDone": "Run done",
       "startHold": "Start the hold",
+      "startSet": "Start set {{n}}",
+      "startWarmup": "Start warm-up",
+      "started": "{{set}} started",
       "stopAt": "Stop at {{time}}",
       "next": "Next: {{name}}",
       "finish": "Finish workout",
@@ -1816,8 +1819,7 @@
       "do_one": "Do {{count}}, then tap here.",
       "do_other": "Do {{count}}, then tap here.",
       "hold": "Get into position, then tap to start. Hold for {{time}}.",
-      "stop": "Hold for {{time}}, then tap to stop.",
-      "rest": "Rest. Then set {{n}} of {{total}}."
+      "stop": "Hold for {{time}}, then tap to stop."
     },
     "unit": {
       "change": "Weight in {{unit}}. Change to {{other}}"

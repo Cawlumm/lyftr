@@ -1802,6 +1802,9 @@
       "warmupDone": "Calentamiento hecho",
       "runDone": "Carrera hecha",
       "startHold": "Empezar",
+      "startSet": "Iniciar serie {{n}}",
+      "startWarmup": "Iniciar calentamiento",
+      "started": "En marcha: {{set}}",
       "stopAt": "Parar en {{time}}",
       "next": "Siguiente: {{name}}",
       "finish": "Terminar entrenamiento",
@@ -1878,8 +1881,7 @@
       "do_other": "Haz {{count}} y toca aquí.",
       "do_many": "Haz {{count}} y toca aquí.",
       "hold": "Colócate y toca para empezar. Aguanta {{time}}.",
-      "stop": "Aguanta {{time}} y toca para parar.",
-      "rest": "Descansa. Después, la serie {{n}} de {{total}}."
+      "stop": "Aguanta {{time}} y toca para parar."
     },
     "unit": {
       "change": "Peso en {{unit}}. Cambiar a {{other}}"

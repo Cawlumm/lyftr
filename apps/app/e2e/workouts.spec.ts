@@ -486,13 +486,20 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await button(page, 'Shorten rest by 15 seconds').click()
     await button(page, 'Shorten rest by 15 seconds').click()
 
-    // The next set remains loggable without first skipping the previous rest.
+    // The button is no set while the rest runs: it starts the next one, and then logs it.
+    await expect(complete).toHaveText('Start set 2')
     await complete.click()
-    await expect(complete).toHaveText('Set 3 done')
+    await expect(complete).toHaveText('Set 2 done')
+    await page.waitForTimeout(500)
+    await complete.click()
+    await expect(complete).toHaveText('Start set 3')
     await expect(dialog(page).getByText(/^1:(?:2[0-9]|30)$/)).toBeVisible()
     await button(page, 'Pause rest timer').click()
     await expect(button(page, 'Resume rest timer')).toBeVisible()
 
+    await complete.click()
+    await expect(complete).toHaveText('Set 3 done')
+    await page.waitForTimeout(500)
     await complete.click()
     await expect(complete).toHaveText('Finish workout')
     // Nothing is left to do, so no rest runs on.
