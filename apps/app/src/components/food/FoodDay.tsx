@@ -274,7 +274,7 @@ export function FoodDay() {
           />
         )
       })}
-      {!isToday && counted.length ? (
+      {!isToday && (answered || error) && counted.length ? (
         <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} disabled={copying} onPress={() => { void copyDay.run() }} />
       ) : null}
       {answered && target === undefined ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}

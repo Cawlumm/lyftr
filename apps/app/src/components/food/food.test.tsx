@@ -487,3 +487,34 @@ it('copy meal is hidden when the meal has only rejected entries', async () => {
   await fireEvent.press(await screen.findByRole('button', { name: /^Dinner, 0 kcal/ }))
   expect(screen.queryByRole('button', { name: 'Copy Dinner to today' })).toBeNull()
 })
+
+it('copy day is hidden while the day is still loading even with pending entries, and appears once loaded', async () => {
+  const prev = yesterdayStr()
+  let resolvePrev!: (list: any[]) => void
+  jest.spyOn(client.foodAPI, 'list').mockImplementation((d?: any) => (
+    d === prev ? new Promise((resolve) => { resolvePrev = resolve }) : Promise.resolve([])
+  ))
+  await useLogOutbox.getState().enqueue(outboxFood('p-loading', 'Banana', 90, 'snacks', 'pending', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await waitFor(() => expect(client.foodAPI.list).toHaveBeenLastCalledWith(prev))
+  expect(screen.queryByRole('button', { name: i18n.t('food.day.copyDay') })).toBeNull()
+
+  await act(async () => { resolvePrev([]) })
+  expect(await screen.findByRole('button', { name: i18n.t('food.day.copyDay') })).toBeTruthy()
+})
+
+it('copy day is shown for pending entries after loading fails', async () => {
+  const prev = yesterdayStr()
+  jest.spyOn(client.foodAPI, 'list').mockImplementation(async (d?: any) => {
+    if (d === prev) throw new Error('offline')
+    return []
+  })
+  await useLogOutbox.getState().enqueue(outboxFood('p-error', 'Banana', 90, 'snacks', 'pending', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await waitFor(() => expect(screen.getByText(i18n.t('food.diary.loadFailed'))).toBeTruthy())
+  expect(screen.getByRole('button', { name: i18n.t('food.day.copyDay') })).toBeTruthy()
+})
