@@ -26,7 +26,7 @@ func setJWTSecret(t *testing.T, secret string) {
 
 func TestTokenPairRoundTrip(t *testing.T) {
 	setJWTSecret(t, testSecret)
-	access, refresh, err := GenerateTokenPair(42, "lifter@example.com", 1)
+	access, refresh, err := GenerateTokenPair(42, "lifter@example.com", 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +35,8 @@ func TestTokenPairRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", typ, err)
 		}
-		if c.UserID != 42 || c.Email != "lifter@example.com" || c.Type != typ {
-			t.Errorf("%s: got user %d, email %q, type %q", typ, c.UserID, c.Email, c.Type)
+		if c.UserID != 42 || c.Email != "lifter@example.com" || c.Type != typ || c.TokenVersion != 3 {
+			t.Errorf("%s: got user %d, email %q, type %q, version %d", typ, c.UserID, c.Email, c.Type, c.TokenVersion)
 		}
 	}
 }
