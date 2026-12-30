@@ -168,69 +168,26 @@ func scanExercise(row scanner, e *models.Exercise) error {
 	return nil
 }
 
-// searchRank is the one place a search is ordered by relevance (three ? = the query): exact
-// name, then name starts with it, then a word in the name starts with it, then the rest;
-// callers sort by name within a tier. Only a space counts as a word boundary, so "Push-up" is
-// not found by "up" in tier 2. The clients render the server's order as it comes.
-const searchRank = `CASE WHEN fold(` + localizedName + `) = ? THEN 0
-		WHEN instr(fold(` + localizedName + `), ?) = 1 THEN 1
-		WHEN instr(fold(` + localizedName + `), ' ' || ?) > 0 THEN 2
-		ELSE 3 END`
-
 func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	locale := NormalizeLocale(f.Locale)
 	f.Query = strings.TrimSpace(f.Query)
 	sel, args := exerciseSelect(locale, f.UserID)
-	q := sel + ` WHERE e.upstream_missing_at IS NULL`
-	if f.Mine {
-		q += " AND e.owner_user_id = ? AND e.archived_at IS NULL"
-		args = append(args, f.UserID)
-	} else if f.Yours {
-		// A row the catalog stopped listing stays for whoever has history on it.
-		// What was logged, and when last, is read once for the whole list, not once per exercise.
-		q = sel + ` LEFT JOIN (SELECT we.exercise_id, MAX(substr(w.started_at, 1, 19)) AS last_at
-			FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
-			WHERE w.user_id = ? GROUP BY we.exercise_id) done ON done.exercise_id = e.id
-			WHERE (done.exercise_id IS NOT NULL
-			OR (e.owner_user_id = ? AND e.archived_at IS NULL))
-			AND (e.owner_user_id IS NULL OR (e.owner_user_id = ? AND e.archived_at IS NULL))`
-		args = append(args, f.UserID, f.UserID, f.UserID)
-	} else {
-		q += " AND e.owner_user_id IS NULL"
-	}
+	where, whereArgs, doneJoin, doneArgs := exerciseListWhere(f)
 	if f.Query != "" {
-		query := strings.ToLower(f.Query)
-		q += ` AND (instr(fold(e.name), ?) > 0 OR EXISTS (SELECT 1 FROM exercise_translations t WHERE t.exercise_id = e.id AND t.locale IN (?, ?) AND instr(fold(t.name), ?) > 0))`
-		args = append(args, query, locale, BaseLanguage(locale), query)
-	}
-	if f.MuscleGroup != "" {
-		// A comma-separated list is a body part: any of its muscles.
-		muscles := strings.Split(f.MuscleGroup, ",")
-		q += " AND e.muscle_group IN (?" + strings.Repeat(",?", len(muscles)-1) + ")"
-		for _, m := range muscles {
-			args = append(args, strings.TrimSpace(m))
-		}
-	}
-	if f.Category != "" {
-		q += " AND e.category = ?"
-		args = append(args, f.Category)
-	}
-	if f.Equipment != "" {
-		q += " AND e.equipment = ?"
-		args = append(args, f.Equipment)
+		return s.searchList(f, locale, sel, args, doneJoin, doneArgs, where, whereArgs)
 	}
 	order := localizedName + ", e.id"
-	if f.Query != "" {
-		order = searchRank + ", " + localizedName + ", e.id"
-		folded := strings.ToLower(f.Query)
-		args = append(args, folded, folded, folded)
-	} else if f.Yours && !f.Mine {
+	if f.Yours && !f.Mine {
 		order = `done.last_at DESC, ` + order
 	}
-	q += " ORDER BY " + order + " LIMIT ? OFFSET ?"
-	args = append(args, f.Limit, f.offset())
+	q := sel + doneJoin + " WHERE " + where + " ORDER BY " + order + " LIMIT ? OFFSET ?"
+	allArgs := make([]any, 0, len(args)+len(doneArgs)+len(whereArgs)+2)
+	allArgs = append(allArgs, args...)
+	allArgs = append(allArgs, doneArgs...)
+	allArgs = append(allArgs, whereArgs...)
+	allArgs = append(allArgs, f.Limit, f.offset())
 
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.db.Query(q, allArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +201,46 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 		exercises = append(exercises, e)
 	}
 	return exercises, rows.Err()
+}
+
+// exerciseListWhere is the WHERE clause, joins and arguments shared by List and its search:
+// what the caller may see, their own rows, and the taxonomy filters.
+func exerciseListWhere(f ExerciseFilter) (where string, whereArgs []any, doneJoin string, doneArgs []any) {
+	where = "e.upstream_missing_at IS NULL"
+	if f.Mine {
+		where += " AND e.owner_user_id = ? AND e.archived_at IS NULL"
+		whereArgs = append(whereArgs, f.UserID)
+	} else if f.Yours {
+		// A row the catalog stopped listing stays for whoever has history on it.
+		// What was logged, and when last, is read once for the whole list, not once per exercise.
+		doneJoin = ` LEFT JOIN (SELECT we.exercise_id, MAX(substr(w.started_at, 1, 19)) AS last_at
+			FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
+			WHERE w.user_id = ? GROUP BY we.exercise_id) done ON done.exercise_id = e.id`
+		doneArgs = append(doneArgs, f.UserID)
+		where += ` AND (done.exercise_id IS NOT NULL
+			OR (e.owner_user_id = ? AND e.archived_at IS NULL))
+			AND (e.owner_user_id IS NULL OR (e.owner_user_id = ? AND e.archived_at IS NULL))`
+		whereArgs = append(whereArgs, f.UserID, f.UserID)
+	} else {
+		where += " AND e.owner_user_id IS NULL"
+	}
+	if f.MuscleGroup != "" {
+		// A comma-separated list is a body part: any of its muscles.
+		muscles := strings.Split(f.MuscleGroup, ",")
+		where += " AND e.muscle_group IN (?" + strings.Repeat(",?", len(muscles)-1) + ")"
+		for _, m := range muscles {
+			whereArgs = append(whereArgs, strings.TrimSpace(m))
+		}
+	}
+	if f.Category != "" {
+		where += " AND e.category = ?"
+		whereArgs = append(whereArgs, f.Category)
+	}
+	if f.Equipment != "" {
+		where += " AND e.equipment = ?"
+		whereArgs = append(whereArgs, f.Equipment)
+	}
+	return
 }
 
 // Get returns one exercise, or sql.ErrNoRows if not found or if it is another user's

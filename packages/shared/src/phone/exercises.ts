@@ -12,8 +12,8 @@ import { defaultTrackingType } from './trackingDefault'
 
 // Exercises on the phone: the bundled list, the person's own (kind 'exercise', uid = their lasting
 // id) and their choice of how a bundled one is tracked (kind 'tracking'). The rules for own ones are
-// the server's (controllers/exercises.go, stores/exercise_custom.go). The search is wider than the
-// server's: accents, word order and everyday words.
+// the server's (controllers/exercises.go, stores/exercise_custom.go). The search matches the
+// server's (stores/exercise_search.go): accents, word order and everyday words.
 
 /** The server's answer and the lasting id, which the client's type does not name yet. */
 export type PhoneExercise = Exercise & { uid: string }
@@ -40,6 +40,8 @@ const EVERYDAY: Record<string, string[]> = {
   ohp: ['shoulder press', 'military press'],
   'pec deck': ['butterfly'],
   'pec fly': ['butterfly'],
+  'seated row': ['seated cable rows'],
+  'chest fly': ['dumbbell flyes', 'butterfly'],
   rdl: ['romanian deadlift'],
   'chin up': ['chin'],
   'abs crunch': ['crunch'],
@@ -298,13 +300,24 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           if (muscles.length && !muscles.includes(exercise.muscle_group)) return []
           if (category && exercise.category !== category) return []
           if (equipment && exercise.equipment !== equipment) return []
-          const ranks = searches.flatMap((s) => names.map((n) => rank(n, s))).filter((r): r is number => r !== null)
-          if (searches.length && !ranks.length) return []
-          return [{ exercise, rank: ranks.length ? Math.min(...ranks) : 0 }]
+          let bestRank: number | null = null
+          let bestWord = 0
+          for (const [word, s] of searches.entries()) {
+            const ranks = names.map((n) => rank(n, s)).filter((r): r is number => r !== null)
+            if (!ranks.length) continue
+            const found = Math.min(...ranks)
+            if (bestRank === null || found < bestRank || (found === bestRank && word < bestWord)) {
+              bestRank = found
+              bestWord = word
+            }
+          }
+          if (searches.length && bestRank === null) return []
+          return [{ exercise, rank: bestRank ?? 0, word: bestWord }]
         })
         const logged = (e: PhoneExercise) => (!q && p.yours && !p.mine ? last.get(e.uid) ?? '' : '')
         hits.sort((a, b) =>
           a.rank - b.rank ||
+          a.word - b.word ||
           logged(b.exercise).localeCompare(logged(a.exercise)) ||
           a.exercise.name.localeCompare(b.exercise.name) ||
           a.exercise.id - b.exercise.id)

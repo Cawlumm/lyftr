@@ -1,0 +1,54 @@
+{
+ "rule":"exerciseSearch",
+ "cases":[
+  {
+   "name":"plank ranks exact, prefix, word, then the rest",
+   "input":{"query":"plank","exercises":[{"name":"Weighted Plank"},{"name":"Side Plank"},{"name":"Planking Row"},{"name":"Plank"},{"name":"Plank Jack"},{"name":"Zebra Plank Hold"},{"name":"Deplanked"}]},
+   "answer":["Plank","Plank Jack","Planking Row","Side Plank","Weighted Plank","Zebra Plank Hold","Deplanked"]
+  },
+  {"name":"sit up finds Sit-Up","input":{"query":"sit up","exercises":[{"name":"Sit-Up"},{"name":"Pushups"}]},"answer":["Sit-Up"]},
+  {"name":"situp finds Sit-Up without the hyphen","input":{"query":"situp","exercises":[{"name":"Sit-Up"},{"name":"Pushups"}]},"answer":["Sit-Up"]},
+  {"name":"curl barbell reads past word order","input":{"query":"curl barbell","exercises":[{"name":"Barbell Curl"},{"name":"Dumbbell Curl"},{"name":"Barbell Bench Press"}]},"answer":["Barbell Curl"]},
+  {
+   "name":"overhead press finds a shoulder press",
+   "input":{"query":"overhead press","exercises":[{"name":"Dumbbell Shoulder Press"},{"name":"Shoulder Press - With Bands"},{"name":"Barbell Bench Press"}]},
+   "answer":["Shoulder Press - With Bands","Dumbbell Shoulder Press"]
+  },
+  {
+   "name":"ohp finds the same shoulder press",
+   "input":{"query":"ohp","exercises":[{"name":"Dumbbell Shoulder Press"},{"name":"Shoulder Press - With Bands"},{"name":"Barbell Bench Press"}]},
+   "answer":["Shoulder Press - With Bands","Dumbbell Shoulder Press"]
+  },
+  {"name":"pec deck finds Butterfly","input":{"query":"pec deck","exercises":[{"name":"Butterfly"},{"name":"Dumbbell Flyes"}]},"answer":["Butterfly"]},
+  {"name":"pec fly finds Butterfly","input":{"query":"pec fly","exercises":[{"name":"Butterfly"},{"name":"Dumbbell Flyes"}]},"answer":["Butterfly"]},
+  {
+   "name":"seated row finds Seated Cable Rows first",
+   "input":{"query":"seated row","exercises":[{"name":"Seated One-arm Cable Pulley Rows"},{"name":"Seated Cable Rows"}]},
+   "answer":["Seated Cable Rows","Seated One-arm Cable Pulley Rows"]
+  },
+  {
+   "name":"chest fly prefers Dumbbell Flyes and still finds Butterfly",
+   "input":{"query":"chest fly","exercises":[{"name":"Butterfly"},{"name":"Incline Dumbbell Flyes"},{"name":"Dumbbell Flyes"}]},
+   "answer":["Dumbbell Flyes","Butterfly","Incline Dumbbell Flyes"]
+  },
+  {
+   "name":"rdl finds Romanian Deadlift first",
+   "input":{"query":"rdl","exercises":[{"name":"Hurdle Hops"},{"name":"Romanian Deadlift from Deficit"},{"name":"Romanian Deadlift"}]},
+   "answer":["Romanian Deadlift","Romanian Deadlift from Deficit","Hurdle Hops"]
+  },
+  {"name":"chin up finds Chin-Up","input":{"query":"chin up","exercises":[{"name":"Chin-Up"},{"name":"Pushups"}]},"answer":["Chin-Up"]},
+  {"name":"abs crunch finds Crunch","input":{"query":"abs crunch","exercises":[{"name":"Crunch"},{"name":"Crunches"}]},"answer":["Crunch","Crunches"]},
+  {"name":"push up ranks Push-Up Wide before Pushups","input":{"query":"push up","exercises":[{"name":"Pushups"},{"name":"Push-Up Wide"},{"name":"Plank"}]},"answer":["Push-Up Wide","Pushups"]},
+  {"name":"accents and capitals fold away","input":{"query":"MAQUINA","exercises":[{"name":"Aperturas en máquina"},{"name":"Curl con barra"}]},"answer":["Aperturas en máquina"]},
+  {
+   "name":"Spanish name finds the exercise",
+   "input":{"query":"press de banca","locale":"es","exercises":[{"name":"Curl con barra","name_es":"Curl con barra"},{"name":"Barbell Bench Press","name_es":"Press de banca con barra"}]},
+   "answer":["Press de banca con barra"]
+  },
+  {
+   "name":"English catalog name still finds a Spanish exercise",
+   "input":{"query":"bench","locale":"es","exercises":[{"name":"Barbell Bench Press","name_es":"Press de banca con barra"},{"name":"Barbell Curl","name_es":"Curl con barra"}]},
+   "answer":["Press de banca con barra"]
+  }
+ ]
+}
