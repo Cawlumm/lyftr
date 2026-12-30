@@ -31,13 +31,14 @@ const defaults = (): UserSettings => ({
   plates_lbs: { bar: 45, sizes: [45, 35, 25, 10, 5, 2.5] },
   plates_kg: { bar: 20, sizes: [25, 20, 15, 10, 5, 2.5, 1.25] },
   food_hidden: false,
+  weight_hidden: false,
   less_motion: false,
 })
 
 const WHOLE = ['calorie_target', 'protein_target', 'carb_target', 'fat_target', 'days_per_week'] as const
 const KEPT = [
   ...WHOLE, 'weight_unit', 'timezone', 'display_name', 'goal', 'experience',
-  'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'less_motion', 'targets_chosen',
+  'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'weight_hidden', 'less_motion', 'targets_chosen',
 ] as const
 
 export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings> {

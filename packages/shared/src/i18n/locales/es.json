@@ -392,6 +392,11 @@
       "targets": "Metas diarias",
       "noTarget": "Sin definir"
     },
+    "weight": {
+      "title": "Peso",
+      "track": "Mostrar peso",
+      "hidden": "Oculto en todas partes. No se borra nada."
+    },
     "look": {
       "title": "Apariencia",
       "colours": "Colores",
@@ -806,6 +811,7 @@
         "tracking_type": "Tipo de seguimiento",
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
+        "weight_hidden": "Peso oculto",
         "weight_unit": "Unidad de peso"
       }
     },

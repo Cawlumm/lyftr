@@ -37,7 +37,7 @@ function server({ workouts = [] as Workout[], programs = [plan], stats = food as
   jest.spyOn(client.weightAPI, 'stats').mockResolvedValue(null as never)
 }
 const settings = (over: object = {}) => useSettingsStore.setState((s) => ({
-  settings: { ...s.settings, weight_unit: 'lbs', days_per_week: 3, food_hidden: false, calorie_target: 2300, onboarded_at: 'x', ...over },
+  settings: { ...s.settings, weight_unit: 'lbs', days_per_week: 3, food_hidden: false, weight_hidden: false, calorie_target: 2300, onboarded_at: 'x', ...over },
   loaded: true, fetch: async () => {},
 }))
 const home = async () => {
@@ -116,6 +116,33 @@ it('food not tracked: no food line, nor an offer to track it', async () => {
   expect(screen.queryByRole('button', { name: 'Log food' })).toBeNull()
   expect(screen.queryByText('Food')).toBeNull()
   expect(screen.getByText('Body weight')).toBeTruthy()
+})
+
+it('weight hidden: no weight line, nor an offer to track it', async () => {
+  settings({ weight_hidden: true })
+  server()
+  await home()
+  expect(screen.queryByText('Body weight')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Log weight' })).toBeNull()
+  expect(screen.getByText('1,640')).toBeTruthy()
+})
+
+it('weight hidden: a weigh-in already logged stays off Home', async () => {
+  settings({ weight_hidden: true })
+  server()
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([weighed(0, 180), weighed(8, 182)] as never)
+  jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries: 2, change_7d: 0 } as never)
+  await home()
+  expect(screen.queryByText('About 2 lb less than a week ago')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Log weight' })).toBeNull()
+})
+
+it('weight hidden: a failed weigh-in read does not say so', async () => {
+  settings({ weight_hidden: true })
+  server()
+  jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
+  await home()
+  expect(screen.queryByText('Body weight did not come')).toBeNull()
 })
 
 it('a day off names the next one and only offers to train anyway', async () => {

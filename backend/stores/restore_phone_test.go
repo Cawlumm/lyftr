@@ -36,4 +36,9 @@ func TestRestoreTakesAPhonesBackupFile(t *testing.T) {
 			t.Errorf("%s: added %d the second time", kind, n.Added)
 		}
 	}
+	// The file predates weight_hidden: it restores with weight still showing.
+	var hidden int
+	if err := conn.QueryRow(`SELECT weight_hidden FROM user_settings WHERE user_id = ?`, uid).Scan(&hidden); err != nil || hidden != 0 {
+		t.Errorf("weight_hidden = %d (%v), want 0", hidden, err)
+	}
 }

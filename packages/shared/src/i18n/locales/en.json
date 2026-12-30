@@ -367,6 +367,11 @@
       "targets": "Daily targets",
       "noTarget": "Not set"
     },
+    "weight": {
+      "title": "Weight",
+      "track": "Show weight",
+      "hidden": "Hidden everywhere. Nothing is deleted."
+    },
     "look": {
       "title": "Appearance",
       "colours": "Colours",
@@ -776,6 +781,7 @@
         "tracking_type": "Tracking type",
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
+        "weight_hidden": "Weight hidden",
         "weight_unit": "Weight unit"
       }
     },
