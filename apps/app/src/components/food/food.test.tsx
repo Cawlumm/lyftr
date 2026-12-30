@@ -137,7 +137,8 @@ it('an empty meal offers itself as yesterday, in one tap, with Undo over all of 
 it('a meal copied to today is written once, however often it is tapped', async () => {
   jest.spyOn(client.foodAPI, 'list').mockImplementation(async (params: any) => (params?.date === todayStr() ? [] : [written('Oats', 420)]))
   // No answer yet.
-  jest.spyOn(client.foodAPI, 'log').mockImplementation(() => new Promise(() => {}))
+  let answer: () => void = () => {}
+  jest.spyOn(client.foodAPI, 'log').mockImplementation((p: any) => new Promise((done) => { answer = () => done({ ...p, id: 1 }) }))
   await render(<FoodDay />)
   await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
   await fireEvent.press(await screen.findByRole('button', { name: 'Breakfast, 420 kcal, Oats' }))
@@ -146,6 +147,9 @@ it('a meal copied to today is written once, however often it is tapped', async (
   await fireEvent.press(copy())
   expect(client.foodAPI.log).toHaveBeenCalledTimes(1)
   expect(copy().props.accessibilityState).toMatchObject({ disabled: true })
+  // Without an answer the save gives up seconds later, after the tests are over.
+  await act(async () => answer())
+  await waitFor(() => expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 1 }))
 })
 
 it('over the target is a word', async () => {
