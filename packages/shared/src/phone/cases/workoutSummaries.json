@@ -280,22 +280,6 @@
     null,
     [
      {
-      "id":5,
-      "name":"Legsx1",
-      "day":"2026-03-10",
-      "duration":0,
-      "exercises":[{"exercise_id":7,"sets":2}],
-      "volume_lbs":4377.32,
-      "cardio_seconds":300,
-      "cardio_meters":20,
-      "bests":[],
-      "lifts":[
-       {"exercise_id":7,"name":"Squat","best":{"reps":5,"weight":220.4624,"duration":0,"distance":0}},
-       {"exercise_id":4,"name":"Run","best":{"reps":0,"weight":0,"duration":300,"distance":0}},
-       {"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":135.002,"duration":0,"distance":20}}
-      ]
-     },
-     {
       "id":4,
       "name":"Legs_1",
       "day":"2026-03-08",
@@ -729,78 +713,7 @@
       "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":105,"duration":0,"distance":0}}]
      }
     ],
-    [],
     [
-     {
-      "id":6,
-      "name":"Line one",
-      "day":"2026-05-04",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":600,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":6,"weight":120,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":120,"duration":0,"distance":0}}]
-     },
-     {
-      "id":4,
-      "name":"a.b (1)",
-      "day":"2026-05-02",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":575,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":115,"duration":0,"distance":0}}]
-     },
-     {
-      "id":5,
-      "name":"axb",
-      "day":"2026-05-02",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":560,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":112,"duration":0,"distance":0}}]
-     },
-     {
-      "id":3,
-      "name":"Pull",
-      "day":"2026-05-02",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":550,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":110,"duration":0,"distance":0}}]
-     },
-     {
-      "id":2,
-      "name":"push day",
-      "day":"2026-05-01",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":525,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":105,"duration":0,"distance":0}}]
-     },
-     {
-      "id":1,
-      "name":"Push",
-      "day":"2026-05-02",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":500,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":100,"duration":0,"distance":0}}]
-     },
-     {
-      "id":7,
-      "name":"Old",
-      "day":"2026-04-20",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1},{"exercise_id":2,"sets":1}],
-      "volume_lbs":2075,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":95,"duration":0,"distance":0}},{"exercise_id":2,"name":"Leg Press","best":{"reps":8,"weight":200,"duration":0,"distance":0}}]
-     },
      {
       "id":8,
       "name":"ÉCLAIR",
@@ -812,28 +725,8 @@
       "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":90,"duration":0,"distance":0}}]
      }
     ],
-    [
-     {
-      "id":4,
-      "name":"a.b (1)",
-      "day":"2026-05-02",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":575,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":115,"duration":0,"distance":0}}]
-     },
-     {
-      "id":5,
-      "name":"axb",
-      "day":"2026-05-02",
-      "duration":0,
-      "exercises":[{"exercise_id":1,"sets":1}],
-      "volume_lbs":560,
-      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}],
-      "lifts":[{"exercise_id":1,"name":"Bench Press","best":{"reps":5,"weight":112,"duration":0,"distance":0}}]
-     }
-    ],
+    [],
+    [],
     [
      {
       "id":4,

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -404,5 +405,53 @@ func TestListExercises_filtersAreNormalised(t *testing.T) {
 	}
 	if got := count("?muscle_group=bogus"); got != 0 {
 		t.Errorf("an unknown muscle returned %d rows, want 0", got)
+	}
+}
+
+// Exercise search folds every alphabet and takes % and _ literally, in the catalog and in
+// the caller's own exercises alike.
+func TestListExercises_searchFoldsEveryAlphabetAndEscapesWildcards(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	for _, name := range []string{"Última serie", "100% Press", "1000 Press", "Row_1", "RowX1"} {
+		if _, err := db.DB.Exec(`INSERT INTO exercises (name, muscle_group, category) VALUES (?, 'chest', 'strength')`, name); err != nil {
+			t.Fatalf("seed %q: %v", name, err)
+		}
+	}
+	if _, resp := createCustom(t, uid, map[string]any{"name": "Жим лёжа", "muscle_group": "chest"}); resp["data"] == nil {
+		t.Fatalf("create custom exercise: %v", resp)
+	}
+
+	names := func(query string) []string {
+		c, w := newContext(uid, http.MethodGet, "/api/v1/exercises", nil)
+		c.Request.URL.RawQuery = query
+		th.ListExercises(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", query, w.Code, w.Body.String())
+		}
+		var got []string
+		for _, row := range decodeResponse(t, w)["data"].([]any) {
+			got = append(got, row.(map[string]any)["name"].(string))
+		}
+		return got
+	}
+
+	for q, want := range map[string]string{
+		"Última": "Última serie",
+		"última": "Última serie",
+		"100%":   "100% Press",
+		"%":      "100% Press",
+		"Row_1":  "Row_1",
+		"_":      "Row_1",
+	} {
+		if got := names("q=" + url.QueryEscape(q)); len(got) != 1 || got[0] != want {
+			t.Errorf("q=%q = %v, want only %q", q, got, want)
+		}
+	}
+	for _, q := range []string{"жим", "ЖИМ"} {
+		if got := names("mine=true&q=" + url.QueryEscape(q)); len(got) != 1 || got[0] != "Жим лёжа" {
+			t.Errorf("mine=true q=%q = %v, want only the caller's Жим лёжа", q, got)
+		}
 	}
 }

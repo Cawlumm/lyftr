@@ -3,6 +3,7 @@ package controllers
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/Cawlumm/lyftr-backend/db"
@@ -265,6 +266,48 @@ func TestListPrograms_filtersBySearchQuery(t *testing.T) {
 	}
 	if name := data[0].(map[string]any)["name"]; name != "Push Day" {
 		t.Errorf("expected 'Push Day', got %v", name)
+	}
+}
+
+// The search folds every alphabet and takes % and _ literally: a name with a capital
+// outside English is found by its lowercase spelling, and a wildcard matches only itself.
+func TestListPrograms_filtersBySearchQuery_foldsEveryAlphabetAndEscapesWildcards(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	for _, name := range []string{"Última rutina", "Жим лёжа", "100% Plan", "1000 Plan", "Day_1", "DayX1"} {
+		if _, err := db.DB.Exec(`INSERT INTO programs (user_id, name) VALUES (?, ?)`, uid, name); err != nil {
+			t.Fatalf("seed %q: %v", name, err)
+		}
+	}
+
+	names := func(q string) []string {
+		c, w := newContext(uid, http.MethodGet, "/api/v1/programs", nil)
+		c.Request.URL.RawQuery = "q=" + url.QueryEscape(q)
+		th.ListPrograms(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("q=%q: status %d: %s", q, w.Code, w.Body.String())
+		}
+		var got []string
+		for _, row := range decodeResponse(t, w)["data"].([]any) {
+			got = append(got, row.(map[string]any)["name"].(string))
+		}
+		return got
+	}
+
+	for q, want := range map[string]string{
+		"Última": "Última rutina",
+		"última": "Última rutina",
+		"жим":    "Жим лёжа",
+		"ЖИМ":    "Жим лёжа",
+		"100%":   "100% Plan",
+		"%":      "100% Plan",
+		"Day_1":  "Day_1",
+		"_":      "Day_1",
+	} {
+		if got := names(q); len(got) != 1 || got[0] != want {
+			t.Errorf("q=%q = %v, want only %q", q, got, want)
+		}
 	}
 }
 

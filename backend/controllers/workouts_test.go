@@ -3,6 +3,7 @@ package controllers
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -299,6 +300,48 @@ func TestListWorkouts_filtersBySearchQuery(t *testing.T) {
 	}
 	if name := data[0].(map[string]any)["name"]; name != "Morning Push" {
 		t.Errorf("expected 'Morning Push', got %v", name)
+	}
+}
+
+// The search folds every alphabet and takes % and _ literally: a name with a capital
+// outside English is found by its lowercase spelling, and a wildcard matches only itself.
+func TestListWorkouts_filtersBySearchQuery_foldsEveryAlphabetAndEscapesWildcards(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	for _, name := range []string{"Última sesión", "Жим лёжа", "100% Leg Day", "1000 Leg Day", "Day_1", "DayX1"} {
+		if _, err := db.DB.Exec(`INSERT INTO workouts (user_id, name, started_at) VALUES (?, ?, CURRENT_TIMESTAMP)`, uid, name); err != nil {
+			t.Fatalf("seed %q: %v", name, err)
+		}
+	}
+
+	names := func(q string) []string {
+		c, w := newContext(uid, http.MethodGet, "/api/v1/workouts", nil)
+		c.Request.URL.RawQuery = "q=" + url.QueryEscape(q)
+		th.ListWorkouts(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("q=%q: status %d: %s", q, w.Code, w.Body.String())
+		}
+		var got []string
+		for _, row := range decodeResponse(t, w)["data"].([]any) {
+			got = append(got, row.(map[string]any)["name"].(string))
+		}
+		return got
+	}
+
+	for q, want := range map[string]string{
+		"Última": "Última sesión",
+		"última": "Última sesión",
+		"жим":    "Жим лёжа",
+		"ЖИМ":    "Жим лёжа",
+		"100%":   "100% Leg Day",
+		"%":      "100% Leg Day",
+		"Day_1":  "Day_1",
+		"_":      "Day_1",
+	} {
+		if got := names(q); len(got) != 1 || got[0] != want {
+			t.Errorf("q=%q = %v, want only %q", q, got, want)
+		}
 	}
 }
 
