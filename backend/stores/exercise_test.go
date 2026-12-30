@@ -525,3 +525,41 @@ func TestSearch_DuplicateNameInSpanishPageKeepsTheOtherResults(t *testing.T) {
 		t.Errorf("Squat oedb_id = %q, want uuid-a untouched", oedbID)
 	}
 }
+
+func TestList_SearchUnicodeAndWildcards(t *testing.T) {
+	conn := testDB(t)
+	s := NewExerciseStore(conn)
+	if _, err := conn.Exec(`INSERT INTO users (id, email, password_hash) VALUES (1, 'a@lyftr.local', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"Última serie", "Жим лёжа", "50% Hold", "500 Hold", "Row_1", "Rowx1"} {
+		if _, err := conn.Exec(`INSERT INTO exercises (name, muscle_group, owner_user_id) VALUES (?, 'chest', 1)`, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	materialize(t, s, "en", catalogExercise("u-es", "Last Push"))
+	materialize(t, s, "es", served("u-es", "Último empujón", "es", []string{"Uno."}, "es"))
+
+	cases := []struct {
+		name   string
+		filter ExerciseFilter
+		want   []string
+	}{
+		{"uppercase accented", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "Última"}, []string{"Última serie"}},
+		{"lowercase accented", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "última"}, []string{"Última serie"}},
+		{"accent not stripped", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "ultima"}, nil},
+		{"cyrillic lowercase", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "жим"}, []string{"Жим лёжа"}},
+		{"cyrillic uppercase", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "ЖИМ"}, []string{"Жим лёжа"}},
+		{"literal percent", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "50%"}, []string{"50% Hold"}},
+		{"literal underscore", ExerciseFilter{UserID: 1, Mine: true, Limit: 20, Query: "row_1"}, []string{"Row_1"}},
+		{"translated accented", ExerciseFilter{Limit: 20, Query: "último", Locale: "es"}, []string{"Último empujón"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := listedNames(t, s, tc.filter)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Query %q = %v, want %v", tc.filter.Query, got, tc.want)
+			}
+		})
+	}
+}

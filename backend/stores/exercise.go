@@ -172,9 +172,9 @@ func scanExercise(row scanner, e *models.Exercise) error {
 // name, then name starts with it, then a word in the name starts with it, then the rest;
 // callers sort by name within a tier. Only a space counts as a word boundary, so "Push-up" is
 // not found by "up" in tier 2. The clients render the server's order as it comes.
-const searchRank = `CASE WHEN lower(` + localizedName + `) = lower(?) THEN 0
-		WHEN instr(lower(` + localizedName + `), lower(?)) = 1 THEN 1
-		WHEN instr(lower(` + localizedName + `), ' ' || lower(?)) > 0 THEN 2
+const searchRank = `CASE WHEN ulower(` + localizedName + `) = ? THEN 0
+		WHEN instr(ulower(` + localizedName + `), ?) = 1 THEN 1
+		WHEN instr(ulower(` + localizedName + `), ' ' || ?) > 0 THEN 2
 		ELSE 3 END`
 
 func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
@@ -198,10 +198,11 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	} else {
 		q += " AND e.owner_user_id IS NULL"
 	}
+	var needle string
 	if f.Query != "" {
-		like := "%" + f.Query + "%"
-		q += " AND (e.name LIKE ? OR EXISTS (SELECT 1 FROM exercise_translations t WHERE t.exercise_id = e.id AND t.locale IN (?, ?) AND t.name LIKE ?))"
-		args = append(args, like, locale, BaseLanguage(locale), like)
+		needle = strings.ToLower(f.Query)
+		q += " AND (instr(ulower(e.name), ?) > 0 OR EXISTS (SELECT 1 FROM exercise_translations t WHERE t.exercise_id = e.id AND t.locale IN (?, ?) AND instr(ulower(t.name), ?) > 0))"
+		args = append(args, needle, locale, BaseLanguage(locale), needle)
 	}
 	if f.MuscleGroup != "" {
 		// A comma-separated list is a body part: any of its muscles.
@@ -222,7 +223,7 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	order := localizedName + ", e.id"
 	if f.Query != "" {
 		order = searchRank + ", " + localizedName + ", e.id"
-		args = append(args, f.Query, f.Query, f.Query)
+		args = append(args, needle, needle, needle)
 	} else if f.Yours && !f.Mine {
 		order = `done.last_at DESC, ` + order
 	}

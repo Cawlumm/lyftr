@@ -25,11 +25,8 @@ export interface SummaryFilter {
   offset?: number
 }
 
-// SQLite's LOWER and LIKE: only ASCII is lowered in the name, and % and _ stand for anything.
-const nameHolds = (name: string, q: string): boolean => {
-  const pattern = q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')
-  return new RegExp(pattern, 'su').test(name.replace(/[A-Z]/g, (c) => c.toLowerCase()))
-}
+const nameHolds = (name: string, q: string): boolean =>
+  name.toLowerCase().includes(q.toLowerCase())
 
 /** The search of the list: its name, or an exercise in it by the name shown or the catalog's. */
 export const workoutHolds = (w: Workout, q: string): boolean =>

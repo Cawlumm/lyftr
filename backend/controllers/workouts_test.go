@@ -3,6 +3,7 @@ package controllers
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -299,6 +300,49 @@ func TestListWorkouts_filtersBySearchQuery(t *testing.T) {
 	}
 	if name := data[0].(map[string]any)["name"]; name != "Morning Push" {
 		t.Errorf("expected 'Morning Push', got %v", name)
+	}
+}
+
+func TestListWorkouts_filtersBySearchQueryUnicodeAndWildcards(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	for _, name := range []string{"Última sesión", "Жим лёжа", "50% Day", "500 Day", "Legs_1", "Legsx1"} {
+		if _, err := db.DB.Exec(`INSERT INTO workouts (user_id, name, started_at) VALUES (?, ?, CURRENT_TIMESTAMP)`, uid, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cases := []struct {
+		q    string
+		want []string
+	}{
+		{"Última", []string{"Última sesión"}},
+		{"última", []string{"Última sesión"}},
+		{"ultima", []string{}},
+		{"Жим", []string{"Жим лёжа"}},
+		{"жим", []string{"Жим лёжа"}},
+		{"ЖИМ", []string{"Жим лёжа"}},
+		{"50%", []string{"50% Day"}},
+		{"legs_1", []string{"Legs_1"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.q, func(t *testing.T) {
+			c, w := newContext(uid, http.MethodGet, "/api/v1/workouts", nil)
+			c.Request.URL.RawQuery = "q=" + url.QueryEscape(tc.q)
+			th.ListWorkouts(c)
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+			}
+			data := decodeResponse(t, w)["data"].([]any)
+			got := make([]string, 0, len(data))
+			for _, row := range data {
+				got = append(got, row.(map[string]any)["name"].(string))
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("q=%q: got %v, want %v", tc.q, got, tc.want)
+			}
+		})
 	}
 }
 

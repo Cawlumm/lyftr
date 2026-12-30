@@ -2,12 +2,32 @@ package stores
 
 import (
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
+	"modernc.org/sqlite"
 )
+
+func init() {
+	// SQLite's built-in lower() and LIKE only fold ASCII A-Z; ulower folds full Unicode
+	// so search matches names in any alphabet and pairs with instr() so % and _ stay literal.
+	sqlite.MustRegisterDeterministicScalarFunction("ulower", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		if len(args) != 1 || args[0] == nil {
+			return nil, nil
+		}
+		switch v := args[0].(type) {
+		case string:
+			return strings.ToLower(v), nil
+		case []byte:
+			return strings.ToLower(string(v)), nil
+		default:
+			return v, nil
+		}
+	})
+}
 
 // WorkoutStore owns all SQL for workouts, workout_exercises and sets, plus the
 // workout-derived exercise analytics (PRs/history/daily count).
@@ -24,11 +44,11 @@ type WorkoutFilter struct {
 // workoutHolds is the search of the workout lists, over a workouts row aliased w: its name, or that
 // of an exercise in it, in English or as the reader is shown it.
 func workoutHolds(q, locale string) (string, []any) {
-	like, l := "%"+strings.ToLower(q)+"%", NormalizeLocale(locale)
-	return `(LOWER(w.name) LIKE ? OR w.id IN (SELECT we.workout_id FROM workout_exercises we WHERE we.exercise_id IN (
-		SELECT id FROM exercises WHERE LOWER(name) LIKE ?
-		UNION SELECT exercise_id FROM exercise_translations WHERE locale IN (?, ?) AND LOWER(name) LIKE ?)))`,
-		[]any{like, like, l, BaseLanguage(l), like}
+	needle, l := strings.ToLower(q), NormalizeLocale(locale)
+	return `(instr(ulower(w.name), ?) > 0 OR w.id IN (SELECT we.workout_id FROM workout_exercises we WHERE we.exercise_id IN (
+		SELECT id FROM exercises WHERE instr(ulower(name), ?) > 0
+		UNION SELECT exercise_id FROM exercise_translations WHERE locale IN (?, ?) AND instr(ulower(name), ?) > 0)))`,
+		[]any{needle, needle, l, BaseLanguage(l), needle}
 }
 
 const workoutCols = `id, user_id, name, notes, duration, started_at, tz_offset_minutes, created_at`
