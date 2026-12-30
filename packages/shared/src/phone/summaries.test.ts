@@ -16,3 +16,24 @@ it('gives 50 unless asked and 400 at most', () => {
   expect(workoutSummaries(many, { limit: 0 })).toHaveLength(50)
   expect(workoutSummaries(many, { limit: 1000 })).toHaveLength(400)
 })
+
+// The search folds every alphabet and takes % and _ literally, as the server's does: a name
+// with a capital outside English is found by its lowercase spelling, and a wildcard matches
+// only itself.
+it('search folds every alphabet and takes % and _ literally', () => {
+  const workout = (id: number, name: string): StoredWorkout => ({
+    id, name, duration: 0, started_at: '2026-01-01T00:00:00Z', created_at: '', exercises: [],
+  })
+  const all = [
+    workout(1, 'Última sesión'), workout(2, 'Жим лёжа'), workout(3, '100% Day'),
+    workout(4, '1000 Day'), workout(5, 'Day_1'), workout(6, 'DayX1'),
+  ]
+  const names = (q: string) => workoutSummaries(all, { q }).map((w) => w.name).sort()
+
+  expect(names('última')).toEqual(['Última sesión'])
+  expect(names('ЖИМ')).toEqual(['Жим лёжа'])
+  expect(names('100%')).toEqual(['100% Day'])
+  expect(names('%')).toEqual(['100% Day'])
+  expect(names('Day_1')).toEqual(['Day_1'])
+  expect(names('_')).toEqual(['Day_1'])
+})
