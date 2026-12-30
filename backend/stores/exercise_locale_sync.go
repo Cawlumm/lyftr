@@ -37,9 +37,11 @@ var localeSyncTimeout = 2 * time.Minute
 // RunCatalogSync imports every catalog exercise in English and then re-reads every held
 // one in every other language the catalog offers, once at start and then every interval,
 // sooner while a pass is failing. A start within the interval of the last clean pass
-// waits out the rest of it instead, so a restart loop is not a sync loop. No request
-// triggers it or waits on it; it blocks until ctx is done, so callers run it in a goroutine.
-func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration) {
+// waits out the rest of it instead, so a restart loop is not a sync loop. Optional after
+// callbacks run whenever a pass records English exercises (for example, to fill an empty
+// demo account once a retried download succeeds). No request triggers it or waits on it;
+// it blocks until ctx is done, so callers run it in a goroutine.
+func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration, after ...func()) {
 	if s.snapshot == nil {
 		return
 	}
@@ -62,12 +64,20 @@ func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration)
 	for {
 		s.setNextAttempt(nil)
 		wait := every
-		if _, err := s.syncCatalog(ctx); err != nil {
+		n, err := s.syncCatalog(ctx)
+		if err != nil {
 			wait = retryDelay(failures, every)
 			failures++
 			log.Printf("exercises: catalog sync incomplete, will try again in %s: %v", wait, err)
 		} else {
 			failures = 0
+		}
+		if n > 0 && ctx.Err() == nil {
+			for _, fn := range after {
+				if fn != nil {
+					fn()
+				}
+			}
 		}
 		next := time.Now().Add(wait).UTC()
 		s.setNextAttempt(&next)
