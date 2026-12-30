@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
-import { i18n, todayStr } from '@lyftr/shared'
+import { addDays } from 'date-fns/addDays'
+import { dateToDay, dayToLocalDate, i18n, todayStr } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { addFoods, useFoodNotice } from '../../lib/addFood'
 import { AddFood } from './AddFood'
@@ -36,6 +37,7 @@ beforeEach(async () => {
   jest.clearAllMocks()
   mockParams = {}
   useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
+  await useLogOutbox.getState().removeForUser({ user_id: 7, server_url: useServerStore.getState().serverUrl })
   useLogOutbox.setState({ entries: [] })
   await i18n.changeLanguage('en')
   useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 160, targets_chosen: undefined }, loaded: true, fetch: async () => {} }))
@@ -372,4 +374,147 @@ it('an empty day shows "Set your targets" only when no target is set', async () 
   await render(<FoodDay />)
   await waitFor(() => expect(screen.getByText(i18n.t('food.day.emptyTitle'))).toBeTruthy())
   expect(screen.getByRole('button', { name: i18n.t('food.day.setTargets') })).toBeTruthy()
+})
+
+const yesterdayStr = () => dateToDay(addDays(dayToLocalDate(todayStr()), -1))
+const outboxFood = (clientId: string, name: string, calories: number, meal: string, state: 'pending' | 'rejected', day: string) => ({
+  kind: 'food.log', client_id: clientId, user_id: 7, server_url: useServerStore.getState().serverUrl, attempts: 0, state,
+  queued_at: new Date().toISOString(),
+  payload: { ...food(name, calories, meal), logged_at: new Date().toISOString(), logged_on: day, client_id: clientId },
+} as any)
+
+it('copy day copies saved and pending entries, skips rejected ones, and one Undo removes all copies', async () => {
+  const prev = yesterdayStr()
+  jest.spyOn(client.foodAPI, 'list').mockImplementation(async (d?: any) => (d === prev ? [written('Oats', 420, 'breakfast', { id: 11, logged_on: prev })] : []))
+  let nextId = 100
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: ++nextId }))
+  const remove = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  await useLogOutbox.getState().enqueue(outboxFood('p1', 'Toast', 160, 'lunch', 'pending', prev))
+  await useLogOutbox.getState().enqueue(outboxFood('r1', 'BadFood', 300, 'dinner', 'rejected', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await fireEvent.press(await screen.findByRole('button', { name: i18n.t('food.day.copyDay') }))
+
+  await waitFor(() => expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 2 }))
+  const loggedNames = jest.mocked(client.foodAPI.log).mock.calls.map(([p]: any) => p.name)
+  expect(loggedNames.sort()).toEqual(['Oats', 'Toast'])
+  expect(loggedNames).not.toContain('BadFood')
+  expect(useLogOutbox.getState().entries.map((e) => e.client_id)).toEqual(['p1', 'r1'])
+
+  await act(async () => { await useFoodNotice.getState().notice!.undo!() })
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(remove).toHaveBeenCalledWith(101)
+  expect(remove).toHaveBeenCalledWith(102)
+})
+
+it('copy day is shown for a pending-only day and one Undo reverses the copy', async () => {
+  const prev = yesterdayStr()
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: 201 }))
+  const remove = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  await useLogOutbox.getState().enqueue(outboxFood('p-only', 'Banana', 90, 'snacks', 'pending', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await fireEvent.press(await screen.findByRole('button', { name: i18n.t('food.day.copyDay') }))
+
+  await waitFor(() => expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 1 }))
+  expect(client.foodAPI.log).toHaveBeenCalledWith(expect.objectContaining({ name: 'Banana', meal: 'snacks', logged_on: todayStr() }))
+
+  await act(async () => { await useFoodNotice.getState().notice!.undo!() })
+  expect(remove).toHaveBeenCalledWith(201)
+})
+
+it('copy day is hidden when the day has only rejected entries', async () => {
+  const prev = yesterdayStr()
+  await useLogOutbox.getState().enqueue(outboxFood('r-only', 'BadFood', 300, 'dinner', 'rejected', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await waitFor(() => expect(client.foodAPI.list).toHaveBeenLastCalledWith(prev))
+  expect(screen.queryByRole('button', { name: i18n.t('food.day.copyDay') })).toBeNull()
+})
+
+it('copy meal copies saved and pending entries, skips rejected ones, and one Undo removes all copies', async () => {
+  const prev = yesterdayStr()
+  jest.spyOn(client.foodAPI, 'list').mockImplementation(async (d?: any) => (d === prev ? [written('Oats', 420, 'breakfast', { id: 12, logged_on: prev })] : []))
+  let nextId = 300
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: ++nextId }))
+  const remove = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  await useLogOutbox.getState().enqueue(outboxFood('mp1', 'Coffee', 60, 'breakfast', 'pending', prev))
+  await useLogOutbox.getState().enqueue(outboxFood('mr1', 'BadEgg', 150, 'breakfast', 'rejected', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await fireEvent.press(await screen.findByRole('button', { name: /^Breakfast, 480 kcal/ }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Copy Breakfast to today' }))
+
+  await waitFor(() => expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 2 }))
+  const loggedNames = jest.mocked(client.foodAPI.log).mock.calls.map(([p]: any) => p.name)
+  expect(loggedNames.sort()).toEqual(['Coffee', 'Oats'])
+  expect(loggedNames).not.toContain('BadEgg')
+
+  await act(async () => { await useFoodNotice.getState().notice!.undo!() })
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(remove).toHaveBeenCalledWith(301)
+  expect(remove).toHaveBeenCalledWith(302)
+})
+
+it('copy meal is shown for a pending-only meal and one Undo reverses the copy', async () => {
+  const prev = yesterdayStr()
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: 401 }))
+  const remove = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  await useLogOutbox.getState().enqueue(outboxFood('mp-only', 'Toast', 160, 'lunch', 'pending', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await fireEvent.press(await screen.findByRole('button', { name: /^Lunch, 160 kcal/ }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Copy Lunch to today' }))
+
+  await waitFor(() => expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 1 }))
+  expect(client.foodAPI.log).toHaveBeenCalledWith(expect.objectContaining({ name: 'Toast', meal: 'lunch', logged_on: todayStr() }))
+
+  await act(async () => { await useFoodNotice.getState().notice!.undo!() })
+  expect(remove).toHaveBeenCalledWith(401)
+})
+
+it('copy meal is hidden when the meal has only rejected entries', async () => {
+  const prev = yesterdayStr()
+  await useLogOutbox.getState().enqueue(outboxFood('mr-only', 'BadFood', 300, 'dinner', 'rejected', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await fireEvent.press(await screen.findByRole('button', { name: /^Dinner, 0 kcal/ }))
+  expect(screen.queryByRole('button', { name: 'Copy Dinner to today' })).toBeNull()
+})
+
+it('copy day is hidden while the day is still loading even with pending entries, and appears once loaded', async () => {
+  const prev = yesterdayStr()
+  let resolvePrev!: (list: any[]) => void
+  jest.spyOn(client.foodAPI, 'list').mockImplementation((d?: any) => (
+    d === prev ? new Promise((resolve) => { resolvePrev = resolve }) : Promise.resolve([])
+  ))
+  await useLogOutbox.getState().enqueue(outboxFood('p-loading', 'Banana', 90, 'snacks', 'pending', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await waitFor(() => expect(client.foodAPI.list).toHaveBeenLastCalledWith(prev))
+  expect(screen.queryByRole('button', { name: i18n.t('food.day.copyDay') })).toBeNull()
+
+  await act(async () => { resolvePrev([]) })
+  expect(await screen.findByRole('button', { name: i18n.t('food.day.copyDay') })).toBeTruthy()
+})
+
+it('copy day is shown for pending entries after loading fails', async () => {
+  const prev = yesterdayStr()
+  jest.spyOn(client.foodAPI, 'list').mockImplementation(async (d?: any) => {
+    if (d === prev) throw new Error('offline')
+    return []
+  })
+  await useLogOutbox.getState().enqueue(outboxFood('p-error', 'Banana', 90, 'snacks', 'pending', prev))
+
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await waitFor(() => expect(screen.getByText(i18n.t('food.diary.loadFailed'))).toBeTruthy())
+  expect(screen.getByRole('button', { name: i18n.t('food.day.copyDay') })).toBeTruthy()
 })
