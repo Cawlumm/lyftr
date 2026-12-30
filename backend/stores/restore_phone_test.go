@@ -1,6 +1,7 @@
 package stores
 
 import (
+	"bytes"
 	"os"
 	"testing"
 )
@@ -12,6 +13,12 @@ func TestRestoreTakesAPhonesBackupFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// As a file written before weight_hidden: the field taken out, so it restores with weight
+	// still showing.
+	older := bytes.Replace(file, []byte("\"weight_hidden\": false,"), nil, 1)
+	if len(older) == len(file) {
+		t.Fatal("weight_hidden not found in the fixture")
+	}
 	conn := testDB(t)
 	// The catalogue the file was made with (phone/testing/catalogue.ts), as far as it names it.
 	for _, n := range []string{"1", "2", "3", "4", "5"} {
@@ -19,7 +26,7 @@ func TestRestoreTakesAPhonesBackupFile(t *testing.T) {
 	}
 	uid := restoreUser(t, conn, "phone@x.com")
 
-	res := restore(t, conn, uid, file)
+	res := restore(t, conn, uid, older)
 	if len(res.Refusals) != 0 || res.CreatedExercises != 0 || res.Settings != SettingsApplied {
 		t.Fatalf("refusals %+v, created %d, settings %s", res.Refusals, res.CreatedExercises, res.Settings)
 	}
@@ -31,9 +38,14 @@ func TestRestoreTakesAPhonesBackupFile(t *testing.T) {
 			t.Errorf("%s: added %d, want %d", kind, got, want)
 		}
 	}
-	for kind, n := range restore(t, conn, uid, file).Counts {
+	for kind, n := range restore(t, conn, uid, older).Counts {
 		if n.Added != 0 {
 			t.Errorf("%s: added %d the second time", kind, n.Added)
 		}
+	}
+	// The file had no weight_hidden: it restores with weight still showing.
+	var hidden int
+	if err := conn.QueryRow(`SELECT weight_hidden FROM user_settings WHERE user_id = ?`, uid).Scan(&hidden); err != nil || hidden != 0 {
+		t.Errorf("weight_hidden = %d (%v), want 0", hidden, err)
 	}
 }

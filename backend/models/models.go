@@ -56,6 +56,8 @@ type UserSettings struct {
 	PlatesKg  PlateSet `json:"plates_kg" db:"-"`
 	// FoodHidden takes food off every screen; nothing is deleted.
 	FoodHidden bool `json:"food_hidden"`
+	// WeightHidden takes weight off every screen; nothing is deleted.
+	WeightHidden bool `json:"weight_hidden"`
 	// LessMotion calms the workout screen.
 	LessMotion bool `json:"less_motion"`
 }
@@ -633,10 +635,11 @@ type UpdateSettingsRequest struct {
 	DaysPerWeek *int      `json:"days_per_week" validate:"omitempty,gte=0,lte=7"`
 	Equipment   *[]string `json:"equipment"`
 	// Each is replaced whole when sent, and left alone when not.
-	PlatesLbs  *PlateSet `json:"plates_lbs"`
-	PlatesKg   *PlateSet `json:"plates_kg"`
-	FoodHidden *bool     `json:"food_hidden"`
-	LessMotion *bool     `json:"less_motion"`
+	PlatesLbs    *PlateSet `json:"plates_lbs"`
+	PlatesKg     *PlateSet `json:"plates_kg"`
+	FoodHidden   *bool     `json:"food_hidden"`
+	WeightHidden *bool     `json:"weight_hidden"`
+	LessMotion   *bool     `json:"less_motion"`
 	// true stamps onboarded_at with the server's clock; false or absent changes nothing.
 	// There is no way to send a time, or to un-finish.
 	OnboardingDone *bool `json:"onboarding_done"`

@@ -40,6 +40,7 @@ const BASE_DEFAULTS: types.UserSettings = {
   plates_lbs: { bar: 45, sizes: [45, 35, 25, 10, 5, 2.5] },
   plates_kg: { bar: 20, sizes: [25, 20, 15, 10, 5, 2.5, 1.25] },
   food_hidden: false,
+  weight_hidden: false,
   less_motion: false,
 }
 
@@ -94,11 +95,12 @@ const STORED: Record<string, (v: unknown) => boolean> = {
   plates_lbs: isPlates,
   plates_kg: isPlates,
   food_hidden: isFlag,
+  weight_hidden: isFlag,
   less_motion: isFlag,
 }
 // Fields an older server does not know: an answer without one says nothing about it, so what the
 // phone holds (its stored copy, else the default) stays.
-const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'less_motion', 'targets_chosen']
+const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'weight_hidden', 'less_motion', 'targets_chosen']
 const ANSWERS = ['goal', 'days_per_week', 'experience', 'equipment', 'weight_unit']
 const readFields = (from: unknown, keys: string[] = Object.keys(STORED)): Fields =>
   isRecord(from) ? (Object.fromEntries(keys.filter((k) => STORED[k](from[k])).map((k) => [k, from[k]])) as Fields) : {}

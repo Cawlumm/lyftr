@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Settings: hidden weight (additive)
+
+`GET` and `PUT /settings` gain `weight_hidden`: `true` takes weight off every screen, `false` (the default) shows it. An account that never set it reads `false`; an older server ignores the field and keeps showing weight. As with every setting, a field not sent is left alone. Hiding weight deletes nothing; the weigh-ins stay. The JSON export's `settings` gains `weight_hidden`, and a restore takes it.
+
 ## Exports and syncs one at a time, and daily limits
 
 `GET /export` and `POST /sync` take one request per account at a time, and a server only a few exports at once. Another one gets `429 RATE_LIMITED` with `Retry-After`; a `POST /sync` that waits too long for a busy server gets `503 DATABASE_BUSY` with `Retry-After`. Send the same request again after that time.

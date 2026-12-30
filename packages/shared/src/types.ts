@@ -33,6 +33,7 @@ export interface UserSettings {
   plates_lbs?: PlateSet
   plates_kg?: PlateSet
   food_hidden?: boolean
+  weight_hidden?: boolean
   less_motion?: boolean
   /** IANA zone the server buckets this user's day-scoped data in. */
   timezone: string

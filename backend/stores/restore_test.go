@@ -645,3 +645,28 @@ func TestRestoreWritesAPhonesFirstWeights(t *testing.T) {
 		t.Errorf("restored sets %s, want %s", got, want)
 	}
 }
+
+// weight_hidden is in the export and a restore takes it: an account that hid weight keeps it hidden
+// on a server restored from its file.
+func TestRestoreCarriesWeightHidden(t *testing.T) {
+	conn := testDB(t)
+	uid := seedExportAccount(t, conn, "a@x.com", "A", "kg", -300)
+	mustExec(t, conn, `UPDATE user_settings SET weight_hidden = 1 WHERE user_id = ?`, uid)
+	file := exportBytes(t, conn, uid)
+	var doc map[string]any
+	if err := json.Unmarshal(file, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["settings"].(map[string]any)["weight_hidden"] != true {
+		t.Fatalf("export settings weight_hidden = %v", doc["settings"].(map[string]any)["weight_hidden"])
+	}
+
+	other, otherUID := freshServer(t)
+	if res := restore(t, other, otherUID, file); res.Settings != SettingsApplied {
+		t.Fatalf("settings = %q", res.Settings)
+	}
+	var hidden int
+	if err := other.QueryRow(`SELECT weight_hidden FROM user_settings WHERE user_id = ?`, otherUID).Scan(&hidden); err != nil || hidden != 1 {
+		t.Fatalf("restored weight_hidden = %d (%v), want 1", hidden, err)
+	}
+}

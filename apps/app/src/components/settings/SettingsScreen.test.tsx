@@ -71,6 +71,29 @@ describe('Settings: tracking food', () => {
   })
 })
 
+describe('Settings: tracking weight', () => {
+  it('turning it off sends that field alone and says nothing is deleted', async () => {
+    await render(<SettingsScreen />)
+    expect(screen.getByRole('switch', { name: 'Show weight' }).props.value).toBe(true)
+
+    await flip('Show weight', false)
+
+    expect(put.mock.calls).toEqual([[{ weight_hidden: true }]])
+    expect(screen.getByText('Hidden everywhere. Nothing is deleted.')).toBeTruthy()
+    expect(screen.getByText('Daily targets')).toBeTruthy()
+  })
+
+  it('a refusal puts it back and says so', async () => {
+    put.mockRejectedValue({ isAxiosError: true, response: { status: 400, data: {} } })
+    await render(<SettingsScreen />)
+
+    await flip('Show weight', false)
+
+    expect(screen.getByText('That was not saved')).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Show weight' }).props.value).toBe(true)
+  })
+})
+
 describe('Settings: one tap each', () => {
   it('the unit changes at once and Undo changes it back', async () => {
     await render(<SettingsScreen />)
@@ -98,7 +121,7 @@ describe('Settings: one tap each', () => {
 describe('Settings: what stands where', () => {
   it('groups in order, without the workout layout, which the workout itself switches', async () => {
     await render(<SettingsScreen />)
-    const titles = ['Account', 'Training', 'Food', 'Appearance', 'About']
+    const titles = ['Account', 'Training', 'Food', 'Weight', 'Appearance', 'About']
     const shown = screen.getAllByText(new RegExp(`^(${titles.join('|')})$`)).map((n) => [n.props.children].flat().join(''))
     expect(shown).toEqual(titles)
     expect(screen.queryByText('Workout shows')).toBeNull()

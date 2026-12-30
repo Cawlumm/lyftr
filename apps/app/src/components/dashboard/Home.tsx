@@ -284,6 +284,7 @@ export function Home() {
   }
 
   const foodHidden = !!settings.food_hidden
+  const weightHidden = !!settings.weight_hidden
   const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || Object.keys(chosen).length > 0
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
@@ -314,7 +315,7 @@ export function Home() {
             add={{ label: t('home.track.logFood'), onPress: logFood }}
           />
         ) : <TrackLine icon={Apple} title={t('home.track.food')} onPress={logFood} />}
-      {missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
+      {weightHidden ? null : missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
         : tracksWeight ? (
           <View ref={weighLine.lineRef} collapsable={false}>
             <LitLine active={sheetOpen}>
