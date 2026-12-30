@@ -41,6 +41,8 @@ import { useOnReceived } from '../../../src/lib/received'
 const RANGES = ['month', 'quarter', 'year', 'all'] as const
 type Range = typeof RANGES[number]
 const RANGE_DAYS: Record<Range, number | null> = { month: 30, quarter: 90, year: 365, all: null }
+// The server's largest page of weigh-ins.
+const SERIES_PAGE = 1000
 
 // One row of the history: what the server holds, or a weigh-in saved on this phone that has not reached it.
 type HistoryRow =
@@ -98,14 +100,29 @@ export default function Weight() {
   const [series, setSeries] = useState<{ range: Range; logs: WeightLog[] } | null>(null)
   const [seriesFailed, setSeriesFailed] = useState(false)
   const request = useRef(0)
-  const refetch = useCallback(() => {
+  const refetch = useCallback(async () => {
     const id = ++request.current
     const days = RANGE_DAYS[range]
-    return client.weightAPI.list({ limit: 1000, from: days == null ? undefined : daysAgoStr(days + 6) })
-      .then((logs) => { if (id === request.current) { setSeries({ range, logs: logs ?? [] }); setSeriesFailed(false) } })
-      .catch(() => { if (id === request.current) setSeriesFailed(true) })
+    const from = days == null ? undefined : daysAgoStr(days + 6)
+    const logs: WeightLog[] = []
+    try {
+      for (;;) {
+        const page = await client.weightAPI.list({ from, limit: SERIES_PAGE, offset: logs.length })
+        if (id !== request.current) return
+        if (!Array.isArray(page)) throw new Error('unreadable')
+        logs.push(...page)
+        if (page.length < SERIES_PAGE) break
+      }
+      setSeries({ range, logs })
+      setSeriesFailed(false)
+    } catch {
+      if (id === request.current) setSeriesFailed(true)
+    }
   }, [range])
-  useEffect(() => { refetch() }, [refetch])
+  useEffect(() => {
+    void refetch()
+    return () => { request.current += 1 }
+  }, [refetch])
   useEffect(() => { fetchSettings() }, [fetchSettings])
 
   const refreshAll = useCallback(() => Promise.all([reload(), refetch()]), [reload, refetch])
