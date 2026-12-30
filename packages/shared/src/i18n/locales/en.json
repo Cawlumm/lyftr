@@ -102,6 +102,54 @@
         "saved": "Saved {{name}}",
         "takeOut": "Export data"
       },
+      "restore": {
+        "title": "Put an export back",
+        "choose": "Choose an export (JSON)",
+        "chooseHint": "A file from “Export everything”, up to 20 MB",
+        "what": "This adds what your account doesn't have. Nothing you logged is overwritten, and photos are not in the file.",
+        "run": "Put it back",
+        "running": "Putting it back…",
+        "wait": "A big file can take a few minutes. Keep this page open.",
+        "another": "Choose another file",
+        "done": "Done",
+        "finished": "Your export is back.",
+        "nothingNew": "Nothing was added.",
+        "settings": "Your settings came from the file too.",
+        "kinds": {
+          "workouts": "Workouts",
+          "programs": "Programs",
+          "weight_logs": "Body weight",
+          "food_logs": "Food",
+          "own_foods": "Your own foods",
+          "saved_foods": "Favorite foods",
+          "custom_exercises": "Your own exercises",
+          "tracking_overrides": "How exercises are logged"
+        },
+        "counts": {
+          "added": "{{n}} added",
+          "unchanged": "{{n}} already here",
+          "deleted": "{{n}} deleted here before, still deleted",
+          "refused": "{{n}} left out",
+          "zeroed": "{{n}} with a negative number, saved as 0"
+        },
+        "leftOut": "Left out",
+        "more": "{{names}} and {{n}} more",
+        "reasons": {
+          "invalid": "Something in it can't be read.",
+          "too_large": "It is too large.",
+          "unknown_exercise": "Its exercise is not on this server.",
+          "day_taken": "That day already has a weigh-in, which stays.",
+          "name_taken": "Something with that name is already here.",
+          "custom_exercise_limit": "You have as many exercises of your own as this server allows."
+        },
+        "failed": "Couldn't put that file back. Nothing was changed.",
+        "unsure": "The server didn't answer in time, so we don't know if it finished. Sending the same file again is safe: nothing is added twice.",
+        "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed.",
+        "notExport": "That file isn't a Lyftr export. Choose the JSON file from “Export everything”.",
+        "busy": "The server is putting another file back. Wait a moment and try again.",
+        "demo": "The demo account can't take a file. Sign in to an account of your own.",
+        "tooBigHere": "The file is too large for the proxy in front of this server. It has to allow 21 MB."
+      },
       "import": {
         "busy": "Reading your file",
         "previewFailed": "Couldn't read that file. Try again.",

@@ -42,6 +42,7 @@ export const NOT_ANSWERED = {
   },
   statsAPI: { year: 'later', progress: 'never' },
   importAPI: { preview: 'later', run: 'later' },
+  restoreAPI: { run: 'never' },
 } as const satisfies Record<string, Record<string, When>>
 
 // The server's code for "it did not work", under a status that says the phone has no such thing. An
@@ -66,6 +67,7 @@ const flags: Required<Omit<ServerInfo, 'name' | 'version' | 'terms_url' | 'priva
   exercise_history: true,
   year_review: false,
   data_import: false,
+  account_restore: false,
   workout_client_id: true,
   log_client_id: true,
   program_edits: true,
@@ -333,6 +335,7 @@ export function createPhone({
         // The phone writes the one format a backup has; CSV is a server's.
         exportAPI: { download: ((format) => (format === 'csv' ? notAnswered() : write())) as Backend['exportAPI']['download'] },
         importAPI: refused(NOT_ANSWERED.importAPI),
+        restoreAPI: refused(NOT_ANSWERED.restoreAPI),
       }
     },
   }

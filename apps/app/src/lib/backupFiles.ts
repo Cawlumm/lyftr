@@ -6,6 +6,7 @@ import {
   PARKED_SESSIONS_KEY, PHONE_OWNER, onboardingPendingKey, todayStr, type ActiveSession, type BackupPreview,
 } from '@lyftr/shared'
 import { loadDocumentPicker } from './documentModules'
+import { fileText } from './fileText'
 import {
   editQueues, phoneData, useAuthStore, useBests, useLastSets, useLogOutbox, useSettingsStore,
   useTrainingHistory, useUsualFood, useWorkoutOutbox, useWorkoutSession,
@@ -84,23 +85,6 @@ const logged = <A extends unknown[], R>(step: string, run: (...args: A) => Promi
 
 const fileName = () => `lyftr-backup-${todayStr()}.json`
 
-// The picked file's text. On Android it is read where it lies: the picker's own copy is in a cache
-// that Expo Go does not let the app open. The older module is a second way to the same bytes.
-async function textOf(uri: string): Promise<string> {
-  try {
-    return await new File(uri).text()
-  } catch (error) {
-    warn('read', error)
-  }
-  try {
-    const legacy = require('expo-file-system/legacy') as typeof import('expo-file-system/legacy')
-    return await legacy.readAsStringAsync(uri)
-  } catch (error) {
-    warn('read again', error)
-    throw Object.assign(new Error('the file could not be read'), { backupReason: 'unread', cause: error })
-  }
-}
-
 /** Everything here was in the person's account within the month. */
 const backedUp = () => {
   const { session, at, problem, refused } = phoneAccount?.use.getState() ?? {}
@@ -155,7 +139,7 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
     if (!asset) return null
     try {
       if ((asset.size ?? 0) > MAX_FILE_BYTES) throw Object.assign(new Error('too large'), { backupReason: 'foreign' })
-      return await device.backup.read(await textOf(asset.uri))
+      return await device.backup.read(await fileText(asset.uri, warn))
     } finally {
       // The whole history; a copy should not sit in the cache. Never the person's own file.
       if (copy) try { new File(asset.uri).delete() } catch { /* already gone */ }
