@@ -27,10 +27,7 @@ export interface SummaryFilter {
 
 // The server's search fold: the whole name and the query are lowercased in every alphabet
 // (Go's strings.ToLower), and % and _ stand for themselves.
-const nameHolds = (name: string, q: string): boolean => {
-  const pattern = q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(pattern, 'su').test(name.toLowerCase())
-}
+const nameHolds = (name: string, q: string): boolean => name.toLowerCase().includes(q.toLowerCase())
 
 /** The search of the list: its name, or an exercise in it by the name shown or the catalog's. */
 export const workoutHolds = (w: Workout, q: string): boolean =>
