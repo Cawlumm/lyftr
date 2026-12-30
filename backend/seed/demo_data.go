@@ -106,13 +106,17 @@ func DemoData(db *sql.DB, primer CatalogPrimer) {
 		log.Println("seed: no exercise catalog configured, skipping demo data")
 		return
 	}
-	primeDemoExercises(db, primer)
-
 	var userID int64
 	if err := db.QueryRow(`SELECT id FROM users WHERE email = ?`, DemoEmail).Scan(&userID); err != nil {
 		log.Printf("seed: demo user not found: %v", err)
 		return
 	}
+	var wCount int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM workouts WHERE user_id = ?`, userID).Scan(&wCount); err != nil || wCount > 0 {
+		return
+	}
+	primeDemoExercises(db, primer)
+
 	tx, err := db.Begin()
 	if err != nil {
 		log.Printf("seed: demo data: %v", err)
@@ -121,7 +125,6 @@ func DemoData(db *sql.DB, primer CatalogPrimer) {
 	defer tx.Rollback()
 
 	// Idempotency check
-	var wCount int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM workouts WHERE user_id = ?`, userID).Scan(&wCount); err != nil || wCount > 0 {
 		return
 	}
