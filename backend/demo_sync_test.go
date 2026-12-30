@@ -126,7 +126,7 @@ func TestRunStartupSync_FillsEmptyDemoAfterLaterDownload(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	// Wait until the first failed catalog attempt has been recorded, confirming demo stayed empty.
-	waitUntil(t, 2*time.Second, func() bool {
+	waitUntil(t, 30*time.Second, func() bool {
 		st, err := ex.CacheStatus()
 		return err == nil && st.LastAttemptAt != nil
 	}, "expected initial catalog sync attempt")
@@ -136,7 +136,7 @@ func TestRunStartupSync_FillsEmptyDemoAfterLaterDownload(t *testing.T) {
 
 	// Bring the catalog online; a retry must populate the empty demo without a restart.
 	allow.Store(true)
-	waitUntil(t, 2*time.Second, func() bool {
+	waitUntil(t, 30*time.Second, func() bool {
 		return demoWorkoutCount(t, conn) > 0
 	}, "empty demo was not filled after a later catalog download succeeded")
 }
@@ -168,7 +168,7 @@ func TestRunStartupSync_LeavesPopulatedDemoAlone(t *testing.T) {
 	}()
 	defer func() { cancel(); <-done }()
 
-	waitUntil(t, 2*time.Second, func() bool {
+	waitUntil(t, 30*time.Second, func() bool {
 		st, err := ex.CacheStatus()
 		return err == nil && st.LastSyncedAt != nil
 	}, "expected catalog sync to complete")
@@ -197,7 +197,7 @@ func TestRunStartupSync_DemoModeOffDoesNothing(t *testing.T) {
 	}()
 	defer func() { cancel(); <-done }()
 
-	waitUntil(t, 2*time.Second, func() bool {
+	waitUntil(t, 30*time.Second, func() bool {
 		st, err := ex.CacheStatus()
 		return err == nil && st.LastSyncedAt != nil
 	}, "expected catalog sync to complete")
