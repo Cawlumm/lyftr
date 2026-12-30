@@ -350,6 +350,33 @@ it('shows the small photo already loaded while the large one comes', async () =>
   expect(shown).toEqual([SMALL, SMALL, PHOTO])
 })
 
+it('an entry saved without touching its amount keeps its amount and its figures', async () => {
+  const oil = written('Oil', 40, 'breakfast', { fat: 4.5, serving_size: '1 tsp (4.93 ml)', serving_quantity: 4.93, serving_unit: 'ml' })
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([oil])
+  const update = jest.spyOn(client.foodAPI, 'update').mockResolvedValue(oil as any)
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Breakfast, 40 kcal/ })).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: /^Breakfast, 40 kcal/ }))
+  await fireEvent.press(screen.getByTestId('food-entry'))
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  expect(update.mock.calls[0][1]).toMatchObject({ servings: 1, calories: 40, fat: 4.5 })
+})
+
+it('one serving is one serving when its size has two decimals', async () => {
+  const oil = written('Oil', 80, 'breakfast', { servings: 2, serving_size: '1 tsp (4.93 ml)', serving_quantity: 4.93, serving_unit: 'ml' })
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([oil])
+  const update = jest.spyOn(client.foodAPI, 'update').mockResolvedValue(oil as any)
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Breakfast, 80 kcal/ })).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: /^Breakfast, 80 kcal/ }))
+  await fireEvent.press(screen.getByTestId('food-entry'))
+  await fireEvent.press(screen.getByRole('button', { name: /^A (serving|bowl|cup|plate)$/ }))
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  expect(update.mock.calls[0][1]).toMatchObject({ servings: 1, calories: 40 })
+})
+
 it('puts a meal into a Spanish sentence with its article', async () => {
   await i18n.changeLanguage('es')
   expect((['breakfast', 'lunch', 'dinner', 'snacks'] as const).map((m) => i18n.t(`food.add.addTo.${m}`))).toEqual(['Añadir al desayuno', 'Añadir al almuerzo', 'Añadir a la cena', 'Añadir a los tentempiés'])

@@ -128,10 +128,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
 
   const figures = item ? scaledFigures(item, servings) : null
   const kind = food ? foodContainer(served(food)) : null
-  const count = (n: number) => {
-    const size = basis ? basis.quantity : 1
-    amount.setText(String(+(n * size).toFixed(1)))
-  }
+  const count = (n: number) => { if (counted) openOnEntry(counted, n) }
   const soft = { backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] }
   const preset = (n: number, label: string) => {
     const on = Math.abs(servings - n) < 0.005
