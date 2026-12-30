@@ -147,7 +147,7 @@ export function FoodDay() {
   }, t('common.saveFailed'))
   const copyDay = useAsyncAction(async () => {
     // All at once: one refused stops nothing, and one Undo covers what was kept.
-    await addMany(logs.map((l) => ({ food: portionOf(l), meal: l.meal, day: today })))
+    await addMany(counted.map((l) => ({ food: portionOf(l), meal: l.meal, day: today })))
     setDay(today)
   }, t('common.saveFailed'))
 
@@ -254,13 +254,14 @@ export function FoodDay() {
         <View className="gap-3 pt-2">{MEALS.map((m) => <Skeleton key={m} width="100%" height={small ? 50 : 64} />)}</View>
       ) : MEALS.map((m) => {
         const mine = entries.filter((l) => l.meal === m)
+        const mealCounted = counted.filter((f) => f.meal === m)
         return (
           <MealRow
             key={m}
             meal={m}
             entries={mine}
             pending={pending.filter((e) => e.payload.meal === m)}
-            kcal={kcalOf(counted.filter((f) => f.meal === m))}
+            kcal={kcalOf(mealCounted)}
             open={open === m}
             small={small}
             again={againFor(m)}
@@ -269,11 +270,11 @@ export function FoodDay() {
             onEntry={openEntry}
             onPending={openPending}
             copying={copying}
-            onCopy={isToday ? undefined : () => { void copy.run(mine.map(portionOf), m, today) }}
+            onCopy={isToday || !mealCounted.length ? undefined : () => { void copy.run(mealCounted.map(portionOf), m, today) }}
           />
         )
       })}
-      {!isToday && entries.length ? (
+      {!isToday && counted.length ? (
         <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} disabled={copying} onPress={() => { void copyDay.run() }} />
       ) : null}
       {answered && target === undefined ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
