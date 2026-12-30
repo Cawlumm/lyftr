@@ -56,3 +56,40 @@ func TestExerciseListYoursAndBodyPart(t *testing.T) {
 	same(names(ExerciseFilter{Yours: true, Query: "older"}), "Yours Older")
 	same(names(ExerciseFilter{MuscleGroup: "lats,middle-back", Query: "Yours"}), "Yours Never", "Yours Newer", "Yours Older")
 }
+
+func TestExerciseListYoursKeepsAnExerciseTheCatalogDropped(t *testing.T) {
+	s, conn, a, _ := customStore(t)
+	materialize(t, s, "en", catalogExercise("uuid-dropped", "Dropped Lift"), catalogExercise("uuid-live", "Live Lift"))
+	markRemoved(t, conn, "uuid-dropped")
+	dropped := localID(t, s, "uuid-dropped")
+	res, err := conn.Exec(`INSERT INTO workouts (user_id, name, started_at) VALUES (?, 'w', '2026-01-01 10:00:00')`, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wid, _ := res.LastInsertId()
+	if _, err := conn.Exec(`INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, 0)`, wid, dropped); err != nil {
+		t.Fatal(err)
+	}
+
+	list := func(f ExerciseFilter) []string {
+		f.Limit, f.UserID = 20, a
+		got, err := s.List(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, e := range got {
+			out = append(out, e.Name)
+		}
+		return out
+	}
+	if got := list(ExerciseFilter{Yours: true}); len(got) != 1 || got[0] != "Dropped Lift" {
+		t.Errorf("Yours = %v, want [Dropped Lift]", got)
+	}
+	if got := list(ExerciseFilter{Yours: true, Query: "dropped"}); len(got) != 1 || got[0] != "Dropped Lift" {
+		t.Errorf("Yours q=dropped = %v, want [Dropped Lift]", got)
+	}
+	if got := list(ExerciseFilter{}); len(got) != 1 || got[0] != "Live Lift" {
+		t.Errorf("catalog list = %v, want [Live Lift]", got)
+	}
+}

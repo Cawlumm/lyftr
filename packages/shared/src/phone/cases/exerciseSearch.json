@@ -49,6 +49,36 @@
    "name":"English catalog name still finds a Spanish exercise",
    "input":{"query":"bench","locale":"es","exercises":[{"name":"Barbell Bench Press","name_es":"Press de banca con barra"},{"name":"Barbell Curl","name_es":"Curl con barra"}]},
    "answer":["Press de banca con barra"]
+  },
+  {
+   "name":"situp ranks a name equal without spaces as exact",
+   "input":{"query":"situp","exercises":[{"name":"3/4 Sit-Up"},{"name":"Sit-Up"}]},
+   "answer":["Sit-Up","3/4 Sit-Up"]
+  },
+  {
+   "name":"percent sign in the query comes first",
+   "input":{"query":"100%","exercises":[{"name":"1000 Press"},{"name":"100% Press"}]},
+   "answer":["100% Press","1000 Press"]
+  },
+  {
+   "name":"percent sign alone matches only names containing it",
+   "input":{"query":"%","exercises":[{"name":"1000 Press"},{"name":"100% Press"}]},
+   "answer":["100% Press"]
+  },
+  {
+   "name":"underscore alone matches only names containing it",
+   "input":{"query":"_","exercises":[{"name":"RowX1"},{"name":"Row_1"}]},
+   "answer":["Row_1"]
+  },
+  {
+   "name":"Russian names fold ё",
+   "input":{"query":"лежа","exercises":[{"name":"Жим лёжа"},{"name":"Приседания"}]},
+   "answer":["Жим лёжа"]
+  },
+  {
+   "name":"Russian names fold й",
+   "input":{"query":"иога","exercises":[{"name":"Йога"},{"name":"Жим лёжа"}]},
+   "answer":["Йога"]
   }
  ]
 }

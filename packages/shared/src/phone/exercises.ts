@@ -53,7 +53,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
  *  "situp" finds "Sit-Up", "curl barbell" finds "Barbell Curl". */
 function rank(name: string, query: string): number | null {
   const n = plain(name)
-  if (n === query) return 0
+  if (n === query || n.replace(/ /g, '') === query.replace(/ /g, '')) return 0
   if (n.startsWith(query)) return 1
   if (` ${n}`.includes(` ${query}`)) return 2
   const words = n.split(' ')
@@ -275,6 +275,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
         const muscles = slug(p.muscle_group).split(',').map((m) => m.trim()).filter(Boolean)
         const category = slug(p.category)
         const equipment = slug(p.equipment)
+        const typed = (p.q ?? '').trim().toLowerCase()
         const q = plain(p.q ?? '')
         const searches = q ? [q, ...(EVERYDAY[q] ?? [])] : []
         const chosen = await overrides(tx)
@@ -300,6 +301,8 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           if (muscles.length && !muscles.includes(exercise.muscle_group)) return []
           if (category && exercise.category !== category) return []
           if (equipment && exercise.equipment !== equipment) return []
+          const exact = typed !== '' && names.some((n) => n.toLowerCase().includes(typed))
+          if (!searches.length) return typed === '' || exact ? [{ exercise, exact, rank: 0, word: 0 }] : []
           let bestRank: number | null = null
           let bestWord = 0
           for (const [word, s] of searches.entries()) {
@@ -311,12 +314,13 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
               bestWord = word
             }
           }
-          if (searches.length && bestRank === null) return []
-          return [{ exercise, rank: bestRank ?? 0, word: bestWord }]
+          if (bestRank === null) return []
+          return [{ exercise, exact, rank: bestRank, word: bestWord }]
         })
         const logged = (e: PhoneExercise) => (!q && p.yours && !p.mine ? last.get(e.uid) ?? '' : '')
         hits.sort((a, b) =>
           a.rank - b.rank ||
+          Number(b.exact) - Number(a.exact) ||
           a.word - b.word ||
           logged(b.exercise).localeCompare(logged(a.exercise)) ||
           a.exercise.name.localeCompare(b.exercise.name) ||

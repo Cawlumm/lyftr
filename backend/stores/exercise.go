@@ -206,9 +206,8 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 // exerciseListWhere is the WHERE clause, joins and arguments shared by List and its search:
 // what the caller may see, their own rows, and the taxonomy filters.
 func exerciseListWhere(f ExerciseFilter) (where string, whereArgs []any, doneJoin string, doneArgs []any) {
-	where = "e.upstream_missing_at IS NULL"
 	if f.Mine {
-		where += " AND e.owner_user_id = ? AND e.archived_at IS NULL"
+		where = "e.upstream_missing_at IS NULL AND e.owner_user_id = ? AND e.archived_at IS NULL"
 		whereArgs = append(whereArgs, f.UserID)
 	} else if f.Yours {
 		// A row the catalog stopped listing stays for whoever has history on it.
@@ -217,12 +216,12 @@ func exerciseListWhere(f ExerciseFilter) (where string, whereArgs []any, doneJoi
 			FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
 			WHERE w.user_id = ? GROUP BY we.exercise_id) done ON done.exercise_id = e.id`
 		doneArgs = append(doneArgs, f.UserID)
-		where += ` AND (done.exercise_id IS NOT NULL
+		where = `(done.exercise_id IS NOT NULL
 			OR (e.owner_user_id = ? AND e.archived_at IS NULL))
 			AND (e.owner_user_id IS NULL OR (e.owner_user_id = ? AND e.archived_at IS NULL))`
 		whereArgs = append(whereArgs, f.UserID, f.UserID)
 	} else {
-		where += " AND e.owner_user_id IS NULL"
+		where = "e.upstream_missing_at IS NULL AND e.owner_user_id IS NULL"
 	}
 	if f.MuscleGroup != "" {
 		// A comma-separated list is a body part: any of its muscles.

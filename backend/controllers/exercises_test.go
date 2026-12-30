@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -437,16 +438,16 @@ func TestListExercises_searchFoldsEveryAlphabetAndEscapesWildcards(t *testing.T)
 		return got
 	}
 
-	for q, want := range map[string]string{
-		"Última": "Última serie",
-		"última": "Última serie",
-		"100%":   "100% Press",
-		"%":      "100% Press",
-		"Row_1":  "Row_1",
-		"_":      "Row_1",
+	for q, want := range map[string][]string{
+		"Última": {"Última serie"},
+		"última": {"Última serie"},
+		"100%":   {"100% Press", "1000 Press"},
+		"%":      {"100% Press"},
+		"Row_1":  {"Row_1"},
+		"_":      {"Row_1"},
 	} {
-		if got := names("q=" + url.QueryEscape(q)); len(got) != 1 || got[0] != want {
-			t.Errorf("q=%q = %v, want only %q", q, got, want)
+		if got := names("q=" + url.QueryEscape(q)); !slices.Equal(got, want) {
+			t.Errorf("q=%q = %v, want %v", q, got, want)
 		}
 	}
 	for _, q := range []string{"жим", "ЖИМ"} {

@@ -58,7 +58,7 @@ func TestList_SearchFindsEverydayQueriesOnTheFullCatalog(t *testing.T) {
 		{"pec deck", "Butterfly", nil},
 		{"chest fly", "Dumbbell Flyes", []string{"Butterfly"}},
 		{"sit up", "Sit-Up", nil},
-		{"situp", "3/4 Sit-Up", []string{"Sit-Up"}},
+		{"situp", "Sit-Up", nil},
 		{"push up", "Push Up to Side Plank", []string{"Push-Up Wide", "Pushups"}},
 		{"rdl", "Romanian Deadlift", nil},
 		{"curl barbell", "Barbell Curl", nil},
