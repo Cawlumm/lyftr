@@ -6,6 +6,7 @@ import { useAsyncAction,
   languageChoiceLabel,
   memberSince,
   yearReview,
+  accountRestore,
   dataImport,
   uiMessage,
   formatNumber,
@@ -220,7 +221,7 @@ export default function SettingsScreen() {
               {dataImport(serverInfo) ? (
                 <SettingsRow label={t('settings.data.import.bring.title')} divider chevron href="/settings/bring" onPress={() => router.push('/settings/bring')} />
               ) : null}
-              <SettingsRow label={t('settings.data.export.takeOut')} divider chevron href="/settings/data" onPress={() => router.push('/settings/data')} />
+              <SettingsRow label={t(accountRestore(serverInfo) ? 'settings.data.title' : 'settings.data.export.takeOut')} divider chevron href="/settings/data" onPress={() => router.push('/settings/data')} />
             </SettingsGroup>
           )}
 

@@ -12,6 +12,8 @@ jest.mock('react-native-safe-area-context', () => {
     SafeAreaView: View,
   }
 })
+let mockInfo: { account_restore?: boolean } | null = null
+jest.mock('../../lib/lyftr', () => ({ ...jest.requireActual('../../lib/lyftr'), useServerInfo: () => mockInfo }))
 jest.mock('../../lib/saveExport', () => ({ saveExport: jest.fn() }))
 
 import { client } from '../../lib/lyftr'
@@ -21,7 +23,7 @@ import DataScreen from '../../../app/(tabs)/settings/data'
 const download = jest.spyOn(client.exportAPI, 'download')
 const save = saveExport as jest.Mock
 
-afterEach(() => { download.mockReset(); save.mockReset() })
+afterEach(() => { download.mockReset(); save.mockReset(); mockInfo = null })
 
 describe('Import & export screen, export half', () => {
   it('fetches the JSON export and hands it to the saver as a dated .json file', async () => {
@@ -50,6 +52,17 @@ describe('Import & export screen, export half', () => {
   it('says exercise photos are not included', async () => {
     await render(<DataScreen />)
     expect(screen.getByText(/Exercise photos are not included\./)).toBeTruthy()
+  })
+
+  it('speaks of putting back only where the server can', async () => {
+    const { unmount } = await render(<DataScreen />)
+    expect(screen.getByText('Export data')).toBeTruthy()
+    expect(screen.queryByText(/put it back below/)).toBeNull()
+    await unmount()
+    mockInfo = { account_restore: true }
+    await render(<DataScreen />)
+    expect(screen.getByText('Export or put back')).toBeTruthy()
+    expect(screen.getByText(/put it back below/)).toBeTruthy()
   })
 
   it('shows the failure inline and lets the person try again', async () => {

@@ -85,9 +85,11 @@
       "loadFailed": "Couldn't load your goals"
     },
     "data": {
+      "title": "Export or put back",
       "subtitle": "Your data is yours to take",
       "export": {
         "footnote": "JSON is the exact copy of your data. CSV is workouts only, and Lyftr can import it again. Exercise photos are not included.",
+        "footnoteBack": "JSON is the exact copy of your data, and you can put it back below. CSV is workouts only, and Lyftr can import it again. Exercise photos are not included.",
         "json": {
           "label": "Export everything (JSON)",
           "description": "Workouts, programs, weight, food and settings"

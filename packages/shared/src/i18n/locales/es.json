@@ -85,9 +85,11 @@
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
     "data": {
+      "title": "Exportar o recuperar",
       "subtitle": "Tus datos son tuyos",
       "export": {
         "footnote": "El JSON es la copia exacta de tus datos. El CSV solo incluye entrenos, y Lyftr puede volver a importarlo. Las fotos de ejercicios no se incluyen.",
+        "footnoteBack": "El JSON es la copia exacta de tus datos, y puedes recuperarla aquí abajo. El CSV solo incluye entrenos, y Lyftr puede volver a importarlo. Las fotos de ejercicios no se incluyen.",
         "json": {
           "label": "Exportar todo (JSON)",
           "description": "Entrenos, rutinas, peso, comidas y ajustes"
