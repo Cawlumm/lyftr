@@ -117,8 +117,11 @@ test('keyboard: change the day with the arrows and the date field', async ({ pag
   await next.focus()
   await page.keyboard.press('Enter')
   await expect(title).toHaveText('Today')
-  // The date field itself: arrow keys step the focused segment (month, in en-US).
+  // The date field itself: arrow keys step the focused segment. The year, last in en-US: a month back
+  // from the 31st is often no day at all, and the field then says nothing.
   await pickDate(page).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowDown')
   await expect(title).not.toHaveText('Today')
 })
