@@ -42,7 +42,8 @@
         "backgroundColor": "#1B2A4A"
       },
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -86,6 +87,7 @@
       "expo-font",
       "@bacons/apple-targets",
       "@react-native-community/datetimepicker",
+      ["expo-notifications", { "enableRemoteNotifications": false, "icon": "./assets/notification-icon.png", "color": "#007a96" }],
       [
         "expo-localization",
         {

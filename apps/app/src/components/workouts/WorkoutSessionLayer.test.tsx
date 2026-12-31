@@ -11,7 +11,7 @@ import { WorkoutSessionLayer } from './WorkoutSessionLayer'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('../../lib/preloadRoutes', () => ({ preloadFinish: jest.fn(), preloadPlatePage: jest.fn() }))
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useRouter: () => ({}) }))
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 jest.mock('../../lib/keepAwake', () => ({ useSessionKeepAwake: () => false }))
 jest.mock('./KeepAwakeNotice', () => ({ KeepAwakeNotice: () => null, publishKeepAwake: () => {} }))

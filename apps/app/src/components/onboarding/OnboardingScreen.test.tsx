@@ -32,6 +32,8 @@ import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSessi
 import { afterOnboarding } from '../../lib/afterOnboarding'
 import { storage } from '../../lib/storage'
 import { useRestAlert } from '../../lib/restAlert'
+import { phoneNotifications } from '../../lib/notifications'
+import { Platform } from 'react-native'
 import { clearFlow } from './onboardingDraft'
 import { OnboardingScreen } from './OnboardingScreen'
 import { PLACE_EQUIPMENT } from './places'
@@ -345,6 +347,35 @@ describe('the buzz at the end of a rest, offered after the plan', () => {
     expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
     expect(useSettingsStore.getState()).toMatchObject({ onboardingPending: true, onboardingGate: false })
     expect(useRestAlert.getState().offer).toBe('closed')
+  })
+
+  it.each([['Allow on-time alerts', 1], ['Not now', 0]])('on Android, Turn on explains exact alarms first; %s then starts the workout', async (choice, opened) => {
+    const os = Platform.OS
+    Platform.OS = 'android'
+    let permission: 'undetermined' | 'granted' = 'undetermined'
+    const askExact = jest.fn(async () => {})
+    const spies = [
+      jest.spyOn(phoneNotifications, 'permission').mockImplementation(async () => permission),
+      jest.spyOn(phoneNotifications, 'ask').mockImplementation(async () => { permission = 'granted'; return true }),
+      jest.spyOn(phoneNotifications, 'exact').mockResolvedValue(false),
+      jest.spyOn(phoneNotifications, 'askExact').mockImplementation(askExact),
+    ]
+    await storage.remove('lyftr_rest_alert_exact_asked')
+    try {
+      await toOffer()
+      await press(cta('Turn on'))
+      await wait()
+      expect(screen.getByText('Alert on time?')).toBeTruthy()
+      expect(useWorkoutSession.getState().session).toBeNull()
+      // The page under the sheet has a "Not now" of its own.
+      await press(screen.getAllByText(choice).at(-1)!)
+      await wait()
+      expect(askExact).toHaveBeenCalledTimes(opened)
+      expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+    } finally {
+      Platform.OS = os
+      spies.forEach((spy) => spy.mockRestore())
+    }
   })
 
   it('a no to the system question still starts the workout', async () => {

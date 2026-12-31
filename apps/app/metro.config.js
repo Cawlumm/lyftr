@@ -50,7 +50,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === 'web' && moduleName === 'react-native-reanimated/scripts/validate-worklets-version') {
     return { type: 'sourceFile', filePath: path.resolve(projectRoot, 'src/lib/webWorkletsCheck.js') }
   }
-  // WEB-ONLY: the buzz at the end of a rest is an iPhone's, so its offers and its setting stay out
+  // WEB-ONLY: the buzz at the end of a rest is a phone's, so its offers and its setting stay out
   // of the export. EXPO_PUBLIC_REST_ALERT_PREVIEW keeps them, for looking at them in a browser.
   if (platform === 'web' && !process.env.EXPO_PUBLIC_REST_ALERT_PREVIEW && /\/(RestBuzzOffer|RestBuzzStep|RestAlertRow)$/.test(moduleName)) {
     return { type: 'sourceFile', filePath: path.resolve(projectRoot, 'src/lib/webNoRestAlert.js') }
