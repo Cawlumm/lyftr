@@ -43,21 +43,21 @@ const KEPT = [
 
 const knownDistance = (unit: unknown): unit is 'km' | 'mi' => unit === 'km' || unit === 'mi'
 
-// A new phone starts on miles, as a new server row does. A stored phone from before
-// distance_unit pairs it with the weight unit, as the server's migration does.
+// Until a distance unit is picked, the answer follows the weight unit, as the server does.
 const readSettings = (body?: Partial<UserSettings>): UserSettings => {
   const next = { ...defaults(), ...body }
   if (knownDistance(body?.distance_unit)) return { ...next, distance_unit: body.distance_unit }
-  if (!body) return { ...next, distance_unit: 'mi' }
   return { ...next, distance_unit: next.weight_unit === 'kg' ? 'km' : 'mi' }
 }
 
-const nextSettings = (held: Partial<UserSettings> | undefined, sent: Partial<UserSettings>): UserSettings => {
+// The stored body keeps a distance unit only once one was picked, so a later weight change
+// still moves an unpicked one.
+const storedSettings = (held: Partial<UserSettings> | undefined, sent: Partial<UserSettings>): UserSettings => {
   const next = { ...defaults(), ...held, ...sent }
   if (knownDistance(sent.distance_unit)) return { ...next, distance_unit: sent.distance_unit }
   if (knownDistance(held?.distance_unit)) return { ...next, distance_unit: held.distance_unit }
-  if (!held) return { ...next, distance_unit: 'mi' }
-  return { ...next, distance_unit: next.weight_unit === 'kg' ? 'km' : 'mi' }
+  const { distance_unit: _, ...rest } = next
+  return rest
 }
 
 export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings> {
@@ -89,15 +89,16 @@ export function userApi(ctx: PhoneContext): Pick<Backend['userAPI'], 'me' | 'get
       const sent = checkedSettings(data)
       return ctx.write(async (tx) => {
         const [held] = await tx.list<UserSettings>('settings')
-        const next: UserSettings = nextSettings(held?.body, sent)
+        const stored = storedSettings(held?.body, sent)
         // The phone stamps the moment, once; nobody sends one.
-        if (data.onboarding_done && !next.onboarded_at) next.onboarded_at = ctx.now().toISOString()
+        if (data.onboarding_done && !stored.onboarded_at) stored.onboarded_at = ctx.now().toISOString()
+        const next = readSettings(stored)
         // Where this phone is, noted by the app itself: no edit, or a phone abroad would send its older
         // settings over the ones changed on another.
         const chosen = Object.keys(sent).some((key) => key !== 'timezone') || next.onboarded_at !== (held?.body.onboarded_at ?? null)
-        if (!chosen && held) await tx.refit(held.uid, { ...held.body, timezone: next.timezone })
-        else if (!chosen) await tx.derive({ kind: 'settings', body: next })
-        else await tx.put({ kind: 'settings', uid: held?.uid, body: next })
+        if (!chosen && held) await tx.refit(held.uid, { ...held.body, timezone: stored.timezone })
+        else if (!chosen) await tx.derive({ kind: 'settings', body: stored })
+        else await tx.put({ kind: 'settings', uid: held?.uid, body: stored })
         if (sent.days_per_week) await keepPlannedNumbers(tx, held?.body.days_per_week, sent.days_per_week, dateToDay(ctx.now()))
         return next
       })

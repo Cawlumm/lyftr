@@ -777,6 +777,21 @@ func TestImport_UnnamedDistanceUsesTheChosenUnit(t *testing.T) {
 	}
 }
 
+func TestImport_AllZeroDistanceAsksNothing(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	file := []byte("Date,Workout Name,Exercise Name,Weight,Reps,Distance\n2026-03-01 18:30:00,Push,Bench Press (Barbell),60,10,0\n")
+	code, body := postImport(t, uid, true, file, nil)
+	d := importDataOf(body)
+	if code != 200 || d["needs_distance_unit"] != false {
+		t.Fatalf("preview = %d %v", code, body)
+	}
+	code, body = postImport(t, uid, false, file, map[string]any{"unit": "kg", "mapping": allNew()})
+	if code != 200 {
+		t.Fatalf("import = %d %v", code, body)
+	}
+}
+
 func TestImport_NamedDistanceHeaderIgnoresTheQuestion(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)

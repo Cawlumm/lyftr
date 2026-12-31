@@ -86,7 +86,7 @@ interface Props {
   onChange: (field: SetField, value: number) => void
   /** The weight unit (kg or lb). */
   unit: string
-  /** km or mi. Absent: the account's distance unit, else today's pairing from the weight unit. */
+  /** km or mi. Absent: the weight unit's pairing when a weight unit is given, else the account's distance unit. */
   distanceUnit?: string
   /** Forms are compact (a 36 px cell that selects its text on focus); the live list keeps the 44 px cell, where a tap lands where it was aimed. */
   compact?: boolean

@@ -10,7 +10,6 @@
  },
  "settings": {
   "weight_unit": "kg",
-  "distance_unit": "mi",
   "calorie_target": 2400,
   "protein_target": 0,
   "carb_target": 0,

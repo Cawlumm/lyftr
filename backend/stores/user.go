@@ -201,6 +201,7 @@ func scanSettings(row rowScanner) (models.UserSettings, error) {
 	}
 	d := models.DefaultUserSettings(st.UserID)
 	st.PlatesLbs, st.PlatesKg = readPlates(lbs, d.PlatesLbs), readPlates(kg, d.PlatesKg)
+	st.DistanceUnit = models.ResolvedDistanceUnit(st.WeightUnit, st.DistanceUnit)
 	return st, nil
 }
 
@@ -306,7 +307,7 @@ func upsertSettings(q interface {
 		 RETURNING `+settingsColumns,
 		uid,
 		req.WeightUnit, d.WeightUnit,
-		req.DistanceUnit, d.DistanceUnit,
+		req.DistanceUnit, "",
 		req.CalorieTarget, d.CalorieTarget,
 		req.ProteinTarget, d.ProteinTarget,
 		req.CarbTarget, d.CarbTarget,

@@ -289,7 +289,7 @@ describe('What can you train with?', () => {
     await open()
     await toGear()
     await answer(/^Dumbbells/)
-    expect(update).toHaveBeenLastCalledWith({ equipment: ['body-only', 'dumbbell'], weight_unit: 'kg', distance_unit: 'km' })
+    expect(update).toHaveBeenLastCalledWith({ equipment: ['body-only', 'dumbbell'], weight_unit: 'kg' })
     expect(createStarter.mock.calls[0][0]).toMatchObject({ equipment: ['body-only', 'dumbbell'] })
   })
 
@@ -297,7 +297,7 @@ describe('What can you train with?', () => {
     await open()
     await toGear()
     await skip()
-    expect(update.mock.calls).toEqual([[{ weight_unit: 'lbs', distance_unit: 'mi' }]])
+    expect(update.mock.calls).toEqual([[{ weight_unit: 'lbs' }]])
     expect(createStarter.mock.calls[0][0]).toMatchObject({ goal: 'stay_consistent', days_per_week: 3, experience: 'new', equipment: [] })
   })
 
@@ -315,7 +315,7 @@ describe('What can you train with?', () => {
     expect(screen.getByRole('radio', { name: /^Let me choose/ }).props.accessibilityState.checked).toBe(true)
     await answer(/^Let me choose/)
     await press(cta('Build my plan'))
-    expect(update).toHaveBeenLastCalledWith({ equipment: ['barbell'], weight_unit: 'lbs', distance_unit: 'mi' })
+    expect(update).toHaveBeenLastCalledWith({ equipment: ['barbell'], weight_unit: 'lbs' })
   })
 })
 
@@ -456,7 +456,7 @@ describe('Your plan is ready', () => {
     const saved = update.mock.calls.length
     await press(cta('Start now'))
     expect(useWorkoutSession.getState().session).toMatchObject({ program_id: 5, program_day_id: 50, exercises: [{ exercise_id: 1 }, { exercise_id: 2 }] })
-    expect(await waiting()).toEqual({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs', distance_unit: 'mi' })
+    expect(await waiting()).toEqual({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs' })
     expect(useSettingsStore.getState()).toMatchObject({ onboardingPending: true, onboardingGate: false })
     // The store sends them, not this screen.
     expect(update).toHaveBeenCalledTimes(saved)
@@ -497,7 +497,7 @@ describe('Your plan is ready', () => {
     expect(screen.queryByText('boom')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     await press(cta('Start now'))
-    expect(await waiting()).toEqual({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs', distance_unit: 'mi' })
+    expect(await waiting()).toEqual({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs' })
   })
 
   it('Save it for later finishes with nothing running, even after a start whose answer was lost', async () => {

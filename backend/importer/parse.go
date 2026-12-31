@@ -155,7 +155,7 @@ type File struct {
 	// Unit is "kg" or "lb" when a header names it, else "" and the caller must ask.
 	Unit string
 	// DistanceUnit is "m", "km" or "mi" when a header names it, else "" and the caller
-	// must ask when the file has a Distance column. Unnamed values stay as written until
+	// must ask when some row has a distance above 0. Unnamed values stay as written until
 	// ScaleDistance converts them.
 	DistanceUnit      string
 	NeedsDistanceUnit bool
@@ -552,7 +552,7 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &File{Format: format, Unit: cols.unit, DistanceUnit: cols.distanceUnit, NeedsDistanceUnit: cols.distance >= 0 && cols.distanceUnit == ""}
+	f := &File{Format: format, Unit: cols.unit, DistanceUnit: cols.distanceUnit}
 
 	type record struct {
 		row  []string
@@ -783,7 +783,23 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	if len(f.Workouts) == 0 {
 		return nil, ErrEmptyFile
 	}
+	if cols.distance >= 0 && cols.distanceUnit == "" {
+		f.NeedsDistanceUnit = hasDistance(f)
+	}
 	return f, nil
+}
+
+func hasDistance(f *File) bool {
+	for _, w := range f.Workouts {
+		for _, ex := range w.Exercises {
+			for _, s := range ex.Sets {
+				if s.Distance > 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // ScaleDistance converts unnamed Distance values into meters. Named columns are already

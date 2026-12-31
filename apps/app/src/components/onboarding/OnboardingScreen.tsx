@@ -99,7 +99,7 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
   // The last question also settles the unit, from the device's region.
   const saveGear = (equipment: readonly string[] | null) => {
     flow.setUnit(deviceUnit())
-    save({ ...(equipment && { equipment: [...equipment] }), weight_unit: deviceUnit(), distance_unit: deviceUnit() === 'kg' ? 'km' : 'mi' })
+    save({ ...(equipment && { equipment: [...equipment] }), weight_unit: deviceUnit() })
   }
   const onAnswer = <K extends 'goal' | 'days_per_week' | 'experience'>(key: K) => (value: NonNullable<Answers[K]>) => {
     if (tooSoon()) return
@@ -155,7 +155,7 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
           ...stepPayload('goal', answers),
           // Someone who brings a plan is not walked through each exercise as a new lifter is.
           ...(opens && !answers.experience ? { experience: 'some' as const } : stepPayload('experience', answers)),
-          ...stepPayload('days', answers), ...stepPayload('where', answers), weight_unit: unit, distance_unit: unit === 'kg' ? 'km' : 'mi',
+          ...stepPayload('days', answers), ...stepPayload('where', answers), weight_unit: unit,
         })
         // A phone that could not keep the answers keeps the draft, to carry on from after a restart.
         if (kept) clearFlow()

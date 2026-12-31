@@ -234,9 +234,9 @@ describe('settings', () => {
   it('keeps the distance unit apart from the weight unit', async () => {
     const { api } = await started()
     expect(await api.userAPI.getSettings()).toMatchObject({ weight_unit: 'lbs', distance_unit: 'mi' })
-    expect(await api.userAPI.updateSettings({ weight_unit: 'kg' })).toMatchObject({ weight_unit: 'kg', distance_unit: 'mi' })
-    expect(await api.userAPI.updateSettings({ distance_unit: 'km' })).toMatchObject({ weight_unit: 'kg', distance_unit: 'km' })
-    expect(await api.userAPI.updateSettings({ weight_unit: 'lbs' })).toMatchObject({ weight_unit: 'lbs', distance_unit: 'km' })
+    expect(await api.userAPI.updateSettings({ weight_unit: 'kg' })).toMatchObject({ weight_unit: 'kg', distance_unit: 'km' })
+    expect(await api.userAPI.updateSettings({ distance_unit: 'mi' })).toMatchObject({ weight_unit: 'kg', distance_unit: 'mi' })
+    expect(await api.userAPI.updateSettings({ weight_unit: 'lbs' })).toMatchObject({ weight_unit: 'lbs', distance_unit: 'mi' })
     expect(await refused(api.userAPI.updateSettings({ distance_unit: 'yards' as never }))).toMatchObject({ status: 400, code: 'INVALID_FIELDS' })
   })
 

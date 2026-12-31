@@ -23,7 +23,6 @@ export type Typed = Partial<Record<Line, { text: string; unit: string }>>
 const shown = (line: Line, value: number, unit: string): string =>
   String(line === 'weight' ? displayWeight(value, unit) : line === 'distance' ? Math.round(metersToDisplay(value, unit) * 100) / 100 : value)
 
-
 /** What to store: the stored value itself unless another was typed, so nothing is re-rounded. */
 export function storedOf(line: Line, stored: number, typed: Typed): number {
   const t = typed[line]

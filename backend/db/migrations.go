@@ -486,10 +486,9 @@ func backfillInstructions(table string) error {
 	return nil
 }
 
-// distanceUnitMigration adds user_settings.distance_unit (#306). Existing rows take
-// today's pairing (kg -> km, otherwise mi) so nobody's cardio display changes until
-// they pick a unit. The backfill runs only on the boot that adds the column: a later
-// boot must not overwrite a choice the person has already made.
+// distanceUnitMigration adds user_settings.distance_unit (#306). Empty means not picked yet:
+// reads follow the weight unit until someone chooses km or mi. No backfill, so an older
+// account that only ever set kg still reads kilometres.
 func distanceUnitMigration() {
 	has, err := hasColumn("user_settings", "distance_unit")
 	if err != nil {
@@ -499,13 +498,10 @@ func distanceUnitMigration() {
 	if has {
 		return
 	}
-	if _, err := DB.Exec(`ALTER TABLE user_settings ADD COLUMN distance_unit TEXT NOT NULL DEFAULT 'mi'`); err != nil {
+	if _, err := DB.Exec(`ALTER TABLE user_settings ADD COLUMN distance_unit TEXT NOT NULL DEFAULT ''`); err != nil {
 		log.Fatalf("alter user_settings add distance_unit: %v", err)
 	}
-	if _, err := DB.Exec(`UPDATE user_settings SET distance_unit = CASE WHEN weight_unit = 'kg' THEN 'km' ELSE 'mi' END`); err != nil {
-		log.Fatalf("backfill user_settings.distance_unit: %v", err)
-	}
-	log.Println("migration: added user_settings.distance_unit from each row's weight unit")
+	log.Println("migration: added user_settings.distance_unit")
 }
 
 // adminMigration adds users.is_admin and, once, makes the earliest-created account the
@@ -1248,7 +1244,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
   days_per_week  INTEGER NOT NULL DEFAULT 0,
   experience     TEXT    NOT NULL DEFAULT '',
   equipment      TEXT    NOT NULL DEFAULT '[]',
-  distance_unit  TEXT    NOT NULL DEFAULT 'mi'
+  distance_unit  TEXT    NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS exercises (

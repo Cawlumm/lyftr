@@ -136,7 +136,6 @@ export interface SavePayload {
   experience?: Experience
   equipment?: string[]
   weight_unit?: WeightUnit
-  distance_unit?: 'km' | 'mi'
   onboarding_done?: true
 }
 
