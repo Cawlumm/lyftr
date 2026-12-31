@@ -9,4 +9,5 @@ export const phoneNotifications: PhoneNotifications = {
   dismiss: async () => {},
   exact: async () => true,
   askExact: async () => {},
+  onTap: () => () => {},
 }

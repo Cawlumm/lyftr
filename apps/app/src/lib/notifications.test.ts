@@ -26,6 +26,11 @@ it('takes off the handler the library installs when it is loaded', async () => {
   expect(lib.setNotificationHandler.mock.calls).toEqual([[null]])
 })
 
+it('puts what a tap opens in the content', async () => {
+  await phoneNotifications.schedule({ id: 'a', title: 'T', at: 1000, channel, opens: '/x' })
+  expect(lib.scheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({ content: { title: 'T', sound: false, data: { opens: '/x' } } }))
+})
+
 it('sets a vibrating one for the instant, on a channel with no sound', async () => {
   const vibrate = [0, 400]
   await phoneNotifications.schedule({ id: 'a', title: 'T', at: 1000, channel: { ...channel, vibrate } })
@@ -78,5 +83,5 @@ it('declares the exact alarm the person allows, not the one Play keeps for clock
 
 // Without the option prebuild writes aps-environment, the push entitlement, into the iPhone app.
 it('keeps the push entitlement out of the iPhone build', () => {
-  expect(appJson.expo.plugins).toContainEqual(['expo-notifications', { enableRemoteNotifications: false }])
+  expect(appJson.expo.plugins).toContainEqual(['expo-notifications', expect.objectContaining({ enableRemoteNotifications: false })])
 })

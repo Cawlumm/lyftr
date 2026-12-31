@@ -19,6 +19,9 @@ function lib(): Lib {
   return loaded
 }
 
+type Tap = NonNullable<ReturnType<Lib['getLastNotificationResponse']>>
+let heard = ''
+
 type Status = Awaited<ReturnType<Lib['getPermissionsAsync']>>
 
 // Android 13 and newer answer "denied" while the question has never been put, so `canAskAgain` is
@@ -53,7 +56,7 @@ export const phoneNotifications: PhoneNotifications = {
     await n.scheduleNotificationAsync({
       identifier: one.id,
       // Without either, the library marks the notification silent, whatever the channel says.
-      content: { title: one.title, sound: !!one.channel.sound, ...(one.channel.vibrate && { vibrate: one.channel.vibrate }) },
+      content: { title: one.title, sound: !!one.channel.sound, ...(one.channel.vibrate && { vibrate: one.channel.vibrate }), ...(one.opens && { data: { opens: one.opens } }) },
       trigger: { type: n.SchedulableTriggerInputTypes.DATE, date: one.at, channelId: one.channel.id },
     })
   },
@@ -62,4 +65,23 @@ export const phoneNotifications: PhoneNotifications = {
   // Android 12 and newer, and off until the person allows it from 14 on. Below 12 always true.
   exact: async () => (await lib().getExactAlarmPermissionsAsync()).granted,
   askExact: async () => { await lib().requestExactAlarmPermissionsAsync() },
+  onTap(listener) {
+    const n = lib()
+    const hear = (tap: Tap | null) => {
+      if (!tap) return
+      // The library keeps the last tap for whoever asks later: a reload would hear it again.
+      n.clearLastNotificationResponse()
+      // The tap that starts the app can come both ways, as the kept one and as an event. The same
+      // name is used for every rest, so the time it was shown tells two apart.
+      const { date, request } = tap.notification
+      const key = `${request.identifier}@${date}`
+      if (key === heard) return
+      heard = key
+      const opens = request.content.data?.opens
+      if (typeof opens === 'string') listener(opens)
+    }
+    const sub = n.addNotificationResponseReceivedListener(hear)
+    hear(n.getLastNotificationResponse())
+    return () => sub.remove()
+  },
 }

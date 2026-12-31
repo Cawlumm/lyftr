@@ -11,6 +11,8 @@ import type { Channel } from './notifications.types'
 import { useRestAlert } from './restAlert'
 
 export const REST_END_ID = 'lyftr.rest-end'
+/** Where a tap on it leads (useRestAlertTap). */
+export const REST_OPENS = '/workouts/active'
 
 const BUZZ = [0, 400, 200, 400]
 
@@ -44,7 +46,7 @@ export function startRestAlarm(): (() => void) | null {
     then(async () => {
       await phoneNotifications.dismiss(REST_END_ID)
       if (!want || await phoneNotifications.permission() !== 'granted') return phoneNotifications.cancel(REST_END_ID)
-      return phoneNotifications.schedule({ id: REST_END_ID, title: i18n.t('workouts.rest.label.over'), at: at!, channel: restChannel(mode as 'vibrate' | 'sound') })
+      return phoneNotifications.schedule({ id: REST_END_ID, title: i18n.t('workouts.rest.label.over'), at: at!, opens: REST_OPENS, channel: restChannel(mode as 'vibrate' | 'sound') })
     })
   }
   // The same name again replaces the one before: this is how "+15 s" moves it.

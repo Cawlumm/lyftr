@@ -3,10 +3,12 @@ import { AppState } from 'react-native'
 import { haptic } from '../../lib/haptics'
 import { useSessionKeepAwake } from '../../lib/keepAwake'
 import { DiscardedToast } from './DiscardedToast'
+import { ExactAlarmAfterWorkout } from './ExactAlarmAfterWorkout'
 import { KeepAwakeNotice, publishKeepAwake } from './KeepAwakeNotice'
 import { RestBuzzOffer } from './RestBuzzOffer'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { preloadFinish, preloadPlatePage } from '../../lib/preloadRoutes'
+import { useRestAlertTap } from '../../lib/useRestAlertTap'
 import { useRestTimer } from '../../hooks/useRestTimer'
 
 // The buzz the moment rest hits zero: you're not looking at the screen mid-rest. None for a rest
@@ -35,6 +37,7 @@ function RestOverHaptic() {
 export function WorkoutSessionLayer() {
   // A boolean: this layer is always mounted, and only cares whether a workout is running.
   const hasSession = useWorkoutSession((s) => s.session !== null)
+  useRestAlertTap()
 
   // Keep the screen on for the duration of an active session (logging between sets can
   // leave it idle past the lock timeout). Released as soon as the session ends. On web
@@ -53,6 +56,7 @@ export function WorkoutSessionLayer() {
     <>
       {hasSession ? <RestOverHaptic /> : null}
       {hasSession ? <RestBuzzOffer /> : null}
+      <ExactAlarmAfterWorkout />
       <KeepAwakeNotice />
       <DiscardedToast />
     </>

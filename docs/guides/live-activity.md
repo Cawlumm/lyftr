@@ -321,16 +321,27 @@ takes it off, whether it has arrived or not.
 - **On time needs "Alarms & reminders".** `app.json` declares `SCHEDULE_EXACT_ALARM`. The person
   allows it on Android's own page; it is not granted on a fresh install from Android 14, and below
   Android 12 nothing is asked. Allowed, the library uses `setExactAndAllowWhileIdle`. Not allowed,
-  `setAndAllowWhileIdle`: never early, and late (20 to 66 s measured on an API 36 emulator for
-  rests of 60 and 90 s; Android promises only "within one hour", more under battery saver or Doze).
+  `setAndAllowWhileIdle`: never early, and late. Measured
+  on an API 36 emulator with rests of 60, 90 and 120 s: allowed, 0.02 to 0.05 s late, in the
+  background, with the screen off and in Doze; not allowed, up to 90 s. Android promises only
+  "within one hour", more under battery saver or Doze.
   `USE_EXACT_ALARM` is not declared: Play allows it to alarm, timer and calendar apps. The
   library's `alarmClock` delivery is not used: it puts an alarm icon in the status bar.
   https://developer.android.com/develop/background-work/services/alarms
   https://support.google.com/googleplay/android-developer/answer/16558241
 - **The page is explained and opened once by itself** (`restAlertExactDue`): after "Turn on" at
   the end of setup or in Settings, or on switching the choice back from Off, and only with
-  notifications allowed and no workout running. The offer at the first rest does not ask. Until
-  it is allowed, Settings says the alert may come late and has a button to the page.
+  notifications allowed and no workout running. "Turn on" at the first rest is in the middle of a
+  workout, so there it comes once that workout's finish page is left (`ExactAlarmAfterWorkout`).
+  "Not now" is an answer: it never comes by itself again. Until it is allowed, Settings says the alert may come late and has a button to the page.
+- **A tap opens the running workout** (`useRestAlertTap`). The content carries where it leads, and
+  `onTap` in `lib/notifications.ts` hands it over once for each tap, also for the tap that started
+  the app. The hook is mounted with the app's own pages and waits for the workout to be read from
+  the phone, then goes by `router.navigate`, so the tab rules hold and Back returns. With no
+  workout running a tap only opens the app.
+- **The icon** (`assets/notification-icon.png`, set in the plugin with the brand colour) is the app
+  icon's barbell in white on transparent, with thicker parts so that it reads at 24 px. Android
+  draws only its shape. Without one it takes the app icon, which is a filled square: a white disc.
 - **Allowed mid-rest**, the running alarm is set again, exact, when the app is back in front.
   **Withdrawn**, Android stops the app and drops its exact alarms: the alert of a rest then running
   is set again, inexact, only when the app is next opened.

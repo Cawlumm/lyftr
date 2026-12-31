@@ -60,6 +60,8 @@ export async function restAlertExactDue(): Promise<boolean> {
   if (await restAlertPhone.permission() !== 'granted' || await phoneNotifications.exact().catch(() => true)) return false
   // An unreadable note counts as asked: better silent than asking twice.
   if (await storage.get(EXACT_ASKED_KEY).catch(() => '1')) return false
+  // One started while the phone was answering: not asked, so it can still be, later.
+  if (useWorkoutSession.getState().session) return false
   await storage.set(EXACT_ASKED_KEY, '1').catch(() => undefined)
   return true
 }

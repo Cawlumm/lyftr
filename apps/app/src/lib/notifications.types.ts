@@ -16,6 +16,8 @@ export interface PhoneNotification {
   channel: Channel
   /** The instant, in milliseconds. */
   at: number
+  /** What a tap on it asks for, handed to `onTap`. */
+  opens?: string
 }
 
 export interface PhoneNotifications {
@@ -30,4 +32,7 @@ export interface PhoneNotifications {
   exact: () => Promise<boolean>
   /** Opens the phone's page where the person allows that. */
   askExact: () => Promise<void>
+  /** Calls back with what a tapped one opens: once for each tap, also for the tap that started the
+   *  app. Returns the way to stop. */
+  onTap: (listener: (opens: string) => void) => () => void
 }
