@@ -38,7 +38,12 @@
   },
   {"name":"chin up finds Chin-Up","input":{"query":"chin up","exercises":[{"name":"Chin-Up"},{"name":"Pushups"}]},"answer":["Chin-Up"]},
   {"name":"abs crunch finds Crunch","input":{"query":"abs crunch","exercises":[{"name":"Crunch"},{"name":"Crunches"}]},"answer":["Crunch","Crunches"]},
-  {"name":"push up ranks Push-Up Wide before Pushups","input":{"query":"push up","exercises":[{"name":"Pushups"},{"name":"Push-Up Wide"},{"name":"Plank"}]},"answer":["Push-Up Wide","Pushups"]},
+  {"name":"push up is Pushups","input":{"query":"push up","exercises":[{"name":"Push-Up Wide"},{"name":"Incline Push-Up"},{"name":"Pushups"},{"name":"Plank"}]},"answer":["Pushups","Push-Up Wide","Incline Push-Up"]},
+  {"name":"pushup is Pushups","input":{"query":"pushup","exercises":[{"name":"Push-Up Wide"},{"name":"Incline Push-Up"},{"name":"Pushups"},{"name":"Plank"}]},"answer":["Pushups","Incline Push-Up","Push-Up Wide"]},
+  {"name":"pull up is Pullups","input":{"query":"pull up","exercises":[{"name":"Weighted Pull Ups"},{"name":"Pull-Up Hold"},{"name":"Pullups"},{"name":"Plank"}]},"answer":["Pullups","Pull-Up Hold","Weighted Pull Ups"]},
+  {"name":"pullup is Pullups","input":{"query":"pullup","exercises":[{"name":"Weighted Pull Ups"},{"name":"Pull-Up Hold"},{"name":"Pullups"},{"name":"Plank"}]},"answer":["Pullups","Pull-Up Hold","Weighted Pull Ups"]},
+  {"name":"sit ups is Sit-Up","input":{"query":"sit ups","exercises":[{"name":"Frog Sit-Ups"},{"name":"Sit-Up"}]},"answer":["Sit-Up","Frog Sit-Ups"]},
+  {"name":"a capital or an accent does not move a name within its rank","input":{"query":"sit up","locale":"es","exercises":[{"name":"Janda Sit-Up","name_es":"Abdominal Janda"},{"name":"Press Sit-Up","name_es":"Abdominal con press"},{"name":"Frog Sit-Up","name_es":"Ábdominal de rana"}]},"answer":["Abdominal con press","Ábdominal de rana","Abdominal Janda"]},
   {"name":"accents and capitals fold away","input":{"query":"MAQUINA","exercises":[{"name":"Aperturas en máquina"},{"name":"Curl con barra"}]},"answer":["Aperturas en máquina"]},
   {
    "name":"Spanish name finds the exercise",

@@ -49,11 +49,14 @@ const EVERYDAY: Record<string, string[]> = {
 
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9Ͱ-￿]+/g, ' ').trim()
 
+/** Without its spaces and a plural s: "push up" is "Pushups". */
+const bare = (s: string) => s.replace(/ /g, '').replace(/s$/, '')
+
 /** How well a name answers a search, smallest first as the server ranks them; null when it does not.
  *  "situp" finds "Sit-Up", "curl barbell" finds "Barbell Curl". */
 function rank(name: string, query: string): number | null {
   const n = plain(name)
-  if (n === query || n.replace(/ /g, '') === query.replace(/ /g, '')) return 0
+  if (bare(n) === bare(query)) return 0
   if (n.startsWith(query)) return 1
   if (` ${n}`.includes(` ${query}`)) return 2
   const words = n.split(' ')
@@ -302,7 +305,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           if (category && exercise.category !== category) return []
           if (equipment && exercise.equipment !== equipment) return []
           const exact = typed !== '' && names.some((n) => n.toLowerCase().includes(typed))
-          if (!searches.length) return typed === '' || exact ? [{ exercise, exact, rank: 0, word: 0 }] : []
+          if (!searches.length) return typed === '' || exact ? [{ exercise, exact, rank: 0, word: 0, sort: typed && plain(exercise.name) }] : []
           let bestRank: number | null = null
           let bestWord = 0
           for (const [word, s] of searches.entries()) {
@@ -315,7 +318,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
             }
           }
           if (bestRank === null) return []
-          return [{ exercise, exact, rank: bestRank, word: bestWord }]
+          return [{ exercise, exact, rank: bestRank, word: bestWord, sort: plain(exercise.name) }]
         })
         const logged = (e: PhoneExercise) => (!q && p.yours && !p.mine ? last.get(e.uid) ?? '' : '')
         hits.sort((a, b) =>
@@ -323,6 +326,8 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           Number(b.exact) - Number(a.exact) ||
           a.word - b.word ||
           logged(b.exercise).localeCompare(logged(a.exercise)) ||
+          // The folded name in a search, as the server has it: no language's own order.
+          (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0) ||
           a.exercise.name.localeCompare(b.exercise.name) ||
           a.exercise.id - b.exercise.id)
 

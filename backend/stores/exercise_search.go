@@ -97,13 +97,18 @@ func searchTerms(query string) []string {
 	return append([]string{q}, everydayNames[q]...)
 }
 
+// bareName is a plain name without its spaces and a plural s: "push up" is "Pushups".
+func bareName(plain string) string {
+	return strings.TrimSuffix(strings.ReplaceAll(plain, " ", ""), "s")
+}
+
 // nameRank is one name against one search term, 0 best to 3 worst, or -1 when it does not
-// match: 0 exact (also when the only difference is spaces), 1 starts with the term, 2 a word
+// match: 0 exact (spaces and a plural s aside), 1 starts with the term, 2 a word
 // starts with the term, 3 contains it ignoring spaces or every word of the term starts a word.
 // It mirrors `rank` in exercises.ts.
 func nameRank(name, term string) int {
 	n := plainName(name)
-	if n == term || strings.ReplaceAll(n, " ", "") == strings.ReplaceAll(term, " ", "") {
+	if bareName(n) == bareName(term) {
 		return 0
 	}
 	if strings.HasPrefix(n, term) {
@@ -150,9 +155,10 @@ func bestNameRank(names []string, terms []string) (int, int, bool) {
 
 // rankExercises keeps the exercises that answer a search, best first: by the best tier of both
 // names (shown and English catalog), then names containing exactly what was typed, then by
-// which search term matched (so "chest fly" puts Dumbbell Flyes before Butterfly), then by name
-// and id. When plainName leaves nothing of the query (for example "%"), only names containing
-// the typed text are kept. The clients show the server's order as it comes.
+// which search term matched (so "chest fly" puts Dumbbell Flyes before Butterfly), then by the
+// folded name, so that capitals and accents do not move one, and id. When plainName leaves
+// nothing of the query (for example "%"), only names containing the typed text are kept. The
+// clients show the server's order as it comes.
 func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 	terms := searchTerms(query)
 	typed := strings.ToLower(query)
@@ -162,6 +168,7 @@ func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 		exact    bool
 		tier     int
 		term     int
+		sort     string
 	}
 	hits := make([]hit, 0, len(rows))
 	for _, e := range rows {
@@ -170,7 +177,7 @@ func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 				(e.CatalogName != "" && strings.Contains(strings.ToLower(e.CatalogName), typed)))
 		if len(terms) == 0 {
 			if exact {
-				hits = append(hits, hit{exercise: e, exact: true})
+				hits = append(hits, hit{exercise: e, exact: true, sort: plainName(e.Name)})
 			}
 			continue
 		}
@@ -180,7 +187,7 @@ func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 		}
 		tier, term, ok := bestNameRank(names, terms)
 		if ok {
-			hits = append(hits, hit{exercise: e, exact: exact, tier: tier, term: term})
+			hits = append(hits, hit{exercise: e, exact: exact, tier: tier, term: term, sort: plainName(e.Name)})
 		}
 	}
 	sort.Slice(hits, func(i, j int) bool {
@@ -193,6 +200,9 @@ func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 		}
 		if a.term != b.term {
 			return a.term < b.term
+		}
+		if a.sort != b.sort {
+			return a.sort < b.sort
 		}
 		if a.exercise.Name != b.exercise.Name {
 			return a.exercise.Name < b.exercise.Name
