@@ -13,9 +13,9 @@ export function clock(digits: string): string {
 type T = (key: never, opts?: Record<string, unknown>) => string
 
 /** What a planned lift asks for, as the line under its name: the amount, then the weight. */
-export function liftFigures(l: PlannedLift, unit: ReturnType<typeof weightShort> | '', t: T): [string, string] {
+export function liftFigures(l: PlannedLift, unit: ReturnType<typeof weightShort> | '', t: T, distanceUnit?: string): [string, string] {
   const sets = t('common.count.sets' as never, { count: l.sets })
-  if (l.first) return [sets, formatSet(l.first, { unit, t: t as never })]
+  if (l.first) return [sets, formatSet(l.first, { unit, distanceUnit, t: t as never })]
   return [l.reps === null ? sets : t('train.lift' as never, { sets: l.sets, reps: l.reps }), l.weight && unit ? weightText(l.weight, unit) : '']
 }
 

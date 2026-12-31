@@ -30,7 +30,7 @@ import { client, lastTimesNow, useBests, useSettingsStore, useWorkoutSession } f
 import { startProgramDay } from '../../lib/startProgramDay'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useDisplayUnit, useDistanceUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { DayFromSheet } from './DayFromSheet'
 import { ExerciseSheet } from './ExerciseSheet'
@@ -61,6 +61,7 @@ export function ProgramPage({ id }: { id: number }) {
   const restOn = settings.rest_enabled ?? true
   const unit = useDisplayUnit()
   const wUnit = weightShort(unit)
+  const dUnit = useDistanceUnit()
   const bests = useBests((s) => s.bests)
   const syncBests = useBests((s) => s.sync)
   const running = useWorkoutSession((s) => s.session !== null)
@@ -239,7 +240,7 @@ export function ProgramPage({ id }: { id: number }) {
 
   const liftRow = (row: EditRow, i: number) => {
     const lift = lifts[i]
-    const [amount, weight] = liftFigures(lift, wUnit, t as never)
+    const [amount, weight] = liftFigures(lift, wUnit, t as never, dUnit)
     const full = row.exercise?.name ?? t('workouts.form.exerciseFallback')
     const href = `/programs/exercise/${row.exercise_id}`
     return (

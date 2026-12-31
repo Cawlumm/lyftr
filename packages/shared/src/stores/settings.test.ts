@@ -6,6 +6,7 @@ import type { UserSettings } from '../types'
 const serverSettings = (over: Partial<UserSettings> = {}): UserSettings => ({
   user_id: 1,
   weight_unit: 'lbs',
+  distance_unit: 'mi',
   calorie_target: 2000,
   protein_target: 150,
   carb_target: 250,

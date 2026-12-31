@@ -28,6 +28,7 @@ async function clientPrefs(storage: StorageAdapter): Promise<ClientPrefs> {
 const BASE_DEFAULTS: types.UserSettings = {
   user_id: 0,
   weight_unit: 'lbs',
+  distance_unit: 'mi',
   calorie_target: 2000,
   protein_target: 150,
   carb_target: 250,
@@ -80,6 +81,7 @@ const isPlates = (v: unknown) => isRecord(v) && isNumber(v.bar) && Array.isArray
 const STORED: Record<string, (v: unknown) => boolean> = {
   user_id: isNumber,
   weight_unit: isUnit,
+  distance_unit: (v) => v === 'km' || v === 'mi',
   calorie_target: isNumber,
   protein_target: isNumber,
   carb_target: isNumber,
@@ -100,8 +102,8 @@ const STORED: Record<string, (v: unknown) => boolean> = {
 }
 // Fields an older server does not know: an answer without one says nothing about it, so what the
 // phone holds (its stored copy, else the default) stays.
-const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'weight_hidden', 'less_motion', 'targets_chosen']
-const ANSWERS = ['goal', 'days_per_week', 'experience', 'equipment', 'weight_unit']
+const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'weight_hidden', 'less_motion', 'targets_chosen', 'distance_unit']
+const ANSWERS = ['goal', 'days_per_week', 'experience', 'equipment', 'weight_unit', 'distance_unit']
 const readFields = (from: unknown, keys: string[] = Object.keys(STORED)): Fields =>
   isRecord(from) ? (Object.fromEntries(keys.filter((k) => STORED[k](from[k])).map((k) => [k, from[k]])) as Fields) : {}
 
@@ -592,7 +594,7 @@ export function createSettingsStore(
         pending = { ...pending, answers: { ...pending.answers, weight_unit: unit } }
         void savePending()
       }
-      set((state) => ({ assumedUnit: unit, settings: { ...state.settings, weight_unit: unit } }))
+      set((state) => ({ assumedUnit: unit, settings: { ...state.settings, weight_unit: unit, distance_unit: unit === 'kg' ? 'km' : 'mi' } }))
       void restore().then(persist)
     },
 

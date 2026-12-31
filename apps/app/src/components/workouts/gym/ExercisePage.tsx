@@ -21,7 +21,7 @@ import { useTheme } from '../../../theme/useTheme'
 import { DURATION, EASING } from '../../../theme/motion'
 import { useMotion } from '../../../lib/useMotion'
 import { useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
-import { useDisplayUnit, useUnitAsk } from '../../../lib/useUnitKnown'
+import { useDisplayUnit, useDistanceUnit, useUnitAsk } from '../../../lib/useUnitKnown'
 import { useStableCallback } from '../../../hooks/useStableCallback'
 import { GYM_MOMENT } from '../../../theme/lyftrMotion'
 import { useLastTimes } from '../../../lib/useLastTime'
@@ -93,7 +93,7 @@ const restRuns = () => {
 
 // The numbers a set would be saved with if it were ticked now. With the unit unknown no weight or
 // distance is among them.
-function savedValues(row: ActiveSessionExercise, s: ActiveSessionSet, unit: string): SetValues {
+function savedValues(row: ActiveSessionExercise, s: ActiveSessionSet, unit: string, distanceUnit = unit): SetValues {
   const type = trackingTypeOf(row.exercise)
   const inputs = setInputs(type)
   const effort = sessionSetEffort(s, type)
@@ -101,14 +101,14 @@ function savedValues(row: ActiveSessionExercise, s: ActiveSessionSet, unit: stri
     reps: inputs.reps ? s.actual_reps || s.target_reps : 0,
     weight: inputs.weight && unit ? s.actual_weight || s.target_weight : 0,
     duration: effort.duration ?? 0,
-    distance: unit ? effort.distance ?? 0 : 0,
+    distance: distanceUnit ? effort.distance ?? 0 : 0,
   }
 }
 
 // Words for them; none when there is nothing to say.
-function savedWords(row: ActiveSessionExercise, s: ActiveSessionSet, unit: string, t: TFunction): string {
-  const v = savedValues(row, s, unit)
-  return v.reps || v.duration || v.distance ? formatSet(v, { unit, t }) : ''
+function savedWords(row: ActiveSessionExercise, s: ActiveSessionSet, unit: string, t: TFunction, distanceUnit = unit): string {
+  const v = savedValues(row, s, unit, distanceUnit)
+  return v.reps || v.duration || v.distance ? formatSet(v, { unit, distanceUnit, t }) : ''
 }
 
 /** How a finished exercise's best set stands against last time's, in words. */
@@ -181,6 +181,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const restKey = useWorkoutSession((s) => (s.restExIdx != null && s.restSetIdx != null ? `${s.restExIdx}:${s.restSetIdx}` : null))
   const settings = useSettingsStore((s) => s.settings)
   const unit = weightShort(useDisplayUnit())
+  const dUnit = useDistanceUnit()
   const stage = useSessionLifter()
   const weightTip = useWeightTip(stage)
   const lastTimes = useLastTimes()
@@ -393,7 +394,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     // What a screen reader hears: the set, the rest it started, and whose turn it is.
     const rest = session().restExIdx === i && session().restSetIdx === setIdx ? session().restDurationSec : null
     announce([
-      t('gym.plate.logged', { set: setOrdinalLabel(t, setOrdinals(after[i].sets)[setIdx]), values: savedWords(after[i], after[i].sets[setIdx], unit, t) }),
+      t('gym.plate.logged', { set: setOrdinalLabel(t, setOrdinals(after[i].sets)[setIdx]), values: savedWords(after[i], after[i].sets[setIdx], unit, t, dUnit) }),
       best ? t('gym.best.title') : '',
       rest ? t('gym.plate.restNext', { time: restLabel(rest) }) : '',
       to && to.exIdx !== i ? t('gym.superset.next', { name: after[to.exIdx].exercise.name, set: setOrdinalInline(t, setOrdinals(after[to.exIdx].sets)[to.setIdx]) }) : '',
@@ -511,7 +512,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     if (field === 'reps') update(field, Math.round(clampStep(s.actual_reps || s.target_reps, by, { min: 0 })))
     else if (field === 'weight') update(field, clampStep(displayWeight(s.actual_weight || s.target_weight, unit), by, { min: 0 }))
     else if (field === 'duration') update(field, Math.min(MAX_DURATION_SECONDS, Math.max(0, duration + by)))
-    else update(field, displayToMeters(clampStep(Math.round(metersToDisplay(distance, unit) * 100) / 100, by, { min: 0 }), unit))
+    else update(field, displayToMeters(clampStep(Math.round(metersToDisplay(distance, dUnit) * 100) / 100, by, { min: 0 }), dUnit))
   }
 
   const undo = () => {
@@ -569,7 +570,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const logs = ((): string => {
     if (!howTo || action !== 'log' || !set) return label
     const v = savedValues(row, set, unit)
-    const short = v.weight && v.reps ? `${plateNumberText(displayWeight(v.weight, unit))} × ${v.reps}` : savedWords(row, set, unit, t)
+    const short = v.weight && v.reps ? `${plateNumberText(displayWeight(v.weight, unit))} × ${v.reps}` : savedWords(row, set, unit, t, dUnit)
     return short ? t('workouts.howTo.logs', { label, values: short }) : label
   })()
   // Never done: said only when what the phone holds about last times can tell.
@@ -588,7 +589,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     if (action === 'stop' && hold) return { title: t('gym.first.stop', { time: hold }) }
     return null
   })()
-  const say = action === 'next' ? t('gym.plate.next', { name: rows[nextIdx].exercise.name }) : action === 'log' && set ? [label, savedWords(row, set, unit, t)].filter(Boolean).join(', ') : undefined
+  const say = action === 'next' ? t('gym.plate.next', { name: rows[nextIdx].exercise.name }) : action === 'log' && set ? [label, savedWords(row, set, unit, t, dUnit)].filter(Boolean).join(', ') : undefined
 
   // The rest that the next tick will start, for the strip while none runs. In a superset the round's
   // last member says how long, and mid-round none starts.
@@ -597,7 +598,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const restOn = settings.rest_enabled !== false && set?.timer_started_at == null && (!round || round.rest)
   const nextRest = restOn ? restRow.rest_seconds ?? settings.rest_seconds_default ?? 90 : 0
 
-  const last = faceSet ? lastTimeWords(lastSetFor(lastTimes, faceRow.exercise_id, faceRow.sets, faceIdx, setsBefore(rows, face)), { unit, t }) : null
+  const last = faceSet ? lastTimeWords(lastSetFor(lastTimes, faceRow.exercise_id, faceRow.sets, faceIdx, setsBefore(rows, face)), { unit, distanceUnit: dUnit, t }) : null
   const planned = faceSet ? shownTarget(faceSet) : undefined
 
   // In a superset: who comes after this set, said in the rest's line.
@@ -615,7 +616,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     }
   }
   const effort = faceSet && faceInputs.distance ? sessionSetEffort(faceSet, faceType) : null
-  const pace = effort ? paceLabel(effort.distance ?? 0, effort.duration ?? 0, unit) : ''
+  const pace = effort ? paceLabel(effort.distance ?? 0, effort.duration ?? 0, dUnit) : ''
 
   const hollow = (): ReactNode => {
     if (action === 'next') {
@@ -751,12 +752,13 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       type={faceType}
       colour={plateColour(rows, face, faceSet.is_warmup)}
       unit={unit}
+      distanceUnit={dUnit}
       value={{ weight: displayWeight(faceSet.actual_weight, unit), reps: faceSet.actual_reps, duration: faceSet.duration, distance: faceSet.distance }}
       targets={{
         reps: faceSet.target_reps > 0 ? String(faceSet.target_reps) : undefined,
         weight: faceSet.target_weight > 0 ? String(displayWeight(faceSet.target_weight, unit)) : undefined,
         duration: planned?.target_duration ? formatDuration(planned.target_duration) : undefined,
-        distance: planned?.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, unit) * 100) / 100) : undefined,
+        distance: planned?.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, dUnit) * 100) / 100) : undefined,
       }}
       targetSeconds={faceSet.target_duration}
       runningSince={faceSet.timer_started_at}
@@ -845,7 +847,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const card = hint ? <FirstSet hint={hint} /> : firstTime
     ? <FirstTime exercise={row.exercise} weighted={inputs.weight && needsWeight(row.exercise)} small={small} onPress={openHowTo} />
     : weightTip(row) && set && !neverDone ? <WeightTip tight /> : best ? (
-      <Text testID="gym-exercise-best" numberOfLines={2} maxFontSizeMultiplier={1.6} className="text-center font-sans-semibold text-base" style={{ color: accent }}>{`${shortExerciseName(row.exercise.name)}: ${formatSet(best, { unit, t })}`}</Text>
+      <Text testID="gym-exercise-best" numberOfLines={2} maxFontSizeMultiplier={1.6} className="text-center font-sans-semibold text-base" style={{ color: accent }}>{`${shortExerciseName(row.exercise.name)}: ${formatSet(best, { unit, distanceUnit: dUnit, t })}`}</Text>
     ) : null
   const inSlot = howTo || listOnly ? restStrip : actionRow ?? (!resting && card ? card : restStrip)
 
@@ -933,7 +935,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
           {keys.away ? <PutAway pad={pad} size={knob} /> : <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />}
           <View className="min-w-0 flex-1">
             <WorkoutButton
-              rest={start && !typed && !next ? { label: start, say: [start, savedWords(row, set!, unit, t)].filter(Boolean).join(', ') } : undefined}
+              rest={start && !typed && !next ? { label: start, say: [start, savedWords(row, set!, unit, t, dUnit)].filter(Boolean).join(', ') } : undefined}
               // The set is still to be done: with the keys up the first one is not logged by its button.
               label={typed ? t('gym.plate.ok') : next ?? logs}
               say={typed ? t('gym.plate.ok') : next ?? say}

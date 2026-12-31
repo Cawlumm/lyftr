@@ -20,7 +20,7 @@ import { usePickedDay } from '../../lib/pickedDay'
 import { startEmptyWorkout, startProgramDay } from '../../lib/startProgramDay'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useDisplayUnit, useDistanceUnit } from '../../lib/useUnitKnown'
 import { EditNotices } from './EditNotices'
 import { LiftThing } from './LiftThing'
 import { TextLink } from './TextLink'
@@ -42,6 +42,7 @@ export function Plan() {
   const window = useWindowDimensions()
   const unit = useDisplayUnit()
   const wUnit = weightShort(unit)
+  const dUnit = useDistanceUnit()
   const settings = useSettingsStore((s) => s.settings)
   const sessionName = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
   // Read so that "last time" arriving redraws what Start would fill in.
@@ -144,7 +145,7 @@ export function Plan() {
   )
 
   const liftRow = (l: PlannedLift, i: number) => {
-    const [amount, weight] = liftFigures(l, wUnit, t as never)
+    const [amount, weight] = liftFigures(l, wUnit, t as never, dUnit)
     const href = `/workouts/exercise/${l.exerciseId}`
     const was = l.was !== undefined && wUnit ? weightText(l.was, wUnit) : ''
     return (

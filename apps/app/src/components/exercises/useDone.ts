@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { formatSet, platesFor, trackingTypeOf, workoutDay, useTranslation, type Exercise } from '@lyftr/shared'
 import { useBests, useSettingsStore } from '../../lib/lyftr'
 import { useLastTimes } from '../../lib/useLastTime'
-import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useDisplayUnit, useDistanceUnit } from '../../lib/useUnitKnown'
 import { setSpoken, setValue } from '../progress/words'
 import type { Done } from './ExerciseRow'
 import type { Plates } from './LiftThing'
@@ -24,12 +24,13 @@ export function usePlates(): Plates {
 export function useDone(): (exercise: Exercise) => Done | undefined {
   const { t } = useTranslation()
   const unit = useDisplayUnit()
+  const distanceUnit = useDistanceUnit()
   const bests = useBests((s) => s.bests)
   const sync = useBests((s) => s.sync)
   const last = useLastTimes()
   useEffect(() => { void sync() }, [sync])
   const byId = useMemo(() => new Map((bests ?? []).map((b) => [b.exercise_id, b])), [bests])
-  const cache = useMemo(() => new Map<number, Done | undefined>(), [byId, last, unit, t])
+  const cache = useMemo(() => new Map<number, Done | undefined>(), [byId, last, unit, distanceUnit, t])
   return useCallback((exercise: Exercise) => {
     if (cache.has(exercise.id)) return cache.get(exercise.id)
     const b = byId.get(exercise.id)
@@ -42,11 +43,11 @@ export function useDone(): (exercise: Exercise) => Done | undefined {
       const time = last[exercise.id]
       const set = time?.sets?.[0]
       if (time && set) {
-        const value = formatSet(set, { unit, t })
+        const value = formatSet(set, { unit, distanceUnit, t })
         done = { value, spoken: value, day: pastDay(workoutDay(time), t) }
       }
     }
     cache.set(exercise.id, done)
     return done
-  }, [cache, byId, last, unit, t])
+  }, [cache, byId, last, unit, distanceUnit, t])
 }

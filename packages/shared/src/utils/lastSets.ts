@@ -157,11 +157,12 @@ export function planTarget(s: types.ActiveSessionSet): types.ActiveSessionSet {
 // The one wording of it: the line under a set and what a screen reader says. Null when there is
 // nothing to show, or when it would take a unit that is not known yet ('').
 export function lastTimeWords(
-  found: ReturnType<typeof lastSetFor>, opts: { unit: string; t: TFunction },
+  found: ReturnType<typeof lastSetFor>, opts: { unit: string; distanceUnit?: string; t: TFunction },
 ): { text: string; label: string } | null {
   if (!found) return null
   const { time, set } = found
-  if (!opts.unit && (set.weight > 0 || set.distance > 0)) return null
+  const distanceUnit = opts.distanceUnit ?? opts.unit
+  if ((!opts.unit && set.weight > 0) || (!distanceUnit && set.distance > 0)) return null
   const value = formatSet(set, opts)
   return {
     text: opts.t('workouts.lastTime.line', { value }),

@@ -1,11 +1,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import {
-  distanceUnitLabel, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
+  distanceUnitLabel, distanceUnitOf, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
   useTranslation, formatDuration, type TrackingType,
 } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
-import { useUnitKnown } from '../../lib/useUnitKnown'
+import { useDistanceUnit, useUnitKnown } from '../../lib/useUnitKnown'
 import { useDurationText } from '../ui/useDurationText'
 import { NO_KEYBOARD } from '../ui/Pad'
 import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../ui/Pad'
@@ -84,8 +84,10 @@ interface Props {
   type: TrackingType
   value: SetFieldValues
   onChange: (field: SetField, value: number) => void
-  /** The weight unit (kg or lb); distance is km or mi to match. */
+  /** The weight unit (kg or lb). */
   unit: string
+  /** km or mi. Absent: the weight unit's pairing when a weight unit is given, else the account's distance unit. */
+  distanceUnit?: string
   /** Forms are compact (a 36 px cell that selects its text on focus); the live list keeps the 44 px cell, where a tap lands where it was aimed. */
   compact?: boolean
   disabled?: boolean
@@ -121,12 +123,17 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, padRow, onNext, look, onPress }: RowProps) {
+const distanceOf = (unit: string, distanceUnit: string | undefined, shown: string) =>
+  distanceUnit ?? (unit ? distanceUnitOf(unit) : shown)
+
+function RowFields({ fields, refs, value, onChange, unit, distanceUnit, compact = false, disabled, placeholders, invites, labels, padRow, onNext, look, onPress }: RowProps) {
   const { colors, accent } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
   const single = fields.length === 1
   const known = useUnitKnown()
+  const dUnit = distanceOf(unit, distanceUnit, useDistanceUnit())
+  const fieldUnit = (field: SetField) => (field === 'distance' ? dUnit : unit)
   const context = useContextPad()
   const pad = padRow ? context : null
   const own = useOwnKeys()
@@ -140,7 +147,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
         const locked = !known && !disabled && inUnits(field)
         const common = {
           inputRef: (r: TextInputInstance | null) => { refs.current[i] = r },
-          placeholder: !unit && inUnits(field) ? '–' : placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0'),
+          placeholder: !fieldUnit(field) && inUnits(field) ? '–' : placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0'),
           placeholderColor: invites?.[field] ? accent : colors.txMuted,
           accessibilityLabel: labels?.[field],
           accessibilityHint: field === 'duration' ? t('workouts.form.timeHint') : undefined,
@@ -156,12 +163,12 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           typedOn: pad && own && Platform.OS === 'web' ? { pad, id: `${padRow}:${field}` } : undefined,
         }
         const suffix = !look || field === 'duration' ? '' : field === 'reps' ? t('gym.list.reps')
-          : field === 'weight' ? unit : unit ? distanceUnitLabel(unit) : ''
+          : field === 'weight' ? unit : dUnit ? distanceUnitLabel(dUnit) : ''
         return (
           <View key={field} className={`min-w-0 ${look ? 'flex-row items-center' : single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
             <UnitLock locked={locked} className={look ? 'min-w-0 flex-1' : 'w-full'}>
             {Platform.OS !== 'web' && pad && own && !locked && !disabled
-              ? <DrawnCell pad={pad} id={`${padRow}:${field}`} text={field === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(field, value, unit)} held={field === 'duration' ? String(value.duration ?? '') : valueText(field, value, unit)} clock={field === 'duration'} {...common} />
+              ? <DrawnCell pad={pad} id={`${padRow}:${field}`} text={field === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(field, value, fieldUnit(field))} held={field === 'duration' ? String(value.duration ?? '') : valueText(field, value, fieldUnit(field))} clock={field === 'duration'} {...common} />
               : field === 'duration'
               ? <DurationCell {...common} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} />
               : (
@@ -169,9 +176,9 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                   {...common}
                   mode={field === 'reps' ? 'numeric' : 'decimal'}
                   decimals={FIELD_DECIMALS[field]}
-                  text={valueText(field, value, unit)}
+                  text={valueText(field, value, fieldUnit(field))}
                   tolerance={field === 'distance' ? DISTANCE_TOLERANCE : 0}
-                  onChange={(text) => onChange(field, parseField(field, text, unit))}
+                  onChange={(text) => onChange(field, parseField(field, text, fieldUnit(field)))}
                 />
               )}
             </UnitLock>

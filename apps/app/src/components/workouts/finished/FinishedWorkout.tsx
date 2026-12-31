@@ -21,7 +21,7 @@ import { ReorderExercisesSheet } from '../ReorderExercisesSheet'
 import { SupersetList } from '../SupersetReadOnly'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { useBreakpoint } from '../../../lib/useBreakpoint'
-import { useDisplayUnit } from '../../../lib/useUnitKnown'
+import { useDisplayUnit, useDistanceUnit } from '../../../lib/useUnitKnown'
 import { useTheme } from '../../../theme/useTheme'
 import { DetailSheet, type Detail } from './DetailSheets'
 import { LoadedBar } from './LoadedBar'
@@ -60,6 +60,7 @@ export function FinishedWorkout({ id }: { id: number }) {
   const restOn = useSettingsStore((s) => s.settings.rest_enabled ?? true)
   const restDefault = useSettingsStore((s) => s.settings.rest_seconds_default ?? 90)
   const unit = weightShort(useDisplayUnit())
+  const dUnit = useDistanceUnit()
   const info = useServerInfo()
   const running = useWorkoutSession((s) => s.session !== null)
   const barInset = useTabBarInset()
@@ -129,7 +130,7 @@ export function FinishedWorkout({ id }: { id: number }) {
   const facts = [
     counted,
     volume > 0 && unit ? `${formatNumber(volume, { decimals: 0, grouped: true })} ${unit}` : '',
-    distance > 0 ? formatDistance(distance, unit) : '',
+    distance > 0 ? formatDistance(distance, dUnit) : '',
     newBests,
   ].filter(Boolean).join(', ')
   const groups = row.exercises.map((e) => e.sets)

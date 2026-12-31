@@ -2,7 +2,7 @@ import type * as types from '../types'
 import type { Translate } from '../i18n'
 import { isSetSaved, sessionSetEffort } from '../stores/workoutSession'
 import { savesUnseenFigure } from './lastSets'
-import { distanceUnitLabel, metersToDisplay } from './distance'
+import { distanceUnitFromSettings, distanceUnitLabel, metersToDisplay } from './distance'
 import { formatDuration } from './duration'
 import { formatNumber } from './number'
 import {
@@ -309,13 +309,14 @@ function holdShort(seconds: number, t: Translate): string {
 
 // The app's own formatting for a snapshot. `unit` is the unit to show ('' while unknown).
 export function snapshotFormat(opts: {
-  t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs
+  t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs & { distance_unit?: string | null; weight_unit?: string | null }
   /** The figure's name for an exercise, '' for none. Default: figureNameOf. */
   figure?: (exercise: types.Exercise | undefined) => string
   /** What the phone does at the end of a rest; leave out while the choice has not been read. */
   restAlert?: string
 }): SnapshotFormat {
   const { t, unit } = opts
+  const distanceUnit = opts.unitKnown ? distanceUnitFromSettings(opts.prefs) : ''
   const figure = opts.figure ?? figureNameOf
   return {
     title: (ex) => ex.exercise?.name ?? '',
@@ -324,7 +325,7 @@ export function snapshotFormat(opts: {
       reps: set.actual_reps || set.target_reps,
       weight: set.actual_weight || set.target_weight,
       ...sessionSetEffort(set, trackingTypeOf(ex.exercise)),
-    }, { unit, t }),
+    }, { unit, distanceUnit, t }),
     position: (ex, setIdx) => {
       const ordinals = setOrdinals(ex.sets)
       const mine = ordinals[setIdx]
@@ -345,12 +346,12 @@ export function snapshotFormat(opts: {
       const weight = set.actual_weight || set.target_weight || 0
       const { duration = 0, distance = 0 } = sessionSetEffort(set, type)
       const load = weight > 0 ? formatNumber(displayWeight(weight, unit)) : ''
-      const detail = formatSet({ reps, weight, duration, distance }, { unit, t })
+      const detail = formatSet({ reps, weight, duration, distance }, { unit, distanceUnit, t })
       // The number, by the fields the set holds, as formatSet reads them.
       let parts = { big: '—', unit: '', small: '', short: '—' }
       if (distance > 0) {
-        const d = formatNumber(metersToDisplay(distance, unit), { decimals: 2 })
-        parts = { big: d, unit: distanceUnitLabel(unit), small: duration > 0 ? formatDuration(duration) : '', short: d }
+        const d = formatNumber(metersToDisplay(distance, distanceUnit), { decimals: 2 })
+        parts = { big: d, unit: distanceUnitLabel(distanceUnit), small: duration > 0 ? formatDuration(duration) : '', short: d }
       } else if (duration > 0) {
         parts = load
           ? { big: load, unit, small: formatDuration(duration), short: load }

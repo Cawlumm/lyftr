@@ -17,7 +17,7 @@ import { asked, LINES, SetLine, storedOf, textOf, type Line, type Stored, type T
 import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { useKept } from '../workouts/finished/useKept'
 import { useSettingsStore } from '../../lib/lyftr'
-import { useUnitKnown } from '../../lib/useUnitKnown'
+import { useDistanceUnit, useUnitKnown } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 
 type Draft = { set: EditTarget; typed: Typed }
@@ -45,6 +45,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const titleId = useId()
   const settings = useSettingsStore((s) => s.settings)
   const unit = settings.weight_unit
+  const dUnit = useDistanceUnit() || unit
   const known = useUnitKnown()
   const restOn = settings.rest_enabled ?? true
   const { isDark, colors } = useTheme()
@@ -92,11 +93,11 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
     return { set: { ...targets, key }, typed: from.typed }
   }
   const count = (n: number) => setDrafts((list) => (n <= list.length ? list.slice(0, Math.max(1, n)) : [...list, ...Array.from({ length: n - list.length }, () => fresh(list[list.length - 1]))]))
-  const write = (line: Line, text: string) => setDrafts((list) => list.map((d, i) => (!each || i === Math.min(at, list.length - 1) ? { ...d, typed: { ...d.typed, [line]: { text, unit } } } : d)))
+  const write = (line: Line, text: string) => setDrafts((list) => list.map((d, i) => (!each || i === Math.min(at, list.length - 1) ? { ...d, typed: { ...d.typed, [line]: { text, unit: line === 'distance' ? dUnit : unit } } } : d)))
   // Back to one target: every set takes the one being looked at.
   const oneTarget = () => {
     const v = values(shown)
-    const text = (l: Line) => ({ text: textOf(l, v[l], {}, unit), unit })
+    const text = (l: Line) => ({ text: textOf(l, v[l], {}, l === 'distance' ? dUnit : unit), unit: l === 'distance' ? dUnit : unit })
     setDrafts((list) => list.map((d) => ({ ...d, typed: Object.fromEntries(LINES.filter((l) => values(d)[l] !== v[l]).map((l) => [l, text(l)])) as Typed })))
   }
 
@@ -105,9 +106,9 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
     <SetLine
       key={`${l}:${each ? shown.set.key : 'all'}`}
       line={l}
-      value={textOf(l, storedFor(shown.set)[l], shown.typed, unit)}
+      value={textOf(l, storedFor(shown.set)[l], shown.typed, l === 'distance' ? dUnit : unit)}
       onChange={(next) => write(l, next)}
-      unit={unit}
+      unit={l === 'distance' ? dUnit : unit}
       equipment={gear}
       locked={(l === 'weight' || l === 'distance') && !known}
       pad={pad}
@@ -117,7 +118,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const counts = [number('reps'), number('duration')]
   const spoken = (d: Draft) => {
     const v = values(d)
-    return formatSet({ ...v, weight: known ? v.weight : 0 }, { unit: weightShort(unit), t: t as never })
+    return formatSet({ ...v, weight: known ? v.weight : 0 }, { unit: weightShort(unit), distanceUnit: dUnit, t: t as never })
   }
   const setsRule = numberRule('sets')
   const restRule = numberRule('rest')

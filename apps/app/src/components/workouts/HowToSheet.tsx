@@ -2,7 +2,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { shortExerciseName, hasEquipmentToShow, lastSetFor, lastTimeWords, useTranslation, weightShort, type Exercise } from '@lyftr/shared'
 import { useLastTimes } from '../../lib/useLastTime'
-import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useDisplayUnit, useDistanceUnit } from '../../lib/useUnitKnown'
 import { AppText, Sheet } from '../ui'
 import { WEB_BUTTON } from '../ui/interaction'
 import { MOTION_SKY } from '../ui/objects/hues'
@@ -25,9 +25,10 @@ export function HowToSheet({ exercise, action, onAction, onClose }: {
   const { height } = useWindowDimensions()
   const lastTimes = useLastTimes()
   const unit = weightShort(useDisplayUnit())
+  const dUnit = useDistanceUnit()
   if (!exercise) return null
   // Last time's numbers where there are some: what helps to choose. Else what it works, and with what.
-  const last = lastTimeWords(lastSetFor(lastTimes, exercise.id, [{}], 0), { unit, t })
+  const last = lastTimeWords(lastSetFor(lastTimes, exercise.id, [{}], 0), { unit, distanceUnit: dUnit, t })
   const facts = last?.text ?? [muscleChipLabel(exercise.muscle_group), hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : ''].filter(Boolean).join(' · ')
   return (
     <Sheet open onClose={onClose} labelledBy="how-to-sheet">

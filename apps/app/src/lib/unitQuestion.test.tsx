@@ -57,7 +57,7 @@ const choose = async (unit: 'kg' | 'lb') => {
 // The account's settings arrive.
 const arrive = async (weight_unit: 'kg' | 'lbs') => {
   await act(async () => {
-    useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, assumedUnit: null, settings: { ...s.settings, weight_unit } }))
+    useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, assumedUnit: null, settings: { ...s.settings, weight_unit, distance_unit: weight_unit === 'kg' ? 'km' : 'mi' } }))
   })
 }
 

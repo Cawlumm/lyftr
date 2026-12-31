@@ -28,7 +28,7 @@ Most rules here were paid for by a bug. Where one names a file, that file is the
 
 ## Data that must not be broken
 
-- Weight is stored in **lbs**, distance in **meters**, duration in **seconds**. Units are a display convention: convert with `lbsToDisplay` / `displayToLbs` (`packages/shared/src/utils/weight.ts`) and never store a display value.
+- Weight is stored in **lbs**, distance in **meters**, duration in **seconds**. Units are a display convention: convert with `lbsToDisplay` / `displayToLbs` (`packages/shared/src/utils/weight.ts`) and `metersToDisplay` / `displayToMeters` (`packages/shared/src/utils/distance.ts`) using `user_settings.distance_unit` (`km` / `mi`), and never store a display value. A missing distance unit follows the weight pairing (`kg` → `km`, `lbs` → `mi`).
 - `exercise_id` foreign keys have **no ON DELETE CASCADE**: never delete from `exercises` while workouts or programs exist. A row the catalog stops listing is hidden (`upstream_missing_at`), never deleted; `markUpstreamMissing` is the one place that decides, and it refuses an export under half of what is held unless an operator confirms with `?confirm_removals=true`.
 - The exercise catalog is open-exercise-db's **static snapshot** (`OEDB_CATALOG_URLS`), read from the local `exercises` table. Never add a live call to an oedb API.
 - Migrations in `db/migrations.go` are append only; never change an existing one.

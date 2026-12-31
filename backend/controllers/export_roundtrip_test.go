@@ -53,7 +53,7 @@ func workoutDump(t *testing.T, uid int64) []string {
 func TestExportCSVRoundTripsThroughImport(t *testing.T) {
 	setupTestDB(t)
 	a := createTestUser(t)
-	rtExec(t, `INSERT INTO user_settings (user_id, weight_unit, timezone) VALUES (?, 'kg', 'America/New_York')`, a)
+	rtExec(t, `INSERT INTO user_settings (user_id, weight_unit, distance_unit, timezone) VALUES (?, 'kg', 'km', 'America/New_York')`, a)
 	bench := rtExec(t, `INSERT INTO exercises (name, slug, muscle_group, category, equipment) VALUES ('Bench Press', 'bench-press', 'chest', 'strength', 'barbell')`)
 	row := rtExec(t, `INSERT INTO exercises (name, slug, muscle_group, category, equipment) VALUES ('Cable Row', 'cable-row', 'back', 'strength', 'cable')`)
 	plank := rtExec(t, `INSERT INTO exercises (name, slug, muscle_group, category, equipment, tracking_type) VALUES ('Plank', 'plank', 'abdominals', 'strength', 'other', 'time')`)

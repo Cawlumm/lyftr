@@ -9,6 +9,7 @@ import { useAsyncAction,
   dataImport,
   uiMessage,
   formatNumber,
+  distanceUnitFromSettings,
   recapYearFor,
   todayStr,
   type UiMessage,
@@ -58,7 +59,9 @@ import { PhoneData, useAccount } from '../../../src/components/settings/PhoneDat
 // toast on screen follows a live language switch.
 type ToastState =
   | { kind: 'changeUnit' }
+  | { kind: 'changeDistanceUnit' }
   | { kind: 'unit'; was: 'lbs' | 'kg'; now: 'lbs' | 'kg' }
+  | { kind: 'distanceUnit'; was: 'km' | 'mi'; now: 'km' | 'mi' }
   | { kind: 'refused'; cause: unknown }
 
 export default function SettingsScreen() {
@@ -148,6 +151,12 @@ export default function SettingsScreen() {
     setToast({ kind: 'unit', was, now: unit })
   }, t('settings.targets.weightUnit.changeFailedShort'))
 
+  const changeDistanceUnit = useAsyncAction(async (unit: 'km' | 'mi') => {
+    const was = distanceUnitFromSettings(settings)
+    await updateSettings({ distance_unit: unit })
+    setToast({ kind: 'distanceUnit', was: was === 'km' ? 'km' : 'mi', now: unit })
+  }, t('settings.targets.distanceUnit.changeFailedShort'))
+
   const deleteAccount = useAsyncAction(async () => {
     await client.userAPI.deleteAccount(deletePassword)
     // Their queued workouts, weigh-ins and food go with the account; they could never upload again.
@@ -172,10 +181,16 @@ export default function SettingsScreen() {
     if (changeUnit.failureKey) setToast({ kind: 'changeUnit' })
   }, [changeUnit.failureKey])
 
+  useEffect(() => {
+    if (changeDistanceUnit.failureKey) setToast({ kind: 'changeDistanceUnit' })
+  }, [changeDistanceUnit.failureKey])
+
   const toastView: { variant: ToastVariant; title: string; description?: string; action?: { label: string; onPress: () => void } } | null =
     !toast ? null
     : toast.kind === 'changeUnit' ? { variant: 'error', title: t('settings.targets.weightUnit.changeFailedTitle'), description: changeUnit.error }
+    : toast.kind === 'changeDistanceUnit' ? { variant: 'error', title: t('settings.targets.distanceUnit.changeFailedTitle'), description: changeDistanceUnit.error }
     : toast.kind === 'refused' ? { variant: 'error', title: t('settings.saveFailed'), description: uiMessage({ key: 'settings.saveFailedHint', cause: toast.cause } as UiMessage) }
+    : toast.kind === 'distanceUnit' ? { variant: 'success', title: t('settings.training.distanceUnitChanged', { unit: toast.now }), action: { label: t('common.undo'), onPress: () => { void changeDistanceUnit.run(toast.was) } } }
     : { variant: 'success', title: t('settings.training.unitChanged', { unit: toast.now }), action: { label: t('common.undo'), onPress: () => { void changeUnit.run(toast.was) } } }
 
   const unitShown = assumedUnit && (!loaded || settingsLoadFailed) ? assumedUnit : settings.weight_unit
@@ -244,6 +259,18 @@ export default function SettingsScreen() {
             {assumedUnit && !ready ? unitRow(assumedUnit, assumeUnit)
               : ready ? unitRow(settings.weight_unit, (u) => { void changeUnit.run(u) })
                 : null}
+            {ready ? (
+              <InlineRow label={t('settings.training.distancesIn')} divider>
+                <SegmentedControl
+                  value={distanceUnitFromSettings(settings) === 'km' ? 'km' : 'mi'}
+                  onChange={(u) => { void changeDistanceUnit.run(u) }}
+                  options={[
+                    { value: 'km', label: 'km' },
+                    { value: 'mi', label: 'mi' },
+                  ]}
+                />
+              </InlineRow>
+            ) : null}
             <SettingsRow
               label={t('settings.workout.restTimer.label')}
               description={t('settings.workout.restTimer.description')}

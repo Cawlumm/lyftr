@@ -6,6 +6,12 @@ first-party clients are updated in the same PR and never notice.
 
 Newest first. Delete an entry once it has shipped in a release whose notes mention it.
 
+## Settings, CSV export and import: independent distance unit (#306)
+
+`user_settings` gains `distance_unit` (`km` or `mi`). `GET`/`PUT /api/v1/settings` read and write it. Until someone picks one, the answer follows the weight unit (`kg` → `km`, otherwise `mi`), including after a restore of an older export and after an older app that only sends `weight_unit`. Once picked, changing `weight_unit` no longer changes the distance unit.
+
+The workouts CSV export writes distance in that unit, and the header names it (`Distance (km)` or `Distance (mi)`). Older exports that say `Distance (meters)` still import. A `set_rows` file whose Distance column names no unit is no longer read as meters: when some row has a distance above 0, preview answers `needs_distance_unit: true`, and import needs `options.distance_unit` (`km` or `mi`) or answers `400 IMPORT_DISTANCE_UNIT_REQUIRED`. A Distance column that is 0 in every row asks nothing.
+
 **Recording an entry is part of the PR that breaks something, not part of cutting the
 release.** Everything between `v0.1.0-beta.6` and the entries below was reconstructed by
 auditing the diff at tag time, which found nine breaks where this file held none — and the

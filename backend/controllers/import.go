@@ -29,6 +29,8 @@ const ImportBodyLimit = MaxImportBytes + 1<<20
 type importOptions struct {
 	// Unit is "kg" or "lb"; read only when the file's own headers do not name one.
 	Unit string `json:"unit"`
+	// DistanceUnit is "km" or "mi"; read only when the file's Distance column names no unit.
+	DistanceUnit string `json:"distance_unit"`
 	// Timezone is the IANA zone the file's clock times were written in; default the account's.
 	Timezone string `json:"timezone"`
 	// Mapping answers a source exercise name with an exercise id, or {"new": {...}} to create one.
@@ -147,6 +149,24 @@ func weightUnit(f *importer.File, opts importOptions) (string, bool) {
 	return "", false
 }
 
+// distanceUnit is the unit unnamed Distance values are in: the file's own header first,
+// then what the client sent. "" means nobody has said. A file with no Distance column
+// needs none.
+func distanceUnit(f *importer.File, opts importOptions) (string, bool) {
+	if !f.NeedsDistanceUnit {
+		return f.DistanceUnit, true
+	}
+	switch strings.ToLower(strings.TrimSpace(opts.DistanceUnit)) {
+	case "":
+		return "", true
+	case "km":
+		return "km", true
+	case "mi", "miles":
+		return "mi", true
+	}
+	return "", false
+}
+
 func (h *Handler) PreviewImport(c *gin.Context) {
 	uid := middleware.UserID(c)
 	f, opts, ok := h.readImport(c)
@@ -157,6 +177,14 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	if !ok {
 		utils.Fail(c, utils.CodeImportOptionsInvalid, nil)
 		return
+	}
+	distUnit, ok := distanceUnit(f, opts)
+	if !ok {
+		utils.Fail(c, utils.CodeImportOptionsInvalid, nil)
+		return
+	}
+	if distUnit != "" {
+		importer.ScaleDistance(f, distUnit)
 	}
 	cands, err := h.s.Exercise.ImportCandidates(uid)
 	if utils.DBError(c, err) {
@@ -228,18 +256,20 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 		warnings = importer.Warnings{}
 	}
 	utils.OK(c, gin.H{
-		"format":           f.Format,
-		"unit":             unit,
-		"needs_unit":       unit == "",
-		"needs_date_order": f.NeedsDateOrder,
-		"workouts":         len(f.Workouts),
-		"sets":             sets,
-		"first_date":       first.Format("2006-01-02"),
-		"last_date":        last.Format("2006-01-02"),
-		"already_imported": dupes,
-		"months":           monthSeries(perMonth, first, last),
-		"exercises":        list,
-		"warnings":         warnings,
+		"format":              f.Format,
+		"unit":                unit,
+		"needs_unit":          unit == "",
+		"distance_unit":       distUnit,
+		"needs_distance_unit": distUnit == "" && f.NeedsDistanceUnit,
+		"needs_date_order":    f.NeedsDateOrder,
+		"workouts":            len(f.Workouts),
+		"sets":                sets,
+		"first_date":          first.Format("2006-01-02"),
+		"last_date":           last.Format("2006-01-02"),
+		"already_imported":    dupes,
+		"months":              monthSeries(perMonth, first, last),
+		"exercises":           list,
+		"warnings":            warnings,
 	})
 }
 
@@ -311,6 +341,18 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 	if unit == "" {
 		utils.Fail(c, utils.CodeImportUnitRequired, nil)
 		return
+	}
+	distUnit, ok := distanceUnit(f, opts)
+	if !ok {
+		utils.Fail(c, utils.CodeImportOptionsInvalid, nil)
+		return
+	}
+	if f.NeedsDistanceUnit && distUnit == "" {
+		utils.Fail(c, utils.CodeImportDistanceUnitRequired, nil)
+		return
+	}
+	if distUnit != "" {
+		importer.ScaleDistance(f, distUnit)
 	}
 	if f.NeedsDateOrder {
 		utils.Fail(c, utils.CodeImportDateOrderRequired, nil)

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { displayToLbs, displayWeight, trackingTypeOf, unitKnown, useTranslation, weightShort } from '@lyftr/shared'
+import { displayToLbs, displayWeight, distanceUnitFromSettings, trackingTypeOf, unitKnown, useTranslation, weightShort } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { numberRule } from '../../ui/numberRule'
@@ -35,20 +35,21 @@ function fieldAt(id: string, t: TFunction, focus?: Focus): PadField | undefined 
   if (!row || !set) return undefined
   const state = useSettingsStore.getState()
   const unit = unitKnown(state) ? weightShort(state.settings.weight_unit) : ''
-  if (!unit && (field === 'weight' || field === 'distance')) return undefined
+  const dUnit = unitKnown(state) ? distanceUnitFromSettings(state.settings) : ''
+  if ((!unit && field === 'weight') || (!dUnit && field === 'distance')) return undefined
   // A running clock is not typed into.
   if (field === 'duration' && set.timer_started_at != null) return undefined
   const rule = field === 'weight' ? numberRule('weight', { unit, equipment: row.exercise.equipment })
     : field === 'reps' ? numberRule('reps')
-      : field === 'distance' ? numberRule('distance', { unit })
+      : field === 'distance' ? numberRule('distance', { unit: dUnit })
         : { mode: 'clock' as const, max: 86400 }
   const value = field === 'duration' ? (set.duration ? String(set.duration) : '')
-    : valueText(field, { weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, distance: set.distance }, unit)
+    : valueText(field, { weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, distance: set.distance }, field === 'distance' ? dUnit : unit)
   return {
     rule,
     value,
     name: t(NAMES[field]),
-    set: (next) => commitPlateNumber(field, next, unit, (f, v) => writeSetValue(exIdx, setIdx, f, v)),
+    set: (next) => commitPlateNumber(field, next, field === 'distance' ? dUnit : unit, (f, v) => writeSetValue(exIdx, setIdx, f, v)),
     focus: focus && (() => focus(exIdx, setIdx, field)),
   }
 }

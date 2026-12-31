@@ -5,6 +5,7 @@ import {
 } from '@lyftr/shared'
 import { AppText, interactive } from '../../ui'
 import { OBJECT_IMAGES } from '../../ui/objects/images'
+import { useDistanceUnit } from '../../../lib/useUnitKnown'
 
 const NUM = require('../../../../assets/lift/num-bright.webp') as number
 const NUM_BEST = require('../../../../assets/lift/num-cream.webp') as number
@@ -39,11 +40,12 @@ function held(set: EditSet, type: TrackingType) {
 /** A set in words, for a screen reader and for where a plate would say nothing. */
 export function useSetWords(unit: string) {
   const { t } = useTranslation()
+  const dUnit = useDistanceUnit()
   return (set: EditSet, type: TrackingType) => {
     const has = held(set, type)
     const weight = has.weight && set.weight > 0 ? (unit ? `${formatNumber(displayWeight(set.weight, unit))} ${unit}` : '—') : ''
     const reps = has.reps ? t('common.count.reps', { count: set.reps }) : ''
-    const distance = has.distance && set.distance ? formatDistance(set.distance, unit) : ''
+    const distance = has.distance && set.distance ? formatDistance(set.distance, dUnit) : ''
     const time = has.duration && set.duration ? formatDuration(set.duration) : ''
     return [weight, reps, distance, time].filter(Boolean).join(', ') || '—'
   }
@@ -61,6 +63,7 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
   onPress: () => void
 }) {
   const { t } = useTranslation()
+  const dUnit = useDistanceUnit()
   const words = useSetWords(unit)
   const { fontScale, width } = useWindowDimensions()
   // The plate grows with large text, as far as three still stand side by side.
@@ -91,7 +94,7 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
       {run ? (
         <>
           <Image source={OBJECT_IMAGES.shoe} style={{ width: 40, height: 40 }} resizeMode="contain" />
-          <AppText variant="numeric" className="text-[21px] leading-[26px]">{set.distance ? formatDistance(set.distance, unit) : '—'}</AppText>
+          <AppText variant="numeric" className="text-[21px] leading-[26px]">{set.distance ? formatDistance(set.distance, dUnit) : '—'}</AppText>
           <AppText variant="body" color="secondary">{time}</AppText>
         </>
       ) : (

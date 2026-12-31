@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
+import { clampValue, distanceUnitLabel, distanceUnitOf, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField } from '../../ui'
 import { decimalMark } from '../../ui/numberRule'
 import { NO_KEYBOARD } from '../../ui/Pad'
@@ -10,7 +10,7 @@ import { Timer, TimerOff } from '../../ui/icons'
 import { HIDDEN } from '../../ui/hidden'
 import { NO_INPUT_OUTLINE, WEB_BUTTON } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
-import { useUnitKnown } from '../../../lib/useUnitKnown'
+import { useDistanceUnit, useUnitKnown } from '../../../lib/useUnitKnown'
 import { haptic } from '../../../lib/haptics'
 import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
 import { UnitLock } from '../../settings/UnitQuestion'
@@ -297,6 +297,7 @@ interface Props {
   type: TrackingType
   colour: PlateColour
   unit: string
+  distanceUnit?: string
   value: SetFieldValues
   targets: Partial<Record<SetField, string>>
   targetSeconds?: number
@@ -357,10 +358,13 @@ let lastRoom: { width: number; height: number } | undefined
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false, member }: Props) {
+export function SetPlate({ type, colour, unit, distanceUnit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false, member }: Props) {
   const { t } = useTranslation()
   const { still: reduced, less } = useGymMotion()
   const known = useUnitKnown()
+  const shownDistance = useDistanceUnit()
+  const dUnit = distanceUnit ?? (unit ? distanceUnitOf(unit) : shownDistance)
+  const fieldUnit = (f: SetField) => (f === 'distance' ? dUnit : unit)
   const window = useWindowDimensions()
   const fontScale = window.fontScale
   const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
@@ -382,7 +386,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale * press.value }] }), [scale])
 
   const unitName = (f: SetField) => (f === 'weight' ? (added && unit && !value.weight && !targets.weight ? t('gym.plate.added', { unit }) : unit || t('common.weightName'))
-    : f === 'distance' ? (unit ? distanceUnitLabel(unit) : t('gym.labels.distanceName'))
+    : f === 'distance' ? (dUnit ? distanceUnitLabel(dUnit) : t('gym.labels.distanceName'))
       : f === 'reps' ? t('gym.labels.repsName') : t('gym.labels.timeName'))
   const name = (f: SetField) => t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[f])
 
@@ -409,7 +413,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     const grip = (up: boolean) => (
       <Grip
         key={up ? 'up' : 'down'}
-        value={[field === 'duration' ? formatDuration(value.duration ?? 0) : valueText(field, value, unit) || targets[field] || '0', unitName(field)].join(' ')}
+        value={[field === 'duration' ? formatDuration(value.duration ?? 0) : valueText(field, value, fieldUnit(field)) || targets[field] || '0', unitName(field)].join(' ')}
         onHold={onHold}
         label={t(up ? 'common.stepper.increase' : 'common.stepper.decrease', { name: name(field) })}
         x={(up ? SIZE - gripX : gripX) - left}
@@ -430,7 +434,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
           <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: room - left, width: SIZE - room * 2, top: numberTop }}>
             {running
               ? <RunningNumber since={runningSince} base={value.duration ?? 0} target={targetSeconds} one={one} ink={ink} />
-              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={inputRef ? (r) => inputRef(field, r) : undefined} padId={padRow ? `${padRow}:${field}` : undefined} locked={locked} added={added} />}
+              : <PlateNumber field={field} value={value} unit={fieldUnit(field)} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={inputRef ? (r) => inputRef(field, r) : undefined} padId={padRow ? `${padRow}:${field}` : undefined} locked={locked} added={added} />}
           </View>
           {running ? null : grip(true)}
           {lower || one ? unitText : null}
@@ -448,7 +452,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     last.current = {
       colour, one, group: member?.group,
       texts: fields.map((f) => {
-        const own = f === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(f, value, unit)
+        const own = f === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(f, value, fieldUnit(f))
         return { field: f, text: (own || targets[f] || (f === 'duration' ? '0:00' : '0')).replace('.', decimalMark()), unit: unitName(f), planned: !own }
       }),
     }

@@ -42,6 +42,7 @@ test('three sets by keyboard: six plates on his bar, 315 lb, three rows, the exp
   const header = repo('backend/stores/export.go').match(/func CSVHeader[\s\S]*?return \[\]string\{([\s\S]*?)\}\n\}/)![1];
   const columns = header
     .replace(/"Weight \(" \+ csvWeightUnit\(weightUnit\) \+ "\)"/, '"Weight (lb)"')
+    .replace(/"Distance \(" \+ csvDistanceUnit\(distanceUnit\) \+ "\)"/, '"Distance (mi)"')
     .match(/"[^"]*"/g)!
     .map((c) => c.slice(1, -1));
   expect(columns).toHaveLength(16);

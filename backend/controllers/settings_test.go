@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/models"
 )
 
@@ -49,6 +50,9 @@ func TestGetSettings_defaultsWhenNoRow(t *testing.T) {
 	if d["weight_unit"] != "lbs" {
 		t.Fatalf("weight_unit = %v, want lbs", d["weight_unit"])
 	}
+	if d["distance_unit"] != "mi" {
+		t.Fatalf("distance_unit = %v, want mi (lbs pairing)", d["distance_unit"])
+	}
 }
 
 // The #37 regression: a weight-unit-only PATCH on a user with no settings row
@@ -66,6 +70,9 @@ func TestUpdateSettings_partialUpdateSeedsDefaultsNotZeros(t *testing.T) {
 	d := settingsData(t, w)
 	if d["weight_unit"] != "kg" {
 		t.Fatalf("weight_unit = %v, want kg", d["weight_unit"])
+	}
+	if d["distance_unit"] != "km" {
+		t.Fatalf("distance_unit = %v, want km (not picked yet, so it follows kg)", d["distance_unit"])
 	}
 	assertNum(t, d, "calorie_target", 2000)
 	assertNum(t, d, "protein_target", 150)
@@ -109,8 +116,9 @@ func TestUpdateSettings_rejectsInvalid(t *testing.T) {
 	uid := createTestUser(t)
 
 	cases := []map[string]any{
-		{"weight_unit": "stone"}, // not lbs/kg
-		{"protein_target": -5},   // negative
+		{"weight_unit": "stone"},   // not lbs/kg
+		{"distance_unit": "yards"}, // not km/mi
+		{"protein_target": -5},     // negative
 		{"calorie_target": -1},
 	}
 	for _, body := range cases {
@@ -304,5 +312,61 @@ func TestUpdateSettings_allowsEmojiAndNonLatinDisplayNames(t *testing.T) {
 			t.Fatalf("expected 200 for %q, got %d: %s", want, w.Code, w.Body.String())
 		}
 		assertStr(t, settingsData(t, w), "display_name", want)
+	}
+}
+
+func TestUpdateSettings_distanceUnitIndependentOfWeight(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	c, w := newContext(uid, http.MethodPut, "/api/v1/settings", map[string]any{"weight_unit": "kg"})
+	th.UpdateSettings(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("weight update: %d %s", w.Code, w.Body.String())
+	}
+	d := settingsData(t, w)
+	if d["weight_unit"] != "kg" || d["distance_unit"] != "km" {
+		t.Fatalf("after kg: weight %v distance %v, want kg and km while distance is not picked", d["weight_unit"], d["distance_unit"])
+	}
+
+	c, w = newContext(uid, http.MethodPut, "/api/v1/settings", map[string]any{"distance_unit": "mi"})
+	th.UpdateSettings(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("distance update: %d %s", w.Code, w.Body.String())
+	}
+	d = settingsData(t, w)
+	if d["weight_unit"] != "kg" || d["distance_unit"] != "mi" {
+		t.Fatalf("after mi: weight %v distance %v", d["weight_unit"], d["distance_unit"])
+	}
+
+	c, w = newContext(uid, http.MethodPut, "/api/v1/settings", map[string]any{"weight_unit": "lbs"})
+	th.UpdateSettings(c)
+	d = settingsData(t, w)
+	if d["weight_unit"] != "lbs" || d["distance_unit"] != "mi" {
+		t.Fatalf("weight change moved a picked distance: weight %v distance %v", d["weight_unit"], d["distance_unit"])
+	}
+}
+
+// An older app that only sends weight_unit kg on a new account leaves distance unpicked,
+// so the answer follows kg.
+func TestUpdateSettings_weightOnlyLeavesDistanceFollowingWeight(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	c, w := newContext(uid, http.MethodPut, "/api/v1/settings", map[string]any{"weight_unit": "kg"})
+	th.UpdateSettings(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	d := settingsData(t, w)
+	if d["weight_unit"] != "kg" || d["distance_unit"] != "km" {
+		t.Fatalf("weight %v distance %v, want kg and km", d["weight_unit"], d["distance_unit"])
+	}
+	var stored string
+	if err := db.DB.QueryRow(`SELECT distance_unit FROM user_settings WHERE user_id = ?`, uid).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "" {
+		t.Fatalf("stored distance_unit = %q, want empty until picked", stored)
 	}
 }

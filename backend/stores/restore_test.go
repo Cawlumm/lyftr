@@ -646,6 +646,30 @@ func TestRestoreWritesAPhonesFirstWeights(t *testing.T) {
 	}
 }
 
+// An export from before distance_unit, restored into a fresh account, leaves distance unpicked
+// so a kg account still reads kilometres.
+func TestRestoreOlderExportLeavesDistanceFollowingWeight(t *testing.T) {
+	file := []byte(`{"schema_version":1,"exported_at":"2026-03-01T00:00:00Z","settings":{"weight_unit":"kg","timezone":"UTC"}}`)
+	other, otherUID := freshServer(t)
+	if res := restore(t, other, otherUID, file); res.Settings != SettingsApplied {
+		t.Fatalf("settings = %q", res.Settings)
+	}
+	var weight, stored string
+	if err := other.QueryRow(`SELECT weight_unit, distance_unit FROM user_settings WHERE user_id = ?`, otherUID).Scan(&weight, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if weight != "kg" || stored != "" {
+		t.Fatalf("restored weight %q distance %q, want kg and empty", weight, stored)
+	}
+	got, err := NewUserStore(other).GetSettings(otherUID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DistanceUnit != "km" {
+		t.Fatalf("read distance_unit = %q, want km", got.DistanceUnit)
+	}
+}
+
 // weight_hidden is in the export and a restore takes it: an account that hid weight keeps it hidden
 // on a server restored from its file.
 func TestRestoreCarriesWeightHidden(t *testing.T) {

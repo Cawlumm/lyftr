@@ -283,6 +283,7 @@ func alterMigrations() {
 	goneIdentityMigration()
 	targetsChosenMigration()
 	weightHiddenMigration()
+	distanceUnitMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -483,6 +484,24 @@ func backfillInstructions(table string) error {
 	}
 	log.Printf("migration: backfilled instructions on %d %s rows", len(fixes), table)
 	return nil
+}
+
+// distanceUnitMigration adds user_settings.distance_unit (#306). Empty means not picked yet:
+// reads follow the weight unit until someone chooses km or mi. No backfill, so an older
+// account that only ever set kg still reads kilometres.
+func distanceUnitMigration() {
+	has, err := hasColumn("user_settings", "distance_unit")
+	if err != nil {
+		log.Printf("migrations: check user_settings.distance_unit: %v (skipping this boot)", err)
+		return
+	}
+	if has {
+		return
+	}
+	if _, err := DB.Exec(`ALTER TABLE user_settings ADD COLUMN distance_unit TEXT NOT NULL DEFAULT ''`); err != nil {
+		log.Fatalf("alter user_settings add distance_unit: %v", err)
+	}
+	log.Println("migration: added user_settings.distance_unit")
 }
 
 // adminMigration adds users.is_admin and, once, makes the earliest-created account the
@@ -1224,7 +1243,8 @@ CREATE TABLE IF NOT EXISTS user_settings (
   goal           TEXT    NOT NULL DEFAULT '',
   days_per_week  INTEGER NOT NULL DEFAULT 0,
   experience     TEXT    NOT NULL DEFAULT '',
-  equipment      TEXT    NOT NULL DEFAULT '[]'
+  equipment      TEXT    NOT NULL DEFAULT '[]',
+  distance_unit  TEXT    NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS exercises (

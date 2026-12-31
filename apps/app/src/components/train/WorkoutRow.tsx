@@ -6,6 +6,7 @@ import {
 import { AppText, IconButton, interactive, linkProps, UploadStatusIcon, type UploadStatusKind } from '../ui'
 import { Award, MoreHorizontal } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
+import { useDistanceUnit } from '../../lib/useUnitKnown'
 import { WorkoutActions } from './WorkoutActions'
 
 /** The exercises a row names; the rest are counted. */
@@ -33,11 +34,12 @@ export interface WorkoutRowProps {
 export const WorkoutRow = memo(function WorkoutRow({ row, when, unit, href, onPress, status, onDeleted }: WorkoutRowProps) {
   const { t } = useTranslation()
   const { accent } = useTheme()
+  const distanceUnit = useDistanceUnit()
   const minutes = Math.round(row.duration / 60)
   const length = minutes > 0 ? t('history.min', { n: formatNumber(minutes, { decimals: 0 }) }) : ''
   const bests = row.bests.length
   const shown = row.lifts.slice(0, SHOWN).map((l) => ({
-    id: l.exercise_id, name: shortExerciseName(l.name), best: formatSet(l.best, { unit, t: t as never }),
+    id: l.exercise_id, name: shortExerciseName(l.name), best: formatSet(l.best, { unit, distanceUnit, t: t as never }),
   }))
   const more = row.lifts.length - shown.length
   // A server that names no sets: how many there were.

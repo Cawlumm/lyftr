@@ -81,6 +81,10 @@
         "changeFailedTitle": "No se pudieron cambiar las unidades",
         "changeFailedShort": "No se pudo cambiar la unidad de peso"
       },
+      "distanceUnit": {
+        "changeFailedTitle": "No se pudieron cambiar las unidades",
+        "changeFailedShort": "No se pudo cambiar la unidad de distancia"
+      },
       "loadFailedHint": "Son tus objetivos y unidades guardados, así que no los adivinaremos. Todo lo demás aquí sigue funcionando.",
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
@@ -144,6 +148,12 @@
           "help": "El archivo no indica en qué unidad están sus pesos.",
           "kg": "kg",
           "lb": "lb"
+        },
+        "distanceUnit": {
+          "label": "Unidad de distancia",
+          "help": "El archivo no indica en qué unidad están sus distancias.",
+          "km": "km",
+          "mi": "mi"
         },
         "dateOrder": {
           "label": "Orden de las fechas",
@@ -246,6 +256,7 @@
         },
         "blockers": {
           "unit": "Elige la unidad de peso para continuar.",
+          "distanceUnit": "Elige la unidad de distancia para continuar.",
           "dateOrder": "Elige el orden de las fechas para continuar.",
           "exercises": "Elige una opción para cada ejercicio que requiere tu elección para continuar."
         },
@@ -383,7 +394,9 @@
     "training": {
       "title": "Entreno",
       "weightsIn": "Unidades",
-      "unitChanged": "Los pesos se ven en {{unit}} en todas partes"
+      "distancesIn": "Distancia",
+      "unitChanged": "Los pesos se ven en {{unit}} en todas partes",
+      "distanceUnitChanged": "Las distancias se ven en {{unit}} en todas partes"
     },
     "food": {
       "title": "Comida",
@@ -652,6 +665,7 @@
         "IMPORT_DATE_ORDER_CONFLICT": "Las fechas de ese archivo mezclan día primero y mes primero, así que Lyftr no puede saber cuál es la correcta.",
         "IMPORT_FILE_EMPTY": "Ese archivo no contiene entrenamientos.",
         "IMPORT_UNIT_REQUIRED": "Indica si los pesos de ese archivo están en kg o en lb.",
+        "IMPORT_DISTANCE_UNIT_REQUIRED": "Indica si las distancias de ese archivo están en km o en mi.",
         "IMPORT_OPTIONS_INVALID": "Las opciones de importación no son válidas.",
         "IMPORT_EXERCISES_UNMAPPED": "Algunos ejercicios de ese archivo aún necesitan una elección.",
         "RESTORE_DUPLICATE_ID": "Dos entradas distintas de ese archivo tienen el mismo identificador, así que una se ha omitido.",
@@ -812,7 +826,8 @@
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
         "weight_hidden": "Peso oculto",
-        "weight_unit": "Unidad de peso"
+        "weight_unit": "Unidad de peso",
+        "distance_unit": "Unidad de distancia"
       }
     },
     "network": {

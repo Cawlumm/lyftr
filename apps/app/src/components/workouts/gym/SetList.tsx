@@ -14,6 +14,7 @@ import { GUTTER } from '../../ui/ContentColumn'
 import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import { useDistanceUnit } from '../../../lib/useUnitKnown'
 import { useLastTimes } from '../../../lib/useLastTime'
 import { useSessionLifter, useWeightTip } from '../../../lib/useSessionLifter'
 import { SetFields, WarmupMark, type SetField, type SetFieldsHandle } from '../SetFields'
@@ -82,6 +83,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
 }) {
   const { t } = useTranslation()
   const { isDark, accent } = useTheme()
+  const dUnit = useDistanceUnit()
   const ink = PLATE[isDark ? 'dark' : 'light']
   const { fontScale, width } = useWindowDimensions()
   const large = fontScale >= 1.3
@@ -102,7 +104,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const planned = shownTarget(set)
   const asksWeight = current && !(set.target_weight > 0) && needsWeight(row.exercise)
   const caption = [
-    type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, unit) : '',
+    type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, dUnit) : '',
     set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : '',
   ].filter(Boolean).join(' · ')
   const running = set.timer_started_at != null
@@ -141,6 +143,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
             look={PLATE_LOOK}
             type={type}
             unit={unit}
+            distanceUnit={dUnit}
             value={{ weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, duration: set.duration, distance: set.distance }}
             onChange={(field, v) => {
               actions.onFocusSet(exIdx, setIdx)
@@ -150,7 +153,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
               reps: set.target_reps > 0 ? String(set.target_reps) : '–',
               weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, unit)) : asksWeight ? t('workouts.active.addWeight') : '–',
               duration: planned.target_duration ? formatDuration(planned.target_duration) : undefined,
-              distance: planned.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, unit) * 100) / 100) : '–',
+              distance: planned.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, dUnit) * 100) / 100) : '–',
             }}
             invites={{ weight: asksWeight }}
             labels={{
@@ -220,6 +223,7 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
   const { t } = useTranslation()
   const { isDark, colors, accent } = useTheme()
   const lastTimes = useLastTimes()
+  const dUnit = useDistanceUnit()
   const current = useWorkoutSession((s) => s.gymExIdx === exIdx)
   // Last time's numbers set by set, as one string, so a tick leaves it alone.
   const lasts = useWorkoutSession((s) => {
@@ -230,7 +234,7 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
     return r.sets.map((_, j) => {
       const found = lastSetFor(lastTimes, r.exercise_id, r.sets, j, before)
       // In a unit not known yet nothing is said.
-      return found && lastTimeWords(found, { unit, t }) ? shortWords({ ...found.set, duration: found.set.duration ?? 0, distance: found.set.distance ?? 0 }, unit, t) : ''
+      return found && lastTimeWords(found, { unit, distanceUnit: dUnit, t }) ? shortWords({ ...found.set, duration: found.set.duration ?? 0, distance: found.set.distance ?? 0 }, unit, t, dUnit) : ''
     }).join('|')
   })
   const notes = useWorkoutSession((s) => s.session?.exercises[exIdx]?.notes ?? '')

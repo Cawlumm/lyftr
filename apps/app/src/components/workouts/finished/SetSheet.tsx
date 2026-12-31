@@ -16,7 +16,7 @@ import { asked, LINES, SetLine, storedOf, textOf, type Stored, type Typed } from
 import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../../ui/Pad'
 import { useKept } from './useKept'
 import { useSettingsStore } from '../../../lib/lyftr'
-import { useUnitKnown } from '../../../lib/useUnitKnown'
+import { useDistanceUnit, useUnitKnown } from '../../../lib/useUnitKnown'
 import { useTheme } from '../../../theme/useTheme'
 
 export interface SetTarget {
@@ -46,6 +46,7 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
   const titleId = useId()
   const settings = useSettingsStore((s) => s.settings)
   const unit = settings.weight_unit
+  const dUnit = useDistanceUnit() || unit
   const known = useUnitKnown()
   const { isDark } = useTheme()
   const { height } = useWindowDimensions()
@@ -88,9 +89,9 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
     <SetLine
       key={l}
       line={l}
-      value={textOf(l, stored[l], typed, unit)}
-      onChange={(text) => setTyped((v) => ({ ...v, [l]: { text, unit } }))}
-      unit={unit}
+      value={textOf(l, stored[l], typed, l === 'distance' ? dUnit : unit)}
+      onChange={(text) => setTyped((v) => ({ ...v, [l]: { text, unit: l === 'distance' ? dUnit : unit } }))}
+      unit={l === 'distance' ? dUnit : unit}
       equipment={gear}
       locked={(l === 'weight' || l === 'distance') && !known}
       pad={pad}

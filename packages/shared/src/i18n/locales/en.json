@@ -81,6 +81,10 @@
         "changeFailedTitle": "Could not change units",
         "changeFailedShort": "Could not change the weight unit"
       },
+      "distanceUnit": {
+        "changeFailedTitle": "Could not change units",
+        "changeFailedShort": "Could not change the distance unit"
+      },
       "loadFailedHint": "These are your saved targets and units, so we won't guess at them. Everything else here still works.",
       "loadFailed": "Couldn't load your goals"
     },
@@ -139,6 +143,12 @@
           "help": "The file does not say which unit its weights use.",
           "kg": "kg",
           "lb": "lb"
+        },
+        "distanceUnit": {
+          "label": "Distance unit",
+          "help": "The file does not say which unit its distances use.",
+          "km": "km",
+          "mi": "mi"
         },
         "dateOrder": {
           "label": "Date order",
@@ -229,6 +239,7 @@
         },
         "blockers": {
           "unit": "Choose the weight unit to continue.",
+          "distanceUnit": "Choose the distance unit to continue.",
           "dateOrder": "Choose the date order to continue.",
           "exercises": "Choose an option for each exercise that needs your choice to continue."
         },
@@ -358,7 +369,9 @@
     "training": {
       "title": "Training",
       "weightsIn": "Units",
-      "unitChanged": "Weights show in {{unit}} everywhere"
+      "distancesIn": "Distance",
+      "unitChanged": "Weights show in {{unit}} everywhere",
+      "distanceUnitChanged": "Distances show in {{unit}} everywhere"
     },
     "food": {
       "title": "Food",
@@ -622,6 +635,7 @@
         "IMPORT_DATE_ORDER_CONFLICT": "The dates in that file mix day-first and month-first, so Lyftr can't tell which is right.",
         "IMPORT_FILE_EMPTY": "That file has no workouts in it.",
         "IMPORT_UNIT_REQUIRED": "Say whether the weights in that file are in kg or lb.",
+        "IMPORT_DISTANCE_UNIT_REQUIRED": "Say whether the distances in that file are in km or mi.",
         "IMPORT_OPTIONS_INVALID": "The import choices weren't valid.",
         "IMPORT_EXERCISES_UNMAPPED": "Some exercises in that file still need a choice.",
         "RESTORE_DUPLICATE_ID": "Two different entries in that file have the same id, so one was left out.",
@@ -782,7 +796,8 @@
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
         "weight_hidden": "Weight hidden",
-        "weight_unit": "Weight unit"
+        "weight_unit": "Weight unit",
+        "distance_unit": "Distance unit"
       }
     },
     "network": {

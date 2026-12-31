@@ -20,7 +20,11 @@ import (
 func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOffset int) int64 {
 	t.Helper()
 	uid := mustExec(t, conn, `INSERT INTO users (email, password_hash) VALUES (?, 'x')`, email)
-	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment) VALUES (?, ?, 'America/New_York', ?, '2026-02-03T04:05:06Z', 'get_stronger', 3, 'some', '["barbell","cable"]')`, uid, unit, "name-"+tag)
+	dist := "mi"
+	if unit == "kg" {
+		dist = "km"
+	}
+	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, distance_unit, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment) VALUES (?, ?, ?, 'America/New_York', ?, '2026-02-03T04:05:06Z', 'get_stronger', 3, 'some', '["barbell","cable"]')`, uid, unit, dist, "name-"+tag)
 	cat := mustExec(t, conn, `INSERT INTO exercises (name, oedb_id, slug) VALUES (?, ?, ?)`, "Catalog "+tag, "oedb-"+tag, "slug-"+tag)
 	cust := mustExec(t, conn, `INSERT INTO exercises (name, owner_user_id, custom_uuid, secondary_muscles, instructions, created_at)
 		VALUES (?, ?, ?, '["biceps"]', '["step one"]', '2026-01-02 03:04:05')`, "Custom "+tag, uid, "uuid-"+tag)
@@ -204,6 +208,9 @@ func TestExportJSONContent(t *testing.T) {
 	if doc["settings"].(map[string]any)["weight_unit"] != "lbs" {
 		t.Errorf("settings weight_unit = %v", doc["settings"].(map[string]any)["weight_unit"])
 	}
+	if doc["settings"].(map[string]any)["distance_unit"] != "mi" {
+		t.Errorf("settings distance_unit = %v", doc["settings"].(map[string]any)["distance_unit"])
+	}
 	st := doc["settings"].(map[string]any)
 	if st["onboarded_at"] != "2026-02-03T04:05:06Z" || st["goal"] != "get_stronger" || st["days_per_week"] != float64(3) ||
 		st["experience"] != "some" || len(st["equipment"].([]any)) != 2 {
@@ -295,7 +302,7 @@ func TestExportCSVKilograms(t *testing.T) {
 	mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps, weight) VALUES (?, 1, 3, 100)`, we)
 
 	recs := readCSV(t, s, uid)
-	wantHeader := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE,Superset,Tracking Type,Duration (s),UTC Offset"
+	wantHeader := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (km),Seconds,Notes,Workout Notes,RPE,Superset,Tracking Type,Duration (s),UTC Offset"
 	if got := strings.Join(recs[0], ","); got != wantHeader {
 		t.Fatalf("header = %q, want %q", got, wantHeader)
 	}
@@ -310,7 +317,7 @@ func TestExportCSVKilograms(t *testing.T) {
 	if warm[5] != "20.41" { // 45 lb
 		t.Errorf("45 lb in kg = %s, want 20.41", warm[5])
 	}
-	if work[4] != "1" || work[5] != "100" || work[6] != "5" || work[7] != "100" || work[8] != "30" || work[9] != "note-A" || work[10] != "felt good A" || work[11] != "8.5" {
+	if work[4] != "1" || work[5] != "100" || work[6] != "5" || work[7] != "0.1" || work[8] != "30" || work[9] != "note-A" || work[10] != "felt good A" || work[11] != "8.5" {
 		t.Errorf("working row = %v", work)
 	}
 	if work[12] != "1" || work[13] != "duration" || work[14] != "3900" {
@@ -332,6 +339,9 @@ func TestExportCSVPounds(t *testing.T) {
 	recs := readCSV(t, s, uid)
 	if recs[0][5] != "Weight (lb)" {
 		t.Errorf("weight header = %q", recs[0][5])
+	}
+	if recs[0][7] != "Distance (mi)" {
+		t.Errorf("distance header = %q", recs[0][7])
 	}
 	if recs[1][5] != "45" || recs[2][5] != "220.46" {
 		t.Errorf("weights = %q, %q", recs[1][5], recs[2][5])
