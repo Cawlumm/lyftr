@@ -206,7 +206,7 @@ CI runs all of these on every PR (see `.github/workflows/ci.yml`).
 ## Current state & roadmap
 
 - ✅ **Frontend unit** layer established (jest).
-- 🔜 **Backend unit** layer — pure-logic gaps to fill: `utils/jwt`, `utils/password`,
+- 🔜 **Backend unit** layer — pure-logic gaps to fill: `utils/password`,
   and calculations currently inline in `GetDailyStats` / `GetWeightStats` (extract →
   unit-test the math).
 - ✅ **Integration** — 82 Go controller tests.
