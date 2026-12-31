@@ -148,11 +148,11 @@ func bestNameRank(names []string, terms []string) (int, int, bool) {
 	return bestTier, bestTerm, found
 }
 
-// rankExercises keeps the exercises that answer a search, best first: by the shown name's
-// tier, then names containing exactly what was typed, then by which search term matched (so
-// "chest fly" puts Dumbbell Flyes before Butterfly), then by name and id. A match only on the
-// English catalog name sorts in the last tier. When plainName leaves nothing of the query (for
-// example "%"), only names containing the typed text are kept.
+// rankExercises keeps the exercises that answer a search, best first: by the best tier of both
+// names (shown and English catalog), then names containing exactly what was typed, then by
+// which search term matched (so "chest fly" puts Dumbbell Flyes before Butterfly), then by name
+// and id. When plainName leaves nothing of the query (for example "%"), only names containing
+// the typed text are kept. The clients show the server's order as it comes.
 func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 	terms := searchTerms(query)
 	typed := strings.ToLower(query)
@@ -174,11 +174,11 @@ func rankExercises(rows []models.Exercise, query string) []models.Exercise {
 			}
 			continue
 		}
-		tier, term, ok := bestNameRank([]string{e.Name}, terms)
-		if !ok && e.CatalogName != "" {
-			_, term, ok = bestNameRank([]string{e.CatalogName}, terms)
-			tier = 3
+		names := []string{e.Name}
+		if e.CatalogName != "" {
+			names = append(names, e.CatalogName)
 		}
+		tier, term, ok := bestNameRank(names, terms)
 		if ok {
 			hits = append(hits, hit{exercise: e, exact: exact, tier: tier, term: term})
 		}

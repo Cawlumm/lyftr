@@ -79,6 +79,11 @@
    "name":"Russian names fold й",
    "input":{"query":"иога","exercises":[{"name":"Йога"},{"name":"Жим лёжа"}]},
    "answer":["Йога"]
+  },
+  {
+   "name":"a Spanish reader typing the English name ranks both names",
+   "input":{"query":"bench","locale":"es","exercises":[{"name":"Bench Press","name_es":"Press de banca"},{"name":"Remo bench"}]},
+   "answer":["Press de banca","Remo bench"]
   }
  ]
 }

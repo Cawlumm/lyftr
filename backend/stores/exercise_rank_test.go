@@ -22,7 +22,7 @@ func TestList_SearchRanksByRelevance(t *testing.T) {
 	}
 }
 
-func TestList_SearchRanksTheLocalizedName(t *testing.T) {
+func TestList_SearchRanksByTheBetterName(t *testing.T) {
 	conn := testDB(t)
 	s := NewExerciseStore(conn)
 	materialize(t, s, "en", catalogExercise("u-a", "Zed"), catalogExercise("u-b", "Yak"), catalogExercise("u-c", "Xan"),
@@ -31,7 +31,7 @@ func TestList_SearchRanksTheLocalizedName(t *testing.T) {
 		served("u-c", "Barra curl", "es", []string{"Uno."}, "es"), served("u-d", "Rizcurl", "es", []string{"Uno."}, "es"),
 		served("u-e", "Barra Z", "es", []string{"Uno."}, "es"))
 	got := listedNames(t, s, ExerciseFilter{Limit: 50, Query: "curl", Locale: "es"})
-	want := []string{"Curl", "Curl martillo", "Barra curl", "Barra Z", "Rizcurl"}
+	want := []string{"Curl", "Barra Z", "Curl martillo", "Barra curl", "Rizcurl"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("ranked = %v, want %v", got, want)
 	}
