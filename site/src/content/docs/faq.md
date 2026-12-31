@@ -62,8 +62,9 @@ itself, which you can open with any SQLite tool.
 You can import workout history. **Settings → Bring workouts in** takes a CSV
 with one row per set, up to 20 MB: Lyftr's own workout export, and files laid out the same way. You
 see what will be added before anything is saved, and workouts already in Lyftr are skipped. It takes
-in workouts only. Putting your own JSON export back in is not there yet, so programs, weight, food
-and settings cannot be imported.
+in workouts only. A server can also read your JSON export back in through the API
+(`POST /api/v1/restore`), but there is no button for it yet. See
+[Export your data](/backups/#export-your-data).
 
 ## How do I get help?
 

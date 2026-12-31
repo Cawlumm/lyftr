@@ -4,7 +4,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { router } from 'expo-router'
 import { i18n } from '@lyftr/shared'
 import { useFinished } from '../../lib/finished'
-import { useWorkoutSession } from '../../lib/lyftr'
+import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { NAV_TABS, navTabFor } from '../../lib/navTabs'
 import { resetTabToRoot } from '../../lib/tabStacks'
 import { TAB_MOTION } from '../../theme/lyftrMotion'
@@ -64,6 +64,15 @@ it('returns to the folder of a button that was on screen last', async () => {
   await view.rerender(bar('index'))
   await fireEvent.press(button('Train'))
   expect(navigateToTab).toHaveBeenLastCalledWith('workouts')
+})
+
+it('opens Training, not the Body weight page it was last on, when weight is hidden', async () => {
+  const view = await render(bar('weight'))
+  await act(async () => { useSettingsStore.setState((s) => ({ settings: { ...s.settings, weight_hidden: true } })) })
+  await view.rerender(bar('settings'))
+  await fireEvent.press(button('Progress'))
+  expect(navigateToTab).toHaveBeenLastCalledWith('progress')
+  await act(async () => { useSettingsStore.setState((s) => ({ settings: { ...s.settings, weight_hidden: false } })) })
 })
 
 it('pressed while lit on the other folder, goes back to the first page', async () => {

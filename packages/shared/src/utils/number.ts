@@ -170,21 +170,30 @@ function foldDigits(raw: string): string {
 const isSeparator = (ch: string): boolean => ch === '.' || ch === ',' || ch === '٫'
 
 // 'numeric' keeps digits only, so a separator cannot sneak a fractional rep in sideways.
-export function sanitizeNumericInput(raw: string, mode: 'numeric' | 'decimal'): string {
+// Optional `decimals` caps fractional digits after the first separator so typed and pasted
+// values follow the same precision rule as the on-screen keypad (#148).
+export function sanitizeNumericInput(raw: string, mode: 'numeric' | 'decimal', decimals?: number): string {
   const folded = foldDigits(raw)
   if (mode !== 'decimal') return folded.replace(/[^0-9]/g, '')
 
   // Whitespace never counts as a separator. fr, ru, sv, pl, cs, fi, nb and uk group with
   // a space, so a trailing space or a pasted "12,50 kg" would otherwise read as 1250.
   const bare = folded.replace(/\s/g, '')
+  const maxDecimals = decimals === undefined ? Infinity : Math.max(0, Math.floor(decimals))
 
   let out = ''
   let seen = false
+  let frac = 0
   for (const ch of bare) {
-    if (ch >= '0' && ch <= '9') out += ch
-    else if (isSeparator(ch) && !seen) {
-      out += '.'
+    if (ch >= '0' && ch <= '9') {
+      if (!seen) out += ch
+      else if (frac < maxDecimals) {
+        out += ch
+        frac++
+      }
+    } else if (isSeparator(ch) && !seen) {
       seen = true
+      if (maxDecimals > 0) out += '.'
     }
   }
   return out

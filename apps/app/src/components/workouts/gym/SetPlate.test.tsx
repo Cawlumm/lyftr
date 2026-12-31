@@ -5,7 +5,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
 import { SetPlate, plateFields } from './SetPlate'
 import { PadContext } from '../../ui/Pad'
-import { createPad } from '../../ui/pad'
+import { createPad } from '../../ui/padState'
 import type { SetField } from '../SetFields'
 import { useSettingsStore } from '../../../lib/lyftr'
 import { useUnitAsk } from '../../../lib/useUnitKnown'
@@ -93,6 +93,27 @@ describe('SetPlate', () => {
     await render(plate({ onType }))
     await fireEvent.changeText(screen.getByLabelText('Weight'), '87,5')
     expect(onType).toHaveBeenCalledWith('weight', 87.5)
+  })
+
+  it('caps typed weight to one decimal and distance to two, with dot or comma', async () => {
+    const onType = jest.fn()
+    const w = await render(plate({ onType }))
+    await fireEvent.changeText(screen.getByLabelText('Weight'), '87.55')
+    expect(onType).toHaveBeenLastCalledWith('weight', 87.5)
+    expect(screen.getByLabelText('Weight').props.value).toBe('87.5')
+    await fireEvent.changeText(screen.getByLabelText('Weight'), '87,55')
+    expect(onType).toHaveBeenLastCalledWith('weight', 87.5)
+    expect(screen.getByLabelText('Weight').props.value).toBe('87.5')
+    await w.unmount()
+
+    onType.mockClear()
+    await render(plate({ type: 'distance_time', onType }))
+    await fireEvent.changeText(screen.getByLabelText('Distance'), '3.145')
+    expect(onType).toHaveBeenLastCalledWith('distance', 3140)
+    expect(screen.getByLabelText('Distance').props.value).toBe('3.14')
+    await fireEvent.changeText(screen.getByLabelText('Distance'), '3,145')
+    expect(onType).toHaveBeenLastCalledWith('distance', 3140)
+    expect(screen.getByLabelText('Distance').props.value).toBe('3.14')
   })
 
   it('a press on a grip is one step; holding runs, faster after a dozen, until let go', async () => {

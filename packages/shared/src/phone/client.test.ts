@@ -231,6 +231,23 @@ describe('settings', () => {
     expect(after.plates_kg).toEqual({ bar: 20, sizes: [20, 10, 5] })
   })
 
+  it('keeps the distance unit apart from the weight unit', async () => {
+    const { api } = await started()
+    expect(await api.userAPI.getSettings()).toMatchObject({ weight_unit: 'lbs', distance_unit: 'mi' })
+    expect(await api.userAPI.updateSettings({ weight_unit: 'kg' })).toMatchObject({ weight_unit: 'kg', distance_unit: 'mi' })
+    expect(await api.userAPI.updateSettings({ distance_unit: 'km' })).toMatchObject({ weight_unit: 'kg', distance_unit: 'km' })
+    expect(await api.userAPI.updateSettings({ weight_unit: 'lbs' })).toMatchObject({ weight_unit: 'lbs', distance_unit: 'km' })
+    expect(await refused(api.userAPI.updateSettings({ distance_unit: 'yards' as never }))).toMatchObject({ status: 400, code: 'INVALID_FIELDS' })
+  })
+
+  it('keeps weight hidden on the phone, and shows it again when turned back on', async () => {
+    const { api } = await started()
+    expect(await api.userAPI.getSettings()).toMatchObject({ weight_hidden: false })
+    expect(await api.userAPI.updateSettings({ weight_hidden: true })).toMatchObject({ weight_hidden: true })
+    expect(await api.userAPI.getSettings()).toMatchObject({ weight_hidden: true })
+    expect(await api.userAPI.updateSettings({ weight_hidden: false })).toMatchObject({ weight_hidden: false })
+  })
+
   it('takes whole targets only, and reads no number as nothing sent', async () => {
     const { api } = await started()
     await api.userAPI.updateSettings({ calorie_target: 2000 })

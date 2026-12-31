@@ -3,7 +3,7 @@ import {
   weightShort, type TrackingType,
 } from '@lyftr/shared'
 import { NumberLine } from '../ui/NumberLine'
-import { numberRule, type NumberRule } from '../ui/numberLine'
+import { numberRule, type NumberRule } from '../ui/numberRule'
 import type { ScreenPad } from '../ui/Pad'
 
 // The numbers of sets being changed in a sheet, the one set of a finished workout or the targets of

@@ -13,7 +13,7 @@ import (
 
 // settingsFields are the file's keys a restore takes, one to a field of the request.
 var settingsFields = []string{"weight_unit", "distance_unit", "calorie_target", "protein_target", "carb_target", "fat_target", "timezone",
-	"display_name", "goal", "days_per_week", "experience", "equipment", "plates_lbs", "plates_kg", "food_hidden", "less_motion"}
+	"display_name", "goal", "days_per_week", "experience", "equipment", "plates_lbs", "plates_kg", "food_hidden", "weight_hidden", "less_motion"}
 
 // settings takes the file's settings for an account that has never logged anything, and
 // otherwise leaves the account's. Each field is held to the rules of PUT /settings

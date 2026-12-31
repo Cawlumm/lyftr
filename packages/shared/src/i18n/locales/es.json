@@ -405,6 +405,11 @@
       "targets": "Metas diarias",
       "noTarget": "Sin definir"
     },
+    "weight": {
+      "title": "Peso",
+      "track": "Mostrar peso",
+      "hidden": "Oculto en todas partes. No se borra nada."
+    },
     "look": {
       "title": "Apariencia",
       "colours": "Colores",
@@ -820,6 +825,7 @@
         "tracking_type": "Tipo de seguimiento",
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
+        "weight_hidden": "Peso oculto",
         "weight_unit": "Unidad de peso",
         "distance_unit": "Unidad de distancia"
       }
@@ -997,6 +1003,11 @@
       "missing": "El historial no ha llegado",
       "missingSub": "Puedes anotar igual.",
       "alreadyTitle": "Hoy ya te pesaste",
+      "alreadyDayTitle": "Ese día ya tiene un peso",
+      "alreadyDayBody": "{{weight}} {{unit}} ese día. ¿Y el nuevo?",
+      "uncheckedTitle": "No se pudo comprobar ese día",
+      "uncheckedBody": "Si ya tiene un peso, este lo reemplaza.",
+      "saveAnyway": "Guardar igual",
       "alreadyBody": "{{weight}} {{unit}} a las {{time}}. ¿Y el nuevo?",
       "alreadyBodyToday": "{{weight}} {{unit}} hoy. ¿Y el nuevo?",
       "useNew": "Usar el nuevo",
@@ -2532,9 +2543,9 @@
       "label": "El {{year}} de {{name}}",
       "lifted": "{{value}} levantados",
       "training": "{{value}} entrenando",
-      "workouts_one": "{{value}} entrenamiento",
-      "workouts_many": "{{value}} de entrenamientos",
-      "workouts_other": "{{value}} entrenamientos",
+      "workouts_one": "{{value}} entreno",
+      "workouts_many": "{{value}} de entrenos",
+      "workouts_other": "{{value}} entrenos",
       "records_one": "{{value}} nueva marca",
       "records_many": "{{value}} de nuevas marcas",
       "records_other": "{{value}} nuevas marcas",

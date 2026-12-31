@@ -282,6 +282,7 @@ func alterMigrations() {
 	firstWeightMigration()
 	goneIdentityMigration()
 	targetsChosenMigration()
+	weightHiddenMigration()
 	distanceUnitMigration()
 }
 
@@ -1775,4 +1776,10 @@ func targetsChosenMigration() {
 		log.Fatalf("targets_chosen commit: %v", err)
 	}
 	log.Printf("migration: added user_settings.targets_chosen")
+}
+
+// weightHiddenMigration adds the setting that takes weight off every screen. Every account there is
+// when the column comes keeps showing weight; hiding it deletes nothing.
+func weightHiddenMigration() {
+	ensureColumn("user_settings", "weight_hidden", `ALTER TABLE user_settings ADD COLUMN weight_hidden INTEGER NOT NULL DEFAULT 0`)
 }

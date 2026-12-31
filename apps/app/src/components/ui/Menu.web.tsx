@@ -140,7 +140,7 @@ export function Menu({ label, items, children, className, disabled, align = 'end
                 // Pointer and keyboard share one highlight: hovering an item focuses it, as in the
                 // APG example and in desktop menus.
                 onPointerMove={e => { if (document.activeElement !== e.currentTarget) e.currentTarget.focus() }}
-                className={`flex flex-row items-center gap-2.5 rounded-lg px-3 py-2 outline-none focus:bg-surface-muted ${interactive('', { inset: true })}`}
+                className={`flex min-h-[44px] flex-row items-center gap-2.5 rounded-lg px-3 py-2 outline-none focus:bg-surface-muted ${interactive('', { inset: true })}`}
               >
                 {item.icon ? (
                   <Icon icon={item.icon} size="md" color={item.destructive ? (isDark ? brand.errorSoft : brand.error) : colors.txMuted} />

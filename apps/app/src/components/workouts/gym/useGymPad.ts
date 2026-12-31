@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { displayToLbs, displayWeight, distanceUnitFromSettings, trackingTypeOf, unitKnown, useTranslation, weightShort } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
-import { numberRule } from '../../ui/numberLine'
-import { createPad, type PadField, type PadSource } from '../../ui/pad'
+import { numberRule } from '../../ui/numberRule'
+import { createPad, type PadField, type PadSource } from '../../ui/padState'
 import { valueText, type SetField } from '../SetFields'
 import { commitPlateNumber, plateFields } from './SetPlate'
 
@@ -49,7 +49,7 @@ function fieldAt(id: string, t: TFunction, focus?: Focus): PadField | undefined 
     rule,
     value,
     name: t(NAMES[field]),
-    set: (next) => commitPlateNumber(field, next, unit, (f, v) => writeSetValue(exIdx, setIdx, f, v)),
+    set: (next) => commitPlateNumber(field, next, field === 'distance' ? dUnit : unit, (f, v) => writeSetValue(exIdx, setIdx, f, v)),
     focus: focus && (() => focus(exIdx, setIdx, field)),
   }
 }

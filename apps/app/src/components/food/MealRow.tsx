@@ -134,7 +134,7 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
           ))}
           <View className="flex-row flex-wrap gap-x-5">
             {link(t('food.day.addMore'), Plus, onAdd, t(`food.day.addMoreTo.${meal}`))}
-            {onCopy && entries.length ? link(t('food.day.copyToToday'), Copy, onCopy, t(`food.day.copyMeal.${meal}`), copying) : null}
+            {onCopy ? link(t('food.day.copyToToday'), Copy, onCopy, t(`food.day.copyMeal.${meal}`), copying) : null}
           </View>
         </>,
       ) : null}

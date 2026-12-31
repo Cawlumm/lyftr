@@ -53,10 +53,13 @@ export function useFoodAmount(
   useTranslation()
   const [text, setText] = useState('1')
   const [refused, setRefused] = useState(false)
+  // The servings the field was opened on or stepped to, until its text is changed: the text is rounded.
+  const [exact, setExact] = useState<number | null>(null)
 
   const openOn = useCallback((result: Pick<FoodSearchResult, 'serving_quantity' | 'serving_unit'>) => {
     const b = servingBasis(result)
     setText(String(b ? b.quantity : 1))
+    setExact(null)
     setRefused(false)
   }, [])
 
@@ -67,17 +70,16 @@ export function useFoodAmount(
     const b = servingBasis(result)
     const s = entryServings || 1
     setText(String(b ? amountForServings(s, b) : s))
+    setExact(s)
     setRefused(false)
   }, [])
 
   const basis = selected ? servingBasis(selected) : null
   const amount = Number(text)
-  const current = Number.isFinite(amount) ? amount : 0
-  const ceiling = basis ? amountForServings(MAX_SERVINGS, basis) : MAX_SERVINGS
   const servingsFor = (a: number) => Number.isFinite(a) && a > 0
     ? (basis ? servingsForAmount(a, basis) : a)
     : 0
-  const servings = servingsFor(amount)
+  const servings = exact ?? servingsFor(amount)
 
   // A keystroke that would take the field past the ceiling is not accepted, so the
   // person types up to the limit and no further, as a maxLength would. Lowering is
@@ -89,7 +91,10 @@ export function useFoodAmount(
     const nextServings = servingsFor(Number(next))
     const ok = !(nextServings > MAX_SERVINGS && nextServings > servings)
     setRefused(!ok)
-    if (ok) setText(next)
+    if (ok) {
+      setText(next)
+      setExact(null)
+    }
     return ok
   }
 
@@ -105,12 +110,14 @@ export function useFoodAmount(
     overLimit: servings > MAX_SERVINGS,
     limitHint: servings > MAX_SERVINGS || refused ? i18n.t('food.limitHint', { amount: maxAmountFor(basis) }) : null,
     step: (direction) => {
-      const size = basis ? basis.quantity : 0.5
       // Stops at the ceiling as it stops at zero: a stepper that walks past what one
       // entry holds lands on a figure the Log button refuses. Only upward — lowering an
       // entry stored over the limit steps down from where it is, not down to the ceiling.
-      const raw = current + direction * size
-      setText(String(+Math.max(0, direction > 0 ? Math.min(ceiling, raw) : raw).toFixed(1)))
+      // Counted in servings, not in the rounded text, so steps up and down come back to the start.
+      const raw = servings + direction * (basis ? 1 : 0.5)
+      const next = +Math.max(0, direction > 0 ? Math.min(MAX_SERVINGS, raw) : raw).toPrecision(12)
+      setText(String(basis ? amountForServings(next, basis) : formatServings(next)))
+      setExact(next)
       setRefused(false)
     },
     // Both openers take the food as an argument rather than reading `selected`: the

@@ -33,8 +33,8 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 	var err error
 	if f.Query != "" {
 		rows, err = s.db.Query(
-			`SELECT `+programCols+` FROM programs WHERE user_id = ? AND LOWER(name) LIKE ? ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-			uid, "%"+strings.ToLower(f.Query)+"%", f.Limit, f.Offset,
+			`SELECT `+programCols+` FROM programs WHERE user_id = ? AND instr(fold(name), ?) > 0 ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+			uid, strings.ToLower(f.Query), f.Limit, f.Offset,
 		)
 	} else {
 		rows, err = s.db.Query(

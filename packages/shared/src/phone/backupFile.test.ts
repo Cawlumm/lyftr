@@ -695,6 +695,26 @@ describe('the file a server takes', () => {
   })
 })
 
+// A backup from before weight_hidden existed: the field is absent, and weight still shows.
+it('a backup without weight_hidden loads, and weight still shows', async () => {
+  const file = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'backup-v1.json'), 'utf8'))
+  delete file.settings.weight_hidden
+  const p = phoneAt(temp('old.db'))
+  await load(p, JSON.stringify(file))
+  await p.phone.start()
+  expect((await p.api.userAPI.getSettings()).weight_hidden).toBe(false)
+})
+
+// A backup from before distance_unit: kg still reads as km, as the server's migration does.
+it('a backup without distance_unit loads, and kg still reads as km', async () => {
+  const file = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'backup-v1.json'), 'utf8'))
+  delete file.settings.distance_unit
+  const p = phoneAt(temp('nodist.db'))
+  await load(p, JSON.stringify(file))
+  await p.phone.start()
+  expect(await p.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'kg', distance_unit: 'km' })
+})
+
 describe('a long history', () => {
   it('writes and loads 5,000 workouts in reasonable time and size', async () => {
     const p = await started()

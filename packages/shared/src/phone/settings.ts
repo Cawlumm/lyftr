@@ -31,14 +31,34 @@ const defaults = (): UserSettings => ({
   plates_lbs: { bar: 45, sizes: [45, 35, 25, 10, 5, 2.5] },
   plates_kg: { bar: 20, sizes: [25, 20, 15, 10, 5, 2.5, 1.25] },
   food_hidden: false,
+  weight_hidden: false,
   less_motion: false,
 })
 
 const WHOLE = ['calorie_target', 'protein_target', 'carb_target', 'fat_target', 'days_per_week'] as const
 const KEPT = [
-  ...WHOLE, 'weight_unit', 'timezone', 'display_name', 'goal', 'experience',
-  'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'less_motion', 'targets_chosen',
+  ...WHOLE, 'weight_unit', 'distance_unit', 'timezone', 'display_name', 'goal', 'experience',
+  'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'weight_hidden', 'less_motion', 'targets_chosen',
 ] as const
+
+const knownDistance = (unit: unknown): unit is 'km' | 'mi' => unit === 'km' || unit === 'mi'
+
+// A new phone starts on miles, as a new server row does. A stored phone from before
+// distance_unit pairs it with the weight unit, as the server's migration does.
+const readSettings = (body?: Partial<UserSettings>): UserSettings => {
+  const next = { ...defaults(), ...body }
+  if (knownDistance(body?.distance_unit)) return { ...next, distance_unit: body.distance_unit }
+  if (!body) return { ...next, distance_unit: 'mi' }
+  return { ...next, distance_unit: next.weight_unit === 'kg' ? 'km' : 'mi' }
+}
+
+const nextSettings = (held: Partial<UserSettings> | undefined, sent: Partial<UserSettings>): UserSettings => {
+  const next = { ...defaults(), ...held, ...sent }
+  if (knownDistance(sent.distance_unit)) return { ...next, distance_unit: sent.distance_unit }
+  if (knownDistance(held?.distance_unit)) return { ...next, distance_unit: held.distance_unit }
+  if (!held) return { ...next, distance_unit: 'mi' }
+  return { ...next, distance_unit: next.weight_unit === 'kg' ? 'km' : 'mi' }
+}
 
 export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings> {
   // Read as it would arrive at a server: a number that is none (NaN) is null on the way there, and
@@ -64,12 +84,12 @@ export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings>
 export function userApi(ctx: PhoneContext): Pick<Backend['userAPI'], 'me' | 'getSettings' | 'updateSettings'> {
   return {
     me: () => ctx.read(async (tx) => userOf((await tx.meta('created_at'))!)),
-    getSettings: () => ctx.read(async (tx) => ({ ...defaults(), ...(await tx.list<Partial<UserSettings>>('settings'))[0]?.body })),
+    getSettings: () => ctx.read(async (tx) => readSettings((await tx.list<Partial<UserSettings>>('settings'))[0]?.body)),
     updateSettings: async (data) => {
       const sent = checkedSettings(data)
       return ctx.write(async (tx) => {
         const [held] = await tx.list<UserSettings>('settings')
-        const next: UserSettings = { ...defaults(), ...held?.body, ...sent }
+        const next: UserSettings = nextSettings(held?.body, sent)
         // The phone stamps the moment, once; nobody sends one.
         if (data.onboarding_done && !next.onboarded_at) next.onboarded_at = ctx.now().toISOString()
         // Where this phone is, noted by the app itself: no edit, or a phone abroad would send its older

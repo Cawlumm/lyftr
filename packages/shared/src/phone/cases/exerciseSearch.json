@@ -1,0 +1,94 @@
+{
+ "rule":"exerciseSearch",
+ "cases":[
+  {
+   "name":"plank ranks exact, prefix, word, then the rest",
+   "input":{"query":"plank","exercises":[{"name":"Weighted Plank"},{"name":"Side Plank"},{"name":"Planking Row"},{"name":"Plank"},{"name":"Plank Jack"},{"name":"Zebra Plank Hold"},{"name":"Deplanked"}]},
+   "answer":["Plank","Plank Jack","Planking Row","Side Plank","Weighted Plank","Zebra Plank Hold","Deplanked"]
+  },
+  {"name":"sit up finds Sit-Up","input":{"query":"sit up","exercises":[{"name":"Sit-Up"},{"name":"Pushups"}]},"answer":["Sit-Up"]},
+  {"name":"situp finds Sit-Up without the hyphen","input":{"query":"situp","exercises":[{"name":"Sit-Up"},{"name":"Pushups"}]},"answer":["Sit-Up"]},
+  {"name":"curl barbell reads past word order","input":{"query":"curl barbell","exercises":[{"name":"Barbell Curl"},{"name":"Dumbbell Curl"},{"name":"Barbell Bench Press"}]},"answer":["Barbell Curl"]},
+  {
+   "name":"overhead press finds a shoulder press",
+   "input":{"query":"overhead press","exercises":[{"name":"Dumbbell Shoulder Press"},{"name":"Shoulder Press - With Bands"},{"name":"Barbell Bench Press"}]},
+   "answer":["Shoulder Press - With Bands","Dumbbell Shoulder Press"]
+  },
+  {
+   "name":"ohp finds the same shoulder press",
+   "input":{"query":"ohp","exercises":[{"name":"Dumbbell Shoulder Press"},{"name":"Shoulder Press - With Bands"},{"name":"Barbell Bench Press"}]},
+   "answer":["Shoulder Press - With Bands","Dumbbell Shoulder Press"]
+  },
+  {"name":"pec deck finds Butterfly","input":{"query":"pec deck","exercises":[{"name":"Butterfly"},{"name":"Dumbbell Flyes"}]},"answer":["Butterfly"]},
+  {"name":"pec fly finds Butterfly","input":{"query":"pec fly","exercises":[{"name":"Butterfly"},{"name":"Dumbbell Flyes"}]},"answer":["Butterfly"]},
+  {
+   "name":"seated row finds Seated Cable Rows first",
+   "input":{"query":"seated row","exercises":[{"name":"Seated One-arm Cable Pulley Rows"},{"name":"Seated Cable Rows"}]},
+   "answer":["Seated Cable Rows","Seated One-arm Cable Pulley Rows"]
+  },
+  {
+   "name":"chest fly prefers Dumbbell Flyes and still finds Butterfly",
+   "input":{"query":"chest fly","exercises":[{"name":"Butterfly"},{"name":"Incline Dumbbell Flyes"},{"name":"Dumbbell Flyes"}]},
+   "answer":["Dumbbell Flyes","Butterfly","Incline Dumbbell Flyes"]
+  },
+  {
+   "name":"rdl finds Romanian Deadlift first",
+   "input":{"query":"rdl","exercises":[{"name":"Hurdle Hops"},{"name":"Romanian Deadlift from Deficit"},{"name":"Romanian Deadlift"}]},
+   "answer":["Romanian Deadlift","Romanian Deadlift from Deficit","Hurdle Hops"]
+  },
+  {"name":"chin up finds Chin-Up","input":{"query":"chin up","exercises":[{"name":"Chin-Up"},{"name":"Pushups"}]},"answer":["Chin-Up"]},
+  {"name":"abs crunch finds Crunch","input":{"query":"abs crunch","exercises":[{"name":"Crunch"},{"name":"Crunches"}]},"answer":["Crunch","Crunches"]},
+  {"name":"push up is Pushups","input":{"query":"push up","exercises":[{"name":"Push-Up Wide"},{"name":"Incline Push-Up"},{"name":"Pushups"},{"name":"Plank"}]},"answer":["Pushups","Push-Up Wide","Incline Push-Up"]},
+  {"name":"pushup is Pushups","input":{"query":"pushup","exercises":[{"name":"Push-Up Wide"},{"name":"Incline Push-Up"},{"name":"Pushups"},{"name":"Plank"}]},"answer":["Pushups","Incline Push-Up","Push-Up Wide"]},
+  {"name":"pull up is Pullups","input":{"query":"pull up","exercises":[{"name":"Weighted Pull Ups"},{"name":"Pull-Up Hold"},{"name":"Pullups"},{"name":"Plank"}]},"answer":["Pullups","Pull-Up Hold","Weighted Pull Ups"]},
+  {"name":"pullup is Pullups","input":{"query":"pullup","exercises":[{"name":"Weighted Pull Ups"},{"name":"Pull-Up Hold"},{"name":"Pullups"},{"name":"Plank"}]},"answer":["Pullups","Pull-Up Hold","Weighted Pull Ups"]},
+  {"name":"sit ups is Sit-Up","input":{"query":"sit ups","exercises":[{"name":"Frog Sit-Ups"},{"name":"Sit-Up"}]},"answer":["Sit-Up","Frog Sit-Ups"]},
+  {"name":"a capital or an accent does not move a name within its rank","input":{"query":"sit up","locale":"es","exercises":[{"name":"Janda Sit-Up","name_es":"Abdominal Janda"},{"name":"Press Sit-Up","name_es":"Abdominal con press"},{"name":"Frog Sit-Up","name_es":"Ábdominal de rana"}]},"answer":["Abdominal con press","Ábdominal de rana","Abdominal Janda"]},
+  {"name":"accents and capitals fold away","input":{"query":"MAQUINA","exercises":[{"name":"Aperturas en máquina"},{"name":"Curl con barra"}]},"answer":["Aperturas en máquina"]},
+  {
+   "name":"Spanish name finds the exercise",
+   "input":{"query":"press de banca","locale":"es","exercises":[{"name":"Curl con barra","name_es":"Curl con barra"},{"name":"Barbell Bench Press","name_es":"Press de banca con barra"}]},
+   "answer":["Press de banca con barra"]
+  },
+  {
+   "name":"English catalog name still finds a Spanish exercise",
+   "input":{"query":"bench","locale":"es","exercises":[{"name":"Barbell Bench Press","name_es":"Press de banca con barra"},{"name":"Barbell Curl","name_es":"Curl con barra"}]},
+   "answer":["Press de banca con barra"]
+  },
+  {
+   "name":"situp ranks a name equal without spaces as exact",
+   "input":{"query":"situp","exercises":[{"name":"3/4 Sit-Up"},{"name":"Sit-Up"}]},
+   "answer":["Sit-Up","3/4 Sit-Up"]
+  },
+  {
+   "name":"percent sign in the query comes first",
+   "input":{"query":"100%","exercises":[{"name":"1000 Press"},{"name":"100% Press"}]},
+   "answer":["100% Press","1000 Press"]
+  },
+  {
+   "name":"percent sign alone matches only names containing it",
+   "input":{"query":"%","exercises":[{"name":"1000 Press"},{"name":"100% Press"}]},
+   "answer":["100% Press"]
+  },
+  {
+   "name":"underscore alone matches only names containing it",
+   "input":{"query":"_","exercises":[{"name":"RowX1"},{"name":"Row_1"}]},
+   "answer":["Row_1"]
+  },
+  {
+   "name":"Russian names fold ё",
+   "input":{"query":"лежа","exercises":[{"name":"Жим лёжа"},{"name":"Приседания"}]},
+   "answer":["Жим лёжа"]
+  },
+  {
+   "name":"Russian names fold й",
+   "input":{"query":"иога","exercises":[{"name":"Йога"},{"name":"Жим лёжа"}]},
+   "answer":["Йога"]
+  },
+  {
+   "name":"a Spanish reader typing the English name ranks both names",
+   "input":{"query":"bench","locale":"es","exercises":[{"name":"Bench Press","name_es":"Press de banca"},{"name":"Remo bench"}]},
+   "answer":["Press de banca","Remo bench"]
+  }
+ ]
+}

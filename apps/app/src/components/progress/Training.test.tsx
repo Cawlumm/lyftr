@@ -40,7 +40,7 @@ beforeEach(async () => {
   // A server without the route: the bars come from the workouts.
   jest.spyOn(client.statsAPI, 'bests').mockRejectedValue(new Error('404'))
   useBests.setState({ bests: null })
-  useSettingsStore.setState((s) => ({ settings: { ...s.settings, weight_unit: 'lbs' }, loaded: true, fetch: async () => {} }))
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, weight_unit: 'lbs', weight_hidden: false }, loaded: true, fetch: async () => {} }))
 })
 
 it('says what went up and reads out the weight really lifted, then and now', async () => {
@@ -145,4 +145,17 @@ it('fails like the other whole pages do', async () => {
   await render(<Training />)
   await act(async () => {})
   expect(screen.getByRole('heading', { name: "Couldn't load your workouts" })).toBeTruthy()
+})
+
+it('while weight is shown, Progress switches between Training and Body weight', async () => {
+  await page([])
+  expect(screen.getByRole('button', { name: 'Training' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Body weight' })).toBeTruthy()
+})
+
+it('with weight hidden Progress has only Training, so no switch is drawn', async () => {
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, weight_hidden: true } }))
+  await page([])
+  expect(screen.queryByRole('button', { name: 'Training' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Body weight' })).toBeNull()
 })

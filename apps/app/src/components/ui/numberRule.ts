@@ -60,8 +60,8 @@ export function typeKey(value: string, key: string, fresh: boolean, mode: Number
     return sanitizeDurationInput(digits) === digits ? digits : value
   }
   if (key === 'del') return base.slice(0, -1)
-  const next = sanitizeNumericInput(base + key, mode)
   // Weights and grams are kept to one decimal place, a distance and servings to two.
-  if (next.length > LONGEST || (next.split('.')[1]?.length ?? 0) > decimals) return value
+  const next = sanitizeNumericInput(base + key, mode, decimals)
+  if (next.length > LONGEST) return value
   return next.startsWith('.') ? `0${next}` : next.replace(/^0+(?=\d)/, '')
 }

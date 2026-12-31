@@ -1,3 +1,4 @@
+import { Dimensions, StyleSheet } from 'react-native'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import type { YearReview } from '@lyftr/shared'
 
@@ -21,6 +22,7 @@ jest.mock('./ShareCardSheet', () => ({
 
 import { client, useSettingsStore } from '../../lib/lyftr'
 import { YearReviewScreen } from './YearReviewScreen'
+import { TotalCard } from './cards'
 
 const review = (over: Partial<YearReview> = {}): YearReview => ({
   year: 2026, min_workouts: 10, eligible: true, workouts: 142, duration_seconds: 424800, volume_lbs: 1284500,
@@ -166,6 +168,19 @@ describe('YearReviewScreen', () => {
     await waitFor(() => expect(mockYear).toHaveBeenCalled())
     expect(screen.queryByTestId('year-review-pager')).toBeNull()
     expect(screen.queryByText('Card 1 of 7')).toBeNull()
+  })
+
+  it('draws a long total small enough for a narrow phone, as a browser cannot shrink it', async () => {
+    const before = Dimensions.get('window')
+    Dimensions.set({ window: { ...before, width: 320 } })
+    try {
+      await render(<TotalCard review={review() as never} name={null} weightUnit="lbs" />)
+      const text = '1,284,500 lb'
+      const { fontSize } = StyleSheet.flatten(screen.getByText(text).props.style)
+      expect(fontSize * 0.6 * text.length).toBeLessThanOrEqual(288)
+    } finally {
+      Dimensions.set({ window: before })
+    }
   })
 
   it('offers a retry when the settings could not be read', async () => {

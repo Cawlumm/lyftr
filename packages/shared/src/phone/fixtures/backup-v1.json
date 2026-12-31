@@ -10,9 +10,9 @@
  },
  "settings": {
   "weight_unit": "kg",
+  "distance_unit": "mi",
   "calorie_target": 2400,
   "protein_target": 0,
-  "targets_chosen": true,
   "carb_target": 0,
   "fat_target": 0,
   "timezone": "UTC",
@@ -46,7 +46,9 @@
    ]
   },
   "food_hidden": false,
+  "weight_hidden": false,
   "less_motion": false,
+  "targets_chosen": true,
   "uid": "00000000-0000-4000-9000-000000000001",
   "edited_at": "2026-03-04T05:06:07.000Z"
  },

@@ -321,6 +321,16 @@ export default function SettingsScreen() {
             )}
           </SettingsGroup>
 
+          {/* Weight. Off hides the body-weight line on Home and the Body weight part of Progress;
+              nothing is deleted. */}
+          <SettingsGroup title={t('settings.weight.title')}>
+            <SettingsRow
+              label={t('settings.weight.track')}
+              description={settings.weight_hidden ? t('settings.weight.hidden') : undefined}
+              right={<Toggle value={!settings.weight_hidden} onValueChange={(on) => save({ weight_hidden: !on })} accessibilityLabel={t('settings.weight.track')} />}
+            />
+          </SettingsGroup>
+
           <SettingsGroup title={t('settings.look.title')}>
             <LookPicker value={look} onChange={(v) => { void setLook(v) }} />
             <SettingsRow label={t('settings.language.label')} value={languageChoiceLabel(preference)} chevron onPress={() => setLanguageOpen(true)} />

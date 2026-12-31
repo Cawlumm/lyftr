@@ -18,7 +18,10 @@ export function useTabPress({ state, emitter, navigateToTab, descriptors }: Pick
 
   const press = (tab: NavTab) => {
     const on = lit === tab.key
-    const name = on ? tab.routes[0] : last.current[tab.key] ?? tab.routes[0]
+    // A part hidden now (body weight, with "Show weight" off) is not one the button goes back to:
+    // the tab opens on its first page instead.
+    const kept = last.current[tab.key]
+    const name = on ? tab.routes[0] : (kept && tab.routes.includes(kept) ? kept : tab.routes[0])
     const route = state.routes.find((r) => r.name === name)
     if (!route) return
     const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })

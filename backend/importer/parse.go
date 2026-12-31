@@ -345,7 +345,8 @@ var slashDate = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/\d{4}\b`)
 var absoluteLayouts = []string{time.RFC3339, "2006-01-02T15:04:05Z0700", "2006-01-02 15:04:05Z07:00", "2006-01-02 15:04:05 -0700"}
 
 // parseWhen reads a date. A file that writes an offset is read as that instant; every other
-// layout is a wall clock. order reads d/m/yyyy dates: OrderDMY, else month first.
+// layout is a wall clock. order reads d/m/yyyy dates: OrderDMY, else month first. Dates with
+// dots are always day first.
 func parseWhen(s, order string) (wall time.Time, abs *time.Time, ok bool) {
 	for _, l := range absoluteLayouts {
 		if t, err := time.Parse(l, s); err == nil {
@@ -356,6 +357,11 @@ func parseWhen(s, order string) (wall time.Time, abs *time.Time, ok bool) {
 	}
 	for _, l := range wallLayouts {
 		if t, err := time.Parse(l, s); err == nil {
+			return t, nil, true
+		}
+	}
+	for _, tail := range slashTails {
+		if t, err := time.Parse("2.1.2006"+tail, s); err == nil {
 			return t, nil, true
 		}
 	}

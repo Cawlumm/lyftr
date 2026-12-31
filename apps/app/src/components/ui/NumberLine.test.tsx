@@ -3,7 +3,7 @@ import * as RN from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { HOLD, NumberLine } from './NumberLine'
-import { numberRule } from './numberLine'
+import { numberRule } from './numberRule'
 import { PadKeys, usePad } from './Pad'
 import { useUnitAsk } from '../../lib/useUnitKnown'
 
@@ -112,6 +112,44 @@ it('gives a screen reader an ordinary field', async () => {
   await fireEvent(screen.getByLabelText('weight, 182.4 lb. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
   expect(screen.getByLabelText('weight, lb').type).toBe('TextInput')
   expect(screen.queryByRole('button', { name: '7' })).toBeNull()
+})
+
+it('caps typed and pasted decimals in NumberLine TextInput to the rule, with dot and comma', async () => {
+  jest.spyOn(RN.AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true)
+  const { unmount } = await render(<Line />)
+  await act(async () => {})
+  await fireEvent(screen.getByLabelText('weight, 182.4 lb. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
+  const weightInput = screen.getByLabelText('weight, lb')
+  await fireEvent.changeText(weightInput, '12.34567')
+  expect(changes).toHaveBeenLastCalledWith('12.3')
+  await fireEvent.changeText(weightInput, '12,34567')
+  expect(changes).toHaveBeenLastCalledWith('12.3')
+  await unmount()
+
+  const distanceChanges = jest.fn()
+  function DistanceLine() {
+    const [value, setValue] = useState('5')
+    const pad = usePad(['distance'])
+    return (
+      <NumberLine
+        rule={numberRule('distance', { unit: 'kg' })}
+        value={value}
+        onChange={(v) => { distanceChanges(v); setValue(v) }}
+        name="distance"
+        unit="km"
+        pad={pad}
+        id="distance"
+      />
+    )
+  }
+  await render(<DistanceLine />)
+  await act(async () => {})
+  await fireEvent(screen.getByLabelText('distance, 5 km. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
+  const distInput = screen.getByLabelText('distance, km')
+  await fireEvent.changeText(distInput, '5.257')
+  expect(distanceChanges).toHaveBeenLastCalledWith('5.25')
+  await fireEvent.changeText(distInput, '5,257')
+  expect(distanceChanges).toHaveBeenLastCalledWith('5.25')
 })
 
 // 181.9 in the weigh-in's window had its unit against the frame.

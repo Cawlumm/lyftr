@@ -11,10 +11,10 @@ import { ChevronDown, type LucideIcon } from './icons'
 import { useKeyboardUp } from './KeyboardAvoid'
 import { NumberKeys } from './NumberKeys'
 import { RoundButton } from './RoundButton'
-import { createPad, typedNow, type Pad, type PadField, type PadState } from './pad'
+import { createPad, typedNow, type Pad, type PadField, type PadState } from './padState'
 
 // The pad on a screen: the keys, the row under them and what a number looks like while typed.
-// The state is pad.ts.
+// The state is padState.ts.
 
 export type { Pad, PadField }
 

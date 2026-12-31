@@ -119,3 +119,10 @@ it('a distance takes two decimals: 5.25', async () => {
   expect(reads(number('distance'))).toBe('5.25')
   expect(first().distance).toBeCloseTo(8449.056)
 })
+
+it('a typed distance follows the distance unit, not the weight unit', async () => {
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, weight_unit: 'kg', distance_unit: 'mi' } }))
+  await open('distance_time', { actual_reps: 0, actual_weight: 0, distance: 0 }, 'body only')
+  await typeOnPad(number('distance'), '1')
+  expect(first().distance).toBeCloseTo(1609.344)
+})

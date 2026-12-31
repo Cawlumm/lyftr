@@ -21,5 +21,8 @@ What should have happened instead.
 - Server: Docker / local dev
 - OS: 
 
+**How did you run into this?**
+Using Lyftr myself / Reading or testing the code / Something else. Any answer is fine, it helps us know what to check.
+
 **Logs or screenshots**
 Paste any relevant logs from `docker compose logs` or browser console.

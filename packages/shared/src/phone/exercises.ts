@@ -12,8 +12,8 @@ import { defaultTrackingType } from './trackingDefault'
 
 // Exercises on the phone: the bundled list, the person's own (kind 'exercise', uid = their lasting
 // id) and their choice of how a bundled one is tracked (kind 'tracking'). The rules for own ones are
-// the server's (controllers/exercises.go, stores/exercise_custom.go). The search is wider than the
-// server's: accents, word order and everyday words.
+// the server's (controllers/exercises.go, stores/exercise_custom.go). The search matches the
+// server's (stores/exercise_search.go): accents, word order and everyday words.
 
 /** The server's answer and the lasting id, which the client's type does not name yet. */
 export type PhoneExercise = Exercise & { uid: string }
@@ -40,6 +40,8 @@ const EVERYDAY: Record<string, string[]> = {
   ohp: ['shoulder press', 'military press'],
   'pec deck': ['butterfly'],
   'pec fly': ['butterfly'],
+  'seated row': ['seated cable rows'],
+  'chest fly': ['dumbbell flyes', 'butterfly'],
   rdl: ['romanian deadlift'],
   'chin up': ['chin'],
   'abs crunch': ['crunch'],
@@ -47,11 +49,14 @@ const EVERYDAY: Record<string, string[]> = {
 
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9Ͱ-￿]+/g, ' ').trim()
 
+/** Without its spaces and a plural s: "push up" is "Pushups". */
+const bare = (s: string) => s.replace(/ /g, '').replace(/s$/, '')
+
 /** How well a name answers a search, smallest first as the server ranks them; null when it does not.
  *  "situp" finds "Sit-Up", "curl barbell" finds "Barbell Curl". */
 function rank(name: string, query: string): number | null {
   const n = plain(name)
-  if (n === query) return 0
+  if (bare(n) === bare(query)) return 0
   if (n.startsWith(query)) return 1
   if (` ${n}`.includes(` ${query}`)) return 2
   const words = n.split(' ')
@@ -273,6 +278,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
         const muscles = slug(p.muscle_group).split(',').map((m) => m.trim()).filter(Boolean)
         const category = slug(p.category)
         const equipment = slug(p.equipment)
+        const typed = (p.q ?? '').trim().toLowerCase()
         const q = plain(p.q ?? '')
         const searches = q ? [q, ...(EVERYDAY[q] ?? [])] : []
         const chosen = await overrides(tx)
@@ -298,14 +304,30 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           if (muscles.length && !muscles.includes(exercise.muscle_group)) return []
           if (category && exercise.category !== category) return []
           if (equipment && exercise.equipment !== equipment) return []
-          const ranks = searches.flatMap((s) => names.map((n) => rank(n, s))).filter((r): r is number => r !== null)
-          if (searches.length && !ranks.length) return []
-          return [{ exercise, rank: ranks.length ? Math.min(...ranks) : 0 }]
+          const exact = typed !== '' && names.some((n) => n.toLowerCase().includes(typed))
+          if (!searches.length) return typed === '' || exact ? [{ exercise, exact, rank: 0, word: 0, sort: typed && plain(exercise.name) }] : []
+          let bestRank: number | null = null
+          let bestWord = 0
+          for (const [word, s] of searches.entries()) {
+            const ranks = names.map((n) => rank(n, s)).filter((r): r is number => r !== null)
+            if (!ranks.length) continue
+            const found = Math.min(...ranks)
+            if (bestRank === null || found < bestRank || (found === bestRank && word < bestWord)) {
+              bestRank = found
+              bestWord = word
+            }
+          }
+          if (bestRank === null) return []
+          return [{ exercise, exact, rank: bestRank, word: bestWord, sort: plain(exercise.name) }]
         })
         const logged = (e: PhoneExercise) => (!q && p.yours && !p.mine ? last.get(e.uid) ?? '' : '')
         hits.sort((a, b) =>
           a.rank - b.rank ||
+          Number(b.exact) - Number(a.exact) ||
+          a.word - b.word ||
           logged(b.exercise).localeCompare(logged(a.exercise)) ||
+          // The folded name in a search, as the server has it: no language's own order.
+          (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0) ||
           a.exercise.name.localeCompare(b.exercise.name) ||
           a.exercise.id - b.exercise.id)
 

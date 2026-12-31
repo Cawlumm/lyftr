@@ -123,7 +123,7 @@ func TestBundledComposeFilesPinTheSameProxyHop(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out []string
-		for _, re := range []string{`TRUSTED_PROXIES=\$\{TRUSTED_PROXIES:-([^}]+)\}`, `ipv4_address: (\S+)`, `subnet: (\S+)`} {
+		for _, re := range []string{`TRUSTED_PROXIES=\$\{TRUSTED_PROXIES:-([^}]+)\}`, `ipv4_address: (\S+)`, `subnet: (\S+)`, `stop_grace_period: (\S+)`, `INVITE_CODE=\$\{INVITE_CODE:-([^}]*)\}`} {
 			m := regexp.MustCompile(re).FindStringSubmatch(string(b))
 			if m == nil {
 				t.Fatalf("%s: no match for %s", file, re)

@@ -207,6 +207,11 @@ func TestDateLayouts(t *testing.T) {
 		"1 Mar 2026, 6:30 PM":       "2026-03-01 18:30:00",
 		"March 1, 2026, 6:30 PM":    "2026-03-01 18:30:00",
 		"2026-03-01T18:30:00-05:00": "2026-03-01 18:30:00",
+		"31.12.2025 18:30":          "2025-12-31 18:30:00",
+		"31.12.2025 18:30:15":       "2025-12-31 18:30:15",
+		"31.12.2025 6:30 PM":        "2025-12-31 18:30:00",
+		"31.12.2025":                "2025-12-31 00:00:00",
+		"1.2.2025":                  "2025-02-01 00:00:00",
 	} {
 		w, _, ok := parseWhen(in, "")
 		if !ok || w.Format("2006-01-02 15:04:05") != want {
@@ -215,6 +220,29 @@ func TestDateLayouts(t *testing.T) {
 	}
 	if _, abs, _ := parseWhen("2026-03-01T18:30:00-05:00", ""); abs == nil {
 		t.Error("an offset in the file should be kept")
+	}
+	if w, _, ok := parseWhen("31.13.2025", ""); ok {
+		t.Errorf("parseWhen(31.13.2025) = %v, want it refused", w)
+	}
+}
+
+func TestDottedDatesAreDayFirst(t *testing.T) {
+	f, err := ParseWithOrder([]byte("Date;Workout Name;Exercise Name;Set Order;Weight (kg);Reps\n"+
+		"03.04.2025 18:30;Push;Squat;1;62,5;5\n"+
+		"03.04.2025 18:30;Push;Squat;2;65;5\n"+
+		"31.12.2025 7:05;Pull;Row;1;40;8\n"), OrderMDY)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Workouts) != 2 || len(f.Warnings) != 0 || f.NeedsDateOrder || f.DateOrder != "" {
+		t.Fatalf("file = %+v", f)
+	}
+	push, pull := f.Workouts[0], f.Workouts[1]
+	if got := push.Wall.Format("2006-01-02 15:04"); got != "2025-04-03 18:30" || push.SetCount() != 2 || push.Exercises[0].Sets[0].Weight != 62.5 {
+		t.Errorf("push = %s %+v", got, push)
+	}
+	if got := pull.Wall.Format("2006-01-02 15:04"); got != "2025-12-31 07:05" {
+		t.Errorf("pull = %s", got)
 	}
 }
 

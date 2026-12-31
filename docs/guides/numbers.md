@@ -15,7 +15,7 @@ In `packages/shared/src/utils/number.ts`, imported from `@lyftr/shared`: **`sani
 
 ## Gotchas
 
-- **Numbers not for reading stay canonical** — SVG path data, keys, ids, query params. `DashboardCharts.tsx` builds paths with `toFixed(1)`; localise that and the parser reads the comma as a coordinate separator and the chart collapses.
+- **Numbers not for reading stay canonical** — SVG path data, keys, ids, query params. `ExerciseHistoryChart.tsx` builds its path from plain numbers in `monotonePath`; localise them and the parser reads the comma as a coordinate separator and the chart collapses.
 - **Whitespace is never a separator.** `fr`, `ru`, `sv`, `pl`, `cs`, `fi`, `nb`, `uk` use a space as the *group* character and `expo-localization` passes it through; treating it as a candidate made a trailing space read as a decimal point.
 - **Grouping is never detected.** A `TextInput` re-sends the whole field each keystroke, so `"1,"` arrives with nothing after it and is read as a decimal. `1,200` on en-US is `1.2` whether typed or pasted — they agree on purpose (pinned by `number.test.ts`).
 - **Non-ASCII digits are folded arithmetically** (U+0660–0669, U+06F0–06F9), not via `normalize('NFKC')`, which folds fullwidth digits but leaves Arabic-Indic alone — a test with `１２` passes while the real case logs a weight of 0.

@@ -24,12 +24,17 @@ export const NAV_TABS: readonly NavTab[] = [
 ]
 
 // With food not tracked its button goes, and the bar shares its width among what is left. The pages
-// stay where they are, and so does everything logged.
+// stay where they are, and so does everything logged. With body weight hidden, Progress keeps only
+// its first page: a press opens Training instead of the weight page that was on screen last (the
+// /weight address still works, as the food page's does).
 export function useNavTabs(): readonly NavTab[] {
-  const hidden = useSettingsStore((s) => !!s.settings.food_hidden)
-  return hidden ? WITHOUT_FOOD : NAV_TABS
+  const foodHidden = useSettingsStore((s) => !!s.settings.food_hidden)
+  const weightHidden = useSettingsStore((s) => !!s.settings.weight_hidden)
+  if (!foodHidden && !weightHidden) return NAV_TABS
+  return NAV_TABS
+    .filter((tab) => !(foodHidden && tab.key === 'food'))
+    .map((tab) => (weightHidden && tab.key === 'progress' ? { ...tab, routes: ['progress'] as const } : tab))
 }
-const WITHOUT_FOOD = NAV_TABS.filter((tab) => tab.key !== 'food')
 
 export const navTabFor = (route: string): NavTab | undefined => NAV_TABS.find((tab) => tab.routes.includes(route))
 

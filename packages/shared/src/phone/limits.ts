@@ -401,6 +401,7 @@ const choice = (name: string, ...words: string[]): Field => (b) => (b[name] ? ju
 
 const settingsFields = all(
   sent('weight_unit', oneOf('lbs', 'kg')),
+  sent('distance_unit', oneOf('km', 'mi')),
   ...['calorie_target', 'protein_target', 'carb_target', 'fat_target'].map((name) => sent(name, gte(0))),
   sent('display_name', maxText(MAX_DISPLAY_NAME_LEN)),
   choice('goal', 'build_muscle', 'get_stronger', 'lose_weight', 'stay_consistent'),
