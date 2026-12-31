@@ -65,7 +65,7 @@ export interface ServerInfo {
   usual_food?: boolean
   // Optional: an older server changes a finished workout only as a whole.
   workout_edits?: boolean
-  // Optional: an older server ignores plates, food_hidden and less_motion.
+  // Optional: an older server ignores plates, food_hidden, weight_hidden and less_motion.
   synced_preferences?: boolean
   // Optional: an older server has no /stats/bests, /workouts/summaries or /programs/:id/rounds.
   best_sets?: boolean

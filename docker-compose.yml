@@ -66,6 +66,9 @@ services:
     environment:
       # host:port the frontend nginx proxies /api to. Must match the backend's PORT.
       - BACKEND_ORIGIN=${BACKEND_ORIGIN:-backend:3000}
+      # The reverse proxies in front of this container, so that each visitor keeps their own address.
+      # None when unset. https://lyftr-app.pages.dev/https/
+      - OUTER_PROXY_ADDRESSES=${OUTER_PROXY_ADDRESSES:-}
     ports:
       - "${PORT:-80}:80"
     depends_on:

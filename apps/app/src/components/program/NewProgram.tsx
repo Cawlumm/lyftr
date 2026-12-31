@@ -9,7 +9,7 @@ import { Alert, AppText, Button, PageHeader, Screen, Sheet, SheetHead, interacti
 import { edgeBleed } from '../ui/ContentColumn'
 import { ChevronRight } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
-import type { NumberRule } from '../ui/numberLine'
+import type { NumberRule } from '../ui/numberRule'
 import { orAway, PadFoot, PadScroll, usePad } from '../ui/Pad'
 import { SheetPill } from '../ui/SheetPill'
 import { OBJECT_IMAGES } from '../ui/objects/images'

@@ -5,7 +5,7 @@ Zustand stores — with the web app via [`@lyftr/shared`](../../packages/shared)
 (SwiftUI/Kotlin-backed RN primitives), styled with NativeWind.
 
 ## Stack
-- **Expo (SDK 54)** + **expo-router** (file-based routes in `app/`)
+- **Expo (SDK 58)** + **expo-router** (file-based routes in `app/`)
 - **NativeWind** (Tailwind for RN) — tokens ported from the web `tailwind.config.ts`
 - **@lyftr/shared** — the platform-agnostic core (storage-injected)
 - **expo-secure-store** (tokens → Keychain) + **AsyncStorage** (prefs)
@@ -114,10 +114,10 @@ You type it once and it persists. Nothing is baked into the bundle, which is the
 Over a LAN or a VPN, use that machine's address — `npx expo start --tunnel` if the
 network blocks the direct route.
 
-Demo login `demo@lyftr.local` / `password123` exists on a dev backend and on the hosted
-demo. `DEMO_MODE` defaults to on whenever `ENV` is unset or not `production`, so a
-self-hosted instance that sets neither variable **will** have that account with that
-published password. Set `ENV=production` (or `DEMO_MODE=false`) on anything real.
+Demo login `demo@lyftr.local` / `password123` exists on the hosted demo, and on a local
+backend when started with `DEMO_MODE=true`. `DEMO_MODE` defaults to `false` everywhere,
+including development, so a self-hosted instance will not seed that account unless you
+turn it on.
 
 ## Native networking config
 `network_security_config.xml` is an Android
@@ -136,11 +136,6 @@ cat android/app/src/main/res/xml/network_security_config.xml
 rm -rf android           # generated, gitignored — don't commit it
 ```
 Note `expo prebuild` rewrites the `android`/`ios` npm scripts to `expo run:*`; revert that.
-
-## MVP scope (this PR)
-Auth (login/register) → Dashboard summary → Weight (log / list / delete + trend chart).
-Later: Food + barcode, Workouts + active session, Programs, gym mode, and the first Swift
-native module (lock-screen rest-timer Live Activity).
 
 ## Cloud builds
 ```bash

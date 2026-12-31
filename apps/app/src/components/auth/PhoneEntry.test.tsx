@@ -46,7 +46,7 @@ it('offers to go on with data that is on the phone and not in use', async () => 
   useAuthStore.setState({ phoneData: true })
   await render(<WelcomeScreen />)
   expect(screen.getByText('What you logged is still on this phone.')).toBeTruthy()
-  expect(screen.queryByText(/Three questions/)).toBeNull()
+  expect(screen.queryByText('Four quick questions, then you lift.')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Get started' })).toBeNull()
   await press('Go on with the data on this phone')
   expect(enterPhone).toHaveBeenCalledTimes(1)

@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
-  daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, isNotFound, latestWeighIn, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
+  daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, isNotFound, latestWeighIn, mergePendingWeights, relativeDayLabel, todayStr, useTranslation,
   weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
 } from '@lyftr/shared'
 import { edgeBleed } from '../../../src/components/ui/ContentColumn'
@@ -12,7 +12,7 @@ import { AppText, Button, Screen, scrollBleed, SegmentedControl, Skeleton, Toast
 import { CloudOff } from '../../../src/components/ui/icons'
 import { useRemoval, RemovableRow } from '../../../src/components/ui/RemovableRow'
 import { NumberLine } from '../../../src/components/ui/NumberLine'
-import { numberRule } from '../../../src/components/ui/numberLine'
+import { numberRule } from '../../../src/components/ui/numberRule'
 import { ProgressHeader } from '../../../src/components/shell/TabHeader'
 import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
@@ -31,8 +31,7 @@ import { useWeightEntry } from '../../../src/lib/useWeightEntry'
 import { weekLine } from '../../../src/lib/weekLine'
 import { useDisplayUnit, useUnitKnown } from '../../../src/lib/useUnitKnown'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
-import { saveWeightLog } from '../../../src/lib/saveLog'
-import { replaceWeighIn } from '../../../src/lib/weighIn'
+import { useWeighInSave } from '../../../src/lib/useWeighInSave'
 import { client, useAuthStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useLogUploads } from '../../../src/lib/pendingUploads'
@@ -42,6 +41,8 @@ import { useOnReceived } from '../../../src/lib/received'
 const RANGES = ['month', 'quarter', 'year', 'all'] as const
 type Range = typeof RANGES[number]
 const RANGE_DAYS: Record<Range, number | null> = { month: 30, quarter: 90, year: 365, all: null }
+// The server's largest page of weigh-ins.
+const SERIES_PAGE = 1000
 
 // One row of the history: what the server holds, or a weigh-in saved on this phone that has not reached it.
 type HistoryRow =
@@ -99,14 +100,29 @@ export default function Weight() {
   const [series, setSeries] = useState<{ range: Range; logs: WeightLog[] } | null>(null)
   const [seriesFailed, setSeriesFailed] = useState(false)
   const request = useRef(0)
-  const refetch = useCallback(() => {
+  const refetch = useCallback(async () => {
     const id = ++request.current
     const days = RANGE_DAYS[range]
-    return client.weightAPI.list({ limit: 1000, from: days == null ? undefined : daysAgoStr(days + 6) })
-      .then((logs) => { if (id === request.current) { setSeries({ range, logs: logs ?? [] }); setSeriesFailed(false) } })
-      .catch(() => { if (id === request.current) setSeriesFailed(true) })
+    const from = days == null ? undefined : daysAgoStr(days + 6)
+    const logs: WeightLog[] = []
+    try {
+      for (;;) {
+        const page = await client.weightAPI.list({ from, limit: SERIES_PAGE, offset: logs.length })
+        if (id !== request.current) return
+        if (!Array.isArray(page)) throw new Error('unreadable')
+        logs.push(...page)
+        if (page.length < SERIES_PAGE) break
+      }
+      setSeries({ range, logs })
+      setSeriesFailed(false)
+    } catch {
+      if (id === request.current) setSeriesFailed(true)
+    }
   }, [range])
-  useEffect(() => { refetch() }, [refetch])
+  useEffect(() => {
+    void refetch()
+    return () => { request.current += 1 }
+  }, [refetch])
   useEffect(() => { fetchSettings() }, [fetchSettings])
 
   const refreshAll = useCallback(() => Promise.all([reload(), refetch()]), [reload, refetch])
@@ -153,7 +169,6 @@ export default function Weight() {
   useEffect(() => { if (latest) offer(latest.weight) }, [latest?.id, latest?.weight, offer]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [rejected, setRejected] = useState<number | null>(null)
-  const [asking, setAsking] = useState(false)
   const [sheet, setSheet] = useState<{ typing: boolean } | null>(null)
   const [editing, setEditing] = useState<WeightLog | null>(null)
   const [gone, setGone] = useState<WeightLog | null>(null)
@@ -163,7 +178,12 @@ export default function Weight() {
   const [missed, setMissed] = useState<{ id: string; gone: boolean } | null>(null)
   const openLinked = useCallback((id: string) => {
     setMissed(null)
-    client.weightAPI.get(Number(id))
+    const entryId = /^\d+$/.test(id) ? Number(id) : NaN
+    if (!Number.isSafeInteger(entryId) || entryId <= 0) {
+      setMissed({ id, gone: true })
+      return
+    }
+    client.weightAPI.get(entryId)
       .then(setEditing)
       .catch((err) => setMissed({ id, gone: isNotFound(err) }))
   }, [])
@@ -187,37 +207,38 @@ export default function Weight() {
   const listRef = useRef<FlatList<HistoryRow>>(null)
   const scrollRef = useRef<ScrollViewInstance>(null)
 
-  const log = useAsyncAction(async (day: string, notes: string) => {
-    // Through the outbox: no answer in 4 s keeps it on the phone and the history shows it there.
-    const result = await saveWeightLog({ weight: weight.toLbs(), notes, day, replaces: refused?.client_id })
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-    if (result.status !== 'saved') setQueuedToast(true)
-    settle()
-    setRefused(null)
-    setAsking(false)
-    refreshAll()
-  }, t('weight.log.failed'))
-  const replace = useAsyncAction(async (first: WeightLog) => {
-    await replaceWeighIn(first, weight.toLbs(), '')
-    settle()
-    setAsking(false)
-    refreshAll()
-  }, t('weight.log.failed'))
-  // A removed weigh-in goes back as it was, at its own day and time.
-  const undo = useAsyncAction(async (entry: WeightLog) => {
-    const result = await saveWeightLog({ weight: entry.weight, notes: entry.notes, day: entryDay(entry), at: entry.logged_at })
-    if (result.status !== 'saved') setQueuedToast(true)
-    refreshAll()
-  }, t('weight.log.failed'))
+  // Every way the page saves a weigh-in: the Log button, Edit and retry, and Undo of a removal
+  // (the one with a time of its own).
+  const log = useWeighInSave({
+    onDone: (saved, draft) => {
+      if (!saved) setQueuedToast(true)
+      if (!draft.at) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+        settle()
+        setRefused(null)
+      }
+      refreshAll()
+    },
+    failed: t('weight.log.failed'),
+  })
 
   const press = () => {
     if (log.busy) return
     const w = parseFloat(weight.text)
     if (weightError(w, unit)) { setRejected(w); return }
     setRejected(null)
-    if (today) setAsking(true)
-    else void log.run(todayStr(), '')
+    void log.add({ day: todayStr(), lbs: weight.toLbs() }, today)
   }
+  // A removed weigh-in goes back as it was, at its own day and time. Its turn comes after a save or
+  // a question already under way: the Undo press is not lost, and it looks at the day they leave.
+  const [putBack, setPutBack] = useState<WeightLog[]>([])
+  const undo = (entry: WeightLog) => setPutBack((waiting) => [...waiting, entry])
+  useEffect(() => {
+    const [entry, ...rest] = putBack
+    if (!entry || log.busy || log.question) return
+    setPutBack(rest)
+    void log.add({ day: entryDay(entry), lbs: entry.weight, notes: entry.notes, at: entry.logged_at }, today)
+  }, [putBack, log.busy, log.question]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const editPending = (e: WeightOutboxEntry) => {
     fill(e.payload.weight)
@@ -230,7 +251,8 @@ export default function Weight() {
     const w = parseFloat(weight.text)
     if (weightError(w, unit)) { setRejected(w); return }
     setRejected(null)
-    void log.run(refused.payload.logged_on, typeof refused.payload.notes === 'string' ? refused.payload.notes : '')
+    const { logged_on: day, notes } = refused.payload
+    void log.add({ day, lbs: weight.toLbs(), notes: typeof notes === 'string' ? notes : '', replaces: refused.client_id }, today)
   }
 
   // A tall window can hold the first page whole, so nothing scrolls and onScroll never fires;
@@ -256,7 +278,7 @@ export default function Weight() {
   const lost = failed && !latest && !refused
   const week = weekLine(logs ?? [], shown, t)
   const loggable = known && parseFloat(weight.text) > 0 && !log.busy
-  const error = rejected != null ? weightError(rejected, unit) : log.error || undo.error
+  const error = rejected != null ? weightError(rejected, unit) : log.question ? '' : log.error
   const number = formatNumber(parseFloat(weight.text) || 0, { fixed: true })
 
   const logButton = refused ? (
@@ -372,17 +394,16 @@ export default function Weight() {
         onSuccess={() => { void refreshAll() }}
         onQueued={() => setQueuedToast(true)}
       />
-      <Sheet open={asking} onClose={() => setAsking(false)} labelledBy="weigh-again" width="sm">
-        {today ? (
+      <Sheet open={log.question != null} onClose={log.reset} labelledBy="weigh-again" width="sm">
+        {log.question ? (
           <WeighInAgain
             titleId="weigh-again"
-            first={today}
+            first={log.question.first}
             unit={unit}
-            busy={log.busy || replace.busy}
-            error={log.error || replace.error}
-            // One still waiting is replaced by the next one saved for its day.
-            onReplace={() => { void (today.id < 0 ? log.run(todayStr(), '') : replace.run(today)) }}
-            onKeep={() => setAsking(false)}
+            busy={log.busy}
+            error={log.error}
+            onReplace={log.confirm}
+            onKeep={log.reset}
           />
         ) : null}
       </Sheet>
@@ -399,7 +420,7 @@ export default function Weight() {
           className={wide ? '' : 'bottom-[84px]'}
           title={t('weight.page.removed', { weight: formatNumber(displayWeight(gone.weight, unit), { fixed: true }), unit: wUnit })}
           description={formatDate(new Date(gone.logged_at), 'monthDayTime')}
-          action={{ label: t('weight.page.undo'), onPress: () => { void undo.run(gone) } }}
+          action={{ label: t('weight.page.undo'), onPress: () => undo(gone) }}
           onDismiss={() => setGone(null)}
         />
       ) : null}

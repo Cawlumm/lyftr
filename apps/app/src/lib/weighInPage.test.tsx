@@ -140,6 +140,15 @@ it('a linked weigh-in that did not come can be asked for again; one that is gone
   expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
 })
 
+it.each(['abc', '0', '-1', '1.5'])('a linked weigh-in with the bad id %s is gone without asking the server', async (id) => {
+  mockParams = { entry: id }
+  const get = jest.spyOn(client.weightAPI, 'get').mockRejectedValue({ response: { status: 400 } })
+  await render(<Weight />)
+  expect(await screen.findByText('That entry no longer exists.')).toBeTruthy()
+  expect(get).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
+})
+
 const none = () => jest.spyOn(client.weightAPI, 'list').mockRejectedValue(new Error('down'))
 
 it('with nothing loaded shows the one notice: no empty scale, no "Log 0.0 lb"', async () => {
@@ -161,4 +170,50 @@ it('with nothing loaded and no known unit offers no logging', async () => {
   expect(screen.queryByRole('button', { name: 'Enter my weight' })).toBeNull()
   expect(screen.queryByText('You can still log.')).toBeNull()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+})
+
+// The newest 20 are also rows on the page: 210, 170 and 150 stand past them, so only the figures show them.
+const history = (count: number) => Array.from({ length: count }, (_, i) => ({
+  id: i + 1, weight: ({ 25: 170, 500: 210, 1000: 150 } as Record<number, number>)[i] ?? 180, logged_at: `${daysAgoStr(i)}T08:00:00Z`, logged_on: daysAgoStr(i),
+}))
+const serve = (count: number, late: (offset: number) => Promise<void> | undefined = () => undefined) =>
+  jest.spyOn(client.weightAPI, 'list').mockImplementation(async ({ limit = 90, offset = 0, from = '' } = {}) => {
+    await late(offset)
+    return history(count).filter((l) => l.logged_on >= from).slice(offset, offset + limit) as never
+  })
+const pick = async (range: string) => {
+  await fireEvent.press(screen.getByRole('button', { name: range }))
+  await act(async () => {})
+}
+
+it('"All" reaches past the first 1,000 weigh-ins', async () => {
+  serve(1002)
+  await render(<Weight />)
+  await act(async () => {})
+  await pick('All')
+  expect(screen.getByText('210.0')).toBeTruthy()
+  expect(screen.getByText('150.0')).toBeTruthy()
+})
+
+it('a later page that fails says so, and shows no half of the history', async () => {
+  serve(1002, (offset) => (offset === 1000 ? Promise.reject(new Error('down')) : undefined))
+  await render(<Weight />)
+  await act(async () => {})
+  await pick('All')
+  expect(screen.getByText('The history did not come')).toBeTruthy()
+  expect(screen.queryByText('210.0')).toBeNull()
+})
+
+it('another range picked between two pages is the one shown, and the first is read no further', async () => {
+  let arrive = () => {}
+  const list = serve(2002, (offset) => (offset === 1000 ? new Promise((done) => { arrive = done }) : undefined))
+  await render(<Weight />)
+  await act(async () => {})
+  await pick('All')
+  await pick('Month')
+  await act(async () => arrive())
+  expect(screen.getByText('170.0')).toBeTruthy()
+  expect(screen.queryByText('150.0')).toBeNull()
+  expect(list.mock.calls.map(([p]) => p?.offset)).toContain(1000)
+  expect(list.mock.calls.map(([p]) => p?.offset)).not.toContain(2000)
 })

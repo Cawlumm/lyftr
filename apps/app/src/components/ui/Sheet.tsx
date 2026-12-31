@@ -3,7 +3,6 @@ import { Animated as RNAnimated, Modal, PanResponder, Platform, Pressable, Style
 import Animated, { Keyframe } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
-import * as Haptics from 'expo-haptics'
 import { useTranslation } from '@lyftr/shared'
 import { DURATION, EASING, SHEET } from '../../theme/motion'
 import { useMotion } from '../../lib/useMotion'
@@ -11,6 +10,7 @@ import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
 import { interactive } from './interaction'
 import { KeyboardAvoid } from './KeyboardAvoid'
+import { haptic as feel } from '../../lib/haptics'
 import { SHEET_SKY, SHEET_VEIL } from './sheetColors'
 import { SheetBackdrop, SheetSurface, dialogA11y, useSheetDialog } from './SheetFrame'
 
@@ -151,10 +151,9 @@ export function Sheet({
 
   useEffect(() => {
     if (!open || haptic === 'none') return
-    const fire = haptic === 'warning'
-      ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
-      : Haptics.selectionAsync()
-    fire.catch(() => {})
+    // Not on the web (lib/haptics.ts): a link can open a sheet before anything was pressed, and a browser reports that.
+    if (haptic === 'warning') feel.warning()
+    else feel.select()
   }, [open, haptic])
 
   // iOS keeps the Modal mounted with visible={false} until it reports the dismissal finished;

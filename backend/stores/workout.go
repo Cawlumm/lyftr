@@ -24,11 +24,11 @@ type WorkoutFilter struct {
 // workoutHolds is the search of the workout lists, over a workouts row aliased w: its name, or that
 // of an exercise in it, in English or as the reader is shown it.
 func workoutHolds(q, locale string) (string, []any) {
-	like, l := "%"+strings.ToLower(q)+"%", NormalizeLocale(locale)
-	return `(LOWER(w.name) LIKE ? OR w.id IN (SELECT we.workout_id FROM workout_exercises we WHERE we.exercise_id IN (
-		SELECT id FROM exercises WHERE LOWER(name) LIKE ?
-		UNION SELECT exercise_id FROM exercise_translations WHERE locale IN (?, ?) AND LOWER(name) LIKE ?)))`,
-		[]any{like, like, l, BaseLanguage(l), like}
+	folded, l := strings.ToLower(q), NormalizeLocale(locale)
+	return `(instr(fold(w.name), ?) > 0 OR w.id IN (SELECT we.workout_id FROM workout_exercises we WHERE we.exercise_id IN (
+		SELECT id FROM exercises WHERE instr(fold(name), ?) > 0
+		UNION SELECT exercise_id FROM exercise_translations WHERE locale IN (?, ?) AND instr(fold(name), ?) > 0)))`,
+		[]any{folded, folded, l, BaseLanguage(l), folded}
 }
 
 const workoutCols = `id, user_id, name, notes, duration, started_at, tz_offset_minutes, created_at`

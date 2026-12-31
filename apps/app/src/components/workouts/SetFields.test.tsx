@@ -112,10 +112,12 @@ describe('SetFields', () => {
     expect(meters).toBeCloseTo(4988.97, 1)
   })
 
-  it('SetFields keeps exactly what is typed in a distance field, and shows a stored one tidy', async () => {
+  it('SetFields caps typed distance to two decimals and shows a stored one tidy', async () => {
     const km = await setup('distance_time', {}, 'kg')
     await fireEvent.changeText(screen.getByLabelText('D'), '3.145')
-    expect(km.onChange).toHaveBeenCalledWith('distance', 3145)
+    expect(km.onChange).toHaveBeenLastCalledWith('distance', 3140)
+    await fireEvent.changeText(screen.getByLabelText('D'), '3,145')
+    expect(km.onChange).toHaveBeenLastCalledWith('distance', 3140)
     await km.view.unmount()
     const shown = await setup('distance_time', { distance: 3145 }, 'kg')
     expect(screen.getByLabelText('D').props.value).toBe('3.15')
@@ -124,24 +126,33 @@ describe('SetFields', () => {
     expect(screen.getByLabelText('D').props.value).toBe('3.23')
   })
 
-  it('SetFields: typing 3.145 is not rewritten while the store echoes it back', async () => {
+  it('SetFields: typing a two-decimal distance is not rewritten while the store echoes it back', async () => {
     const Harness = () => {
       const [v, setV] = useState<SetFieldValues>({})
       return <SetFields type="distance_time" unit="kg" value={v} onChange={(f, n) => setV((p) => ({ ...p, [f]: n }))} labels={LABELS} />
     }
     await render(<Harness />)
     for (const typed of ['3', '3.1', '3.14', '3.145']) await fireEvent.changeText(screen.getByLabelText('D'), typed)
-    expect(screen.getByLabelText('D').props.value).toBe('3.145')
-    await fireEvent.changeText(screen.getByLabelText('D'), '0.005')
-    expect(screen.getByLabelText('D').props.value).toBe('0.005')
+    expect(screen.getByLabelText('D').props.value).toBe('3.14')
+    await fireEvent.changeText(screen.getByLabelText('D'), '0.05')
+    expect(screen.getByLabelText('D').props.value).toBe('0.05')
   })
 
-  it('SetFields sanitises typed numbers (comma decimal, letters)', async () => {
+  it('SetFields sanitises typed numbers (comma decimal, letters) and caps weight to one decimal', async () => {
     const { onChange } = await setup('weight_reps')
     await fireEvent.changeText(screen.getByLabelText('W'), '12,5kg')
-    expect(onChange).toHaveBeenCalledWith('weight', 12.5)
+    expect(onChange).toHaveBeenLastCalledWith('weight', 12.5)
+    await fireEvent.changeText(screen.getByLabelText('W'), '12.34567')
+    expect(onChange).toHaveBeenLastCalledWith('weight', 12.3)
+    expect(screen.getByLabelText('W').props.value).toBe('12.3')
+    await fireEvent.changeText(screen.getByLabelText('W'), '12,34567')
+    expect(onChange).toHaveBeenLastCalledWith('weight', 12.3)
+    expect(screen.getByLabelText('W').props.value).toBe('12.3')
+    await fireEvent.changeText(screen.getByLabelText('W'), '1.234,5')
+    expect(onChange).toHaveBeenLastCalledWith('weight', 1.2)
+    expect(screen.getByLabelText('W').props.value).toBe('1.2')
     await fireEvent.changeText(screen.getByLabelText('R'), '8.5')
-    expect(onChange).toHaveBeenCalledWith('reps', 85)
+    expect(onChange).toHaveBeenLastCalledWith('reps', 85)
   })
 })
 

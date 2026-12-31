@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Image, View } from 'react-native'
+import { Image, useWindowDimensions, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import {
@@ -260,6 +260,10 @@ const TOWER_WIDE = 300
 const MOST_SCALE = 1.3
 // From one plate to the next: as far apart as they can be and still be a stack.
 const MOST_STEP = 18
+const TOTAL_SIZE = 56
+// Android and iPhone shrink a long total to its line; the browser cuts it off, so it gets the size that fits (the type
+// averages 0.6 of its size a character).
+const totalSize = (text: string, width: number) => Math.min(TOTAL_SIZE, Math.floor(width / ([...text].length * 0.6)))
 // The year stacked: a plate for each week trained, January at the bottom, a
 // colour for each quarter, wider the more workouts the week had. As high as the page allows.
 export function TotalCard({ review, weightUnit, active = true }: CardProps) {
@@ -268,14 +272,17 @@ export function TotalCard({ review, weightUnit, active = true }: CardProps) {
   const reps = countsReps(review)
   const cmp = reps ? null : volumeComparison(review.volume_lbs)
   const weeks = review.weeks ?? []
+  const window = useWindowDimensions()
+  const total = displayVolume(review.volume_lbs, weightUnit)
+  const size = totalSize(`${big(total)} ${weightShort(weightUnit)}`, window.width - 32)
   const trained = weeks.map((n, i) => ({ lbs: n, colour: Math.min(3, Math.floor((i * 4) / Math.max(1, weeks.length))) })).filter((w) => w.lbs > 0).reverse()
   return (
     <View className="flex-1">
       {reps ? (
         <Headline to={review.reps} label={headlineLabel(t, 'yearReview.total.reps', review.reps)} active={active} />
       ) : (
-        <CountUp to={displayVolume(review.volume_lbs, weightUnit)} format={big} active={active}>
-          {(text) => <AppText variant="numeric" className="mt-3 text-[56px] leading-[62px]" numberOfLines={1} adjustsFontSizeToFit>{`${text} ${weightShort(weightUnit)}`}</AppText>}
+        <CountUp to={total} format={big} active={active}>
+          {(text) => <AppText variant="numeric" className="mt-3" style={{ fontSize: size, lineHeight: size + 6 }} numberOfLines={1} adjustsFontSizeToFit>{`${text} ${weightShort(weightUnit)}`}</AppText>}
         </CountUp>
       )}
       {cmp ? (

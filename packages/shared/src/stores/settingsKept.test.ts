@@ -636,13 +636,13 @@ describe('onboarding finished on the phone', () => {
 })
 
 describe('preferences that follow the account', () => {
-  it('are kept on the phone, so a start with no answer keeps food hidden and the plates', async () => {
+  it('are kept on the phone, so a start with no answer keeps food and weight hidden and the plates', async () => {
     const plates = { bar: 15, sizes: [20, 5] }
-    const storage = await used({ food_hidden: true, less_motion: true, plates_kg: plates })
+    const storage = await used({ food_hidden: true, weight_hidden: true, less_motion: true, plates_kg: plates })
     const next = setup(storage)
     void next.store.getState().fetch()
     await flush()
-    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, less_motion: true, plates_kg: plates })
+    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, weight_hidden: true, less_motion: true, plates_kg: plates })
   })
 
   it('one is saved by itself, and a refusal puts only it back', async () => {
@@ -665,14 +665,14 @@ describe('preferences that follow the account', () => {
 
   it('a server that does not know them leaves them as the phone has them', async () => {
     const plates = { bar: 15, sizes: [20, 5] }
-    const storage = await used({ food_hidden: true, plates_kg: plates })
+    const storage = await used({ food_hidden: true, weight_hidden: true, plates_kg: plates })
     const next = setup(storage)
     void next.store.getState().fetch()
     await flush()
-    // An older server's row: none of the four.
+    // An older server's row: none of the five.
     await next.reads[0].ok(row())
-    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, plates_kg: plates, less_motion: false })
-    expect((await copy(next.storage)).settings).toMatchObject({ food_hidden: true, plates_kg: plates })
+    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, weight_hidden: true, plates_kg: plates, less_motion: false })
+    expect((await copy(next.storage)).settings).toMatchObject({ food_hidden: true, weight_hidden: true, plates_kg: plates })
   })
 
   it('on such a server a change is still there after the next read and the next start', async () => {

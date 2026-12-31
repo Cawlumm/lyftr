@@ -3,7 +3,7 @@ import { AccessibilityInfo, Image, Platform, Pressable, Text, TextInput, View, u
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField } from '../../ui'
-import { decimalMark } from '../../ui/numberLine'
+import { decimalMark } from '../../ui/numberRule'
 import { NO_KEYBOARD } from '../../ui/Pad'
 import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
 import { Timer, TimerOff } from '../../ui/icons'
@@ -14,7 +14,7 @@ import { useUnitKnown } from '../../../lib/useUnitKnown'
 import { haptic } from '../../../lib/haptics'
 import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
 import { UnitLock } from '../../settings/UnitQuestion'
-import { useDistanceText, parseField, valueText, type SetField, type SetFieldValues } from '../SetFields'
+import { FIELD_DECIMALS, useDistanceText, parseField, valueText, type SetField, type SetFieldValues } from '../SetFields'
 import { useRunningSeconds } from './useRunningSeconds'
 import { useDurationText } from '../../ui/useDurationText'
 import { FACE, SHADOW, SIGN, type PlateColour } from './art'
@@ -212,6 +212,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
       inputRef={inputRef}
       disabled={locked}
       inputMode={field === 'reps' ? 'numeric' : 'decimal'}
+      decimals={FIELD_DECIMALS[field]}
       // The separator just typed is not yet in the stored number.
       value={typed ?? text}
       placeholder={placeholder}

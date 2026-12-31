@@ -167,7 +167,7 @@ running for the whole review and closed test.
 > • One tap a set: finish it and a plate slides onto your bar. Or see the sets as a list
 > • Last time's numbers beside the set you are on, a mark for a new best, a rest timer
 > • Your week fills up with plates, one for every working set
-> • A new account answers three questions and gets a first plan; build your own programs
+> • A new account answers four questions and gets a first plan; build your own programs
 > • Exercise library of 800+ exercises with images and the muscles they work, and your own
 >
 > NUMBERS

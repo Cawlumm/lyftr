@@ -118,10 +118,12 @@ test('the plus on a line goes where the figure is added', async ({ page }) => {
   await expect(page).toHaveURL(/\/nutrition\/log$/)
 })
 
-test('keyboard: Tab reaches every control on the wide layout', async ({ page }) => {
+test('keyboard: Tab reaches every control on the wide layout', async ({ page, request, workerAuth }) => {
+  // The last workout may be another file's: a worker's account holds what every file on it has made.
+  const [last] = (await (await request.get(`${API_BASE}/workouts?limit=1`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })).json()).data as { name: string }[]
   await openDashboard(page, 1280)
   // No Settings avatar here: beside the sidebar its user menu is the one way in (P18).
-  const want = ['Log food', 'Log weight', WORKOUT]
+  const want = ['Log food', 'Log weight', last.name]
   const seen = new Set<string>()
   for (let i = 0; i < 60 && want.some(w => !seen.has(w)); i++) {
     await page.keyboard.press('Tab')

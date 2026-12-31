@@ -6,6 +6,7 @@ import { useFoodAmount } from '@lyftr/shared'
 
 const OIL = { serving_quantity: 100, serving_unit: 'ml' as const }   // figures per 100 ml
 const TBSP = { serving_quantity: 15, serving_unit: 'ml' as const }   // a real pack serving
+const TSP = { serving_quantity: 4.93, serving_unit: 'ml' as const }  // more decimals than the field shows
 const UNKNOWN = { serving_quantity: 0, serving_unit: '' as const }   // hand-entered food
 
 describe('useFoodAmount', () => {
@@ -178,5 +179,55 @@ describe('useFoodAmount', () => {
     const plain = await renderHook(() => useFoodAmount(UNKNOWN))
     await act(async () => plain.result.current.openOnEntry(UNKNOWN, 2.5))
     expect(plain.result.current.text).toBe('2.5')
+  })
+
+  it('keeps the servings an entry was opened on while its text is rounded', async () => {
+    const { result } = await renderHook(() => useFoodAmount(TSP))
+    await act(async () => result.current.openOnEntry(TSP, 1))
+    expect(result.current.text).toBe('4.9')
+    expect(result.current.servings).toBe(1)
+
+    // What is typed counts as typed.
+    await act(async () => result.current.setText('9.86'))
+    expect(result.current.servings).toBe(2)
+  })
+
+  it('steps by whole servings of a size with two decimals, and back to the start', async () => {
+    const { result } = await renderHook(() => useFoodAmount(TSP))
+    await act(async () => result.current.openOnEntry(TSP, 1))
+    await act(async () => result.current.step(1))
+    expect(result.current.text).toBe('9.9')
+    expect(result.current.servings).toBe(2)
+    for (const direction of [1, 1, 1, 1, -1, -1, -1, -1, -1] as const) await act(async () => result.current.step(direction))
+    expect(result.current.text).toBe('4.9')
+    expect(result.current.servings).toBe(1)
+
+    const plain = await renderHook(() => useFoodAmount(UNKNOWN))
+    await act(async () => plain.result.current.openOnEntry(UNKNOWN, 0.25))
+    await act(async () => plain.result.current.step(1))
+    await act(async () => plain.result.current.step(-1))
+    expect(plain.result.current.text).toBe('0.25')
+    expect(plain.result.current.servings).toBe(0.25)
+  })
+
+  it('steps from a typed amount by one serving', async () => {
+    const { result } = await renderHook(() => useFoodAmount(TBSP))
+    await act(async () => result.current.setText('20'))
+    await act(async () => result.current.step(1))
+    expect(result.current.text).toBe('35')
+    await act(async () => result.current.step(-1))
+    expect(result.current.text).toBe('20')
+  })
+
+  it('keeps the amount when the field switches to servings and back', async () => {
+    const { result, rerender } = await renderHook((food: typeof TSP | typeof UNKNOWN) => useFoodAmount(food), { initialProps: TSP })
+    await act(async () => result.current.openOnEntry(TSP, 1))
+    for (const food of [UNKNOWN, TSP]) {
+      await rerender(food)
+      const { servings } = result.current
+      await act(async () => result.current.openOnEntry(food, servings))
+    }
+    expect(result.current.text).toBe('4.9')
+    expect(result.current.servings).toBe(1)
   })
 })

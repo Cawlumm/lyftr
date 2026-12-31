@@ -9,7 +9,7 @@ import { useUnitKnown } from '../../lib/useUnitKnown'
 import { useDurationText } from '../ui/useDurationText'
 import { NO_KEYBOARD } from '../ui/Pad'
 import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../ui/Pad'
-import { decimalMark } from '../ui/numberLine'
+import { decimalMark, numberRule } from '../ui/numberRule'
 import { WEB_BUTTON } from '../ui/interaction'
 import { UnitLock } from '../settings/UnitQuestion'
 import { semanticInk } from '../../theme/theme'
@@ -40,9 +40,14 @@ export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
 // A clock and a distance need more room than a count; the live row's header and cells share this.
 const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1.4, duration: 1.4 }
 export const setColumnFlex = (field: SetField) => LIVE_FLEX[field]
+export const FIELD_DECIMALS: Record<'weight' | 'distance' | 'reps', number> = {
+  weight: numberRule('weight').decimals ?? 1,
+  distance: numberRule('distance').decimals ?? 2,
+  reps: 0,
+}
 
 const round2 = (n: number) => Math.round(n * 100) / 100
-// Only float noise is trimmed (a micro-unit) from the stored meters, never what the person typed: 3.145 km stays 3.145.
+// Only float noise is trimmed (a micro-unit) from the stored meters, not the two decimals the person typed.
 const trimNoise = (n: number) => Math.round(n * 1e6) / 1e6
 
 // A field's value as the canonical text its input buffer holds ('' when unset).
@@ -163,6 +168,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                 <NumberCell
                   {...common}
                   mode={field === 'reps' ? 'numeric' : 'decimal'}
+                  decimals={FIELD_DECIMALS[field]}
                   text={valueText(field, value, unit)}
                   tolerance={field === 'distance' ? DISTANCE_TOLERANCE : 0}
                   onChange={(text) => onChange(field, parseField(field, text, unit))}
@@ -256,9 +262,10 @@ function useToleratedText(text: string, tolerance: number): [string, (next: stri
   return [buffer, setBuffer]
 }
 
-function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
+function NumberCell({ text, mode, decimals, tolerance, onChange, ...cell }: CellProps & {
   text: string
   mode: 'numeric' | 'decimal'
+  decimals: number
   tolerance: number
   onChange: (next: string) => void
 }) {
@@ -271,7 +278,7 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
       value={cell.typedOn ? (typed ?? buffer).replace('.', decimalMark()) : buffer}
       {...(cell.noKeyboard ? NO_KEYBOARD : { keyboardType: mode === 'numeric' ? 'number-pad' as const : 'decimal-pad' as const })}
       onChangeText={(raw) => {
-        const v = sanitizeNumericInput(raw, mode)
+        const v = sanitizeNumericInput(raw, mode, decimals)
         setBuffer(v)
         onChange(v)
       }}

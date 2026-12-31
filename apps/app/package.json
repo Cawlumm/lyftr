@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "main": "expo-router/entry",
-  "//": "Expo SDK 54. After a fresh clone run `npx expo install --fix` to align native module versions to the installed Expo SDK, then `npx expo start`.",
+  "//": "Expo SDK 58. After a fresh clone run `npx expo install --fix` to align native module versions to the installed Expo SDK, then `npx expo start`.",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",

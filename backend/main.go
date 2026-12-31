@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
@@ -243,16 +244,22 @@ func startSQLite(ctx context.Context) backend {
 	go func() {
 		defer close(syncDone)
 		defer finishing.Wait()
-		if config.C.DemoMode {
-			seed.DemoData(db.DB, s.Exercise)
-		}
-		if config.C.PhonesOnly {
-			return
-		}
-		s.Exercise.RunCatalogSync(ctx, stores.CatalogSyncInterval)
+		runStartupSync(ctx, db.DB, s.Exercise, config.C.DemoMode, config.C.PhonesOnly, stores.CatalogSyncInterval)
 	}()
 
 	return backend{h, syncDone, db.DB.Close}
+}
+
+func runStartupSync(ctx context.Context, conn *sql.DB, exercises *stores.ExerciseStore, demoMode, phonesOnly bool, interval time.Duration) {
+	var afterSync func()
+	if demoMode {
+		seed.DemoData(conn, exercises)
+		afterSync = func() { seed.DemoData(conn, exercises) }
+	}
+	if phonesOnly {
+		return
+	}
+	exercises.RunCatalogSync(ctx, interval, afterSync)
 }
 
 func main() {

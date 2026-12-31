@@ -4,7 +4,7 @@ import { sanitizeNumericInput } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { FormField } from './FormPage'
 import { Label } from './Typography'
-import { decimalMark } from './numberLine'
+import { decimalMark } from './numberRule'
 import { useOwnKeys, usePadState, usePadText, type ScreenPad } from './Pad'
 import { interactive } from './interaction'
 
@@ -39,7 +39,7 @@ export function NumberBox({ pad, id, name, label, value, onChange, required }: {
         value={value}
         onFocus={() => pad.open(id)}
         onSubmitEditing={() => pad.submit()}
-        onChangeText={(v) => onChange(sanitizeNumericInput(v, 'decimal'))}
+        onChangeText={(v) => onChange(sanitizeNumericInput(v, 'decimal', 1))}
       />
     )
   }

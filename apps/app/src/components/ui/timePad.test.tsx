@@ -5,7 +5,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { i18n } from '@lyftr/shared'
 import { reads, typeOnPad } from '../../testing/pad'
 import { NumberLine } from './NumberLine'
-import { numberRule, type NumberRule } from './numberLine'
+import { numberRule, type NumberRule } from './numberRule'
 import { PadKeys, usePad } from './Pad'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)

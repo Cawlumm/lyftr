@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Image, Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { FIRST_WORKOUTS, recapYearFor, todayStr, useTranslation, yearReview, yearReviewDismissedKey } from '@lyftr/shared'
+import { recapYearFor, todayStr, useTranslation, yearReview, yearReviewDismissedKey } from '@lyftr/shared'
 import { AppText, IconButton, interactive } from '../ui'
 import { PRESS } from '../ui/interaction'
 import { OBJECT_IMAGES } from '../ui/objects/images'
@@ -34,9 +34,9 @@ export function useYearReviewBanner(): YearReviewBannerState {
   const { year, showBanner } = recapYearFor(todayStr())
   const [dismissed, setDismissed] = useState<boolean | null>(showBanner ? null : true)
   const [waited, setWaited] = useState(!showBanner)
-  // The year's own workout count: a recap of nothing, or of someone's first workout, is not "ready". A failed read hides the
-  // banner, since the recap behind it would fail the same way.
-  const [workouts, setWorkouts] = useState<number | null>(showBanner ? null : 0)
+  // The recap's own word on whether the year has enough workouts: the page behind the banner asks the same. A failed read
+  // hides the banner, since the recap would fail the same way.
+  const [enough, setEnough] = useState<boolean | null>(showBanner ? null : false)
 
   useEffect(() => {
     if (!showBanner) return
@@ -57,7 +57,7 @@ export function useYearReviewBanner(): YearReviewBannerState {
   useEffect(() => {
     if (!mayShow) return
     let live = true
-    client.statsAPI.year(year).then((r) => live && setWorkouts(r.workouts ?? 0), () => live && setWorkouts(0))
+    client.statsAPI.year(year).then((r) => live && setEnough(!!r.eligible), () => live && setEnough(false))
     return () => { live = false }
   }, [mayShow, year])
 
@@ -73,11 +73,11 @@ export function useYearReviewBanner(): YearReviewBannerState {
   // Fixed in the very render it becomes known, so it can never flip to "show" a frame after the
   // content appeared.
   const decided = useRef<boolean | null>(showBanner ? null : false)
-  if (decided.current === null && dismissed !== null && ((info !== null && (!canShow || workouts !== null)) || waited)) {
+  if (decided.current === null && dismissed !== null && ((info !== null && (!canShow || enough !== null)) || waited)) {
     decided.current = canShow
   }
 
-  return { pending: decided.current === null, show: !!decided.current && dismissed === false && (workouts ?? 0) >= FIRST_WORKOUTS, year, dismiss }
+  return { pending: decided.current === null, show: !!decided.current && dismissed === false && !!enough, year, dismiss }
 }
 
 export function YearReviewBanner({ state }: { state: YearReviewBannerState }) {
