@@ -80,7 +80,7 @@ test('an exercise added and weighted at once, and a day copied and changed, stan
   const id = (await made.json()).data.id
   const days = async () => (await (await request.get(`${API}/programs/${id}`, { headers })).json()).data.days
   const heavier = async () => {
-    await page.getByRole('button', { name: /^Change / }).first().click()
+    await page.getByRole('button', { name: /^Change (?!this week)/ }).first().click()
     const sheet = page.getByRole('dialog')
     await sheet.getByRole('button', { name: 'Increase weight' }).click()
     await sheet.getByRole('button', { name: 'Done' }).click()

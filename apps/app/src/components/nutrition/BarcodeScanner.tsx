@@ -39,7 +39,7 @@ export function BarcodeScanner({ onResult, onType, onClose }: Props) {
 
   // Before the system has asked, this page has one button, which brings the question, and no way round it:
   // Apple's Human Interface Guidelines, Privacy, "Pre-alert screens". Every other way on comes after the
-  // answer. Android may ask a second time.
+  // answer. Android may ask a second time. A browser has no such rule and no back gesture: it keeps the close.
   const answered = permission?.status === 'denied'
   const blocked = answered && !permission.canAskAgain
   // A question that could not be put leaves the same ways on as an answer.
@@ -124,7 +124,7 @@ export function BarcodeScanner({ onResult, onType, onClose }: Props) {
           ) : null}
 
           {/* Close — topmost layer, below the status bar via the (now real) top inset */}
-          {waiting ? null : <SafeAreaView edges={['top']} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} pointerEvents="box-none">
+          {waiting && Platform.OS !== 'web' ? null : <SafeAreaView edges={['top']} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} pointerEvents="box-none">
             <View className="flex-row justify-end px-4 pt-2">
               <Pressable
                 accessibilityRole="button"

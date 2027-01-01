@@ -64,7 +64,7 @@ async function openDashboard(page: Page, width: number, height = 900) {
   await page.setViewportSize({ width, height })
   await page.goto('/')
   await expect(page.getByTestId('home-next')).toBeVisible()
-  await expect(page.getByText('kcal', { exact: true })).toBeVisible()
+  await expect(page.getByText('kcal eaten', { exact: true })).toBeVisible()
   await page.waitForLoadState('networkidle')
 }
 
@@ -89,7 +89,7 @@ for (const widths of WIDTH_GROUPS) {
 test('at 1280 the week and its button are on the left, the figures and the last workout beside them', async ({ page }) => {
   await openDashboard(page, 1280)
   const hero = await boxOf(page, 'home-next')
-  const calories = await page.getByText('kcal', { exact: true }).boundingBox()
+  const calories = await page.getByText('kcal eaten', { exact: true }).boundingBox()
   const last = await page.getByText('Last workout', { exact: true }).boundingBox()
   expect(calories!.x).toBeGreaterThan(hero.x + hero.width)
   expect(last!.x).toBeGreaterThan(hero.x + hero.width)
@@ -99,7 +99,7 @@ test('at 1280 the week and its button are on the left, the figures and the last 
 test('at 390 Home is one column, and ends clear of the bar @mobile', async ({ page }) => {
   await openDashboard(page, 390, 844)
   const hero = await boxOf(page, 'home-next')
-  const calories = await page.getByText('kcal', { exact: true }).boundingBox()
+  const calories = await page.getByText('kcal eaten', { exact: true }).boundingBox()
   expect(calories!.y).toBeGreaterThan(hero.y + hero.height - 1)
   await expect(page.getByText('Last workout', { exact: true })).toHaveCount(0)
   const last = page.getByRole('button', { name: 'Log weight' })

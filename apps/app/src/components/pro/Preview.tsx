@@ -60,7 +60,7 @@ export function Headline({ scenes, texts, className }: { scenes: Scenes; texts: 
   const tell = (height: number) => { if (height > most.current) { most.current = height; setTall(height) } }
   const [opened] = useState(scenes.at)
   // A screen reader has the one the page opened with, and not the changes.
-  const said = (texts[opened] ?? texts[0]).replace('\n', ' ')
+  const said = (texts[opened] ?? texts[0]).replace(/\n/g, ' ')
   const web = Platform.OS === 'web'
   return (
     <View accessible={!web} {...(web ? {} : { ...HEADER, accessibilityLabel: said })} style={{ minHeight: tall }}>

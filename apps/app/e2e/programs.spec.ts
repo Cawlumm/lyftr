@@ -126,7 +126,7 @@ test.describe('Programs', () => {
     expect(await groups()).toEqual([null, null])
 
     await page.goto(`/programs/${id}`)
-    await page.getByRole('button', { name: /^Change / }).first().click()
+    await page.getByRole('button', { name: /^Change (?!this week)/ }).first().click()
     await page.getByRole('button', { name: /^Superset with / }).click()
     await expect.poll(async () => (await groups()).every((g: number | null) => g !== null)).toBe(true)
     const saved = await groups()
