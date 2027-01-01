@@ -866,6 +866,31 @@ export interface ImportResult {
   warnings: ImportWarning[]
 }
 
+// What became of one kind of row in a restore. The first four add up to the rows in the file.
+export interface RestoreCount {
+  added: number
+  unchanged: number
+  // Deleted in this account before, and left so.
+  deleted: number
+  refused: number
+  // Added rows that held a negative number, stored as 0.
+  zeroed: number
+}
+
+export interface RestoreRefusal {
+  kind: string
+  uid?: string
+  name?: string
+  reason: string
+}
+
+export interface RestoreResult {
+  counts: Record<string, RestoreCount>
+  refusals: RestoreRefusal[]
+  created_exercises: number
+  settings: 'applied' | 'kept' | 'absent'
+}
+
 export interface TrainingWeek {
   start: string // the Monday, YYYY-MM-DD
   workouts: number

@@ -85,9 +85,11 @@
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
     "data": {
+      "title": "Exportar o recuperar",
       "subtitle": "Tus datos son tuyos",
       "export": {
         "footnote": "El JSON es la copia exacta de tus datos. El CSV solo incluye entrenos, y Lyftr puede volver a importarlo. Las fotos de ejercicios no se incluyen.",
+        "footnoteBack": "El JSON es la copia exacta de tus datos, y puedes recuperarla aquí abajo. El CSV solo incluye entrenos, y Lyftr puede volver a importarlo. Las fotos de ejercicios no se incluyen.",
         "json": {
           "label": "Exportar todo (JSON)",
           "description": "Entrenos, rutinas, peso, comidas y ajustes"
@@ -101,6 +103,54 @@
         "shareTitle": "Tu exportación de Lyftr",
         "saved": "Guardado {{name}}",
         "takeOut": "Exportar datos"
+      },
+      "restore": {
+        "title": "Recuperar una exportación",
+        "choose": "Elegir una exportación (JSON)",
+        "chooseHint": "Un archivo de «Exportar todo», de hasta 20 MB",
+        "what": "Añade lo que tu cuenta no tiene. No se sobrescribe nada de lo que registraste, y las fotos no están en el archivo.",
+        "run": "Recuperar",
+        "running": "Recuperando…",
+        "wait": "Un archivo grande puede tardar unos minutos. Mantén esta página abierta.",
+        "another": "Elegir otro archivo",
+        "done": "Listo",
+        "finished": "Tu exportación está de vuelta.",
+        "nothingNew": "No se ha añadido nada.",
+        "settings": "Tus ajustes también vienen del archivo.",
+        "kinds": {
+          "workouts": "Entrenos",
+          "programs": "Rutinas",
+          "weight_logs": "Peso corporal",
+          "food_logs": "Comida",
+          "own_foods": "Tus alimentos",
+          "saved_foods": "Alimentos favoritos",
+          "custom_exercises": "Tus ejercicios",
+          "tracking_overrides": "Cómo se registran los ejercicios"
+        },
+        "counts": {
+          "added": "Nuevos: {{n}}",
+          "unchanged": "Ya estaban: {{n}}",
+          "deleted": "Borrados aquí antes, siguen borrados: {{n}}",
+          "refused": "Omitidos: {{n}}",
+          "zeroed": "Con un número negativo, guardados como 0: {{n}}"
+        },
+        "leftOut": "Omitidos",
+        "more": "{{names}} y {{n}} más",
+        "reasons": {
+          "invalid": "Contiene algo que no se puede leer.",
+          "too_large": "Es demasiado grande.",
+          "unknown_exercise": "Su ejercicio no está en este servidor.",
+          "day_taken": "Ese día ya tiene un pesaje, que se queda.",
+          "name_taken": "Aquí ya hay algo con ese nombre.",
+          "custom_exercise_limit": "Ya tienes todos los ejercicios propios que permite este servidor."
+        },
+        "failed": "No se pudo recuperar ese archivo. No se ha cambiado nada.",
+        "unsure": "El servidor no respondió a tiempo, así que no sabemos si terminó. Puedes enviar el mismo archivo otra vez: nada se añade dos veces.",
+        "unread": "No se pudo leer el archivo. Inténtalo de nuevo o elígelo desde otro sitio. No se ha cambiado nada.",
+        "notExport": "Ese archivo no es una exportación de Lyftr. Elige el archivo JSON de «Exportar todo».",
+        "busy": "El servidor está recuperando otro archivo. Espera un momento e inténtalo de nuevo.",
+        "demo": "La cuenta de demostración no admite archivos. Entra en una cuenta tuya.",
+        "tooBigHere": "El archivo es demasiado grande para el proxy de este servidor. Tiene que permitir 21 MB."
       },
       "import": {
         "busy": "Leyendo tu archivo",

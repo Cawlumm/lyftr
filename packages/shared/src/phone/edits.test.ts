@@ -122,7 +122,7 @@ const READS = new Set([
 const ABSENT = new Set([
   'userAPI.deleteAccount', 'userAPI.changeEmail', 'userAPI.changePassword', 'userAPI.signInMethods', 'exerciseAPI.usage', 'exerciseAPI.merge',
   'exerciseAPI.uploadPhoto', 'exerciseAPI.deletePhoto', 'exerciseAPI.photo', 'exerciseAPI.cacheStatus', 'exerciseAPI.refreshCache',
-  'importAPI.preview', 'importAPI.run',
+  'importAPI.preview', 'importAPI.run', 'restoreAPI.run',
 ])
 
 /** The kinds of what took a new moment. The next one after what it replaces is that of `derive`, as the

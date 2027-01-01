@@ -53,6 +53,8 @@ export interface ServerInfo {
   year_review?: boolean
   // Optional: read through dataImport(); an older server has no /import endpoints.
   data_import?: boolean
+  // Optional: read through accountRestore(); an older server has no /restore endpoint.
+  account_restore?: boolean
   // Optional: read through idempotentWorkouts(); an older server stores a replayed create twice.
   workout_client_id?: boolean
   // Optional: read through idempotentLogs(); an older server stores a replayed food log twice.
@@ -294,7 +296,7 @@ export const outboxVerdict = (err: any): OutboxVerdict => {
 }
 
 // The writes that change what was logged.
-const CHANGES_HISTORY = /^\/(workouts(\/\d+(\/(exercises\/\d+\/)?sets(\/\d+)?)?)?|import|exercises\/\d+\/merge)$/
+const CHANGES_HISTORY = /^\/(workouts(\/\d+(\/(exercises\/\d+\/)?sets(\/\d+)?)?)?|import|restore|exercises\/\d+\/merge)$/
 
 // Build a fully-wired API client bound to a platform storage adapter. All token
 // reads/writes and the base-URL resolution go through `storage`, so the same code
@@ -544,6 +546,13 @@ export function createClient(
       api.post<{ data: types.ImportPreview }>('/import/preview', importForm(part, options), importConfig(PREVIEW_TIMEOUT)).then(unwrap),
     run: (part: unknown, options: types.ImportOptions) =>
       api.post<{ data: types.ImportResult }>('/import', importForm(part, options), importConfig(IMPORT_TIMEOUT)).then(unwrap),
+  }
+
+  // The file has a minute to arrive and is then written in one go, so it gets an import's time.
+  // The body goes as it is: axios would otherwise parse up to 20 MB only to write it out again.
+  const restoreAPI = {
+    run: (body: Blob | string) =>
+      api.post<{ data: types.RestoreResult }>('/restore', body, { timeout: IMPORT_TIMEOUT, transformRequest: [(data: unknown) => data] }).then(unwrap),
   }
 
   const userAPI = {
@@ -822,6 +831,7 @@ export function createClient(
     userAPI,
     exportAPI,
     importAPI,
+    restoreAPI,
     workoutAPI,
     exerciseAPI,
     programAPI,

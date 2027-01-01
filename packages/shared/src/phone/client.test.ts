@@ -141,7 +141,7 @@ describe('the person', () => {
   it('says what it can do', () => {
     const info = phoneAt(temp('a.db')).info
     const off = Object.entries(info).filter(([, v]) => v === false).map(([k]) => k)
-    expect(off.sort()).toEqual(['custom_exercise_merge', 'custom_exercise_photos', 'data_import', 'demo_mode', 'invite_required', 'password_reset', 'registration_open', 'year_review'])
+    expect(off.sort()).toEqual(['account_restore', 'custom_exercise_merge', 'custom_exercise_photos', 'data_import', 'demo_mode', 'invite_required', 'password_reset', 'registration_open', 'year_review'])
     expect(info.version).toBe('9.9.9')
   })
 })

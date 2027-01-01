@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { ActivityIndicator, Platform, View } from 'react-native'
-import { todayStr, useAsyncAction, useTranslation } from '@lyftr/shared'
+import { accountRestore, todayStr, useAsyncAction, useTranslation } from '@lyftr/shared'
 import { Alert, Button, SettingsGroup, SettingsRow } from '../ui'
-import { client } from '../../lib/lyftr'
+import { client, useServerInfo } from '../../lib/lyftr'
 import { saveExport } from '../../lib/saveExport'
 import { useTheme } from '../../theme/useTheme'
 
@@ -21,6 +21,7 @@ const FORMATS: Record<ExportFormat, { mimeType: string }> = {
 export function ExportSection() {
   const { t } = useTranslation()
   const { accent } = useTheme()
+  const back = accountRestore(useServerInfo())
   const [active, setActive] = useState<ExportFormat | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
 
@@ -49,7 +50,7 @@ export function ExportSection() {
 
   return (
     <View className="gap-3">
-      <SettingsGroup footnote={t('settings.data.export.footnote')}>
+      <SettingsGroup footnote={t(back ? 'settings.data.export.footnoteBack' : 'settings.data.export.footnote')}>
         <SettingsRow
           label={t('settings.data.export.json.label')}
           description={t('settings.data.export.json.description')}

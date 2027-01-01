@@ -155,3 +155,8 @@ export function yearReview(info: ServerInfo | null | undefined): boolean {
 export function dataImport(info: ServerInfo | null | undefined): boolean {
   return info?.data_import === true
 }
+
+// Whether the server reads a JSON export back in. Only an explicit true, like dataImport().
+export function accountRestore(info: ServerInfo | null | undefined): boolean {
+  return info?.account_restore === true
+}

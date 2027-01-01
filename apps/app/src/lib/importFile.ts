@@ -8,3 +8,16 @@ export interface ImportFile {
   size: number | null
   dispose: () => void
 }
+
+export interface PickedFile extends ImportFile {
+  /** The whole file as a request body. */
+  body: () => Promise<Blob | string>
+}
+
+/** What the browser's dialog offers, and how large the file may be. */
+export interface PickOptions {
+  accept: string
+  maxBytes: number
+  /** The refusal for a file over it. */
+  tooLarge: () => Error
+}
