@@ -2,6 +2,10 @@
   "phoneWordsMarker": "lyftr-phone-only",
   "settings": {
     "phone": {
+      "smallFixes": {
+        "label": "Get small fixes automatically",
+        "description": "Loaded in the background and used the next time Lyftr starts. When this is off, Lyftr does not ask for them."
+      },
       "backupPage": "Export and restore",
       "replayDetail": "Answer the first questions again. Your saved answers are overwritten when you finish.",
       "since": "On this phone since {{when}}",
@@ -11,6 +15,7 @@
       "keptSaveCopy": "Kept on your phone. Save a copy to be safe.",
       "save": "Save a copy",
       "saveSub": "A file with everything you logged",
+      "noPhotos": "A backup file does not hold the photos of your exercises.",
       "load": "Load a copy",
       "loadSub": "Adds what is missing. Nothing is deleted",
       "connect": "Connect my own server",
@@ -37,7 +42,16 @@
         "other": "The data on this phone belongs to another account."
       },
       "notBackedUp_one": "{{count}} entry could not be backed up. It is still on this phone.",
-      "notBackedUp_other": "{{count}} entries could not be backed up. They are still on this phone."
+      "notBackedUp_other": "{{count}} entries could not be backed up. They are still on this phone.",
+      "photosNotBackedUp_one": "{{count}} photo of an exercise could not be backed up. Your account may have no room for more: remove a photo you no longer need. It is still on this phone.",
+      "photosNotBackedUp_other": "{{count}} photos of exercises could not be backed up. Your account may have no room for more: remove photos you no longer need. They are still on this phone.",
+      "photosWaiting_one": "{{count}} photo is on its way to your account.",
+      "photosWaiting_other": "{{count}} photos are on their way to your account."
+    },
+    "credits": {
+      "exercises": {
+        "onPhone": "The names, muscles and equipment of the exercises come from open-exercise-db. The how-to lines and the moving figures are our own."
+      }
     }
   },
   "errors": {
@@ -106,7 +120,12 @@
     "onPhone": "On this phone",
     "editsNotSaved": "Not saved yet. What you changed will be tried again.",
     "editsAtRisk": "Not saved yet. Leave the app open until it is saved.",
-    "editRefused": "That was not saved. Nothing was changed."
+    "editRefused": "That was not saved. Nothing was changed.",
+    "photoPending": "Photo ready. It is saved with the exercise.",
+    "photoFailed": "Couldn't save the photo.",
+    "photoNotSaved": "The exercise was saved, but its photo wasn't.",
+    "photoNotUp": "The last one was not saved",
+    "photoMissing": "This photo is not on this phone yet."
   },
   "onboarding": {
     "plan": {
@@ -123,6 +142,12 @@
       "suggest": "A weight the plan did not have yet goes into it from the first time you lift it. After a workout from your plan, sets where you lifted more than planned, or the same weight for more reps, are suggested for next time.",
       "accept": "Apart from a first weight, your plan changes only when you accept a suggestion or change it yourself. A suggestion never lowers it.",
       "lastTime": "When the plan names no weight, a set starts with what you lifted last time.",
+      "fromTitle": "Where the numbers come from",
+      "fromSets": "Sets, reps and rest start from the guidelines of the American College of Sports Medicine (ACSM): at least two sets of an exercise, 8 to 12 reps when you are new, one to two minutes of rest for muscle and about three after the heaviest sets. The exact numbers for your answers are our own choice.",
+      "fromMax": "Your estimated 1RM uses the Epley formula: weight × (1 + reps ÷ 30), for sets of up to 12 reps. It is an estimate, not a tested maximum.",
+      "fromFood": "The app works out no food targets: you set them. When it adds up a day, a gram of protein or carbs counts 4 kcal and a gram of fat 9.",
+      "fromBreak": "After a break, the lower weights and how fast they rise are our own careful choice, and so is \"stop when you could still do three more\". We found no study that gives a number for each week.",
+      "fromGoals": "The steps of a goal and when the next one comes are our own careful choice too.",
       "goodTitle": "Good to know",
       "advice": "This is general information, not medical advice. If something hurts, stop and ask a doctor or a coach."
     }
@@ -241,7 +266,9 @@
       "waitingNow": "Waiting for the backup. You are signed out as soon as everything is in your account.",
       "unreadText": "Your sign-in could not be read, so Lyftr cannot tell whether everything is in your account. Signing out clears this phone, so save a file first.",
       "stuckText": "This cannot be backed up right now. Signing out clears this phone, so save a file first.",
-      "lose": "Sign out anyway"
+      "lose": "Sign out anyway",
+      "photos_one": "{{count}} photo of an exercise is not in your account, and a backup file does not hold photos. Signing out deletes it.",
+      "photos_other": "{{count}} photos of exercises are not in your account, and a backup file does not hold photos. Signing out deletes them."
     },
     "offline": "No connection. You need one to sign in. After that, Lyftr works offline too.",
     "keepLine": "What you logged is still on this phone. Make an account to go on.",

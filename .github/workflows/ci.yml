@@ -194,7 +194,7 @@ jobs:
           done
           echo "::error::The Firestore emulator did not answer within a minute."
           exit 1
-      - run: cd backend && go test -tags firestore ./accounts ./phonesync ./firestore -count=1 -timeout 180s
+      - run: cd backend && go test -tags firestore . ./accounts ./phonesync ./firestore -count=1 -timeout 180s
       - name: What the emulator said
         if: failure()
         run: docker logs --tail 200 firestore

@@ -10,6 +10,8 @@ import {
   editQueues, phoneData, useAuthStore, useBests, useLastSets, useLogOutbox, useSettingsStore,
   useTrainingHistory, useUsualFood, useWorkoutOutbox, useWorkoutSession,
 } from './lyftr'
+import { forgetGoals } from './goalsStorage'
+import { forgetCurrentProgram } from './currentProgram'
 import { PICKED_DAY_KEY, forgetPickedDay } from './pickedDay'
 import { phoneAccount, reread } from './phoneAccount'
 import { saveExport } from './saveExport'
@@ -40,6 +42,7 @@ async function forgetNotes() {
     if (owner === PHONE_SLOT || owner?.server_url === PHONE_OWNER.server_url) await storage.remove(key)
   }
   forgetPickedDay()
+  await forgetCurrentProgram()
   // Every account's settings are in one note: only the phone's go.
   const copies = await readNote(SETTINGS_COPY)
   if (copies && PHONE_SLOT in copies) {
@@ -62,6 +65,7 @@ async function forgetKept() {
   else await storage.remove(PARKED_SESSIONS_KEY)
   await storage.remove(onboardingPendingKey(PHONE_OWNER))
   await forgetNotes()
+  await forgetGoals()
   useLastSets.getState().forget()
   useUsualFood.getState().forget()
   useBests.getState().forget()
@@ -105,6 +109,13 @@ async function textOf(uri: string): Promise<string> {
 const backedUp = () => {
   const { session, at, problem, refused } = phoneAccount?.use.getState() ?? {}
   return session === 'in' && !!at && refused === 0 && (problem === null || problem === 'signal' || problem === 'server') && Date.now() - Date.parse(at) < MONTH_MS
+}
+
+/** Not known yet: the account is still being read, or its first exchange is under way. */
+const settling = () => {
+  if (!phoneAccount) return false
+  const { isHydrated, session, at, problem } = phoneAccount.use.getState()
+  return !isHydrated || (session === 'in' && !at && problem === null)
 }
 
 const onDevice = (device: NonNullable<typeof phoneData>) => ({
@@ -163,7 +174,7 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
   }),
 
   // An account that is kept in step is a copy of its own.
-  due: logged('reminder', async (): Promise<boolean> => !backedUp() && device.backup.due()),
+  due: logged('reminder', async (): Promise<boolean> => !settling() && !backedUp() && device.backup.due()),
   later: logged('reminder', async (): Promise<void> => device.backup.later()),
 
   trouble: () => device.backup.trouble(),

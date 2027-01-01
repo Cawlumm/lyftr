@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Image, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { AppState, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Haptics from 'expo-haptics'
@@ -8,11 +8,14 @@ import { BRAND_IMAGES } from '../ui/brand'
 import { X } from '../ui/icons'
 import { AppText, Button } from '../ui'
 import { Sky } from '../ui/Sky'
+import { useCover } from '../mascot/covered'
 
 const MASCOT = BRAND_IMAGES.mascotPacket
 
 interface Props {
   onResult: (code: string) => void
+  /** The person types the number under the bars instead. */
+  onType: () => void
   onClose: () => void
 }
 
@@ -20,9 +23,10 @@ interface Props {
 // camera that resolves the first decoded EAN/UPC barcode exactly once, then hands the
 // code back to LogFood (→ foodAPI.barcode). Web buzzed via navigator.vibrate on a hit;
 // here that's a success haptic. Rendered inside a Modal so it fully covers the tab bar.
-export function BarcodeScanner({ onResult, onClose }: Props) {
+export function BarcodeScanner({ onResult, onType, onClose }: Props) {
   const { t } = useTranslation()
-  const [permission, requestPermission] = useCameraPermissions()
+  useCover(true)
+  const [permission, requestPermission, readPermission] = useCameraPermissions()
   const resolvedRef = useRef(false)
   const [torch, setTorch] = useState(false)
 
@@ -33,7 +37,26 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
     onResult(data)
   }
 
-  const denied = permission != null && !permission.granted && !permission.canAskAgain
+  // Before the system has asked, this page has one button, which brings the question, and no way round it:
+  // Apple's Human Interface Guidelines, Privacy, "Pre-alert screens". Every other way on comes after the
+  // answer. Android may ask a second time.
+  const answered = permission?.status === 'denied'
+  const blocked = answered && !permission.canAskAgain
+  // A question that could not be put leaves the same ways on as an answer.
+  const [failed, setFailed] = useState(false)
+  const waiting = !permission?.granted && !answered && !failed
+  const asking = useRef(false)
+  const ask = () => {
+    if (asking.current) return
+    asking.current = true
+    requestPermission().catch(() => setFailed(true)).finally(() => { asking.current = false })
+  }
+
+  // Back from the phone's settings the answer may have changed.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active' && blocked) readPermission().catch(() => {}) })
+    return () => sub.remove()
+  }, [blocked, readPermission])
 
   return (
     <Modal visible transparent={false} statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={onClose}>
@@ -57,19 +80,16 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
               <Sky page />
               <Image source={MASCOT} accessible={false} alt="" style={{ width: 140, height: 140 }} resizeMode="contain" />
               <AppText variant="title" className="mt-3 text-center">
-                {denied ? t('food.scan.deniedTitle') : t('food.scan.askTitle')}
+                {blocked ? t('food.scan.deniedTitle') : t('food.scan.askTitle')}
               </AppText>
               <AppText variant="body" color="secondary" className="mt-2 text-center">
-                {denied ? t('food.scan.deniedBody') : t('food.scan.askBody')}
+                {blocked ? t('food.scan.deniedBody') : t('food.scan.askBody')}
               </AppText>
-              {!denied ? (
-                <View className="mt-5 w-full">
-                  <Button title={t('food.scan.continue')} onPress={requestPermission} />
-                </View>
-              ) : null}
-              <Pressable accessibilityRole="button" onPress={onClose} className="mt-3 min-h-11 justify-center px-3 active:opacity-60">
-                <AppText variant="bodySemibold" color="brand">{t('food.scan.typeInstead')}</AppText>
-              </Pressable>
+              <View className="mt-5 w-full gap-3">
+                {blocked ? <Button title={t('food.scan.typeInstead')} onPress={onType} /> : <Button title={t('food.scan.continue')} onPress={ask} />}
+                {blocked && Platform.OS !== 'web' ? <Button title={t('workouts.activity.openSettings')} variant="secondary" onPress={() => { void Linking.openSettings() }} /> : null}
+                {!waiting && !blocked ? <Button title={t('food.scan.typeInstead')} variant="secondary" onPress={onType} /> : null}
+              </View>
             </View>
           )}
 
@@ -77,7 +97,7 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
             <SafeAreaView edges={['bottom']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
               <View className="flex-row flex-wrap justify-center gap-3 px-4 pb-4">
                 {[
-                  { title: t('food.scan.type'), on: false, press: onClose },
+                  { title: t('food.scan.type'), on: false, press: onType },
                   { title: t('food.scan.light'), on: torch, press: () => setTorch((v) => !v) },
                 ].map((b) => (
                   <Pressable
@@ -104,7 +124,7 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
           ) : null}
 
           {/* Close — topmost layer, below the status bar via the (now real) top inset */}
-          <SafeAreaView edges={['top']} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} pointerEvents="box-none">
+          {waiting ? null : <SafeAreaView edges={['top']} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }} pointerEvents="box-none">
             <View className="flex-row justify-end px-4 pt-2">
               <Pressable
                 accessibilityRole="button"
@@ -117,7 +137,7 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
                 <X size={24} color="#ffffff" strokeWidth={2.4} />
               </Pressable>
             </View>
-          </SafeAreaView>
+          </SafeAreaView>}
         </View>
       </SafeAreaProvider>
     </Modal>

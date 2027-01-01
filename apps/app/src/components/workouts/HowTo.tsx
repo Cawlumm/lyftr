@@ -2,8 +2,7 @@ import { useRef, useState } from 'react'
 import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
-import Body, { type Slug } from 'react-native-body-highlighter'
-import { exerciseSteps, howToLines, howToSteps, isBodyOnly, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep, type Translate } from '@lyftr/shared'
+import { howToLines, howToSteps, isBodyOnly, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep, type Translate } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { SHEET_SKY } from '../ui/sheetColors'
 import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil } from '../ui/icons'
@@ -13,11 +12,13 @@ import { timedObject } from '../ui/objects'
 import type { ObjectKey } from '../ui/objects'
 import { PLATE } from '../ui/objects/hues'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
-import { useOnPhone } from '../../lib/onPhone'
-import { muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
+import { muscleChipLabel } from '../../utils/exerciseUtils'
 import { useTheme } from '../../theme/useTheme'
-import { bodyFigure, withRest } from './bodyFigure'
+import { BodyFigures, MovingFigure } from '../figures/ExerciseFigure'
+import { useFigure, useFigureGround } from '../figures/useFigure'
+import { cataloguePhoto } from './cataloguePhoto'
 import { ExerciseMotion } from './ExerciseMotion'
+import { writtenSteps } from './writtenSteps'
 
 // Under this a phone gets the shorter picture.
 const SHORT_HEIGHT = 760
@@ -38,31 +39,18 @@ export const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbel
 export const exerciseObject = (exercise: { equipment: string; tracking_type?: string }): ObjectKey =>
   timedObject(trackingTypeOf(exercise), isBodyOnly(exercise.equipment)) ?? OBJECT_FOR[exercise.equipment] ?? 'kettlebell'
 
-const SIDES = ['front', 'back'] as const
-
-// The two figures, small: which muscle, said in words beside them.
-function Muscles({ exercise }: { exercise: Exercise }) {
+// The body, small: which muscle, said in words beside it.
+function Muscles({ exercise, words }: { exercise: Exercise; /** The big picture is the body already. */ words?: boolean }) {
   const { t } = useTranslation()
-  const { isDark } = useTheme()
-  const main = muscleToBodySlugs(exercise.muscle_group)
   const also = (exercise.secondary_muscles ?? []).filter((m) => m !== exercise.muscle_group)
   if (!exercise.muscle_group) return null
-  const data = [
-    ...main.map((slug) => ({ slug: slug as Slug, intensity: 2 })),
-    ...also.flatMap((m) => muscleToBodySlugs(m)).filter((s) => !main.includes(s)).map((slug) => ({ slug: slug as Slug, intensity: 1 })),
-  ]
-  const figure = bodyFigure(isDark)
   const name = muscleChipLabel(exercise.muscle_group)
   const rest = also.slice(0, 3).map((m) => muscleLabel(m).toLocaleLowerCase()).join(', ')
   return (
     <View testID="how-to-muscles" accessible accessibilityLabel={rest ? t('workouts.howTo.musclesAlso', { main: name, also: rest }) : name} className="min-h-[58px] flex-row items-center gap-3">
-      {data.length > 0 ? (
-        <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-row gap-1">
-          {SIDES.map((side) => (
-            <Body key={side} data={withRest(data, figure.rest)} side={side} scale={0.14} colors={figure.colors} defaultFill={figure.rest} border="none" />
-          ))}
-        </View>
-      ) : null}
+      {words ? null : (
+        <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><BodyFigures exercise={exercise} height={72} /></View>
+      )}
       <View className="flex-1">
         <AppText variant="bodySemibold">{name}</AppText>
         {rest ? <AppText variant="caption" color="secondary">{t('workouts.howTo.also', { list: rest })}</AppText> : null}
@@ -115,7 +103,7 @@ export function StepRow({ step, number, open, onToggle, onPlace }: {
 /** The steps every place shows for an exercise: the catalogue's, and our own three lines where it has
  *  none, or in their place when `short` asks. */
 export function shownSteps(t: Translate, exercise: Exercise, short?: boolean): HowToStep[] {
-  const written = howToSteps(exerciseSteps(exercise), exercise.is_custom)
+  const written = howToSteps(writtenSteps(exercise), exercise.is_custom)
   const lines = short || written.length === 0 ? howToLines(t, exercise) : []
   return lines.length > 0 ? lines.map((first) => ({ first, more: [] })) : written
 }
@@ -143,16 +131,17 @@ export function HowTo({ exercise, size = 'workout', onClose, editable, framed }:
   const { height } = useWindowDimensions()
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   const [failed, setFailed] = useState(false)
+  const { figure, onFigureError, figureWaits, body } = useFigure(exercise)
   const own = useExercisePhoto(exercise.id, 'full', exercise.photo_id)
-  const uri = exercise.photo_id ? own.uri : exercise.image_url
-  const noPicture = failed || own.failed || !(exercise.photo_id || exercise.image_url)
+  const catalogue = cataloguePhoto(exercise.image_url)
+  const uri = exercise.photo_id ? own.uri : catalogue
+  const noPicture = !figure && !figureWaits && !body && (failed || own.failed || !(exercise.photo_id || catalogue))
   const steps = shownSteps(t, exercise, true)
-  // The catalogue's long text comes from the person's own server; the app itself ships none of it.
-  const onPhone = useOnPhone()
   const lines = howToLines(t, exercise).length > 0
-  const written = lines && !onPhone ? howToSteps(exerciseSteps(exercise), false) : []
+  const written = lines ? howToSteps(writtenSteps(exercise), false) : []
   const [detail, setDetail] = useState(false)
   const page = size === 'page'
+  const figureGround = useFigureGround()
   const More = detail ? ChevronUp : ChevronDown
 
   const scroll = useRef<ScrollViewInstance>(null)
@@ -190,15 +179,21 @@ export function HowTo({ exercise, size = 'workout', onClose, editable, framed }:
 
   const short = height < SHORT_HEIGHT
   const tiny = lines && height < TINY_HEIGHT
+  const big = tiny ? 130 : short ? 176 : 260
   const object = OBJECT_IMAGES[exerciseObject(exercise)]
   const picture = (
     <View {...pan.panHandlers} testID="how-to-picture" className={framed ? 'mx-5 mb-1 overflow-hidden rounded-3xl' : undefined}>
-      {noPicture ? (
+      {figure || figureWaits || body ? (
+        <View className="justify-center" style={{ height: big, backgroundColor: framed ? figureGround : undefined }}>
+          {figure ? <MovingFigure name={figure} button onError={onFigureError} />
+            : body ? <BodyFigures exercise={exercise} height={big - 16} /> : null}
+        </View>
+      ) : noPicture ? (
         <View className="items-center justify-center" style={{ height: tiny ? 96 : short ? 116 : 176 }}>
           {object ? <Image source={object} resizeMode="contain" style={{ width: tiny ? 96 : short ? 116 : 176, height: tiny ? 96 : short ? 116 : 176 }} /> : null}
         </View>
       ) : uri ? (
-        <ExerciseMotion sky framed={framed} source={{ uri }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setFailed(true)} className={`w-full ${tiny ? 'h-[104px]' : short ? 'h-[150px]' : 'h-[236px]'}`} />
+        <ExerciseMotion sky own={!!exercise.photo_id} framed={framed} source={{ uri }} endUrl={exercise.photo_id ? undefined : cataloguePhoto(exercise.image_url_end)} onError={() => setFailed(true)} className={`w-full ${tiny ? 'h-[104px]' : short ? 'h-[150px]' : 'h-[236px]'}`} />
       ) : <View style={{ height: tiny ? 104 : short ? 150 : 236 }} />}
     </View>
   )
@@ -223,7 +218,7 @@ export function HowTo({ exercise, size = 'workout', onClose, editable, framed }:
           <AppText variant="bodySemibold" className="flex-1">{t(steps.length ? 'workouts.howTo.noSignal' : 'workouts.howTo.noSignalOnly')}</AppText>
         </View>
       ) : null}
-      {page ? <Muscles exercise={exercise} /> : null}
+      {page ? <Muscles exercise={exercise} words={body} /> : null}
       {steps.map((step, i) => (
         <StepRow
           key={`${i}:${step.first}`}
@@ -252,7 +247,7 @@ export function HowTo({ exercise, size = 'workout', onClose, editable, framed }:
           {written.map((step, i) => <StepRow key={`${i}:${step.first}`} step={step} number={i + 1} open onPlace={() => {}} />)}
         </View>
       ) : null}
-      {steps.length === 0 ? (
+      {steps.length === 0 && (exercise.is_custom || Platform.OS === 'web') ? (
         <View className="py-2">
           <AppText variant="bodySemibold">{t(exercise.is_custom ? 'workouts.howTo.nothingWritten' : 'exercises.detail.noInstructions')}</AppText>
           {exercise.is_custom && editable ? (
@@ -263,7 +258,7 @@ export function HowTo({ exercise, size = 'workout', onClose, editable, framed }:
           ) : null}
         </View>
       ) : null}
-      {page ? null : <View className="pt-2"><Muscles exercise={exercise} /></View>}
+      {page ? null : <View className="pt-2"><Muscles exercise={exercise} words={body} /></View>}
     </>
   )
 

@@ -161,7 +161,7 @@ it('marks the sets the server calls bests', async () => {
 it('calls a set\'s effort by the word the workout uses', async () => {
   await show()
   await press(/^Set 2, 140 lb/)
-  expect(screen.getByRole('button', { name: 'RPE' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Effort (RPE)' })).toBeTruthy()
   expect(screen.queryByText('Effort')).toBeNull()
 })
 

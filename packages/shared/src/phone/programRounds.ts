@@ -2,11 +2,12 @@
 // (backend/stores/program_rounds.go), and cases/programRounds.json holds both to it: change a rule
 // there first. A day removed or made a rest day since keeps its place for the rounds already
 // finished; in the round under way it ends nothing. A workout that names no day ends nothing, and
-// is listed with the round of the next older workout that counts.
+// is listed with the round of the next older workout that counts. The other days a workout stood for
+// count in the round they belong to, and are listed in none.
 import './marker'
 import type { ProgramRounds } from '../types'
 import { workoutDay } from '../utils/dateUtils'
-import { newestFirst, programRound, RoundWalk, type RoundWorkout } from './nextDay'
+import { alsoDone, newestFirst, programRound, RoundWalk, type RoundWorkout } from './nextDay'
 import { putBack, type ProgramDoc } from './programDoc'
 
 type Round = ProgramRounds['rounds'][number]
@@ -62,6 +63,14 @@ export function programRounds(
     }
     round.workouts.push(...loose, w)
     loose = []
+    alsoDone(w).forEach(stoodFor)
+  }
+  function stoodFor(day: number): void {
+    if (!walk.places.has(day) || (underWay && !live.has(day)) || !walk.step(day).ended) return
+    finish()
+    walk.next()
+    if (underWay) passOver()
+    walk.step(day)
   }
 
   for (const w of newestFirst(workouts, program.id)) {
@@ -69,6 +78,7 @@ export function programRounds(
     add({
       workout_id: w.id,
       program_day_id: w.program_day_id ?? null,
+      ...(w.covered_day_ids?.length && { covered_day_ids: w.covered_day_ids }),
       // A row without an offset is counted as UTC, as the server does.
       day: workoutDay({ started_at: w.started_at, tz_offset_minutes: w.tz_offset_minutes ?? 0 }),
     })

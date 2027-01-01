@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AppState, Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native'
-import { useFocusEffect } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated'
 import { useTranslation } from '@lyftr/shared'
@@ -8,6 +7,7 @@ import { AppText } from '../ui'
 import { Pause, Play } from '../ui/icons'
 import { interactive } from '../ui/interaction'
 import { DURATION, EASING, PHOTO_LOOP } from '../../theme/motion'
+import { useInFront } from '../../lib/useInFront'
 import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
 import { MOTION_SKY } from '../ui/objects/hues'
@@ -26,6 +26,8 @@ interface Props {
   quiet?: boolean
   /** In the sky's colours but with its own edges: a card in a sheet. */
   framed?: boolean
+  /** A person's own photo: it keeps its colours, whatever lies around it. */
+  own?: boolean
 }
 
 const BLEND: ViewStyle | undefined = MOTION_SKY.tint ? { mixBlendMode: 'luminosity' } : undefined
@@ -39,7 +41,7 @@ export function ExerciseMotion(props: Props) {
   return <Picture key={props.source?.uri ?? ''} {...props} />
 }
 
-function Picture({ source, endUrl, onError, className, sky, quiet, framed }: Props) {
+function Picture({ source, endUrl, onError, className, sky, quiet, framed, own }: Props) {
   const [loaded, setLoaded] = useState(false)
   const { isDark, colors } = useTheme()
   const light = MOTION_SKY[isDark ? 'dark' : 'light']
@@ -50,7 +52,7 @@ function Picture({ source, endUrl, onError, className, sky, quiet, framed }: Pro
   const box = sky ? { isolation: 'isolate' as const, ...(web && fades ? { maskImage: MASK, WebkitMaskImage: MASK } : {}) } : undefined
   const over = sky ? (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: light.gloss }]} />
+      {own ? null : <View style={[StyleSheet.absoluteFill, { backgroundColor: light.gloss }]} />}
       {web || !fades ? null : (
         <>
           <LinearGradient colors={[light.fade[0], `${light.fade[0]}00`]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '13%' }} />
@@ -62,27 +64,12 @@ function Picture({ source, endUrl, onError, className, sky, quiet, framed }: Pro
   return (
     <View testID={sky ? 'exercise-motion-sky' : undefined} className={`overflow-hidden ${className}`} style={box as ViewStyle}>
       {sky && MOTION_SKY.tint ? <LinearGradient colors={light.sky} style={StyleSheet.absoluteFill} /> : null}
-      <View className="h-full w-full" style={sky ? BLEND : undefined}>
+      <View testID="exercise-picture-box" className="h-full w-full" style={sky && !own ? BLEND : undefined}>
         <Image testID="exercise-picture" source={source} onLoad={() => setLoaded(true)} onError={onError} resizeMode="cover" className="h-full w-full" />
       </View>
       {endUrl && loaded ? <EndFrame key={endUrl} url={endUrl} sky={sky} over={over} badge={sky ? { backgroundColor: light.badge } : undefined} low={!fades} ink={sky ? colors.txPrimary : '#ffffff'} quiet={quiet} /> : over}
     </View>
   )
-}
-
-/** False while this screen is behind another or the app is in the background. */
-function useInFront() {
-  const [focused, setFocused] = useState(true)
-  useFocusEffect(useCallback(() => {
-    setFocused(true)
-    return () => setFocused(false)
-  }, []))
-  const [active, setActive] = useState(() => AppState.currentState !== 'background')
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => setActive(state !== 'background'))
-    return () => sub.remove()
-  }, [])
-  return focused && active
 }
 
 function EndFrame({ url, sky, over, badge, ink, quiet, low }: { url: string; sky?: boolean; over: React.ReactNode; badge?: ViewStyle; ink: string; quiet?: boolean; low?: boolean }) {

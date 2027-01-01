@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { addDays, i18n, todayStr, type ExerciseBests, type Workout } from '@lyftr/shared'
 import { Platform } from 'react-native'
-import { client, useAuthStore, useBests, useSettingsStore } from '../../lib/lyftr'
+import { client, useAuthStore, useBests, useServerStore, useSettingsStore } from '../../lib/lyftr'
+import { router } from 'expo-router'
+import { freeAccount } from '../../testing/freeAccount'
 import { Training } from './Training'
 import * as shareImage from '../yearReview/shareImage'
 import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
@@ -73,6 +75,30 @@ it('writes kilos, and keeps the server\'s bests over what the workouts say', asy
   useBests.setState({ bests: [{ exercise_id: 1, name: 'Bench Press', equipment: 'barbell', bodyweight: false, best_set: best, heaviest: 220.462, now: best, sets_4: 1, sets_12: 1, sets_52: 1 }] as ExerciseBests[] })
   await page([trained(1, 95)])
   await waitFor(() => expect(screen.getByLabelText('Bench Press, 100 kg, 5 reps')).toBeTruthy())
+})
+
+it('shows the sets of each muscle, for the shortest stretch that has some until another is picked', async () => {
+  const both = trained(1, 95) as any
+  both.exercises.push({ exercise_id: 2, exercise: { id: 2, name: 'Squat', equipment: 'barbell', muscle_group: 'quadriceps' }, sets: [{ set_number: 1, weight: 95, reps: 8 }] })
+  await page([both])
+  await waitFor(() => expect(screen.getByText('Your first bars.')).toBeTruthy())
+  for (const name of ['Chest', 'Quadriceps']) expect(screen.getByText(name)).toBeTruthy()
+  expect(screen.getAllByText('1 set')).toHaveLength(2)
+  // Nothing of Pro on a server of one's own.
+  expect(screen.queryAllByTestId('pro-mark')).toHaveLength(0)
+  await fireEvent.press(screen.getByRole('button', { name: 'Year' }))
+  expect(screen.getByRole('button', { name: 'Year', selected: true })).toBeTruthy()
+})
+
+it('without Pro keeps to this week, and says so where it is empty', async () => {
+  const before = useServerStore.getState().serverUrl
+  await freeAccount()
+  await page([trained(20, 95)])
+  await waitFor(() => expect(screen.getByText('No sets yet this week.')).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: 'Month, Pro' }))
+  expect(router.push).toHaveBeenCalledWith('/pro?from=muscles')
+  expect(screen.getByText('No sets yet this week.')).toBeTruthy()
+  useServerStore.setState({ serverUrl: before })
 })
 
 it('offers a way on when nothing has been trained yet', async () => {

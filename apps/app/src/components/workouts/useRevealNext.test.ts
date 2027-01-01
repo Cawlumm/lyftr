@@ -2,6 +2,11 @@ import { act, renderHook } from '@testing-library/react-native'
 import { revealOffset, useRevealNext } from './useRevealNext'
 
 describe('revealOffset', () => {
+  it('keeps the row clear of what lies over the foot of the list', () => {
+    expect(revealOffset({ top: 340, bottom: 380, offset: 0, height: 400 })).toBeNull()
+    expect(revealOffset({ top: 340, bottom: 380, offset: 0, height: 400 }, 12, 28)).toBe(8)
+  })
+
   const view = { offset: 100, height: 200 }
 
   it('stays put when the whole row is in view', () => {

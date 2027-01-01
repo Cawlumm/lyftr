@@ -1,7 +1,7 @@
 import { useReducer, useRef, type Ref } from 'react'
 import { Platform, TextInput, type StyleProp, type TextInputInstance, type TextStyle } from 'react-native'
 import { NO_KEYBOARD } from './Pad'
-import { decimalMark } from './numberRule'
+import { inMark } from './numberRule'
 import { insertedInto, sanitizeNumericInput, useNumericText } from '@lyftr/shared'
 
 interface Props {
@@ -28,6 +28,8 @@ interface Props {
   /** Our own keys type into it: the focus brings no keyboard up (web touch). */
   noKeyboard?: boolean
   onFocus?: () => void
+  /** What a tap on it does while it has the focus (startOver). */
+  again?: object
   onSubmit?: () => void
 }
 
@@ -43,6 +45,7 @@ export function NumberField({
   accessibilityLabel,
   noKeyboard,
   onFocus,
+  again,
   onSubmit,
   selectOnFocus = true,
   replaceOnType = false,
@@ -53,20 +56,27 @@ export function NumberField({
   inputRef,
 }: Props) {
   const [text, setText] = useNumericText(value)
+  // On our keys the parent holds the text. A keyboard that types into the field all the same (an iPad's)
+  // leaves the parent with the number alone, and the separator just typed would be lost: 62,5 saved as 625.
+  const halfTyped = text.includes('.') && !value.includes('.') && Number(text) === Number(value)
+  // Either way it reads as the person writes it.
+  const shown = inMark(noKeyboard && !halfTyped ? value : text)
   const [, resync] = useReducer((n: number) => n + 1, 0)
   // True from the moment the field is entered until the first change.
   const entered = useRef(false)
   return (
     <TextInput
       ref={inputRef}
+      {...again}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
-      // On our keys the parent holds the text; it reads as the person writes it.
-      value={noKeyboard ? value.replace('.', decimalMark()) : text}
+      value={shown}
       editable={!disabled}
-      placeholder={placeholder}
+      placeholder={placeholder && inMark(placeholder)}
       placeholderTextColor={placeholderColor}
       {...(noKeyboard ? NO_KEYBOARD : { keyboardType: inputMode === 'numeric' ? 'number-pad' as const : 'decimal-pad' as const })}
       onSubmitEditing={onSubmit}
+      // Left with nothing after the separator (OK leaves the field too): it goes, as on our own keys.
+      onBlur={() => { if (/[.,]$/.test(text)) setText(text.slice(0, -1)) }}
       returnKeyType="done"
       // An amount is never something to autofill (web only; native autofill is unchanged).
       autoComplete={Platform.OS === 'web' ? 'off' : undefined}
@@ -74,7 +84,7 @@ export function NumberField({
       accessibilityLabel={accessibilityLabel}
       onFocus={() => { if (replaceOnType) entered.current = true; onFocus?.() }}
       onChangeText={(raw) => {
-        const typed = entered.current ? insertedInto(text, raw) : null
+        const typed = entered.current ? insertedInto(shown, raw) : null
         entered.current = false
         const v = sanitizeNumericInput(typed ?? raw, inputMode, decimals)
         if (onChange(v) === false) {

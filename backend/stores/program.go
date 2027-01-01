@@ -22,10 +22,10 @@ type ProgramFilter struct {
 	Query         string
 }
 
-const programCols = `id, user_id, name, notes, created_at`
+const programCols = `id, COALESCE(uid, ''), user_id, name, notes, created_at, starter`
 
 func scanProgram(row interface{ Scan(...any) error }, p *models.Program) error {
-	return row.Scan(&p.ID, &p.UserID, &p.Name, &p.Notes, &p.CreatedAt)
+	return row.Scan(&p.ID, &p.UID, &p.UserID, &p.Name, &p.Notes, &p.CreatedAt, &p.Starter)
 }
 
 func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models.Program, error) {
@@ -318,10 +318,10 @@ func (s *ProgramStore) Create(uid int64, req models.CreateProgramRequest, locale
 }
 
 // createProgramTx inserts a program with its days/exercises/sets in the caller's transaction.
-// clientID names it for replay detection; "" stores NULL.
+// clientID names it for replay detection; "" stores NULL. Only a starter plan has one, which marks it.
 func createProgramTx(tx *sql.Tx, uid int64, req models.CreateProgramRequest, clientID string) (int64, error) {
-	res, err := tx.Exec(`INSERT INTO programs (user_id, name, notes, client_id) VALUES (?, ?, ?, ?)`,
-		uid, req.Name, req.Notes, nullableClientID(clientID))
+	res, err := tx.Exec(`INSERT INTO programs (user_id, name, notes, client_id, starter) VALUES (?, ?, ?, ?, ?)`,
+		uid, req.Name, req.Notes, nullableClientID(clientID), clientID != "")
 	if err != nil {
 		return 0, err
 	}
@@ -808,7 +808,7 @@ func insertProgramExercises(tx *sql.Tx, programID, dayID int64, exercises []mode
 // dayRows reads a program's days without their exercises, in order.
 func (s *ProgramStore) dayRows(programID int64) ([]models.ProgramDay, error) {
 	rows, err := s.db.Query(
-		`SELECT id, program_id, order_index, is_rest_day, name, COALESCE(client_id, '') FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index`,
+		`SELECT id, program_id, order_index, is_rest_day, name, COALESCE(client_id, ''), COALESCE(uid, '') FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index`,
 		programID,
 	)
 	if err != nil {
@@ -818,7 +818,7 @@ func (s *ProgramStore) dayRows(programID int64) ([]models.ProgramDay, error) {
 	for rows.Next() {
 		var d models.ProgramDay
 		var isRest int
-		if err := rows.Scan(&d.ID, &d.ProgramID, &d.OrderIndex, &isRest, &d.Name, &d.ClientID); err != nil {
+		if err := rows.Scan(&d.ID, &d.ProgramID, &d.OrderIndex, &isRest, &d.Name, &d.ClientID, &d.UID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -863,7 +863,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
 		        `+localizedName+`, `+catalogName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''), `+exerciseUID+`,
-		        `+trackCols+`, COALESCE(pe.client_id, '')
+		        `+trackCols+`, COALESCE(pe.client_id, ''), COALESCE(pe.uid, '')
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
 		 WHERE pe.program_day_id = ? AND pe.removed_at IS NULL ORDER BY pe.order_index`,
@@ -881,7 +881,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
 			&pe.Exercise.Name, &pe.Exercise.CatalogName, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID, &pe.Exercise.UID,
-			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden, &pe.ClientID,
+			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden, &pe.ClientID, &pe.UID,
 		); err != nil {
 			rows.Close()
 			return nil, err
@@ -913,7 +913,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 func (s *ProgramStore) loadSets(programExerciseID int64) ([]models.ProgramSet, error) {
 	rows, err := s.db.Query(
 		`SELECT id, program_exercise_id, set_number, target_reps, target_weight, target_duration, target_distance,
-		        suggested_weight, suggested_reps, suggested_is_pr
+		        suggested_weight, suggested_reps, suggested_is_pr, COALESCE(uid, '')
 		 FROM program_sets WHERE program_exercise_id = ? ORDER BY set_number`,
 		programExerciseID,
 	)
@@ -927,7 +927,7 @@ func (s *ProgramStore) loadSets(programExerciseID int64) ([]models.ProgramSet, e
 		var sw sql.NullFloat64
 		var sr sql.NullInt64
 		if err := rows.Scan(&st.ID, &st.ProgramExerciseID, &st.SetNumber, &st.TargetReps, &st.TargetWeight, &st.TargetDuration, &st.TargetDistance,
-			&sw, &sr, &st.SuggestedIsPR); err != nil {
+			&sw, &sr, &st.SuggestedIsPR, &st.UID); err != nil {
 			return nil, err
 		}
 		if sw.Valid {

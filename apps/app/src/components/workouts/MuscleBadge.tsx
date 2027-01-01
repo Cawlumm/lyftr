@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { useTranslation } from '@lyftr/shared'
+import { sentenceCase, useTranslation } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { muscleLabel } from '../../utils/exerciseUtils'
 
@@ -19,8 +19,8 @@ export function MuscleBadge({ muscle, wide = false, border = false, selfStart = 
     <View
       className={`rounded-full bg-surface-muted ${pill ? 'px-3 py-1' : `py-0.5 ${wide ? 'px-2.5' : 'px-2'}`} ${selfStart ? 'self-start' : ''} ${border ? 'border border-surface-border' : ''}`}
     >
-      <AppText variant="caption" color="primary" className="font-sans-semibold text-[13px] capitalize">
-        {muscleLabel(muscle)}
+      <AppText variant="caption" color="primary" className="font-sans-semibold text-[13px]">
+        {sentenceCase(muscleLabel(muscle))}
       </AppText>
     </View>
   )

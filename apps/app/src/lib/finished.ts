@@ -92,7 +92,7 @@ export function finishedOf(
     day,
     nextDayName: nextDayOf(session.plan),
     ...(session.plan?.next_day_number && { nextDayNumber: session.plan.next_day_number }),
-    weighted: session.exercises.some((ex) => ex.sets.some((s) => s.completed && (s.actual_weight > 0 || s.target_weight > 0))),
+    weighted: session.exercises.some((ex) => ex.sets.some((s) => s.completed && !s.is_warmup && (s.actual_weight > 0 || s.target_weight > 0))),
     clientId: session.client_id ?? null,
     bests,
     plates: platesOf(session, bestSets ?? new Set()),

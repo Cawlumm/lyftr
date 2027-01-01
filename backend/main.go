@@ -95,9 +95,12 @@ func dispatchSubcommand(argv []string) int {
 	}
 	if run, ok := subcommands[argv[1]]; ok {
 		// They would make an empty SQLite database and report that all went well.
-		if os.Getenv("FIRESTORE_PROJECT") != "" {
-			if argv[1] == "sync-restored" {
-				return restoredFirestore(argv[2:])
+		if project, set := os.LookupEnv("FIRESTORE_PROJECT"); set && strings.TrimSpace(project) == "" {
+			fmt.Fprintln(os.Stderr, "FIRESTORE_PROJECT is set but empty. Name the project, or unset it to work on SQLite.")
+			return 2
+		} else if set {
+			if run, ok := firestoreCommands[argv[1]]; ok {
+				return run(argv[2:])
 			}
 			fmt.Fprintln(os.Stderr, "this command works on SQLite, and FIRESTORE_PROJECT is set")
 			return 2
@@ -231,12 +234,13 @@ func startSQLite(ctx context.Context) backend {
 	// The demo's exercises are primed first so the boot pass translates them too.
 	h := controllers.NewHandler(s)
 	if config.C.PhonesOnly {
-		h = controllers.NewPhones(s.Accounts, s.Sync)
+		h = controllers.NewPhones(s.Accounts, s.Sync, s.PhonePhotos)
 	}
 
-	// Only with Firebase is anything beside the database to remove. The handler has said how by now.
+	// Only with Firebase or a payment company is anything beside the database to remove. The handler has
+	// said how by now.
 	var finishing sync.WaitGroup
-	if config.C.UsesFirebase() {
+	if config.C.UsesFirebase() || config.C.RevenueCatKey != "" {
 		finishing.Go(func() { finishDeletes(ctx, s.Accounts) })
 	}
 

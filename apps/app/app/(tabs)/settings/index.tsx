@@ -40,18 +40,21 @@ import { ServerSection } from '../../../src/components/settings/ServerSection'
 import { useFirstDay } from '../../../src/components/settings/useFirstDay'
 import { LockScreenTimerRow } from '../../../src/components/settings/LockScreenTimerRow'
 import { RestAlertRow } from '../../../src/components/settings/RestAlertRow'
+import { ReminderRow } from '../../../src/shop/goals'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
+import { ProSettingsGroup } from '../../../src/components/pro/ProSettingsGroup'
 import { DeveloperSettings } from '../../../src/components/settings/developerSettings'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
-import { PRIVACY_URL } from '../../../src/lib/siteLinks'
+import { HELP_URL, PRIVACY_URL } from '../../../src/lib/siteLinks'
 import { InlineRow, LookPicker, RestChips } from '../../../src/components/settings/SettingsParts'
 import { appVersion } from '../../../src/lib/appVersion'
 import { Trash2 } from '../../../src/components/ui/icons'
 import { useOnPhone } from '../../../src/lib/onPhone'
 import { useChosenTargets } from '../../../src/components/food/useTargets'
+import { SmallFixesRow } from '../../../src/components/settings/SmallFixesRow'
 import { PhoneData, useAccount } from '../../../src/components/settings/PhoneData'
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
@@ -238,6 +241,8 @@ export default function SettingsScreen() {
             </SettingsGroup>
           )}
 
+          <ProSettingsGroup />
+
           <SettingsGroup title={t('settings.training.title')}>
             {/* The account's unit, or the answer standing in for it. A read that failed with no
                 answer offers none: it would be a guess. */}
@@ -252,6 +257,7 @@ export default function SettingsScreen() {
             />
             {restEnabled ? <RestChips value={restCur} onChange={setRestSeconds} /> : null}
             <RestAlertRow />
+            <ReminderRow />
             <LockScreenTimerRow />
             <SettingsRow
               label={t('settings.plates.title')}
@@ -322,14 +328,16 @@ export default function SettingsScreen() {
           <SettingsGroup title={t('settings.about.title')}>
             {/* The page's words are the phone's: the web has none of them. */}
             {onPhone ? <SettingsRow label={t('onboarding.plan.howItWorks')} chevron href="/how-it-works" onPress={() => router.push('/how-it-works')} /> : null}
+            <SettingsRow label={t('settings.help.label')} divider={onPhone} href={HELP_URL} onPress={() => { Linking.openURL(HELP_URL).catch(() => {}) }} chevron />
             <SettingsRow
               label={t('settings.privacy.label')}
-              divider={onPhone}
+              divider
               href={PRIVACY_URL}
               onPress={() => { Linking.openURL(PRIVACY_URL).catch(() => {}) }}
               chevron
             />
             <SettingsRow label={t('settings.credits.title')} divider chevron href="/settings/credits" onPress={() => router.push('/settings/credits')} />
+            <SmallFixesRow />
             <SettingsRow label="Lyftr" value={appVersion(serverInfo?.version) ?? t('settings.about.devVersion')} divider />
           </SettingsGroup>
 

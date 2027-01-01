@@ -298,7 +298,7 @@ test('the menu holds the workout actions and discards only once confirmed; the c
   await page.getByRole('menuitem', { name: 'Discard workout' }).click()
   const confirm = page.getByRole('dialog').filter({ hasText: 'Discard the workout?' })
   await expect(confirm).toBeVisible()
-  await confirm.getByRole('button', { name: 'Go on training' }).click()
+  await confirm.getByRole('button', { name: 'Keep training' }).click()
   await expect(confirm).toBeHidden()
   expect((await storedSession(page))?.name).toBe(SESSION)
 

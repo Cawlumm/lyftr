@@ -1,24 +1,24 @@
-import { Text, View } from 'react-native'
+import { useImperativeHandle, type Ref } from 'react'
+import { View } from 'react-native'
 import { needsOwnServerUrl, useTranslation, uiMessage } from '@lyftr/shared'
 import { useServerStore } from '../../lib/lyftr'
-import { useServerUrlForm } from '../../lib/useServerUrlForm'
+import { useServerUrlForm, type SettleAddress } from '../../lib/useServerUrlForm'
 import { useTheme } from '../../theme/useTheme'
 import { Button } from '../ui/Button'
 import { AlertTriangle } from '../ui/icons'
 import { Field } from '../ui/Field'
-
-const FONT = {
-  body: 'PlusJakartaSans_600SemiBold',
-}
+import { AppText } from '../ui/Typography'
 
 // The server's address, what saving it found out, the plain-http warning and the save button.
 // ServerDisclosure decides when it is seen. In the URL step (the cloud offered, no server of their own
 // saved yet) the button reads Connect. `locked`: nothing in it can be changed.
-export function ServerRow({ locked = false }: { locked?: boolean }) {
+// `settle` is for the form around it, which may be sent with an address typed and not saved.
+export function ServerRow({ locked = false, settle }: { locked?: boolean; settle?: Ref<SettleAddress> }) {
   const { t } = useTranslation()
   const { brand } = useTheme()
   const urlStep = useServerStore(needsOwnServerUrl)
-  const { url, setUrl, result, testing, save, insecure } = useServerUrlForm()
+  const { url, setUrl, result, testing, save, settle: settleNow, insecure } = useServerUrlForm()
+  useImperativeHandle(settle, () => settleNow)
 
   return (
     <View style={{ marginTop: 12, gap: 8 }}>
@@ -33,7 +33,7 @@ export function ServerRow({ locked = false }: { locked?: boolean }) {
         keyboardType="url"
       />
       {result ? (
-        <Text style={{ fontFamily: FONT.body, fontSize: 12, color: result.kind === 'connected' ? brand.success : brand.error }}>
+        <AppText variant="caption" color={result.kind === 'connected' ? 'success' : 'error'}>
           {result.kind === 'invalid'
             ? t('server.status.invalidUrl')
             : result.kind === 'required'
@@ -41,14 +41,14 @@ export function ServerRow({ locked = false }: { locked?: boolean }) {
               : result.kind === 'connected'
                 ? t('server.status.connectedTo', { name: result.name, version: result.version })
                 : t('settings.server.savedWithWarning', { message: uiMessage(result.failure) })}
-        </Text>
+        </AppText>
       ) : null}
       {insecure ? (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
           <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} style={{ marginTop: 1 }} />
-          <Text style={{ flex: 1, fontFamily: FONT.body, fontSize: 12, color: brand.warning }}>
+          <AppText variant="caption" color="warning" className="flex-1">
             {t('server.insecureWarning')}
-          </Text>
+          </AppText>
         </View>
       ) : null}
       {urlStep ? (

@@ -8,10 +8,20 @@ import { useImageRetry } from '../../hooks/useImageRetry'
 import { useServerStore } from '../../lib/lyftr'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
 import { MOTION_SKY } from '../ui/objects/hues'
+import { BodyCloseUp, FigureStill } from '../figures/ExerciseFigure'
+import { cataloguePhoto, showsCataloguePhotos } from './cataloguePhoto'
+import { EquipmentTile } from './EquipmentTile'
+import { useFigure, useFigureGround, type Shown } from '../figures/useFigure'
 
 type Size = 'row' | 'tile' | 'hero'
 
+/** What a list shows for a catalogue exercise with no figure: the body, or what it is done with. */
+export const LIST_STAND_IN = 'body' as 'body' | 'object'
+
 interface Props {
+  /** Whose picture it is: a catalogue exercise shows its drawn picture, in place of `url`. */
+  exercise?: Shown
+  /** The catalogue's photo. Only the web draws it. */
   url?: string
   /** 'row' = 44px (web w-11, list/exercise rows) · 'tile' = 48px (the plan at the end of onboarding) · 'hero' = 56px (web w-14, detail header). */
   size?: Size
@@ -38,19 +48,10 @@ function sources(url: string | undefined, serverUrl: string): { url: string | un
   return { url: url && /^(https?|file|data|content):/i.test(url) ? url : undefined, thumb: undefined }
 }
 
-/** Asks for pictures ahead of the screen that shows them. One that does not come loads there, or falls back. */
-export function warmExerciseImages(urls: readonly (string | undefined)[], serverUrl: string) {
-  for (const one of urls) {
-    const found = sources(one, serverUrl)
-    const src = found.thumb ?? found.url
-    if (src) void Promise.resolve(Image.prefetch(src)).catch(() => undefined)
-  }
-}
-
-const BOX: Record<Size, { box: string; icon: number }> = {
-  row: { box: 'w-11 h-11', icon: 20 },
-  tile: { box: 'w-[48px] h-[48px]', icon: 22 },
-  hero: { box: 'w-14 h-14', icon: 24 },
+const BOX: Record<Size, { box: string; icon: number; side: number }> = {
+  row: { box: 'w-11 h-11', icon: 20, side: 44 },
+  tile: { box: 'w-[48px] h-[48px]', icon: 22, side: 48 },
+  hero: { box: 'w-14 h-14', icon: 24, side: 56 },
 }
 
 /** A picture in the sky's colours: it gives only its light and dark to the sky behind it, as the
@@ -73,12 +74,12 @@ export function Tinted({ className, style, children }: { className?: string; sty
 // An oedb image is drawn from the server's 192px thumbnail (exerciseThumbUrl). If that fails
 // once - a server older than the app has no such route - every row falls back to the original
 // for good, and the original gets useImageRetry's usual single retry.
-export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumbbell, fallback, photo, sky }: Props) {
+export function ExerciseImage({ exercise, url, size = 'row', fallbackIcon: Fallback = Dumbbell, fallback, photo, sky }: Props) {
   // Icon color is an SVG prop (documented className exception) — accent keeps the
   // cyan legible on both themes.
   const { accent } = useTheme()
   const serverUrl = useServerStore((st) => st.serverUrl)
-  const { url: original, thumb } = sources(url, serverUrl)
+  const { url: original, thumb } = sources(cataloguePhoto(url), serverUrl)
   const [, setBroken] = useState(0)
   const src = thumb && !brokenThumbs.has(thumb) ? thumb : original
   const { failed, key, onError } = useImageRetry(src)
@@ -87,6 +88,17 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
   const own = useExercisePhoto(photo?.exerciseId ?? 0, 'thumb', photo?.photoId)
 
   const s = BOX[size]
+  const { figure, onFigureError, figureWaits, body } = useFigure(exercise)
+  const figureGround = useFigureGround()
+  if (body && LIST_STAND_IN === 'object') return <EquipmentTile exercise={exercise} size={s.side} />
+  if (figure || figureWaits || body) {
+    return (
+      <View className={`${s.box} items-center justify-center overflow-hidden rounded-xl`} style={{ backgroundColor: figureGround }}>
+        {figure ? <FigureStill name={figure} size={s.side - 4} onError={onFigureError} /> : body ? <BodyCloseUp exercise={exercise!} width={s.side} height={s.side} /> : null}
+      </View>
+    )
+  }
+  if (!fallback && !showsCataloguePhotos() && exercise && !exercise.is_custom) return <EquipmentTile exercise={exercise} size={s.side} />
   const chip = fallback ?? (
     <View className={`${s.box} rounded-xl bg-brand-500/10 border border-brand-500/20 items-center justify-center`}>
       <Fallback size={s.icon} color={accent} strokeWidth={2} />
@@ -97,7 +109,9 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
   const ground = fallback ? '' : 'bg-surface-muted'
   if (photo?.photoId) {
     if (own.uri) {
-      return over(<Image source={{ uri: own.uri }} resizeMode="cover" className={`${s.box} rounded-xl ${ground}`} />)
+      // A person's own photo keeps its colours.
+      const picture = <Image testID="own-photo" source={{ uri: own.uri }} resizeMode="cover" className={`${s.box} rounded-xl ${ground}`} />
+      return fallback ? <View className={s.box}>{fallback}<View className="absolute inset-0">{picture}</View></View> : picture
     }
     return chip
   }

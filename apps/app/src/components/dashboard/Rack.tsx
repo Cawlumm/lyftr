@@ -95,7 +95,8 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
         </View>
       ) : null}
       <View className="absolute bottom-0 left-0 right-0 h-[32px] items-center justify-center">
-        <View className={`h-[28px] min-w-[28px] items-center justify-center rounded-full px-1 ${today ? 'bg-cta' : ''}`}>
+        {/* The mark is a view of its own: Android leaves a colour square when it is put on a view already drawn. */}
+        <View key={today ? 'today' : 'day'} className={`h-[28px] min-w-[28px] items-center justify-center rounded-full px-1 ${today ? 'bg-cta' : ''}`}>
           <Text maxFontSizeMultiplier={1.3} className={`text-[13.5px] uppercase ${today ? 'font-sans-bold text-cta-ink' : 'font-sans-semibold text-tx-secondary'}`}>
             {formatDay(entry.day, 'weekdayNarrow')}
           </Text>

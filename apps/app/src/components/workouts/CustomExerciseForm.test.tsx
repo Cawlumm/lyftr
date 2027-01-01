@@ -20,16 +20,14 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
-// The figures are SVG; stand-ins with two tappable regions keep this about what a tap does.
-jest.mock('react-native-body-highlighter', () => {
+// Stand-ins with two tappable regions keep this about what a tap does.
+jest.mock('../figures/ExerciseFigure', () => {
   const { Pressable, View } = require('react-native')
   return {
-    __esModule: true,
-    default: ({ side, onBodyPartPress }: { side: string; onBodyPartPress: (p: { slug: string }) => void }) => (
-      <View>
-        {['chest', 'hamstring', 'head'].map((slug) => (
-          <Pressable key={slug} accessibilityLabel={`${side}-${slug}`} onPress={() => onBodyPartPress({ slug })} />
-        ))}
+    ...jest.requireActual('../figures/ExerciseFigure'),
+    BodySide: ({ side, worked, onPick }: { side: string; worked: object; onPick: (muscle: string) => void }) => (
+      <View testID={`figure-${side}`} accessibilityHint={JSON.stringify(worked)}>
+        {['chest', 'hamstrings'].map((m) => <Pressable key={m} accessibilityLabel={`${side}-${m}`} onPress={() => onPick(m)} />)}
       </View>
     ),
   }
@@ -102,7 +100,7 @@ beforeEach(() => {
 afterEach(() => { jest.restoreAllMocks() })
 
 // What can wait is folded on a new exercise; most tests are about what is in it.
-const unfold = async () => { await fireEvent.press(screen.getByRole('button', { name: /^Equipment, tracking, photo, steps/ })) }
+const unfold = async () => { await fireEvent.press(screen.getByRole('button', { name: mockPhotos ? /^Equipment, tracking, photo, steps/ : /^Equipment, tracking, steps/ })) }
 const renderCreate = async (open = true) => {
   await render(<CustomExerciseForm mode="create" base="/workouts" />)
   if (open && screen.queryByRole('button', { name: /^Equipment, tracking/ })) await unfold()
@@ -226,20 +224,12 @@ describe('CustomExerciseForm', () => {
     mockRealPicker = true
     await renderCreate()
     expect(screen.getByText('Pick the main muscle first, then tap any others it works')).toBeTruthy()
-    await fireEvent.press(region('back-hamstring'))
+    await fireEvent.press(region('back-hamstrings'))
     expect(screen.getByText('Main muscle: hamstrings')).toBeTruthy()
     // Now the other muscles open.
     expect(screen.getByText('Tap any others it works, up to 10')).toBeTruthy()
     await fireEvent.press(region('front-chest'))
     expect(screen.getByText('Main muscle: chest')).toBeTruthy()
-  })
-
-  it('a region that is not a muscle selects nothing', async () => {
-    mockRealPicker = true
-    await renderCreate()
-    await fireEvent.press(region('front-head'))
-    expect(screen.getByText('Main muscle')).toBeTruthy()
-    expect(screen.getByText('Pick the main muscle first, then tap any others it works')).toBeTruthy()
   })
 
   it('tapping the other muscles\' figure adds a removable chip; the main muscle is not one of them', async () => {
@@ -249,7 +239,7 @@ describe('CustomExerciseForm', () => {
     await fireEvent.press(region('front-chest'))
     await fireEvent.press(region('front-chest', 1))
     expect(screen.getByText('Chest is already the main muscle.')).toBeTruthy()
-    await fireEvent.press(region('back-hamstring', 1))
+    await fireEvent.press(region('back-hamstrings', 1))
     expect(screen.getByRole('button', { name: 'Remove Hamstrings' })).toBeTruthy()
     await pressCreate()
     await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ muscle_group: 'chest', secondary_muscles: ['hamstrings'] })))

@@ -114,3 +114,11 @@ it('under Reduce Motion nothing moves, and a tap switches between the two stills
   await fireEvent.press(screen.getByRole('button', { name: 'Show the start position' }))
   expect(loop).not.toHaveBeenCalled()
 })
+
+it("leaves a person's own photo its colours, and puts the catalogue's picture in the sky's", async () => {
+  const blend = () => [screen.getByTestId('exercise-picture-box').props.style].flat().find((s) => s?.mixBlendMode)
+  const { rerender } = await render(<ExerciseMotion sky source={{ uri: 'https://c.test/start.jpg' }} onError={jest.fn()} className="h-64" />)
+  expect(blend()).toBeTruthy()
+  await rerender(<ExerciseMotion sky own source={{ uri: 'file:///mine.jpg' }} onError={jest.fn()} className="h-64" />)
+  expect(blend()).toBeUndefined()
+})

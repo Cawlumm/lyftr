@@ -5,6 +5,7 @@ import Home from '../../app/(tabs)/index'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import { startProgramDay } from '../lib/startProgramDay'
 import { client, useAuthStore, useServerStore, useSettingsStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from '../lib/lyftr'
+import { WEEK_WORKOUTS } from '../components/dashboard/week'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
@@ -62,7 +63,7 @@ describe('Home', () => {
     expect(screen.queryByLabelText(/sets planned/)).toBeNull()
     expect(screen.getByText('Food')).toBeTruthy()
     expect(screen.getByText('Body weight')).toBeTruthy()
-    expect(screen.queryByText('kcal')).toBeNull()
+    expect(screen.queryByText('kcal eaten')).toBeNull()
     expect(useTrainingHistory.getState().finished).toBe(0)
   })
 
@@ -70,7 +71,7 @@ describe('Home', () => {
     settings({ calorie_target: 2000 })
     serve({ workouts: [1, 2, 3].map(done), ate: [{ date: daysAgoStr(1) }] })
     await render(<Home />)
-    expect(await screen.findByText('kcal')).toBeTruthy()
+    expect(await screen.findByText('kcal eaten')).toBeTruthy()
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Body weight')).toBeTruthy()
   })
@@ -135,7 +136,8 @@ describe('Home and a workout on its way to the server', () => {
     lists.workouts.mockReturnValue(new Promise((r) => { answer = r }))
     lists.programs.mockResolvedValue([{ ...two, current_day_index: 1 }])
     await queue([])
-    expect(lists.workouts).toHaveBeenCalledTimes(2)
+    // Home's own two reads. The goal plans read the longer list beside it, to see what was done.
+    expect(lists.workouts.mock.calls.filter(([asked]) => asked?.limit === WEEK_WORKOUTS)).toHaveLength(2)
     oneDone()
     await act(async () => answer([listed]))
     await waitFor(oneDone)

@@ -6,14 +6,17 @@
     "version": "0.0.0-dev",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#070d1a",
+    "backgroundColor": "#A9D8F7",
     "icon": "./assets/icon.png",
+    "locales": {
+      "es": "./locales/es.json"
+    },
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "local.lyftr.app",
+      "bundleIdentifier": "com.yellowstapler.workout",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -27,7 +30,7 @@
       },
       "infoPlist": {
         "NSCameraUsageDescription": "Lyftr uses the camera to scan food barcodes and to take a picture for an exercise you created.",
-        "NSPhotoLibraryAddUsageDescription": "Lyftr saves a picture to your photos when you choose Save Image while sharing your year recap.",
+        "NSPhotoLibraryAddUsageDescription": "Lyftr saves a picture to your photos when you choose Save Image while sharing your training.",
         "NSLocalNetworkUsageDescription": "Lyftr connects to your self-hosted Lyftr server on your local network.",
         "NSSupportsLiveActivities": true,
         "NSAppTransportSecurity": {
@@ -57,12 +60,14 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-secure-store", { "configureAndroidBackup": false }],
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      ["expo-secure-store", { "configureAndroidBackup": false, "faceIDPermission": false }],
       "./plugins/withPhoneBackup",
       [
         "expo-camera",
         {
           "cameraPermission": "Lyftr uses the camera to scan food barcodes and to take a picture for an exercise you created.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
@@ -77,10 +82,14 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
+          "image": "./assets/splash-mark.png",
+          "imageWidth": 112,
           "resizeMode": "contain",
-          "backgroundColor": "#1B2A4A"
+          "backgroundColor": "#A9D8F7",
+          "dark": {
+            "image": "./assets/splash-mark-dark.png",
+            "backgroundColor": "#14305A"
+          }
         }
       ],
       "expo-font",

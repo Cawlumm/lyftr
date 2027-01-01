@@ -1,31 +1,36 @@
 import { useState } from 'react'
-import { Image, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  acceptOffer, activeSessionExercisesForDay, dayLabel, dayOffer, fillFromLast, nextPlannedDay, plannedLifts, sessionTitle, shortExerciseName, todayStr, useTranslation, weightShort,
-  workoutDay, type PlannedLift, type Program, type ProgramDay,
+  acceptOffer, activeSessionExercisesForDay, dayLabel, dayOffer, isDayStartable, nextPlannedDay, plannedLifts, sessionTitle, todayStr, todaysDay, useTranslation, weightShort,
+  workoutDay, type Program, type ProgramDay,
 } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton, interactive, linkProps, Screen, SearchField } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
 import { BookOpen, ChevronDown, Play, Plus } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
+import { FreeRoutines } from '../pro/FreeCount'
 import { ProgramCard } from '../programs/ProgramCard'
 import { ProgramsSkeleton } from '../programs/ProgramsSkeleton'
 import { TrainHeader } from '../shell/TabHeader'
 import { useTabBarInset } from '../shell/barLayout'
 import { homeDay } from '../dashboard/week'
-import { lastTimesNow, useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { lastTimesNow, useLastSets, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { usePendingUploads, pendingAsWorkout } from '../../lib/pendingUploads'
+import { makeCurrent } from '../../lib/currentProgram'
 import { usePickedDay } from '../../lib/pickedDay'
 import { startEmptyWorkout, startProgramDay } from '../../lib/startProgramDay'
+import { sessionFor, useWeekPrograms } from '../../shop/fit'
+import { goals } from '../../shop/goals'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { EditNotices } from './EditNotices'
-import { LiftThing } from './LiftThing'
+import { LiftRow } from './LiftRow'
 import { TextLink } from './TextLink'
+import { useSuggestionsLeft } from '../../shop/free'
 import { useOffer } from './useOffer'
-import { liftFigures, weightText } from './words'
+import { weightText } from './words'
 import { usePlan } from './usePlan'
 
 // Programs are searched once there are too many to see at once.
@@ -39,22 +44,22 @@ export function Plan() {
   const barInset = useTabBarInset()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
-  const window = useWindowDimensions()
   const unit = useDisplayUnit()
   const wUnit = weightShort(unit)
   const settings = useSettingsStore((s) => s.settings)
   const sessionName = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
   // Read so that "last time" arriving redraws what Start would fill in.
   useLastSets((s) => s.last)
-  const bests = useBests((s) => s.bests)
   const pending = usePendingUploads()
   const { programs, recent, replace, reload, error } = usePlan()
   const today = todayStr()
   const trained = [...(recent ?? []).map((r) => r.day), ...pending.map((e) => workoutDay(pendingAsWorkout(e)))]
   const { picked: chosen } = usePickedDay(trained, today)
   const offer = useOffer(replace)
+  const tipsLeft = useSuggestionsLeft()
   const [search, setSearch] = useState('')
   const [picking, setPicking] = useState(false)
+  const { programs: thisWeek, perWeek } = useWeekPrograms(programs ?? [])
 
   if (!programs && !error) return <ProgramsSkeleton />
 
@@ -76,16 +81,17 @@ export function Plan() {
   }
 
   const queued = pending.map((e) => e.payload)
-  const next = nextPlannedDay(programs, queued)
+  const next = nextPlannedDay(thisWeek, queued)
   const program = next?.program
   const day: ProgramDay | undefined = next?.day
   const taken = offer.taken && offer.taken.dayId === day?.id ? offer.taken : null
   const shownDay = day && taken ? acceptOffer(day, taken.setIds) : day
-  const fill = (d: ProgramDay) => fillFromLast(activeSessionExercisesForDay(d), lastTimesNow())
+  const fill = (d: ProgramDay) => sessionFor(d, activeSessionExercisesForDay(d), lastTimesNow())
   const lifts = shownDay ? plannedLifts(fill(shownDay), taken ? plannedLifts(fill(day!)) : undefined) : []
-  const waiting = day ? dayOffer(day) : null
+  // A changed day is this week's own: the plan's new weights are not put on it.
+  const waiting = day && !('covers' in day) ? dayOffer(day) : null
 
-  const state = homeDay({ trained, daysPerWeek: settings.days_per_week, today, picked: chosen })
+  const state = homeDay({ trained, daysPerWeek: perWeek(settings.days_per_week), today, picked: chosen })
   const off = day && 'on' in state ? state : null
   const name = day ? dayLabel(day, day.order_index) : ''
 
@@ -143,49 +149,21 @@ export function Plan() {
     </View>
   )
 
-  const liftRow = (l: PlannedLift, i: number) => {
-    const [amount, weight] = liftFigures(l, wUnit, t as never)
-    const href = `/workouts/exercise/${l.exerciseId}`
-    const was = l.was !== undefined && wUnit ? weightText(l.was, wUnit) : ''
-    return (
-      <Pressable
-        key={`${l.exerciseId}:${i}`}
-        {...linkProps(href, () => router.navigate(href as never))}
-        accessibilityLabel={[l.name, amount, weight, was ? t('train.was', { weight: was }) : ''].filter(Boolean).join(', ')}
-        className={`min-h-[64px] flex-row items-center gap-3 py-2 active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
-      >
-        <LiftThing
-          start
-          // A narrow phone gives the names the room.
-          scale={window.width < 360 ? 0.72 : 1}
-          picture={l.picture} lbs={l.weight} unit={unit} settings={settings}
-          heaviest={bests?.find((b) => b.exercise_id === l.exerciseId)?.heaviest ?? 0}
-        />
-        <View className="min-w-0 flex-1">
-          <AppText variant="subheading" className="text-[16.5px] leading-[20px]">{shortExerciseName(l.name)}</AppText>
-          <AppText variant="bodySemibold" color="secondary" className="text-[15px]">
-            {amount}
-            {weight ? ' · ' : ''}
-            {was ? <AppText variant="bodySemibold" color="secondary" className="text-[15px] line-through opacity-70">{was}  </AppText> : null}
-            {weight}
-          </AppText>
-        </View>
-      </Pressable>
-    )
-  }
-
-  const offerLine = waiting && program && day?.id != null ? (
+  const offerLine = waiting && program && day?.id != null && (taken || tipsLeft !== 0) ? (
     <View className="mt-3 min-h-[56px] flex-row items-center gap-3 rounded-full bg-surface-muted py-1 pl-4 pr-5">
       <Image source={PLATE} accessible={false} aria-hidden style={{ width: 32, height: 44 }} resizeMode="contain" />
-      <AppText variant="bodySemibold" className="min-w-0 flex-1" accessibilityLiveRegion="polite">
+      <View className="min-w-0 flex-1">
+      <AppText variant="bodySemibold" accessibilityLiveRegion="polite">
         {taken ? t('train.putDone')
           : waiting.more !== null && wUnit ? t('train.ready', { count: waiting.lifts, more: weightText(waiting.more, wUnit) })
             : t('train.readyMore', { count: waiting.lifts })}
       </AppText>
+      {tipsLeft !== null && !taken ? <AppText variant="caption">{t('pro.free.tips', { count: tipsLeft })}</AppText> : null}
+      </View>
       {taken?.sent ? null : (
         <TextLink
           title={t(taken ? 'train.undo' : 'train.putOn')}
-          onPress={taken ? offer.undo : () => { haptic.commit(); offer.put({ programId: program.id, dayId: day.id!, setIds: waiting.setIds }) }}
+          onPress={taken ? offer.undo : () => { haptic.commit(); offer.put({ programId: program.id, dayId: day.id!, setIds: waiting.setIds, lifts: waiting.lifts }) }}
         />
       )}
     </View>
@@ -194,6 +172,7 @@ export function Plan() {
   const workoutDays = (program?.days ?? []).filter((d) => !d.is_rest_day)
   const at = day ? workoutDays.findIndex((d) => d.id === day.id) + 1 : 0
   const others = programs.filter((p) => p.id !== program?.id)
+  const weekOf = new Map(thisWeek.map((p) => [p.id, p]))
   const found = others.filter((p) => p.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
 
   const todayPart = program && day ? (
@@ -216,7 +195,7 @@ export function Plan() {
           {t(off.mode === 'dayOff' ? 'train.dayOff' : off.mode === 'doneToday' ? 'train.doneToday' : 'train.weekDone')}
         </AppText>
       ) : null}
-      <View className={off && sessionName === null ? 'mt-3' : 'mt-1'}>{lifts.map(liftRow)}</View>
+      <View className={off && sessionName === null ? 'mt-3' : 'mt-1'}>{lifts.map((l, i) => <LiftRow key={`${l.exerciseId}:${i}`} lift={l} href={`/workouts/exercise/${l.exerciseId}`} />)}</View>
       {offerLine}
       {offer.error ? <AppText variant="body" color="error" role="alert" className="mt-2">{offer.error}</AppText> : null}
     </View>
@@ -230,11 +209,13 @@ export function Plan() {
     />
   ) : null
 
+  // Under the list of routines, where a new one is thought of. Not while a search leaves some of them out.
+  const free = search.trim() ? null : <FreeRoutines routines={programs} onceBegun className="mt-5" />
   const rest = others.length ? (
     <View className="mt-6 gap-1">
       {program ? <AppText variant="heading">{t('train.other')}</AppText> : null}
       {programs.length >= SEARCH_FROM ? <SearchField value={search} onChangeText={setSearch} placeholder={t('programs.list.searchPlaceholder')} /> : null}
-      {found.map((p: Program) => <ProgramCard key={p.id} program={p} onPress={() => router.push(`/programs/${p.id}`)} onDeleted={() => { void reload() }} />)}
+      {found.map((p: Program) => <ProgramCard key={p.id} program={p} week={weekOf.get(p.id)} onPress={() => router.push(`/programs/${p.id}`)} onDeleted={() => { void reload() }} onMakeCurrent={program && isDayStartable(todaysDay(p)) ? () => { haptic.commit(); void makeCurrent(p).then(reload) } : undefined} />)}
       {!found.length ? <AppText variant="body" color="secondary">{t('programs.list.empty.title')}</AppText> : null}
     </View>
   ) : null
@@ -249,6 +230,7 @@ export function Plan() {
       >
         <View className="gap-3 pt-4">
           {header}
+          {goals ? <goals.TrainCard /> : null}
           <EditNotices />
           {wide ? (
             <View className="flex-row items-start gap-14">
@@ -256,10 +238,10 @@ export function Plan() {
                 {todayPart}
                 <View className="mt-4 max-w-[380px]">{button}</View>
               </View>
-              <View className="min-w-0 flex-1">{rest}</View>
+              <View className="min-w-0 flex-1">{rest}{free}</View>
             </View>
           ) : (
-            <View>{todayPart}{rest}</View>
+            <View>{todayPart}{rest}{free}</View>
           )}
         </View>
       </ScrollView>

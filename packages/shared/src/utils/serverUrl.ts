@@ -68,12 +68,17 @@ export const isMixedContentBlocked = (serverUrl: string): boolean => {
   }
 }
 
+// A Tailscale address (100.64.0.0/10): what goes there is encrypted by the network itself.
+const TAILNET = /^http:\/\/100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(:\d+)?$/
+
 // The hosted-service address a build may offer. Anything that is not https (or loopback,
 // for local testing) reads as "no cloud": a plain-http cloud would carry every credential
 // in the clear. The caller passes the build-time value; this module never reads env.
-export const cloudServerUrl = (raw: string | undefined | null): string => {
+// `tailnet` is for a development build only: it lets a phone reach a test server on a laptop by its
+// Tailscale address (scripts/run-shop-test.sh).
+export const cloudServerUrl = (raw: string | undefined | null, { tailnet = false }: { tailnet?: boolean } = {}): string => {
   const url = normalizeServerUrl(raw ?? '')
   if (!url) return ''
-  if (url.startsWith('https://')) return url
+  if (url.startsWith('https://') || (tailnet && TAILNET.test(url))) return url
   return isInsecureServerUrl(url) ? '' : url
 }

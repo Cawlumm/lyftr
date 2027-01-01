@@ -1,28 +1,24 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
-import { router, useFocusEffect } from 'expo-router'
+import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { AppText, Button, Card } from '../ui'
+import { useBackupDue } from './useBackupDue'
 
 // A quiet card under Home's lines, never a pop-up, and not while a workout runs. When it is due is
 // the phone's own rule (phone/client.ts).
 export function BackupReminder() {
   const { t } = useTranslation()
   const training = useWorkoutSession((s) => !!s.session)
-  const [due, setDue] = useState(false)
-
   // Asked again on every return: a file may have been saved meanwhile.
-  useFocusEffect(useCallback(() => {
-    let gone = false
-    backupFiles?.due().then((yes) => { if (!gone) setDue(yes) }).catch(() => {})
-    return () => { gone = true }
-  }, []))
+  const due = useBackupDue(true)
+  const [put, setPut] = useState(false)
 
-  if (!due || training) return null
+  if (!due || put || training) return null
   const notNow = () => {
-    setDue(false)
+    setPut(true)
     backupFiles!.later().catch(() => {})
   }
   return (

@@ -53,7 +53,7 @@ func smallUpload(t *testing.T) *readFlag {
 func TestProcessPhoto_GivesUpAfterTheWait(t *testing.T) {
 	holdDecoder(t, 20*time.Millisecond)
 	upload := smallUpload(t)
-	if _, _, err := processPhoto(context.Background(), upload); !errors.Is(err, ErrPhotoBusy) {
+	if _, _, err := processPhoto(context.Background(), upload, exercisePhotoRules); !errors.Is(err, ErrPhotoBusy) {
 		t.Fatalf("err = %v, want ErrPhotoBusy", err)
 	}
 	if upload.read {
@@ -66,7 +66,7 @@ func TestProcessPhoto_WaitsForItsTurn(t *testing.T) {
 	done := make(chan error, 1)
 	upload := smallUpload(t)
 	go func() {
-		_, _, err := processPhoto(context.Background(), upload)
+		_, _, err := processPhoto(context.Background(), upload, exercisePhotoRules)
 		done <- err
 	}()
 	select {
@@ -85,7 +85,7 @@ func TestProcessPhoto_LeavesWithItsRequest(t *testing.T) {
 	holdDecoder(t, 10*time.Second)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := processPhoto(ctx, smallUpload(t)); !errors.Is(err, ErrPhotoBusy) {
+	if _, _, err := processPhoto(ctx, smallUpload(t), exercisePhotoRules); !errors.Is(err, ErrPhotoBusy) {
 		t.Fatalf("err = %v", err)
 	}
 }

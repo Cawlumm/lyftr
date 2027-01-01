@@ -141,7 +141,7 @@ describe('the person', () => {
   it('says what it can do', () => {
     const info = phoneAt(temp('a.db')).info
     const off = Object.entries(info).filter(([, v]) => v === false).map(([k]) => k)
-    expect(off.sort()).toEqual(['custom_exercise_merge', 'custom_exercise_photos', 'data_import', 'demo_mode', 'invite_required', 'password_reset', 'registration_open', 'year_review'])
+    expect(off.sort()).toEqual(['custom_exercise_merge', 'custom_exercise_photos', 'data_import', 'demo_mode', 'invite_required', 'password_reset', 'phone_photos', 'registration_open', 'shop_closed', 'year_review'])
     expect(info.version).toBe('9.9.9')
   })
 })
@@ -151,6 +151,7 @@ describe('every call of the client', () => {
     'userAPI.me', 'userAPI.getSettings', 'userAPI.updateSettings',
     'exerciseAPI.list', 'exerciseAPI.get', 'exerciseAPI.create', 'exerciseAPI.update', 'exerciseAPI.archive',
     'exerciseAPI.unarchive', 'exerciseAPI.setTrackingType', 'exerciseAPI.clearTrackingType',
+    'exerciseAPI.deletePhoto', 'exerciseAPI.photo',
     'exerciseAPI.lastSets', 'exerciseAPI.getSummary', 'exerciseAPI.getProgress', 'exerciseAPI.getWorkouts',
     'statsAPI.bests',
     ...['summaries', 'summary', 'list', 'get', 'create', 'update', 'delete', 'updateInfo', 'addSet', 'updateSet', 'removeSet']
@@ -162,6 +163,7 @@ describe('every call of the client', () => {
     ...['list', 'get', 'log', 'update', 'delete', 'stats', 'history', 'usual', 'deleteOwn', 'search', 'barcode']
       .map((n) => `foodAPI.${n}`),
     ...['list', 'create', 'delete'].map((n) => `savedFoodsAPI.${n}`),
+    'keptAPI.list', 'keptAPI.put',
     'exportAPI.download',
   ]
 

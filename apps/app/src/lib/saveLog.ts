@@ -1,4 +1,5 @@
 import { dayToInstant, foodInstant, utcOffsetMinutes, uuidV4, type FoodOutboxEntry, type LogOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
+import { peek } from '../components/mascot/peek'
 import { useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 import { runQueuedSave, type QueuedSave } from './queuedSave'
 
@@ -46,7 +47,10 @@ export async function saveWeightLog({ weight, notes, day, replaces, at }: Common
     ...identity(),
     payload: { weight, notes: notes?.trim() ?? '', ...fields },
   }
-  return save(entry, replaces)
+  const saved = await save(entry, replaces)
+  // Not for an entry put back (`at`). He takes no number: it looks the same for every one.
+  if (!at) peek('weighIn')
+  return saved
 }
 
 export async function saveFoodLog({ food, meal, day, replaces, at: eaten }: Common & {

@@ -18,6 +18,8 @@ interface Props {
   /** On the sky, at the left edge of the page: its glyph sits on the margin (the tap area stays inside
    *  it) and is dark enough to read there. */
   onSky?: boolean
+  /** The glyph's colour on a coloured ground, where the theme's cannot be read. */
+  color?: string
   className?: string
   /** For a caller that has to put focus back on the button after re-rendering it. */
   ref?: Ref<PressableInstance>
@@ -50,6 +52,7 @@ export function IconButton({
   size = 'sm',
   disabled = false,
   onSky = false,
+  color,
   className = '',
   ref,
 }: Props) {
@@ -77,9 +80,9 @@ export function IconButton({
       <View
         // The glyph's own box is moved 6px past the margin: that is the air a chevron carries in it.
         style={onSky ? { transform: [{ translateX: -(box.px - SKY_GLYPH) / 2 - 6 }] } : undefined}
-        className={`items-center justify-center ${box.cls} ${VARIANT[variant].bg} ${disabled ? '' : VARIANT[variant].hover} ${hit.inner}`}
+        className={`items-center justify-center ${box.cls} ${VARIANT[variant].bg} ${disabled || color ? '' : VARIANT[variant].hover} ${hit.inner}`}
       >
-        <Icon icon={icon} size={onSky ? SKY_GLYPH : size} color={iconColor[variant]} />
+        <Icon icon={icon} size={onSky ? SKY_GLYPH : size} color={color ?? iconColor[variant]} />
       </View>
     </Pressable>
   )

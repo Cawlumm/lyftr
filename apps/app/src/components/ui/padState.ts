@@ -28,6 +28,8 @@ export interface PadState {
   text: string | null
   /** The number that text made, as the field was given it (for a time, seconds from the digits). */
   of?: number
+  /** The last key would have made it more than its limit, and was not taken. */
+  over?: boolean
 }
 
 export interface PadSource {
@@ -64,16 +66,21 @@ export function createPad(source: PadSource) {
       if (store.getState().at === id) { pad.replace(); return }
       if (!source.get(id)) return
       before = null
-      store.setState({ at: id, text: null })
+      store.setState({ at: id, text: null, over: false })
     },
     close: () => {
       before = null
-      if (store.getState().at != null) store.setState({ at: null, text: null })
+      if (store.getState().at != null) store.setState({ at: null, text: null, over: false })
     },
     /** The number was changed some other way (a grip, plus or minus): the next key replaces it. */
     replace: () => {
       before = null
-      if (store.getState().text != null) store.setState({ text: null })
+      const { text, over } = store.getState()
+      if (text != null || over) store.setState({ text: null, over: false })
+    },
+    /** A real field says whether what was typed into it is over the limit. */
+    refuse: (over: boolean) => {
+      if (!!store.getState().over !== over) store.setState({ over })
     },
     key: (key: string) => {
       const at = field()
@@ -85,15 +92,16 @@ export function createPad(source: PadSource) {
       // A time's digits are turned into seconds here, once, and never back.
       const number = mode === 'clock' ? String(durationDigitsToSeconds(next)) : next
       const was = mode === 'clock' ? at.value : text ?? at.value
-      if (Number(number) > max || at.set(number) === false) return
+      if (Number(number) > max) { pad.refuse(true); return }
+      if (at.set(number) === false) return
       before = { text, value: was }
-      store.setState({ text: next, of: Number(number) })
+      store.setState({ text: next, of: Number(number), over: false })
     },
     undoKey: () => {
       const at = field()
       if (!at || !before) return
       at.set(before.value)
-      store.setState({ text: before.text, of: Number(before.value) })
+      store.setState({ text: before.text, of: Number(before.value), over: false })
       before = null
     },
     nextName: (): string | undefined => {

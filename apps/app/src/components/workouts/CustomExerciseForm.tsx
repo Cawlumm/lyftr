@@ -13,6 +13,7 @@ import {
 import { interactive, TOUCH_MIN } from '../ui/interaction'
 import { Sky } from '../ui/Sky'
 import { client, useServerInfo } from '../../lib/lyftr'
+import { useQueuedWords } from '../../lib/onPhone'
 import { cameraSupported, uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
 import { cancelExerciseCreate, hasExerciseCreate, resolveExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
@@ -71,6 +72,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const [nearMatches, setNearMatches] = useState<Exercise[]>([])
   const photosOn = customExercisePhotos(useServerInfo())
   const pickPhoto = usePhotoPicker()
+  const words = useQueuedWords()
   const [staged, setStaged] = useState<ExercisePhoto | null>(null)
   const [photoRemoved, setPhotoRemoved] = useState(false)
   const [pickError, setPickError] = useState('')
@@ -143,7 +145,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
       ? await client.exerciseAPI.uploadPhoto(ex.id, uploadPart(staged))
       : await client.exerciseAPI.deletePhoto(ex.id)
     finish(done)
-  }, t('exercises.custom.photo.uploadFailed'))
+  }, words.photoFailed)
 
   const save = useAsyncAction(async () => {
     const sent = steps.map(cleanStep).filter(Boolean)
@@ -185,7 +187,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
     replace: t('exercises.custom.photo.replace'), remove: t('exercises.custom.photo.remove'),
     choose: t('exercises.custom.photo.choose'), take: t('exercises.custom.photo.take'),
     sourceTitle: t('exercises.custom.photo.sourceTitle'), preview: t('exercises.custom.photo.preview'),
-    pending: t('exercises.custom.photo.pending'),
+    pending: words.photoPending,
   }
 
   const goBack = () => {
@@ -246,7 +248,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
       guard={guard}
       scrollRef={scrollRef}
       primary={{ label, onPress: submit, busy: save.busy, disabled: !ready, onDisabledPress: submit }}
-      error={saved ? (sendPhoto.error ? `${t('exercises.custom.photo.savedNoPhoto')} ${sendPhoto.error}` : null) : save.error || pointer}
+      error={saved ? (sendPhoto.error ? `${words.photoNotSaved} ${sendPhoto.error}` : null) : save.error || pointer}
       footer={saved ? (
         <View className="flex-row gap-3">
           <Button className="flex-1" title={t('exercises.custom.photo.tryAgain')} loading={sendPhoto.busy} onPress={() => { void sendPhoto.run(saved) }} />
@@ -314,7 +316,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
           className={`flex-row items-center gap-3 py-2 active:opacity-70 ${interactive('hover:opacity-80')}`}
         >
           <View className="min-w-0 flex-1">
-            <AppText variant="subheading">{t('exercises.custom.form.rest')}</AppText>
+            <AppText variant="subheading">{t(photosOn ? 'exercises.custom.form.rest' : 'exercises.custom.form.restNoPhoto')}</AppText>
             <AppText variant="caption" color="secondary">{rest ? t('exercises.custom.form.canWait') : summary}</AppText>
           </View>
           <Fold size={20} color={colors.txMuted} />

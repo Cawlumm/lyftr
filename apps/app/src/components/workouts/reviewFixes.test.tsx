@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BackHandler } from 'react-native'
+import { BackHandler, Platform } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type Program } from '@lyftr/shared'
 import StartWorkout from '../../../app/(tabs)/workouts/start'
@@ -21,6 +21,7 @@ let mockPath = '/workouts/active'
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true, dismissTo: jest.fn() },
   usePathname: () => mockPath,
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
   Redirect: () => null,
 }))
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -182,7 +183,7 @@ it('a sheet\'s field stands inside the view that gives way to the keyboard', asy
 
 it('the finish page takes its own upload\'s answer, not another workout\'s', async () => {
   const ask = jest.spyOn(client.workoutAPI, 'summary').mockResolvedValue({ bests: [] } as never)
-  useFinished.getState().set({ first: false, name: 'Push A', recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, day: '2026-12-21', nextDayName: null, weighted: false, clientId: 'wednesday', bests: 1, plates: [], week: [], trained: null, weeksHeld: null } as Finished)
+  useFinished.getState().set({ first: false, name: 'Push A', recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all', missed: false }, day: '2026-12-21', nextDayName: null, weighted: false, clientId: 'wednesday', bests: 1, plates: [], week: [], trained: null, weeksHeld: null } as Finished)
   await render(<FinishScreen />)
   await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 7, clientId: 'monday' }))
   expect(ask).not.toHaveBeenCalled()
@@ -191,6 +192,8 @@ it('the finish page takes its own upload\'s answer, not another workout\'s', asy
 })
 
 it('the exercise sheet\'s pictures are in the sky\'s colours, as the picker\'s are', async () => {
+  // Only the web has the catalogue's photos.
+  jest.replaceProperty(Platform, 'OS', 'web')
   await render(<GymExercisesSheet open="list" exercises={[{ name: 'Bench Press', done: 0, total: 1, finished: false, imageUrl: 'https://x/a.jpg' }]} rowKeys={['1-1']} current={0} onJump={() => {}} onMove={() => {}} onClose={() => {}} onAdd={() => {}} onClosed={() => {}} />)
   expect(screen.getByTestId('sky-picture', { includeHiddenElements: true })).toBeTruthy()
 })

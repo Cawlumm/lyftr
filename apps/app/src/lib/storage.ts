@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { StorageAdapter, STORAGE_KEYS } from '@lyftr/shared'
+import { StorageAdapter, STORAGE_KEYS, underWay } from '@lyftr/shared'
 
 // The mobile StorageAdapter: on native, secrets (tokens + cached user) live in the
 // Keychain via SecureStore, non-secret prefs in AsyncStorage. On the web target
@@ -42,11 +42,9 @@ export const storage: StorageAdapter = {
     return value
   },
   set: async (key, value) => {
-    if (isSecure(key)) await inLine(key, () => write(key, value))
-    else await AsyncStorage.setItem(key, value)
+    await underWay(isSecure(key) ? inLine(key, () => write(key, value)) : AsyncStorage.setItem(key, value))
   },
   remove: async (key) => {
-    if (isSecure(key)) await inLine(key, () => SecureStore.deleteItemAsync(key))
-    else await AsyncStorage.removeItem(key)
+    await underWay(isSecure(key) ? inLine(key, () => SecureStore.deleteItemAsync(key)) : AsyncStorage.removeItem(key))
   },
 }

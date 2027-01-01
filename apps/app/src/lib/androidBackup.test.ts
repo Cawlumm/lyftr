@@ -35,6 +35,6 @@ it('both rule files take the database, and leave the sign-in tokens out', () => 
 
 it('secure-store writes no rules of its own over them', () => {
   const { expo } = require('../../app.json')
-  expect(expo.plugins).toContainEqual(['expo-secure-store', { configureAndroidBackup: false }])
+  expect(expo.plugins).toContainEqual(['expo-secure-store', expect.objectContaining({ configureAndroidBackup: false })])
   expect(expo.plugins).toContain('./plugins/withPhoneBackup')
 })

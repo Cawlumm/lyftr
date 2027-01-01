@@ -20,7 +20,11 @@ export function FoodPickRow({ food, taken, busy, noNumbers, onOpen, onTake }: {
 }) {
   const { t } = useTranslation()
   const { colors, accent, isDark } = useTheme()
-  const line = [food.brand, noNumbers ? t('food.add.noNumbers', { amount: amountText(food) }) : portionLine(food)].filter(Boolean).join(', ')
+  // With no serving of its own a food is taken by the 100 g, which is nobody's portion: the row says
+  // that this is what the plus adds.
+  const plain = /^100 (g|ml)$/.test(food.serving_size ?? '') && (food.servings || 1) === 1
+  const amount = noNumbers ? t('food.add.noNumbers', { amount: amountText(food) }) : portionLine(food)
+  const line = [food.brand, plain && !noNumbers ? t('food.add.plusAdds', { line: amount }) : amount].filter(Boolean).join(', ')
   return (
     <View className="min-h-[62px] flex-row items-center gap-3">
       <Pressable

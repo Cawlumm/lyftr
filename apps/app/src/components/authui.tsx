@@ -1,8 +1,10 @@
 import { ComponentProps, ReactNode, useEffect, useRef, useState } from 'react'
 import { View, Text, Pressable, Animated, Platform } from 'react-native'
 import { useMotion } from '../lib/useMotion'
+import { leaveField, watchField } from './mascot/attention'
 import { AlertCircle, Eye, EyeOff } from './ui/icons'
 import { useTheme } from '../theme/useTheme'
+import { semanticInk } from '../theme/theme'
 import { Link, type Href } from 'expo-router'
 import { interactive, PRESS, touchPad, touchTarget } from './ui/interaction'
 import { Field } from './ui/Field'
@@ -19,6 +21,11 @@ export function AuthField({ password, label, ...rest }: ComponentProps<typeof Fi
   const { t } = useTranslation()
   const [hide, setHide] = useState(!!password)
   const eye = touchTarget(20, 20)
+  // The one in the corner looks where this is typed, and shuts his eyes for a password.
+  const focused = useRef(false)
+  const length = useRef(String(rest.value ?? '').length)
+  const watch = (hidden = hide) => { if (focused.current) watchField(length.current, !!password, !hidden) }
+  useEffect(() => () => { if (focused.current) leaveField() }, [])
   return (
     <Field
       className="mt-4"
@@ -31,7 +38,7 @@ export function AuthField({ password, label, ...rest }: ComponentProps<typeof Fi
       autoCorrect={false}
       rightSlot={password ? (
         <Pressable
-          onPress={() => setHide((h) => !h)}
+          onPress={() => { setHide(!hide); watch(!hide) }}
           accessibilityRole="button"
           accessibilityLabel={hide ? t('auth.field.showPassword') : t('auth.field.hidePassword')}
           className={`${eye.outer} ${PRESS.control}`}
@@ -43,15 +50,18 @@ export function AuthField({ password, label, ...rest }: ComponentProps<typeof Fi
         </Pressable>
       ) : undefined}
       {...rest}
+      onFocus={(e) => { focused.current = true; watch(); rest.onFocus?.(e) }}
+      onBlur={(e) => { focused.current = false; leaveField(); rest.onBlur?.(e) }}
+      onChangeText={(v) => { length.current = v.length; watch(); rest.onChangeText?.(v) }}
     />
   )
 }
 
 // Boxed error alert — mirror of the web's `.alert-error` (soft error-tinted bg, error
-// border, AlertCircle icon). Text is errorSoft on dark but the stronger error red on
-// light, where errorSoft doesn't have enough contrast. Fades/slides in on appearance.
+// border, AlertCircle icon). Text is the theme's error ink, which reads on
+// both grounds. Fades/slides in on appearance.
 export function AuthError({ message }: { message: string }) {
-  const { isDark, brand } = useTheme()
+  const { isDark } = useTheme()
   const { base } = useMotion()
   const anim = useRef(new Animated.Value(0)).current
   useEffect(() => {
@@ -62,7 +72,7 @@ export function AuthError({ message }: { message: string }) {
       useNativeDriver: Platform.OS !== 'web',
     }).start()
   }, [message, anim, base])
-  const tint = isDark ? brand.errorSoft : brand.error
+  const tint = semanticInk[isDark ? 'dark' : 'light'].error
   return (
     <Animated.View
       accessibilityRole="alert"

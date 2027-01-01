@@ -16,11 +16,13 @@ import { WorkoutsSkeleton } from '../workouts/WorkoutsSkeleton'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { EditNotices } from './EditNotices'
-import { flushOutbox, useSettingsStore } from '../../lib/lyftr'
+import { flushOutbox, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { pendingAsWorkout, usePendingUploads } from '../../lib/pendingUploads'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { dayRange } from '../../lib/dayRange'
 import { readHistory } from '../../lib/historyRows'
+import { useSuggestionsLeft } from '../../shop/free'
+import { useOnNewDay } from '../../lib/newDay'
 import { useOnReceived } from '../../lib/received'
 import { storage } from '../../lib/storage'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -61,6 +63,8 @@ export function History() {
   const barInset = useTabBarInset()
   const { t } = useTranslation()
   const words = useQueuedWords()
+  const tipsLeft = useSuggestionsLeft()
+  const running = useWorkoutSession((s) => s.session !== null)
   const { accent } = useTheme()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
@@ -124,6 +128,7 @@ export function History() {
     reload()
   }, [reload]))
   useOnReceived(reload)
+  useOnNewDay(reload)
 
   // Which query the rows on screen answer. Keeping the previous results while a new search runs is
   // right until that search fails: then they are a different query's answer, and the error takes
@@ -195,7 +200,7 @@ export function History() {
         onDismiss={clearOutcome}
       />
     ) : outcome.kind === 'saved' ? (
-      outcome.progression ? (
+      outcome.progression && tipsLeft !== 0 ? (
         <Toast
           variant={outcome.progression.is_pr ? 'warning' : 'success'}
           icon={outcome.progression.is_pr ? Award : TrendingUp}
@@ -288,6 +293,14 @@ export function History() {
           ListEmptyComponent={
             loading ? undefined : listError ? (
               <ErrorState title={t('workouts.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
+            ) : running && !debouncedSearch ? (
+              <EmptyState
+                icon={Dumbbell}
+                pose="mascotPlate"
+                title={t('workouts.list.empty.titleRunning')}
+                subtitle={t('workouts.list.empty.runningHint')}
+                action={<Button title={t('workouts.page.backToRunning')} onPress={() => { useWorkoutSession.getState().openGym(); router.navigate('/workouts/active') }} />}
+              />
             ) : (
               <EmptyState
                 icon={Dumbbell}

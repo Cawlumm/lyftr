@@ -13,7 +13,7 @@ import {
 import { programView, type ProgramDoc } from '../programDoc'
 import { programRounds } from '../programRounds'
 import { resolveSuggestions, stageSuggestions, type LoggedExercise } from '../suggestions'
-import { workoutLink } from '../workoutLink'
+import { coveredDays, workoutLink } from '../workoutLink'
 
 export interface SeriesInput {
   exercises: string[] // "id|tracking type"
@@ -26,6 +26,7 @@ interface Workout {
   tz_offset_minutes?: number
   program_id?: number
   program_day_id?: number
+  covered_day_ids?: number[]
   program_day_dropped?: boolean
   exercises?: LoggedExercise[]
 }
@@ -132,14 +133,15 @@ function newWorld(input: SeriesInput) {
         return { change: programChangeAnswer(next.program, workouts, next.changedDayIds, exerciseOf) }
       }
       case 'workout': {
-        const { program_id, program_day_id, ...body } = step.request as Workout
+        const { program_id, program_day_id, covered_day_ids, ...body } = step.request as Workout
         const named = find(program_id)
         const id = ++counters.workout
         // The sets still for workouts to say, before this one is judged against them.
         const open = new Set(named?.days.filter((d) => !d.is_rest_day).flatMap((d) => d.exercises).flatMap((r) => r.sets)
           .filter((s) => !s.weight_cleared && (!(s.target_weight > 0) || owned(s))).map((s) => s.id))
         const staged = stageSuggestions(named, workouts, { program_id, exercises: body.exercises })
-        workouts = [...workouts, { ...body, id, ...workoutLink({ program_id, program_day_id }, named) }]
+        const link = workoutLink({ program_id, program_day_id }, named)
+        workouts = [...workouts, { ...body, id, ...link, covered_day_ids: coveredDays({ covered_day_ids }, link, named) }]
         if (staged.program) keep(staged.program)
         for (const s of (body.exercises ?? []).flatMap((e) => e.sets ?? [])) {
           const set = s.program_set_id

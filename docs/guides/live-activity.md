@@ -264,9 +264,9 @@ discarding remove it. Every call also takes a delivered alert off the screen. Th
 of our own and no second copy of the end.
 
 - **With the app open there is only the haptic.** `RestOverHaptic` in `WorkoutSessionLayer`, which
-  is mounted over every screen of the app, fires `haptic.restOver()`. The system shows no banner
-  with the app in front, because the app sets no presentation for notifications. A library that
-  installs a notification delegate would change that: check this again if one is added.
+  is mounted over every screen of the app, fires `haptic.restOver()`. Nothing is shown with the app
+  in front: see "One place for notifications" below for why that still holds with a library that
+  installs a notification delegate.
 - **With the app away it is a vibration, not a noise.** Outside the app iOS lets an app vibrate
   the phone only through a notification, and a notification vibrates as part of its sound. So the
   default names a sound file that holds silence (`lyftr-rest-silent.wav`, written by
@@ -279,6 +279,10 @@ of our own and no second copy of the end.
 - **It leaves the screen when it is answered:** a press on the card and a tick in the app go
   through `RestAlarm.sync`, which removes delivered ones; opening the app removes it too (the
   module listens for the app becoming active).
+- **Nothing goes off until the person has chosen**: "Turn on", or a pick in Settings
+  (`restAlertInForce`). A permission given to something else (the goal reminder, or by default up to
+  Android 12) is not that choice, and the offer is still made. Whoever had allowed the iPhone's
+  alert before choices were kept counts as having chosen; that look is taken once.
 - **The person's choice** is "When a rest ends" in Settings (`RestAlertRow`): Vibrate (the
   default), With sound (the vibration and the phone's own sound), Off. It is kept on the phone (`stores/restAlert.ts` in
   `@lyftr/shared`) and rides in the snapshot as `rest_alert`, so native has it with JavaScript
@@ -291,7 +295,7 @@ of our own and no second copy of the end.
   (`RestBuzzOffer`). Someone who set up before the page existed meets it at their first rest.
   Once the system's question has been answered neither appears. Neither blocks: the setup page
   carries out the choice made on the plan whichever way it is answered. Native never asks by
-  itself. iPhone only: on Android and the web there is no alert yet, and both are skipped.
+  itself. The web has no alert, and both are skipped there.
 - It is marked time-sensitive. That breaks through a Focus only in a build that has the
   entitlement `com.apple.developer.usernotifications.time-sensitive`, which `app.config.js` adds
   when the build's environment has `LYFTR_TIME_SENSITIVE=1`. EAS's pages list it among the
@@ -302,6 +306,49 @@ of our own and no second copy of the end.
   through silence (AlarmKit) is not built.
 - `activity-alarm.json`, beside the snapshot, is what the system held after the last change, read
   back from it. Nothing outside the app can ask the system, so the simulator proof reads this.
+
+## The alert on Android
+
+`lib/restAlarm.ts`, through expo-notifications, under the same name `lyftr.rest-end`. The rule is
+the iPhone's: the end of the rest is the only clock (the session store's `restEndsAt`, which the
+snapshot's `rest.ends_at` is made from), and the choice is the same Vibrate / With sound / Off.
+A tick sets it, "+15 s" moves it, skip, pause, undo, finishing and discarding remove it. It is
+JavaScript, which is enough here: Android has no lock screen card, so a rest only changes while
+the app runs. A rest that runs out with the app away leaves its alert to arrive.
+
+- Two channels, `lyftr.rest-vibrate` and `lyftr.rest-sound`: Android fixes a channel's sound when
+  it is made, and from then on it is the person's to change in the phone's settings.
+- A notification with neither `sound` nor `vibrate` in its content is marked silent by the library
+  whatever the channel says, so both are set on the content too.
+- **It may be late.** The app declares no exact-alarm permission, so the library uses
+  `setAndAllowWhileIdle`: never early, and Android 12 and newer promise only "within one hour",
+  more under battery saver or Doze. Settings says so. Exact delivery needs `SCHEDULE_EXACT_ALARM`
+  (the person switches it on under "Alarms & reminders"; not granted on a fresh install from
+  Android 14) or `USE_EXACT_ALARM` (granted by itself, but Play allows it to alarm, timer and
+  calendar apps). Neither is added without the owner's yes.
+  https://developer.android.com/develop/background-work/services/alarms
+  https://support.google.com/googleplay/android-developer/answer/16558241
+
+## One place for notifications
+
+`lib/notifications.ts` (with a `.web.ts` twin) is the only file that imports expo-notifications:
+permission, scheduling, cancelling and taps. The iPhone's rest alert stays native, because
+`+15 s` and Skip on the lock screen move or remove it while JavaScript sleeps. Both live on the
+same `UNUserNotificationCenter`, and:
+
+- The library's `NotificationCenterManager` makes itself the centre's delegate at launch.
+  `RestAlarm.swift` sets no delegate and no categories, and it only adds and removes requests
+  under its own name, so neither side replaces anything of the other's.
+- With no JavaScript handler the delegate answers `willPresent` with `[]`, and Android presents
+  nothing in front: the same as before the library.
+- **Importing the library installs a default handler that shows banner, list and sound.**
+  `lib/notifications.ts` takes it off with `setNotificationHandler(null)` as it loads it. Never set
+  a handler of ours that answers "nothing": after 3 s without an answer the library shows the
+  notification. A guard test holds both.
+- The system has one permission for both, asked once. `lib/notificationPermission.ts` holds the one
+  answer the Settings rows show.
+- Push is off: the config plugin has `enableRemoteNotifications: false`, which keeps
+  `aps-environment` out of the entitlements (without the option, prebuild adds it).
 
 ## Build switches
 

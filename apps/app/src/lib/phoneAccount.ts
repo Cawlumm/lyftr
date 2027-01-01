@@ -1,6 +1,6 @@
 // The account the phone's data is kept in step with. Null with the phone switch off and on a build
 // that names no hosted service, so whatever offers it is absent then (docs/guides/sync.md).
-import { hostedUrl, phoneData, useAuthStore, useBests, useLastSets, useSettingsStore, useTrainingHistory, useUsualFood } from './lyftr'
+import { hostedUrl, phoneData, refreshServerInfo, useAuthStore, useBests, useLastSets, useSettingsStore, useTrainingHistory, useUsualFood } from './lyftr'
 import { noteHistoryChange } from './historyChanges'
 import { isForeground } from './outboxTriggers'
 import { tellReceived } from './received'
@@ -27,3 +27,8 @@ export const phoneAccount = phoneData && hostedUrl
     inUse: () => useAuthStore.getState().place === 'phone',
   })
   : null
+
+// The screens ask whoever answers for what it can do, and the phone's answer on photos is the service's.
+phoneAccount?.use.subscribe((now, before) => {
+  if (now.photosOn !== before.photosOn) void refreshServerInfo()
+})

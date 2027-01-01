@@ -76,6 +76,22 @@ The later moment stands, so **only what the person did may take a new one.** Wha
 - Settings has one line for all of it (`BackedUpLine.tsx`).
 - `LYFTR_API=/path/to/lyftr-api npx jest src/phone/account` (in `packages/shared`) runs the account's tests against a built server, which it kills and puts back from a copy. Without the variable they run against a stand-in.
 
+## Photos
+
+A photo of an own exercise is two things: a document of the kind `photo` (`{exercise, photo_id}`), which syncs like any other, and a picture, which does not. `packages/shared/src/phone/photos.ts` is the only home of these rules; the files are `apps/app/src/phone/photoFiles.ts`.
+
+- **Not a field of the exercise.** An older app writes an exercise anew when it is edited and would drop the field. It keeps a document of a kind it does not know.
+- One document an exercise, its uid made from the exercise's, so of two phones the later edit stands. Removing a photo deletes the document. Replacing makes a new id: **the picture under an id never changes.**
+- **The document goes up first, then the picture.** A phone that deletes pictures no document names would otherwise take one on its way from another phone. For the same reason it asks for the list first, makes a full visit, and only then deletes; and not at all when that visit had trouble, or while a photo or exercise changed here is unsent.
+- **Photos have a run, a pause and a count of failures of their own** (`account.ts`, `photosNow`). One that cannot go keeps no workout from its account, and is no `problem` of the account.
+- The pictures lie beside the database (`lyftr-photos/`), not in it: Android's own backup takes 25 MB at most. So a phone put back from that backup fetches them from the account.
+- A picture comes down when a screen asks for it, the small one for a list, and stays. Lists never wait for it.
+- After a new `epoch` a phone lists what the server has and sends again what it holds.
+- Whether the service takes photos is asked for (`/info`, `phone_photos`) and kept. Without it the option is hidden, and what is there can still be seen and removed.
+- A picture not sent yet counts as waiting, so signing out warns. One the service cannot read is not sent again until the person asks; one there was no room for also goes once a photo was removed. An upload that only half arrived is answered with `PHOTO_BUSY`, never `PHOTO_INVALID`.
+- **The backup file names a photo and does not hold it.** The backup page says so, and so does signing out when a file is all that can be saved.
+- Nobody has a photo whose phone was lost between the document and the picture. The screen then says that the photo is not on this phone yet.
+
 ## What the server must hold to
 
 - **`phonesync.Store` is all that may depend on a database.** `contract_test.go` says what each side must do and runs against all of them. A new side is added to `eachStore` first.

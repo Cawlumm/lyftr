@@ -22,7 +22,8 @@ export function useBuildPlan(onBuilt: (program: Program) => void) {
     } as Answers
     setFailure(null)
     try {
-      onBuilt(await buildStarterPlan(starterRequest(answers, clientId.current), null, () => {}))
+      const plan = await buildStarterPlan(starterRequest(answers, clientId.current), null, () => {})
+      onBuilt(plan)
     } catch (cause) {
       setFailure({ cause })
       throw cause

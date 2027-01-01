@@ -109,7 +109,7 @@ it('says an offer is sent once its save is out, so no Undo is offered over it', 
   jest.useFakeTimers()
   jest.spyOn(client.programAPI, 'resolveSuggestions').mockReturnValue(new Promise(() => {}) as never)
   const { result } = await renderHook(() => useOffer(() => {}))
-  await act(async () => { result.current.put({ programId: 3, dayId: 1, setIds: [1] }) })
+  await act(async () => { result.current.put({ programId: 3, dayId: 1, setIds: [1], lifts: 1 }) })
   expect(result.current.taken?.sent).toBeFalsy()
   await act(async () => { jest.advanceTimersByTime(OFFER_UNDO_MS) })
   expect(result.current.taken?.sent).toBe(true)

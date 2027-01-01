@@ -263,7 +263,7 @@ func (s *ThumbStore) make(ctx context.Context, id, stored, dest string) error {
 // Thumbnail scales an encoded image so its shorter side is ThumbEdge (never up) and returns
 // it as JPEG. Transparency is flattened onto white, which is what a JPEG cannot hold.
 func Thumbnail(src []byte) ([]byte, error) {
-	return renderJPEG(src, maxSourcePixels, 0, thumbQuality, func(w, h int) (int, int) {
+	return renderJPEG(src, maxSourcePixels, 0, thumbQuality, 0, func(w, h int) (int, int) {
 		short := min(w, h)
 		if short > ThumbEdge {
 			return w * ThumbEdge / short, h * ThumbEdge / short
@@ -272,14 +272,20 @@ func Thumbnail(src []byte) ([]byte, error) {
 	})
 }
 
+const (
+	qualityStep   = 10
+	lowestQuality = 35
+)
+
 // errImageTooBig: the header claims more pixels (or a longer side) than the caller allows.
 var errImageTooBig = errors.New("image is too large to decode")
 
 // renderJPEG is the one decode-cap-scale-flatten-encode pipeline: thumbnails and uploaded
 // photos both go through it. The header is read first (DecodeConfig), so a decompression bomb
 // is refused before any pixel is allocated. Re-encoding from pixels is also what drops EXIF
-// and every other metadata segment. maxSide of 0 means no per-side cap.
-func renderJPEG(src []byte, maxPixels int64, maxSide, quality int, size func(w, h int) (int, int)) ([]byte, error) {
+// and every other metadata segment. maxSide of 0 means no per-side cap. maxBytes, if not 0, is the most
+// the answer may take: the quality is lowered in steps until it fits.
+func renderJPEG(src []byte, maxPixels int64, maxSide, quality, maxBytes int, size func(w, h int) (int, int)) ([]byte, error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil {
 		return nil, err
@@ -310,14 +316,27 @@ func renderJPEG(src []byte, maxPixels int64, maxSide, quality int, size func(w, 
 	b = img.Bounds()
 	dst := image.NewRGBA(image.Rect(0, 0, max(w, 1), max(h, 1)))
 	xdraw.Draw(dst, dst.Bounds(), image.NewUniform(color.White), image.Point{}, xdraw.Src)
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Over, nil)
+	if b.Dx() == dst.Bounds().Dx() && b.Dy() == dst.Bounds().Dy() {
+		// The kernel at 1:1 changes nothing and would still take its buffer, 80 MB for a 1600 px square.
+		xdraw.Draw(dst, dst.Bounds(), img, b.Min, xdraw.Over)
+	} else {
+		xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Over, nil)
+	}
 	out := orientRGBA(dst, orient)
 
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: quality}); err != nil {
-		return nil, err
+	for {
+		if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: quality}); err != nil {
+			return nil, err
+		}
+		if maxBytes == 0 || buf.Len() <= maxBytes {
+			return buf.Bytes(), nil
+		}
+		if quality -= qualityStep; quality < lowestQuality {
+			return nil, fmt.Errorf("%w: over %d bytes as a JPEG", errImageTooBig, maxBytes)
+		}
+		buf.Reset()
 	}
-	return buf.Bytes(), nil
 }
 
 // halve shrinks a large source by halves while it stays at least w x h. CatmullRom's working

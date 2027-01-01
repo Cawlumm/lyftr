@@ -25,6 +25,7 @@ jest.mock('../../global.css', () => ({}), { virtual: true })
 jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: async () => {},
   hideAsync: async () => {},
+  setOptions: () => {},
 }))
 jest.mock('@expo-google-fonts/outfit/useFonts', () => ({ useFonts: () => [true, null] }))
 jest.mock('../components/auth/LaunchScreen', () => ({

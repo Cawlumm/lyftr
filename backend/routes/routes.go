@@ -8,6 +8,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
 	"github.com/Cawlumm/lyftr-backend/middleware"
+	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
@@ -20,11 +21,13 @@ var bodyLimits = map[string]int64{
 	"PUT /api/v1/workouts/:id":        4 << 20,
 	"POST /api/v1/programs":           4 << 20,
 	"PUT /api/v1/programs/:id":        4 << 20,
+	"PUT /api/v1/kept":                4 << 20,
 	"PUT /api/v1/exercises/:id/photo": 10 << 20,
 	"POST /api/v1/import/preview":     controllers.ImportBodyLimit,
 	"POST /api/v1/import":             controllers.ImportBodyLimit,
 	"POST /api/v1/restore":            controllers.MaxRestoreBytes,
 	"POST /api/v1/sync":               controllers.SyncBodyLimit,
+	"PUT /api/v1/phone-photos/:id":    stores.MaxPhoneUpload,
 }
 
 func Setup(r *gin.Engine, h *controllers.Handler) {
@@ -87,11 +90,20 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.PUT("me/email", h.ChangeEmail)
 		protected.DELETE("me", h.DeleteAccount)
 		protected.GET("me/sign-in", h.SignInMethods)
+		protected.GET("me/grant", h.MyGrant)
 		protected.DELETE("me/sessions", h.SignOutEverywhere)
 
 		// What the account's phones send each other. Off unless PHONE_SYNC is on.
 		if config.C.PhoneSync {
 			protected.POST("sync", h.Sync)
+			// The photos of their own exercises. Only a new one needs PHONE_PHOTOS: turning it off
+			// locks nobody out of the photos that are there.
+			if config.C.PhonePhotos {
+				protected.PUT("phone-photos/:id", h.PutPhonePhoto)
+			}
+			protected.GET("phone-photos", h.ListPhonePhotos)
+			protected.GET("phone-photos/:id", h.GetPhonePhoto)
+			protected.DELETE("phone-photos/:id", h.DeletePhonePhoto)
 		}
 
 		// Export: streams the whole account, so it outlives the server's write timeout
@@ -188,6 +200,10 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.DELETE("active-session", h.DeleteActiveSession)
 
 		// Programs
+		// What Pro keeps with the account (kept.go)
+		protected.GET("kept", h.ListKept)
+		protected.PUT("kept", h.PutKept)
+
 		protected.GET("programs", h.ListPrograms)
 		protected.POST("programs", h.CreateProgram)
 		protected.POST("programs/starter", h.CreateStarterProgram)

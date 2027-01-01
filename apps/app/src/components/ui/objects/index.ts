@@ -24,11 +24,12 @@ export const OBJECTS = {
 
 export type ObjectKey = keyof typeof OBJECTS
 
-/** What a set with no reps to count is drawn as, whatever its gear: a run is a shoe, a hold a mat.
+/** What a set with no reps to count is drawn as, whatever its gear: a run on foot is a shoe, a hold a mat.
  *  A hold or a carry with a weight keeps its gear (null), unless that is the body alone. */
 export function timedObject(type: TrackingType, bodyOnly: boolean): 'shoe' | 'bodyweight' | null {
   const asks = setInputs(type)
   if (asks.reps) return null
-  if (asks.distance) return 'shoe'
+  // A bike or a rower is a distance too, and no shoe: it keeps its gear.
+  if (asks.distance) return bodyOnly ? 'shoe' : null
   return !asks.weight || bodyOnly ? 'bodyweight' : null
 }

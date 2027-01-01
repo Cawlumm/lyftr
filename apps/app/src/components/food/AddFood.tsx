@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, View } from 'react-native'
+import { Platform, Pressable, ScrollView, View, type TextInputInstance } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
-  apiErrorMessage, entryToResult, formatBarcode, isNotFound, mealForHour, savedToResult, scaleServing, storedServingSize,
+  apiErrorMessage, entryToResult, formatBarcode, isBarcode, isNotFound, MAX_BARCODE, mealForHour, sameCode, savedToResult, scaleServing, storedServingSize,
   todayStr, useFavorites, useTranslation, type FoodLog, type FoodMeal, type FoodPortion, type FoodSearchResult,
   type UiMessage, uiMessage,
 } from '@lyftr/shared'
@@ -23,12 +23,14 @@ import { keepFood, say, useFoodNotice } from '../../lib/addFood'
 import { haptic } from '../../lib/haptics'
 import { client, useUsualFood } from '../../lib/lyftr'
 import { useOnPhone } from '../../lib/onPhone'
+import { noteScan, openPro, scannedToday, useScansLeft } from '../../shop/free'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
 import { FoodPickRow } from './FoodPickRow'
 import { FoodToast } from './FoodToast'
 import { OwnFoodForm } from './OwnFoodForm'
 import { PhotoCredit } from './PhotoCredit'
+import { ScansUsedSheet } from './ScansUsedSheet'
 import { kcalOf, whole } from './words'
 
 const LISTS = ['favorites', 'yesterday', 'mine'] as const
@@ -40,11 +42,12 @@ const unique = (foods: FoodPortion[]) => {
   const seen = new Set<string>()
   return foods.filter((f) => !seen.has(key(f)) && !!seen.add(key(f)))
 }
+// One row's food, for the tick: two of one name with other figures are two foods.
+const mark = (f: FoodPortion) => [key(f), f.barcode ?? '', f.serving_size ?? '', f.calories, f.protein, f.carbs, f.fat].join('\n')
 const portion = (r: FoodSearchResult) => scaleServing(r, 1) as FoodPortion
 // A packet held as the search row's 100 g (the plus takes that): its serving is not known yet.
 const servingUnread = (f: FoodPortion) => !!f.barcode && f.serving_quantity === 100 && /^100 (g|ml)$/.test(f.serving_size ?? '')
 const NUMBER = /^\d{1,5}([.,]\d+)?$/
-const BARCODE = /^\d{8,14}$/
 
 /** What was written down on this visit, so it can be taken back. */
 interface Added {
@@ -102,9 +105,35 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const [unknown, setUnknown] = useState<string | null>(null)
 
   const toList = () => setView(back.current)
+  const scansLeft = useScansLeft()
+  const [scansUsed, setScansUsed] = useState(false)
+  // Opened with the scanner, before it was known that none is left.
+  useEffect(() => {
+    if (view !== 'scan' || scansLeft !== 0) return
+    setView(back.current)
+    setScansUsed(true)
+  }, [view, scansLeft])
+  // The search field takes the number under the bars, for a packet that is not scanned.
+  const [byNumber, setByNumber] = useState(false)
+  const field = useRef<TextInputInstance>(null)
+  const typeNumber = () => {
+    back.current = 'list'
+    setView('list')
+    setLookup(null)
+    setAsked(null)
+    setQuery('')
+    setByNumber(true)
+  }
+  const toWords = () => { setByNumber(false); setQuery('') }
+  useEffect(() => {
+    if (!byNumber) return
+    // Once the scanner has slid away: its window takes a keyboard that comes earlier down with it.
+    const timer = setTimeout(() => field.current?.focus(), 450)
+    return () => clearTimeout(timer)
+  }, [byNumber])
   const term = query.trim()
-  const isNumber = NUMBER.test(term)
-  const isCode = BARCODE.test(term)
+  const isNumber = !byNumber && NUMBER.test(term)
+  const isCode = isBarcode(term)
   // On the phone the outside database is asked when the person says so, never while typing.
   const onPhone = useOnPhone()
   const [asked, setAsked] = useState<{ q: string } | null>(null)
@@ -114,7 +143,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   useEffect(() => {
     setResults([])
     setFailed(null)
-    if (!term || NUMBER.test(term) || BARCODE.test(term) || waiting) { setSearching(false); return }
+    if (!term || byNumber || NUMBER.test(term) || isBarcode(term) || waiting) { setSearching(false); return }
     let stale = false
     setSearching(true)
     const timer = setTimeout(() => {
@@ -124,7 +153,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
         .finally(() => { if (!stale) setSearching(false) })
     }, onPhone ? 0 : 300)
     return () => { stale = true; clearTimeout(timer) }
-  }, [term, asked, waiting, onPhone])
+  }, [term, asked, waiting, onPhone, byNumber])
 
   const lists = useMemo<Record<List, FoodPortion[]>>(() => {
     // A favourite is kept per serving; it is taken with the amount last had, when there is one.
@@ -184,18 +213,18 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const keep = async (food: FoodPortion, into: FoodMeal, on: string, own?: boolean) => {
     const { queued, undo } = await keepFood(food, { meal: into, day: on, own })
     haptic.success()
-    commit([...addedNow.current, { key: key(food), name: food.name, meal: into, calories: food.calories, queued, undo }])
+    commit([...addedNow.current, { key: mark(food), name: food.name, meal: into, calories: food.calories, queued, undo }])
     report(addedNow.current)
     // Left before the answer came: the day behind has read without it, and reads again.
     if (!here.current) useFoodNotice.getState().touch()
   }
-  const keepHeld = (food: FoodPortion) => held(key(food), () => keep(food, meal, day))
+  const keepHeld = (food: FoodPortion) => held(mark(food), () => keep(food, meal, day))
 
-  const taken = (f: FoodPortion) => added.some((a) => a.key === key(f))
+  const taken = (f: FoodPortion) => added.some((a) => a.key === mark(f))
   // The plus writes it down at once; a second tap takes it back.
   const toggle = (f: FoodPortion) => {
     haptic.select()
-    const last = [...addedNow.current].reverse().find((a) => a.key === key(f))
+    const last = [...addedNow.current].reverse().find((a) => a.key === mark(f))
     if (!last) { void keepHeld(f); return }
     void held(last.key, async () => {
       await last.undo()
@@ -240,15 +269,17 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
 
   const lookUp = async (code: string) => {
     toList()
+    if (byNumber) toWords()
     setUnknown(null)
     // A packet eaten before needs no asking.
-    const held = [...usual, ...lists.yesterday, ...lists.mine, ...lists.favorites].find((f) => f.barcode === code)
+    const held = [...usual, ...lists.yesterday, ...lists.mine, ...lists.favorites].find((f) => sameCode(f.barcode, code))
     const unread = !!held && servingUnread(held)
     if (onPhone && held && !unread) { setLookup(null); open(held, undefined, true); return }
+    if (!held && scansLeft === 0 && !scannedToday(code)) { setLookup(null); setScansUsed(true); return }
     setLookup({ code, error: null })
     try {
       const product = await client.foodAPI.barcode(code)
-      if (!product.no_numbers) open(portion(product), undefined, true)
+      if (!product.no_numbers) { if (!held) noteScan(code); open(portion(product), undefined, true) }
       else if (unread) open(held, undefined, true)
       else write(product.name)
       setLookup(null)
@@ -266,7 +297,15 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     setOwnStart({ name, calories })
     setView('own')
   }
-  const startScan = () => { haptic.select(); setUnknown(null); setView('scan') }
+  const startScan = () => {
+    haptic.select()
+    setUnknown(null)
+    if (scansLeft === 0) { setScansUsed(true); return }
+    if (byNumber) toWords()
+    setView('scan')
+  }
+  const searchByName = () => { closeAll(); toWords(); field.current?.focus() }
+  const scanWithPro = () => openPro('scans')
   const openAll = () => { haptic.select(); back.current = 'all'; setView('all') }
   const closeAll = () => { back.current = 'list'; setView('list') }
 
@@ -282,7 +321,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   }
 
   const row = (food: FoodPortion, k: string, onOpen = () => openHad(food), onTake = () => toggle(food), noNumbers = false) => (
-    <FoodPickRow key={k} food={food} taken={taken(food)} busy={(!!food.barcode && reading === food.barcode) || busy.includes(key(food))} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
+    <FoodPickRow key={k} food={food} taken={taken(food)} busy={(!!food.barcode && reading === food.barcode) || busy.includes(mark(food))} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
   )
   const credit = (foods: FoodPortion[]) => (foods.some((f) => f.image_url) ? <PhotoCredit many /> : null)
   const action = (icon: typeof Plus, title: string, sub: string | null, onPress: () => void, leads = false) => {
@@ -349,12 +388,15 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
               <View className="flex-row items-center gap-2 pb-1">
                 <View className="min-w-0 flex-1">
                   <SearchField
+                    key={byNumber ? 'number' : 'words'}
+                    ref={field}
+                    {...(byNumber && { keyboardType: 'number-pad' as const, accessibilityLabel: t('food.scan.number') })}
                     autoComplete={Platform.OS === 'web' ? 'off' : undefined}
                     loading={searching}
-                    placeholder={t('food.add.placeholder')}
+                    placeholder={t(byNumber ? 'food.scan.number' : 'food.add.placeholder')}
                     value={query}
-                    onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null); if (asked && v.trim() !== asked.q) setAsked(null) }}
-                    onSubmitEditing={onPhone ? ask : undefined}
+                    onChangeText={(typed) => { const v = byNumber ? typed.replace(/\D/g, '').slice(0, MAX_BARCODE) : typed; setQuery(v); if (lookup?.error) setLookup(null); if (asked && v.trim() !== asked.q) setAsked(null) }}
+                    onSubmitEditing={byNumber ? () => { if (isCode) void lookUp(term) } : onPhone ? ask : undefined}
                   />
                 </View>
                 {cameraAvailable ? <IconButton icon={ScanBarcode} size="lg" variant="secondary" label={t('food.log.scanLabel')} onPress={startScan} disabled={!!lookup && !lookup.error} /> : null}
@@ -382,6 +424,12 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                 onRetry={() => { void lookUp(lookup.code) }}
                 secondary={<Button title={t('food.log.enterManually')} variant="secondary" onPress={() => write()} />}
               />
+            ) : byNumber ? (
+              <>
+                <AppText variant="body" color="secondary" className="py-3">{t('food.scan.numberHint')}</AppText>
+                {isCode ? action(ScanBarcode, t('food.add.lookUp', { code: formatBarcode(term) }), null, () => { void lookUp(term) }) : null}
+                {action(Search, t('food.scan.byName'), null, toWords)}
+              </>
             ) : !term ? (
               <>
                 {usual.map((f) => row(f, key(f)))}
@@ -436,7 +484,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
         <View style={{ height: barInset }} />
       </ContentColumn>
 
-      {view === 'scan' ? <BarcodeScanner onResult={(code) => { void lookUp(code) }} onClose={() => toList()} /> : null}
+      {view === 'scan' ? <BarcodeScanner onResult={(code) => { void lookUp(code) }} onType={typeNumber} onClose={() => toList()} /> : null}
       <Sheet open={unknown !== null} onClose={() => setUnknown(null)}>
         <SheetHead title={t('food.add.unknownTitle')} sub={formatBarcode(unknown ?? '')} onClose={() => setUnknown(null)} />
         <View className="gap-2 px-[22px]">
@@ -444,6 +492,12 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
           {cameraAvailable ? <Button variant="ghost" title={t('food.add.scanAgain')} onPress={startScan} /> : null}
         </View>
       </Sheet>
+      <ScansUsedSheet
+        open={scansUsed}
+        onClose={() => setScansUsed(false)}
+        onSearch={searchByName}
+        onPro={scanWithPro}
+      />
       <AmountSheet
         target={sheet}
         onClose={() => setSheet(null)}

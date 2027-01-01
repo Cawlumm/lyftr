@@ -21,14 +21,14 @@ export function workoutCache() {
     async watching<T>(tx: Writer, task: (tx: Writer) => Promise<T>): Promise<T> {
       let touched = false
       const touch = () => { touched = true; drop() }
-      // An exercise or a choice of tracking changes how the same workouts read.
+      // An exercise, its photo or a choice of tracking changes how the same workouts read.
       let reread = false
       try {
         return await task({
           ...tx,
           put: (doc) => {
             if (doc.kind === 'workout') touch()
-            else if (doc.kind === 'exercise' || doc.kind === 'tracking') { reread = true; built = null }
+            else if (doc.kind === 'exercise' || doc.kind === 'tracking' || doc.kind === 'photo') { reread = true; built = null }
             return tx.put(doc)
           },
           refit: (uid, body) => { touch(); return tx.refit(uid, body) },

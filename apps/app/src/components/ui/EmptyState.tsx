@@ -1,6 +1,8 @@
 import { ReactNode } from 'react'
-import { Image, View } from 'react-native'
-import { BRAND_IMAGES, type MascotPose } from './brand'
+import { View } from 'react-native'
+import { Mascot } from '../mascot/Mascot'
+import { IDLE } from '../mascot/mood'
+import type { MascotPose } from './brand'
 import type { LucideIcon } from './icons'
 import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
@@ -15,7 +17,6 @@ interface Props {
   pose?: MascotPose
 }
 
-const HIDDEN = { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, alt: '' }
 const MASCOT = 150
 
 // Nothing to show yet: the mascot, one line, one way on. `compact` is for a region inside a page,
@@ -30,7 +31,7 @@ export function EmptyState({ icon: Icon, title, subtitle, action, compact = fals
           <Icon size={24} color={colors.txSecondary} strokeWidth={2} />
         </View>
       ) : (
-        <Image source={BRAND_IMAGES[pose]} {...HIDDEN} resizeMode="contain" style={{ width: MASCOT, height: MASCOT, marginBottom: 6 }} />
+        <Mascot pose={pose} size={MASCOT} idle={IDLE.list} style={{ marginBottom: 6 }} />
       )}
       <AppText variant={compact ? 'bodySemibold' : 'heading'} className="text-center">
         {title}

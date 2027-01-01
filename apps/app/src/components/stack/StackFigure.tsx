@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Defs, G, Image as SvgImage, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptic } from '../../lib/haptics'
+import { useMotion } from '../../lib/useMotion'
+import { AIR, IDLE, Mascot, MOOD, useTaps, type GearId, type Idle, type Play } from '../mascot'
 import { STACK_MOTION as M } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { WIDE } from '../progress/liftArt'
-import { BRAND_IMAGES, MASCOT_FIGURE, type MascotPose } from '../ui/brand'
+import { MASCOT_FIGURE, type MascotPose } from '../ui/brand'
 import { HIDDEN } from '../ui/hidden'
 import { MASCOT_LIGHT, MASCOT_SHADOW } from '../ui/objects/hues'
 import { SoftEllipse } from '../ui/SoftEllipse'
@@ -114,16 +116,19 @@ interface Moves {
   squash: SharedValue<number>
   dip: SharedValue<number>
   turned: SharedValue<number>
+  /** How high a move of his own has him, px. */
+  own: SharedValue<number>
 }
 
 const BOX = StyleSheet.absoluteFill
 
 // One view of it all: the ground, the thing passed and the next one, the plates and him.
-function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, moves, onPicture }: {
-  stage: Stage; id: string; width: number; height: number; pose: MascotPose; arriving: boolean; turns: boolean; both: boolean; alone: boolean; moves: Moves; onPicture?: () => void
+function Scene({ stage, id, width, height, pose, gear, arriving, turns, both, alone, moves, onPicture, onReady, idle, play }: {
+  idle: Idle; play: Play | null
+  stage: Stage; id: string; width: number; height: number; pose: MascotPose; gear?: readonly GearId[]; arriving: boolean; turns: boolean; both: boolean; alone: boolean; moves: Moves; onPicture?: () => void; onReady?: () => void
 }) {
   const { isDark, colors } = useTheme()
-  const { slid, lift, seen, air, squash, dip, turned } = moves
+  const { slid, lift, seen, air, squash, dip, turned, own } = moves
   const { cx, w, figure, top, base, plates, last, next } = stage
   const box = MASCOT_FIGURE[pose]
   const light = MASCOT_LIGHT[isDark ? 'dark' : 'light']
@@ -135,8 +140,9 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, m
     transform: [{ translateY: dip.value * (air.value > 0 ? 0 : 1) - air.value }, { scaleX: 1 + squash.value * 0.7 }, { scaleY: 1 - squash.value }],
   }))
   const shadow = useAnimatedStyle(() => {
-    const up = Math.max(0, air.value) / figure
-    return { opacity: Math.max(0, 1 - up * 3), transform: [{ translateY: dip.value + Math.min(0, air.value) * -1 }] }
+    const up = (Math.max(0, air.value) + own.value) / figure
+    // Fainter and smaller the higher he is.
+    return { opacity: Math.max(0, 1 - up * 2.6), transform: [{ translateY: dip.value + Math.min(0, air.value) * -1 }, { scaleX: Math.max(0.5, 1 - up * 1.8) }] }
   })
   // Whole until the other pose covers it, or he would be glass for a moment.
   const before = useAnimatedStyle(() => ({ opacity: turned.value < 1 ? 1 : 0 }))
@@ -170,8 +176,8 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, m
         <SoftEllipse width={figure * 0.56} height={figure * 0.12} color={shade.color} opacity={shade.lift + 0.2} style={{ left: cx - figure * 0.28, top: top - figure * 0.07 }} />
       </Animated.View>
       <Animated.View style={[place, him]}>
-        {turns ? <Animated.View style={[fill, before]}><Image source={BRAND_IMAGES.mascotLookup} fadeDuration={0} style={fill} /></Animated.View> : null}
-        <Animated.View style={[fill, after]}><Image source={BRAND_IMAGES[pose]} fadeDuration={0} style={fill} /></Animated.View>
+        {turns ? <Animated.View style={[fill, before]}><Mascot pose="mascotLookup" paused size={figure} gear={gear} /></Animated.View> : null}
+        <Animated.View style={[fill, after]}><Mascot pose={pose} size={figure} gear={gear} onReady={onReady} idle={idle} play={play} air={both ? AIR.finish : alone || idle === IDLE.calm ? AIR.other : AIR.home} rise={own} mood={idle === IDLE.asleep ? MOOD.asleep : MOOD.awake} /></Animated.View>
       </Animated.View>
     </>
   )
@@ -182,7 +188,12 @@ function Scene({ stage, id, width, height, pose, arriving, turns, both, alone, m
  * only now on its way, and he is still one lower. `hop`: a new number makes him jump once. `onLand`
  * comes with the plate, on the same frame as the haptic.
  */
-export function StackFigure({ plates, box, id, pose, seen = plates, drop = false, hop = 0, nod = 0, both = false, alone = false, still, label, onLand }: {
+export function StackFigure({ plates, box, id, pose, gear, seen = plates, drop = false, hop = 0, nod = 0, both = false, alone = false, still, label, onLand, onReady, idle = 'calm', play = null, jokes = false }: {
+  /** What he does while nothing happens, and what he is asked to do. */
+  idle?: Idle
+  play?: Play | null
+  /** A tap may be answered with a joke. */
+  jokes?: boolean
   plates: number
   /** The number whose view this is, when it is already known to be higher. */
   seen?: number
@@ -190,6 +201,8 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   /** Tells two on one page apart. */
   id: string
   pose: MascotPose
+  /** What he has on. */
+  gear?: readonly GearId[]
   drop?: boolean
   hop?: number
   /** Goes up: he and the stack give a little, as under a weight. */
@@ -202,6 +215,8 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   still: boolean
   label: string
   onLand?: () => void
+  /** His picture is in. */
+  onReady?: () => void
 }) {
   const { width, height, cx, most } = box
   const falls = drop && plates > 0 && !still
@@ -218,7 +233,8 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   const squash = useSharedValue(0)
   const dip = useSharedValue(0)
   const turned = useSharedValue(falls ? 0 : 1)
-  const moves = { slid, lift, seen: visible, air, squash, dip, turned }
+  const own = useSharedValue(0)
+  const moves = { slid, lift, seen: visible, air, squash, dip, turned, own }
   const back = useSharedValue(0)
 
   const land = useCallback(() => { haptic.commit(); onLand?.() }, [onLand])
@@ -287,13 +303,20 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
   const far = useAnimatedStyle(() => ({ opacity: Math.min(1, back.value * 2.5), transform: [{ translateY: -sinks * (1 - back.value) }, { scale: 1 / ratio + (1 - 1 / ratio) * back.value }] }))
   const ground = (stage: Stage) => ({ transformOrigin: `${cx}px ${stage.base}px` })
 
-  const same = { width, height, pose, both, alone, moves }
+  // A tap or the page: whichever asked last.
+  const { reduced } = useMotion()
+  const [tapped, tap] = useTaps(jokes && !reduced ? pose : undefined)
+  const [asked, setAsked] = useState<Play | null>(play)
+  useEffect(() => { if (play) setAsked(play) }, [play?.key, play?.move])
+  useEffect(() => { if (tapped) setAsked(tapped) }, [tapped])
+
+  const same = { width, height, pose, gear, both, alone, moves, idle, play: asked }
   return (
     <Pressable
       testID="stack-figure"
       accessibilityRole="image"
       accessibilityLabel={label}
-      onPress={() => { if (!still && air.value === 0) { haptic.tap(); jump(0, figure * M.home.over, M.home) } }}
+      onPress={(e) => { if (!still && air.value === 0) tap(((e?.nativeEvent?.locationX ?? cx) - cx) / (figure / 3)) }}
       style={{ width, height }}
     >
       {pulls ? (
@@ -302,7 +325,7 @@ export function StackFigure({ plates, box, id, pose, seen = plates, drop = false
         </Animated.View>
       ) : null}
       <Animated.View style={[BOX, ground(here), near]} pointerEvents="none" {...HIDDEN}>
-        <Scene {...same} stage={here} id={`${id}near`} arriving={falls} turns={falls} onPicture={() => setReady(true)} />
+        <Scene {...same} stage={here} id={`${id}near`} arriving={falls} turns={falls} onPicture={() => setReady(true)} onReady={onReady} />
       </Animated.View>
     </Pressable>
   )

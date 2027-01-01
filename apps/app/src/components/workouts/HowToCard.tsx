@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { exerciseSteps, howToLines, previewStep, useTranslation, type Exercise } from '@lyftr/shared'
+import { howToLines, previewStep, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { ChevronDown, ChevronUp, Lightbulb } from '../ui/icons'
 import { PRESS, TOUCH_MIN, interactive } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
+import { writtenSteps } from './writtenSteps'
 
 type Shown = 'none' | 'first' | 'all'
 
@@ -23,7 +24,7 @@ export function HowToCard({ exercise, initiallyOpen, started }: { exercise: Exer
   const shown: Shown = chosen ?? (initiallyOpen && !wasStarted.current ? 'first' : 'none')
   // Our own three lines fit as they are; the catalogue's steps are for a lift we have not written about.
   const lines = howToLines(t, exercise)
-  const steps = lines.length > 0 ? lines : exerciseSteps(exercise)
+  const steps = lines.length > 0 ? lines : writtenSteps(exercise)
   if (steps.length === 0) return null
   const open = shown !== 'none'
   const preview = previewStep(steps[0])

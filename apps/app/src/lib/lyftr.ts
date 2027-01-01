@@ -37,13 +37,14 @@ import {
 } from '@lyftr/shared'
 import { noteHistoryChange } from './historyChanges'
 import { storage } from './storage'
+import { listCurrentFirst } from './currentProgram'
 import { DEMO_URL } from './demo'
 import { useWorkoutOutcome } from './workoutOutcome'
 import { phone } from '../phone'
 
 // Web's own origin is its server, so it never offers the cloud. Unset on every build until the
 // hosted service exists; then the app is exactly as before.
-const defaultServerUrl = Platform.OS === 'web' ? '' : cloudServerUrl(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL)
+const defaultServerUrl = Platform.OS === 'web' ? '' : cloudServerUrl(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL, { tailnet: __DEV__ })
 // Web is served by its own server, the demo's included, so only the phone app can move to the demo.
 const demoUrl = Platform.OS === 'web' ? '' : DEMO_URL
 
@@ -94,10 +95,10 @@ const serverClient = createClient(storage, {
 
 // The one place that picks who answers, asked at every call.
 let phoneBackend: Backend | null = null
-export const client = switchBackend(serverClient, () => {
+export const client = listCurrentFirst(switchBackend(serverClient, () => {
   if (!onPhone || useServerStore.getState().serverUrl !== PHONE_OWNER.server_url) return null
   return (phoneBackend ??= onPhone.backend({ onHistoryChanged: historyChanged }))
-})
+}), () => `${useAuthStore.getState().user?.id}@${useServerStore.getState().serverUrl}`)
 
 // With a hosted service, using the phone takes an account. Until all of it has come once the person is
 // still signing in: half of it would look like a new account, and the questions would make a second plan.
@@ -254,6 +255,9 @@ export const useDisplayName = createUseDisplayName(useSettingsStore, useAuthStor
 // /info of whoever answers. The phone answers for itself, with no request.
 const probe: typeof testServerConnection = (url) =>
   onPhone && url === PHONE_OWNER.server_url ? Promise.resolve({ ok: true, info: onPhone.info }) : testServerConnection(url)
+
+/** Whether whoever holds the data answers at all. */
+export const serverAnswers = async (): Promise<boolean> => (await probe(useServerStore.getState().serverUrl)).ok
 
 // The selected server's /info — version and whether it is taking new accounts. Same
 // hook and same cache the web uses; only the store binding differs.

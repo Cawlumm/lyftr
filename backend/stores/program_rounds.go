@@ -11,12 +11,14 @@ import (
 // rest day since keeps its place for the rounds already finished, so they stay as they were; in the
 // round under way it ends nothing, as in done_day_ids. A reorder can divide the past differently. A
 // workout that names no day (or one cleared for good) ends nothing either, and is listed with the
-// round of the next older workout that counts.
+// round of the next older workout that counts. The other days a workout stood for count in the round
+// they belong to, and are listed in none.
 
 type RoundWorkout struct {
-	WorkoutID int64  `json:"workout_id"`
-	DayID     *int64 `json:"program_day_id"`
-	Day       string `json:"day"`
+	WorkoutID int64   `json:"workout_id"`
+	DayID     *int64  `json:"program_day_id"`
+	Day       string  `json:"day"`
+	Covered   []int64 `json:"covered_day_ids,omitempty"`
 }
 
 type Round struct {
@@ -42,7 +44,7 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 	if err != nil {
 		return out, err
 	}
-	rows, err := s.db.Query(`SELECT w.id, w.program_day_id, `+ownDay+` FROM workouts w
+	rows, err := s.db.Query(`SELECT w.id, w.program_day_id, `+ownDay+`, w.covered_day_ids FROM workouts w
 		WHERE w.user_id = ? AND w.program_id = ? ORDER BY w.started_at DESC, w.id DESC`, uid, pid)
 	if err != nil {
 		return out, err
@@ -69,6 +71,16 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 	}
 	underWay := true
 	var add func(RoundWorkout)
+	var stoodFor func(int64)
+	// What was passed over in the round under way counts for the finished ones.
+	passOver := func() {
+		underWay = false
+		passed := loose
+		loose = nil
+		for _, p := range passed {
+			add(p)
+		}
+	}
 	add = func(w RoundWorkout) {
 		known := false
 		if w.DayID != nil {
@@ -82,13 +94,7 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 			finish()
 			walk.next()
 			if underWay {
-				// What was passed over in the round under way counts for the finished ones.
-				underWay = false
-				passed := loose
-				loose = nil
-				for _, p := range passed {
-					add(p)
-				}
+				passOver()
 				add(w)
 				return
 			}
@@ -96,16 +102,35 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 		}
 		round.Workouts = append(append(round.Workouts, loose...), w)
 		loose = nil
+		for _, id := range alsoDone(w.DayID, w.Covered) {
+			stoodFor(id)
+		}
+	}
+	stoodFor = func(id int64) {
+		if _, known := walk.position[id]; !known || (underWay && !live[id]) {
+			return
+		}
+		if _, ended := walk.step(id); !ended {
+			return
+		}
+		finish()
+		walk.next()
+		if underWay {
+			passOver()
+		}
+		walk.step(id)
 	}
 	for len(rounds) <= offset+limit && rows.Next() {
 		var w RoundWorkout
 		var day sql.NullInt64
-		if err := rows.Scan(&w.WorkoutID, &day, &w.Day); err != nil {
+		var covered string
+		if err := rows.Scan(&w.WorkoutID, &day, &w.Day, &covered); err != nil {
 			return out, err
 		}
 		if day.Valid {
 			w.DayID = &day.Int64
 		}
+		w.Covered = readCovered(covered)
 		add(w)
 	}
 	if err := rows.Err(); err != nil {
@@ -116,12 +141,7 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 	if underWay && len(loose) > 0 {
 		finish()
 		walk.next()
-		underWay = false
-		passed := loose
-		loose = nil
-		for _, p := range passed {
-			add(p)
-		}
+		passOver()
 	}
 	// Workouts with nothing older that counts join the oldest round.
 	if len(rounds) <= offset+limit {

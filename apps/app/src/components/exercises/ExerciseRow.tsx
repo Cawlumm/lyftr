@@ -9,6 +9,8 @@ import { useTheme } from '../../theme/useTheme'
 import { equipmentLabel, muscleChipLabel } from '../../utils/exerciseUtils'
 import { ExerciseImage } from '../workouts/ExerciseImage'
 import { exerciseObject } from '../workouts/HowTo'
+import { cataloguePhoto } from '../workouts/cataloguePhoto'
+import { useFigure } from '../figures/useFigure'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { LiftThing, type Lift, type Plates } from './LiftThing'
 
@@ -45,13 +47,17 @@ export const ExerciseRow = memo(function ExerciseRow({ exercise, done, plates, c
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
   const { fontScale, width } = useWindowDimensions()
+  const { figure, figureWaits, body } = useFigure(exercise)
+  // Something moves on looking: the figure, else (web only) the catalogue's two photos. The body and a
+  // person's own photo stand still.
+  const plays = !!figure || (!figureWaits && !body && !exercise.is_custom && !!cataloguePhoto(exercise.image_url_end))
   const equipment = hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment).toLocaleLowerCase() : null
   const what = [exercise.is_custom ? t('exercises.browse.yoursMark') : null, muscleChipLabel(exercise.muscle_group), equipment].filter(Boolean).join(', ')
   const label = [exercise.name, exercise.is_custom ? t('exercises.custom.badge') : null, muscleChipLabel(exercise.muscle_group), equipment, done ? t('exercises.browse.bestRow', { set: done.spoken, day: done.day }) : null].filter(Boolean).join(', ')
   // At large text, or on a narrow window, the name takes the room the drawing had.
   const drawn = !!done?.lift && fontScale <= COMPACT_MAX_FONT_SCALE && width >= 350
   const picture = (
-      <ExerciseImage sky url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" fallback={exercise.is_custom ? (
+      <ExerciseImage sky exercise={exercise} url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" fallback={exercise.is_custom ? (
         // One of your own with no photo stands as the thing it is done with.
         <View className="h-14 w-14 items-center justify-center rounded-xl bg-brand-500/10">
           <Image source={OBJECT_IMAGES[exerciseObject(exercise)]} resizeMode="contain" style={{ width: 46, height: 46 }} />
@@ -60,7 +66,7 @@ export const ExerciseRow = memo(function ExerciseRow({ exercise, done, plates, c
   )
   const words = (
       <View className="min-w-0 flex-1">
-        <AppText variant="subheading" numberOfLines={2}>{shortExerciseName(exercise.name)}</AppText>
+        <AppText variant="subheading" numberOfLines={3}>{shortExerciseName(exercise.name)}</AppText>
         <AppText variant="body" color="secondary" className="text-[14px]" numberOfLines={2}>
           {done ? <><AppText variant="bodySemibold" className="text-[14px]">{done.value}</AppText>{`, ${done.day}`}</> : what}
         </AppText>
@@ -73,9 +79,11 @@ export const ExerciseRow = memo(function ExerciseRow({ exercise, done, plates, c
       <View className="min-h-[72px] flex-row items-center gap-3">
         <Pressable testID={`exercise-picker-look-${exercise.id}`} accessibilityRole="button" accessibilityLabel={t('workouts.howTo.open', { name: exercise.name })} onPress={() => pick.onLook(exercise)} className={`py-2 active:opacity-60 ${interactive('hover:opacity-80')}`}>
           {picture}
-          <View className="absolute bottom-1 right-[-4px] h-5 w-5 items-center justify-center rounded-full bg-surface-raised">
-            <Play size={10} color={accent} />
-          </View>
+          {plays ? (
+            <View testID="exercise-row-plays" className="absolute bottom-1 right-[-4px] h-5 w-5 items-center justify-center rounded-full bg-surface-raised">
+              <Play size={10} color={accent} />
+            </View>
+          ) : null}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => pick.onPick(exercise)} className={`min-h-[72px] min-w-0 flex-1 justify-center py-2 ${PRESS.row} ${interactive('hover:bg-surface-muted/60', { inset: true })}`}>
           {words}

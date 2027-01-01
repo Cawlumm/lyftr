@@ -6,6 +6,7 @@ import { backupFiles } from '../../lib/backupFiles'
 import { leavePhone, useAppleLeft, useStillSaving } from '../../lib/leavePhone'
 import { phoneAccount } from '../../lib/phoneAccount'
 import { askProvider } from '../../lib/socialSignIn'
+import { PurchaseStillOpen, StillBilled } from '../pro/BillingNotes'
 import { BackedUpLine } from '../settings/BackedUpLine'
 import { SettingsPage } from '../settings/SettingsPage'
 import { Alert, AppText, Button, ConfirmSheet, PasswordField, SettingsGroup, SettingsRow } from '../ui'
@@ -68,6 +69,8 @@ export function AccountState() {
     setDeleting(false)
     setPassword('')
   }, [ended])
+  // Wherever a file is offered as the copy to keep.
+  const noPhotos = account.photosOn ? ` ${t('settings.phone.noPhotos')}` : ''
   const said = ended ? null : provider.said
   const failed = useRef<() => void>(() => {})
   const start = (what: () => Promise<void>) => { failed.current = () => { void what() }; void what() }
@@ -80,7 +83,7 @@ export function AccountState() {
         {maybeGone ? <AppText variant="body" color="secondary">{t('account.maybeGone.text')}</AppText> : null}
         {ended ? (
           <View className="mt-3"><Button variant={maybeGone ? 'secondary' : 'primary'} title={t('account.signIn.again')} onPress={() => router.push('/settings/account/sign-in')} /></View>
-        ) : waiting > 0 || problem ? (
+        ) : waiting > 0 || account.photosRefused > 0 || problem ? (
           <View className="mt-3"><Button variant="secondary" title={t('account.now')} loading={now.busy} onPress={() => { void now.run() }} /></View>
         ) : null}
       </SettingsGroup>
@@ -117,7 +120,7 @@ export function AccountState() {
         icon={Trash2}
         destructive
         title={t('account.maybeGone.ask')}
-        message={t('account.maybeGone.clearText')}
+        message={`${t('account.maybeGone.clearText')}${noPhotos}`}
         confirmLabel={t('account.maybeGone.clear')}
         error={save.error}
         onConfirm={() => { clear.current = true; setClearing(false) }}
@@ -132,7 +135,7 @@ export function AccountState() {
         icon={Trash2}
         destructive
         title={t('settings.deleteAccount.sheetTitle')}
-        message={proof ? `${t('account.deleteText')} ${t('account.deleteWith', { provider: t(`account.social.names.${proof}`) })}` : t('account.deleteText')}
+        message={`${t('account.deleteText')}${noPhotos}${proof ? ` ${t('account.deleteWith', { provider: t(`account.social.names.${proof}`) })}` : ''}`}
         confirmLabel={t('settings.deleteAccount.confirm')}
         busyLabel={t('common.deleting')}
         busy={remove.busy}
@@ -145,6 +148,8 @@ export function AccountState() {
           else if (confirmed.current) { confirmed.current = false; void removeWith() }
         }}
       >
+        <PurchaseStillOpen asked={deleting} />
+        <StillBilled />
         {proof ? null : <PasswordField id="account-delete-password" label={t('settings.account.password.current')} value={password} onChangeText={setPassword} textContentType="password" />}
         <View className={proof ? '' : 'mt-3'}><Button variant="ghost" title={t('settings.phone.save')} loading={save.busy} onPress={() => { void save.run() }} /></View>
       </ConfirmSheet>

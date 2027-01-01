@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Image, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  displayVolume, formatDay, formatNumber, looksBack, movedIn, muscleChipLabel, newBests, RANGES,
+  displayVolume, formatDay, formatNumber, looksBack, movedIn, newBests, RANGES,
   rackLifts, trainingSummary, uiMessage, useTranslation, weightShort, workoutDay,
   type Look, type Range,
 } from '@lyftr/shared'
@@ -12,7 +12,6 @@ import { edgeBleed } from '../ui/ContentColumn'
 import { ProgressHeader } from '../shell/TabHeader'
 import { useTabBarInset } from '../shell/barLayout'
 import { ShareImageSheet } from '../share/ShareImageSheet'
-import { BodyHeatMap } from '../workouts/BodyHeatMap'
 import { useSettingsStore } from '../../lib/lyftr'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -20,6 +19,7 @@ import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { ART } from './liftArt'
 import { LiftRack, type RackRow } from './LiftRack'
+import { MusclesWorked } from './MusclesWorked'
 import { rackRows } from './rows'
 import { BarsCard, barsCardHeight, CARD_W } from './ShareCards'
 import { useTrainingData } from './useTrainingData'
@@ -193,22 +193,7 @@ export function Training() {
     </View>
   ) : null
 
-  const most = summary.muscles[0]
-  const fewest = summary.muscles[summary.muscles.length - 1]
-  const least = most && fewest.sets < most.sets ? fewest : undefined
-  const sets = (n: number) => t('common.count.sets', { count: n })
-  const worked = most ? (
-    <View className="mt-6 gap-2">
-      <AppText variant="heading">{t('training.muscles.title')}</AppText>
-      <BodyHeatMap muscles={summary.muscles} />
-      <AppText variant="caption" className="text-center">
-        {[
-          t('training.muscles.most', { muscle: muscleChipLabel(most.muscle), sets: sets(most.sets) }),
-          least ? t('training.muscles.least', { muscle: muscleChipLabel(least.muscle), sets: sets(least.sets) }) : '',
-        ].filter(Boolean).join(' ')}
-      </AppText>
-    </View>
-  ) : null
+  const worked = <MusclesWorked workouts={workouts} today={today} />
 
   const link = (title: string, sub: string, href: string) => (
     <ListRow primary={title} secondary={sub} onPress={() => open(href)} right={<ChevronRight size={20} color={colors.txSecondary} />} />

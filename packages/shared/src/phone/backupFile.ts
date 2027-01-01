@@ -383,6 +383,10 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
       offers: soundOffers(row.offers),
       exercises: blocks,
     }
+    const covered = Array.isArray(row.covered_day_uids) ? row.covered_day_uids.map(uidOf) : (Array.isArray(row.covered_day_ids) ? row.covered_day_ids : []).map((n: number) => days.get(n))
+    body.covered_day_uids = covered.filter(Boolean)
+    if (!body.covered_day_uids.length) delete body.covered_day_uids
+    delete body.covered_day_ids
     if (!body.offers.length) delete body.offers
     delete body.program_id
     delete body.program_day_id

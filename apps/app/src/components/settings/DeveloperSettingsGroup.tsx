@@ -1,5 +1,6 @@
+import { router, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
-import { RotateCcw } from '../ui/icons'
+import { RotateCcw, Star } from '../ui/icons'
 import { SettingsGroup, SettingsRow } from '../ui'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useOnPhone } from '../../lib/onPhone'
@@ -18,6 +19,15 @@ export function DeveloperSettingsGroup() {
         description={t(onPhone ? 'settings.phone.replayDetail' : 'settings.developer.replayOnboarding.detail')}
         chevron
         onPress={() => replay(true)}
+      />
+      <SettingsRow
+        icon={Star}
+        tint="muted"
+        label={t('settings.developer.paidFlow.label')}
+        description={t('settings.developer.paidFlow.detail')}
+        divider
+        chevron
+        onPress={() => router.push('/try' as Href)}
       />
     </SettingsGroup>
   )

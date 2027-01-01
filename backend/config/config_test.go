@@ -322,3 +322,22 @@ func TestReadDaily(t *testing.T) {
 		}
 	}
 }
+
+func TestReadPhotos(t *testing.T) {
+	read := func(sync bool, on, daily string) (bool, int, error) {
+		return readPhotos(sync, func(k string) string {
+			return map[string]string{"PHONE_PHOTOS": on, "PHOTO_UPLOAD_DAILY_LIMIT": daily}[k]
+		})
+	}
+	if on, daily, err := read(false, "", ""); on || daily != 60 || err != nil {
+		t.Fatal(on, daily, err)
+	}
+	if on, daily, err := read(true, "true", "0"); !on || daily != 0 || err != nil {
+		t.Fatal(on, daily, err)
+	}
+	for _, c := range [][3]string{{"", "true", ""}, {"sync", "yse", ""}, {"sync", "", "-1"}, {"sync", "", "many"}} {
+		if _, _, err := read(c[0] != "", c[1], c[2]); err == nil {
+			t.Errorf("%v was taken", c)
+		}
+	}
+}

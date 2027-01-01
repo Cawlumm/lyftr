@@ -1,4 +1,5 @@
 // @ts-check
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
@@ -7,6 +8,12 @@ import starlight from '@astrojs/starlight';
 const site = process.env.SITE_URL || 'https://lyftr-app.pages.dev';
 const base = process.env.SITE_BASE ?? '/';
 const ogImage = new URL('og-image.png', site).href;
+
+// The help page is the stores' support address. The founder picks the address to write to; until it is there
+// the site cannot be published. The workflow sets SITE_URL, a build at home does not.
+if (process.env.SITE_URL && readFileSync(new URL('./src/content/docs/help.md', import.meta.url), 'utf8').includes('CONTACT-ADDRESS-MISSING')) {
+  throw new Error('site/src/content/docs/help.md has no contact address yet: put it where CONTACT-ADDRESS-MISSING stands.');
+}
 
 export default defineConfig({
   site,
@@ -65,6 +72,7 @@ export default defineConfig({
         {
           label: 'Help',
           items: [
+            { label: 'Help', slug: 'help' },
             { label: 'FAQ', slug: 'faq' },
             { label: 'Support Lyftr', slug: 'support' },
             { label: 'Privacy policy', slug: 'privacy' },

@@ -11,6 +11,7 @@ import { apiErrorCode, demoMode, needsOwnServerUrl, registrationOpen, uiMessage,
 import { accountOffered, useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
 import { looksLikeEmail } from '../../src/lib/emailShape'
 import { useClearAuthErrorOnFocus } from '../../src/lib/useClearAuthErrorOnFocus'
+import { useTypedAddress } from '../../src/lib/useTypedAddress'
 import { useTheme } from '../../src/theme/useTheme'
 import { preloadHome } from '../../src/lib/preloadRoutes'
 import { PRIVACY_URL } from '../../src/lib/siteLinks'
@@ -24,7 +25,10 @@ export default function Login() {
   const [localError, setLocalError] = useState<UiMessage | null>(null)
   const login = useAuthStore((s) => s.login)
   // Still busy once signed in: this screen stays up until the app knows where to go next.
-  const loading = useAuthStore((s) => s.isLoading || s.isAuthenticated)
+  const signingIn = useAuthStore((s) => s.isLoading || s.isAuthenticated)
+  // A password typed for one server is not carried to another, however the address was changed.
+  const address = useTypedAddress(() => setPassword(''))
+  const loading = signingIn || address.settling
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
   useClearAuthErrorOnFocus(setLocalError)
@@ -33,9 +37,7 @@ export default function Login() {
   const isOpen = registrationOpen(serverInfo)
   const urlStep = useServerStore(needsOwnServerUrl)
   const serverFirst = useServerFirst()
-  // A password typed for one server is not carried to another, however the address was changed.
-  const serverUrl = useServerStore((s) => s.serverUrl)
-  useEffect(() => setPassword(''), [serverUrl])
+  const hosted = useServerStore((s) => s.cloudOffered && s.choice === 'cloud')
   useEffect(preloadHome, [])
 
   // Clear both the client-side and the server error when a field is edited.
@@ -51,6 +53,9 @@ export default function Login() {
     if (!looksLikeEmail(email)) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
     if (!password) { setLocalError({ key: 'auth.validation.passwordRequired' }); return }
     setLocalError(null)
+    const typed = await address.settle()
+    if ('failure' in typed) { setLocalError(typed.failure); return }
+    if (typed.ask) { setLocalError({ key: 'auth.validation.passwordAgain' }); return }
     try { await login(email.trim(), password) } catch {}
   }
 
@@ -58,7 +63,7 @@ export default function Login() {
   // What is wrong with one field is said under it; the rest above the button.
   const serverCode = !localError && error ? apiErrorCode(error.cause) : undefined
   const emailError = localError?.key === 'auth.validation.emailInvalid' ? uiMessage(localError) : null
-  const passwordError = localError?.key === 'auth.validation.passwordRequired' || serverCode === 'INVALID_CREDENTIALS' ? uiMessage(shownError!) : null
+  const passwordError = localError?.key === 'auth.validation.passwordRequired' || localError?.key === 'auth.validation.passwordAgain' || serverCode === 'INVALID_CREDENTIALS' ? uiMessage(shownError!) : null
 
   const body = { color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 } as const
 
@@ -81,7 +86,7 @@ export default function Login() {
   // One element with one key, whatever is drawn around it: what Connect found out is in it.
   const server = (
     <ServerDisclosure key="server">
-      <ServerChoice locked={loading} onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
+      <ServerChoice settle={address.form} locked={loading} onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
     </ServerDisclosure>
   )
 
@@ -114,6 +119,8 @@ export default function Login() {
               onSubmitEditing={submit}
             />
             {shownError && !emailError && !passwordError ? <AuthError message={uiMessage(shownError)} /> : null}
+            {/* A server without mail can send no reset; its owner can set a new password. */}
+            {hosted || serverInfo?.password_reset ? null : <Text style={[body, { marginTop: 14, textAlign: 'center' }]}>{t('auth.login.forgotOwn')}</Text>}
             <View style={{ marginTop: 26 }}>
               <Button size="pill" title={t('auth.login.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.login.submit')} trailingIcon={ArrowRight} />
             </View>

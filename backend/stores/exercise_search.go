@@ -20,6 +20,10 @@ var everydayNames = map[string][]string{
 	"rdl":            {"romanian deadlift"},
 	"chin up":        {"chin"},
 	"abs crunch":     {"crunch"},
+	"squat":          {"barbell squat"},
+	"deadlift":       {"barbell deadlift"},
+	"sentadilla":     {"sentadilla con barra"},
+	"peso muerto":    {"peso muerto con barra"},
 }
 
 // plainName folds a name or a search for matching: lower case, accents dropped, and anything

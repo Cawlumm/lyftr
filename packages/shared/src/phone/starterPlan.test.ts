@@ -65,7 +65,7 @@ const plans = (input: Input): string[] => input.variants.flatMap((v) => {
 })
 
 it("uses the server's tables", () => {
-  const here = fs.readFileSync(path.join(__dirname, 'starterPlans.json'), 'utf8')
+  const here = fs.readFileSync(path.join(__dirname, '../utils/starterPlans.json'), 'utf8')
   const server = fs.readFileSync(path.join(__dirname, '../../../../backend/stores/starter_plans.json'), 'utf8')
   expect(here).toBe(server)
 })

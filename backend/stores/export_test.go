@@ -20,6 +20,7 @@ import (
 func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOffset int) int64 {
 	t.Helper()
 	uid := mustExec(t, conn, `INSERT INTO users (email, password_hash) VALUES (?, 'x')`, email)
+	mustExec(t, conn, `INSERT INTO kept_documents (user_id, uid, kind, body, edited_at) VALUES (?, ?, 'goal', '{}', '2026-03-01T00:00:00.000Z')`, uid, "goal-"+tag)
 	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment) VALUES (?, ?, 'America/New_York', ?, '2026-02-03T04:05:06Z', 'get_stronger', 3, 'some', '["barbell","cable"]')`, uid, unit, "name-"+tag)
 	cat := mustExec(t, conn, `INSERT INTO exercises (name, oedb_id, slug) VALUES (?, ?, ?)`, "Catalog "+tag, "oedb-"+tag, "slug-"+tag)
 	cust := mustExec(t, conn, `INSERT INTO exercises (name, owner_user_id, custom_uuid, secondary_muscles, instructions, created_at)

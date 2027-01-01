@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { AppState } from 'react-native'
 import { router } from 'expo-router'
 import { addDays } from 'date-fns/addDays'
 import { dateToDay, dayToLocalDate, i18n, todayStr } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { addFoods, useFoodNotice } from '../../lib/addFood'
+import { startDayWatch } from '../../lib/newDay'
 import { AddFood } from './AddFood'
 import { FoodOverTime } from './FoodOverTime'
 import { FoodDay } from './FoodDay'
@@ -61,6 +63,29 @@ it('each meal stands once, with what was in it in one line, and opens where it s
   expect(router.push).toHaveBeenCalledWith(`/nutrition/log?meal=breakfast&date=${todayStr()}`)
   await fireEvent.press(screen.getByRole('button', { name: 'Dinner, nothing yet. Add food' }))
   expect(router.push).toHaveBeenLastCalledWith(`/nutrition/log?meal=dinner&date=${todayStr()}`)
+})
+
+it('left open on today over midnight, it goes along with the day; an earlier day stays', async () => {
+  const tomorrow = dateToDay(addDays(new Date(), 1))
+  const listen = jest.spyOn(AppState, 'addEventListener')
+  const stop = startDayWatch()
+  const front = listen.mock.calls[0][1] as (state: string) => void
+  await render(<FoodDay />)
+  await waitFor(() => expect(client.foodAPI.list).toHaveBeenLastCalledWith(todayStr()))
+  jest.useFakeTimers({ now: addDays(new Date(), 1), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'performance'] })
+  try {
+    await act(async () => front('active'))
+    await waitFor(() => expect(client.foodAPI.list).toHaveBeenLastCalledWith(tomorrow))
+    expect(screen.getByText('Today')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+    const kept = (client.foodAPI.list as jest.Mock).mock.lastCall
+    jest.setSystemTime(addDays(new Date(), 1))
+    await act(async () => front('active'))
+    expect(client.foodAPI.list).toHaveBeenLastCalledWith(...kept!)
+  } finally {
+    stop()
+    jest.useRealTimers()
+  }
 })
 
 it('the number opens the jars, targets and food over time', async () => {
@@ -222,6 +247,22 @@ it('over time: one that did not come can be tried again', async () => {
   expect(history).toHaveBeenCalledTimes(2)
 })
 
+it('two foods of one name: only the one taken is ticked, and the other can still be taken', async () => {
+  const hit = (calories: number) => ({ name: 'Cheese sandwich', brand: '', calories, protein: 9, carbs: 30, fat: 9, fiber: 1, serving_size: '100 g', serving_quantity: 100, source: 'usda' })
+  jest.spyOn(client.foodAPI, 'search').mockResolvedValue([hit(249), hit(262)] as any)
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'cheese sandwich')
+  const plus = () => screen.getAllByRole('button', { name: 'Take Cheese sandwich' })
+  await waitFor(() => expect(plus()).toHaveLength(2))
+  await fireEvent.press(plus()[0])
+  await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledTimes(1))
+  expect(plus().map((b) => b.props.accessibilityState.selected)).toEqual([true, false])
+  await fireEvent.press(plus()[1])
+  await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledTimes(2))
+  expect((client.foodAPI.log as jest.Mock).mock.calls.map((c) => c[0].calories)).toEqual([249, 262])
+  expect(plus().map((b) => b.props.accessibilityState.selected)).toEqual([true, true])
+})
+
 it('a product nobody entered figures for comes last and says so', async () => {
   jest.spyOn(client.foodAPI, 'search').mockResolvedValue([
     { name: 'Oats blank', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: '100 g', source: 'off', no_numbers: true },
@@ -230,7 +271,7 @@ it('a product nobody entered figures for comes last and says so', async () => {
   await render(<AddFood />)
   await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'oats')
   await waitFor(() => expect(screen.getByText('100 g, no numbers')).toBeTruthy())
-  expect(screen.getByText('100 ml, 0 kcal')).toBeTruthy()
+  expect(screen.getByText('+ adds 100 ml, 0 kcal')).toBeTruthy()
   expect(screen.getAllByTestId('food-result').map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual(['Oats water', 'Oats blank'])
 })
 
@@ -240,7 +281,7 @@ it('the plus takes the amount its row shows; the name reads the packet for its s
   const barcode = jest.spyOn(client.foodAPI, 'barcode').mockResolvedValue({ ...hit, calories: 112, serving_size: '1 banana (126 g)', serving_quantity: 126 })
   await render(<AddFood />)
   await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'banana')
-  await waitFor(() => expect(screen.getByText('100\u00a0g, 89 kcal')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('+ adds 100\u00a0g, 89 kcal')).toBeTruthy())
   await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Take Banana' })) })
   await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledWith(expect.objectContaining({ calories: 89, servings: 1, serving_quantity: 100 })))
   expect(barcode).not.toHaveBeenCalled()
@@ -379,7 +420,7 @@ it('one serving is one serving when its size has two decimals', async () => {
 
 it('puts a meal into a Spanish sentence with its article', async () => {
   await i18n.changeLanguage('es')
-  expect((['breakfast', 'lunch', 'dinner', 'snacks'] as const).map((m) => i18n.t(`food.add.addTo.${m}`))).toEqual(['Añadir al desayuno', 'Añadir al almuerzo', 'Añadir a la cena', 'Añadir a los tentempiés'])
+  expect((['breakfast', 'lunch', 'dinner', 'snacks'] as const).map((m) => i18n.t(`food.add.addTo.${m}`))).toEqual(['Agregar al desayuno', 'Agregar al almuerzo', 'Agregar a la cena', 'Agregar a los snacks'])
   expect(i18n.t('food.day.copyMeal.dinner')).toBe('Copiar la cena a hoy')
   await i18n.changeLanguage('en')
   expect(i18n.t('food.add.addTo.dinner')).toBe('Add to Dinner')

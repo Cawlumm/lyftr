@@ -18,10 +18,10 @@ export function SheetPill({ label, onPress, selected }: {
       accessibilityState={selected === undefined ? undefined : { checked: selected }}
       aria-checked={selected}
       onPress={onPress}
-      style={{ backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] }}
-      className={`min-h-11 justify-center rounded-full border-2 px-4 ${selected ? 'border-tx-primary' : 'border-transparent'} active:opacity-60 ${interactive('hover:opacity-80')}`}
+      style={selected ? undefined : { backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] }}
+      className={`min-h-11 max-w-full justify-center rounded-full px-4 py-1 ${selected ? 'bg-cta' : ''} active:opacity-60 ${interactive('hover:opacity-80')}`}
     >
-      <AppText variant="bodySemibold">{label}</AppText>
+      <AppText variant="bodySemibold" color={selected ? 'cta' : undefined}>{label}</AppText>
     </Pressable>
   )
 }

@@ -4,7 +4,7 @@ import { router, type Href } from 'expo-router'
 import { shortExerciseName, workoutTitle,
   calcVolume, countWorkingSets, displayVolume, exerciseRows, formatDay, formatDistance, formatNumber,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, unlinkFromNext, 
-  rowOfWorkout, sessionFromWorkout, trackingTypeOf, uiMessage, useAsyncAction, useTranslation, uuidV4, weightShort,
+  isBodyOnly, rowOfWorkout, sessionFromWorkout, trackingTypeOf, uiMessage, useAsyncAction, useTranslation, uuidV4, weightShort,
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
 } from '@lyftr/shared'
 import {
@@ -225,6 +225,7 @@ export function FinishedWorkout({ id }: { id: number }) {
             <SetDisc
               key={set.key} set={set} type={type} unit={unit} number={number}
               best={set.id !== undefined && bestIds.has(set.id)}
+              onFoot={isBodyOnly(ex.exercise?.equipment)}
               onPress={() => setOpen({ ex: ex.key, set: set.key })}
             />
           ))}

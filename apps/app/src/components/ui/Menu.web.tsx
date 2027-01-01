@@ -126,7 +126,8 @@ export function Menu({ label, items, children, className, disabled, align = 'end
           side="bottom"
           align={align}
           onKeyDown={onMenuKey}
-          className="min-w-[200px] max-w-[320px] rounded-xl border border-surface-border bg-surface-raised p-1.5 shadow-lg"
+          style={{ maxWidth: 'min(320px, calc(100vw - 32px))' }}
+          className="min-w-[200px] rounded-xl border border-surface-border bg-surface-raised p-1.5 shadow-lg"
         >
           {items.map((item, i) => (
             <Fragment key={i}>

@@ -279,6 +279,11 @@ describe('exerciseNameFromQuery', () => {
     expect(exerciseNameFromQuery('single leg RDL')).toBe('Single Leg RDL')
     expect(exerciseNameFromQuery('mcGill curl-up')).toBe('mcGill Curl-up')
   })
+  it('capitalises only the first word in Spanish', async () => {
+    await i18n.changeLanguage('es')
+    expect(exerciseNameFromQuery('press de banca')).toBe('Press de banca')
+    await i18n.changeLanguage('en')
+  })
   it('trims, keeps inner spacing, and handles accents, digits and emoji', () => {
     expect(exerciseNameFromQuery('  élan  3/4 sit-up ')).toBe('Élan  3/4 Sit-up')
     expect(exerciseNameFromQuery('🔥 burner')).toBe('🔥 Burner')

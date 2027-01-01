@@ -1,6 +1,7 @@
 // The workout's pad: what follows what for each tracking type, and the plate and foot around it.
-import { fireEvent, render, screen } from '@testing-library/react-native'
-import { i18n, type ActiveSession, type ActiveSessionSet } from '@lyftr/shared'
+import { AccessibilityInfo, Keyboard } from 'react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { i18n, uuidV4, type ActiveSession, type ActiveSessionSet } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { reads, typeOnPad } from '../../../testing/pad'
 import { GymModeWorkout } from '../GymModeWorkout'
@@ -21,7 +22,7 @@ function open(tracking_type: string, over: Partial<ActiveSessionSet> = {}, equip
   const set = { set_number: 1, target_reps: 8, target_weight: 185, actual_reps: 8, actual_weight: 185, completed: false, ...over }
   const session: ActiveSession = {
     name: 'A', started_at: new Date().toISOString(), tz_offset_minutes: 0,
-    exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Lift', muscle_group: 'chest', secondary_muscles: [], category: 'strength', equipment, description: '', tracking_type } as never, notes: '', rest_seconds: 90, sets: [set, { ...set, set_number: 2 }] }],
+    exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Lift', muscle_group: 'chest', secondary_muscles: [], category: 'strength', equipment, description: '', tracking_type } as never, notes: '', rest_seconds: 90, sets: [{ ...set, uid: uuidV4() }, { ...set, set_number: 2, uid: uuidV4() }] }],
   }
   useWorkoutSession.setState({ session, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
   return render(<GymModeWorkout />)
@@ -118,4 +119,36 @@ it('a distance takes two decimals: 5.25', async () => {
   await typeOnPad(number('distance'), '5.25')
   expect(reads(number('distance'))).toBe('5.25')
   expect(first().distance).toBeCloseTo(8449.056)
+})
+
+// The pad says where one number ends and the next begins, which the sets to come depend on.
+it('a triple typed over a corrected weight brings the old one back on no later set', async () => {
+  await open('weight_reps', { actual_weight: 220, target_weight: 0, target_reps: 10, actual_reps: 10 })
+  const loads = () => useWorkoutSession.getState().session!.exercises[0].sets.map((s) => [s.actual_reps, s.actual_weight])
+  await typeOnPad(number('weight'), '130')
+  await fireEvent.press(main())
+  await typeOnPad(null, '3')
+  expect(loads()).toEqual([[3, 130], [10, 130]])
+  await typeOnPad(number('weight'), '225')
+  expect(loads()).toEqual([[3, 225], [10, 130]])
+})
+
+it('a screen reader that goes to a field makes its row the one in hand once the keyboard is up', async () => {
+  const reader = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true)
+  const shown: (() => void)[] = []
+  const listening = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, run: () => void) => { if (/Show$/.test(name)) shown.push(run); return { remove: () => {} } }) as never)
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'list' } }))
+  await open('weight_reps')
+  await fireEvent(screen.getAllByLabelText(/^Weight/)[1], 'focus')
+  await act(async () => { shown.forEach((run) => run()) })
+  expect(useWorkoutSession.getState().gymSetIdx).toBe(1)
+  listening.mockRestore()
+  reader.mockResolvedValue(false)
+})
+
+it('a tap beside the numbers puts the keys away; one on a browser\'s field does not', async () => {
+  await open('weight_reps')
+  await fireEvent.press(number('weight'))
+  const claims = (target: unknown) => screen.getByTestId('gym-plate-area').props.onStartShouldSetResponder({ nativeEvent: { target } })
+  expect([claims(7), claims({ tagName: 'DIV' }), claims({ tagName: 'INPUT' })]).toEqual([true, true, false])
 })

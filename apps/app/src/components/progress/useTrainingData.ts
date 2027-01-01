@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router'
 import { bestsFromWorkouts, todayStr, type UiMessage, type Workout } from '@lyftr/shared'
 import { client, useAuthStore, useBests, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
 import { useCurrentServerUrl } from '../../lib/pendingUploads'
+import { useOnNewDay } from '../../lib/newDay'
 
 // The newest page, and a stop for a history no page needs more of. An older server, and the phone's
 // own data, answer a page at a time whatever `short` asks for.
@@ -63,6 +64,11 @@ export function useTrainingData() {
   const focused = useRef(false)
   useFocusEffect(useCallback(() => {
     if (!focused.current) { focused.current = true; return }
+    void syncBests()
+    load().catch(() => {})
+  }, [load, syncBests]))
+
+  useOnNewDay(useCallback(() => {
     void syncBests()
     load().catch(() => {})
   }, [load, syncBests]))

@@ -4,6 +4,7 @@ import { formatSet, shortExerciseName, useTranslation, weightShort, type Editabl
 import { AppText, Button, Sheet, SheetHead, interactive } from '../ui'
 import { Icon } from '../ui/Icon'
 import { Check, X } from '../ui/icons'
+import { noteSuggestions } from '../../shop/free'
 import { useTheme } from '../../theme/useTheme'
 import { ART } from '../progress/liftArt'
 
@@ -31,7 +32,9 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
     }
     return [...lines].map(([offer, sets]) => ({ key: `${r.key}:${offer}`, row: r, sets }))
   })
-  const resolve = (accept: string[], dismiss: string[]) => {
+  // `took`: how many of the lines are agreed to. Nothing here is taken back.
+  const resolve = (accept: string[], dismiss: string[], took: number) => {
+    if (took) noteSuggestions(took)
     onChange({ t: 'resolve', accept, dismiss })
     if (accept.length + dismiss.length >= rows.reduce((n, r) => n + r.sets.length, 0)) onClose()
   }
@@ -55,18 +58,18 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
               <View className="min-w-0 flex-1">
                 <AppText variant="bodySemibold">{name}</AppText>
                 <AppText variant="caption">
-                  {t('programs.page.readySets', { sets: numbers })}
+                  {t('programs.page.readySets', { count: sets.length, sets: numbers })}
                   {': '}
                   <AppText variant="caption" className="line-through opacity-70">{say(s.target_reps, s.target_weight)}</AppText>
                   {'  '}
                   <AppText variant="caption" color="primary" className="font-sans-heavy">{next}</AppText>
                 </AppText>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('programs.page.accept', { weight: next, name })} onPress={() => resolve(keys, [])}
+              <Pressable accessibilityRole="button" accessibilityLabel={t('programs.page.accept', { weight: next, name })} onPress={() => resolve(keys, [], 1)}
                 className={`h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}>
                 <Icon icon={Check} size="lg" color={accent} />
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('programs.page.keep', { name })} onPress={() => resolve([], keys)}
+              <Pressable accessibilityRole="button" accessibilityLabel={t('programs.page.keep', { name })} onPress={() => resolve([], keys, 0)}
                 className={`h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}>
                 <Icon icon={X} size="md" color={colors.txSecondary} />
               </Pressable>
@@ -75,8 +78,8 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
         })}
       </ScrollView>
       <View className="gap-1 px-[22px] pt-3">
-        <Button size="pill" title={t('programs.page.useAll')} onPress={() => resolve(all, [])} />
-        <Button variant="ghost" title={t('programs.page.keepAll')} onPress={() => resolve([], all)} />
+        <Button size="pill" title={t('programs.page.useAll')} onPress={() => resolve(all, [], rows.length)} />
+        <Button variant="ghost" title={t('programs.page.keepAll')} onPress={() => resolve([], all, 0)} />
       </View>
     </Sheet>
   )

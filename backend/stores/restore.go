@@ -175,6 +175,7 @@ func (s *RestoreStore) Restore(uid int64, data []byte, now time.Time, opts Resto
 			func() error { return r.foods(file.foods) },
 			func() error { return r.savedFoods(file.saved) },
 			func() error { return r.ownFoods(file.own) },
+			func() error { return r.keptDocuments(file.kept) },
 		} {
 			if err := step(); err != nil {
 				return RestoreResult{}, err
@@ -319,6 +320,8 @@ func readRestoreFile(data []byte, now time.Time) (*restoreFile, error) {
 				into = &units
 			case "settings":
 				into = &f.settings
+			case "other_documents":
+				into = &f.kept
 			}
 			if err := dec.Decode(into); err != nil {
 				return nil, err

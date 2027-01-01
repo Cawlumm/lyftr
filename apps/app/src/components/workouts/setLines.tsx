@@ -1,10 +1,11 @@
 import {
-  displayToMeters, displayWeight, distanceUnitLabel, metersToDisplay, resolveWeightLbs, setInputs, useTranslation,
+  displayToMeters, displayWeight, distanceUnitLabel, metersToDisplay, platesFor, resolveWeightLbs, setInputs, useTranslation,
   weightShort, type TrackingType,
 } from '@lyftr/shared'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule, type NumberRule } from '../ui/numberRule'
 import type { ScreenPad } from '../ui/Pad'
+import { useSettingsStore } from '../../lib/lyftr'
 
 // The numbers of sets being changed in a sheet, the one set of a finished workout or the targets of
 // a program's exercise. What was typed is kept with the unit it was typed in, and everything else is
@@ -56,7 +57,8 @@ export function SetLine({ line, value, onChange, unit, equipment, locked, pad }:
   pad: ScreenPad
 }) {
   const { t } = useTranslation()
-  const rule = line === 'weight' ? numberRule('weight', { unit, equipment })
+  const settings = useSettingsStore((s) => s.settings)
+  const rule = line === 'weight' ? numberRule('weight', { unit, equipment, plates: unit === 'kg' || unit === 'lbs' ? platesFor(unit, settings) : undefined })
     : line === 'distance' ? numberRule('distance', { unit })
       : line === 'reps' ? numberRule('reps') : TIME_RULE
   const words = {

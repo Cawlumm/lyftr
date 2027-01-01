@@ -13,9 +13,23 @@
     },
     "production": {
       "distribution": "store",
+      "environment": "production",
+      "channel": "production",
       "autoIncrement": true,
+      "env": {
+        "LYFTR_UPDATES": "1"
+      },
       "android": {
         "buildType": "app-bundle"
+      }
+    },
+    "testflight": {
+      "extends": "production",
+      "channel": "test",
+      "env": {
+        "LYFTR_ACTIVITY_HAPTIC": "1",
+        "LYFTR_ACTIVITY_MOVING_FIGURE": "1",
+        "EXPO_PUBLIC_TRY_GOALS": "1"
       }
     }
   },
@@ -25,6 +39,9 @@
         "track": "internal",
         "releaseStatus": "draft"
       }
+    },
+    "testflight": {
+      "ios": {}
     }
   }
 }

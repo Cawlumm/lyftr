@@ -1,0 +1,13 @@
+{
+  "//": "The next weight up, in the person's own unit. A coach reads these; a rule changes here first. `big`: even the smallest step is over 10%, so repetitions go up to r + 5 first.",
+  "cases": [
+    { "name": "barbell, kg", "unit": "kg", "equipment": "barbell", "from": 60, "to": 62.5, "big": false },
+    { "name": "barbell, lb", "unit": "lbs", "equipment": "barbell", "from": 135, "to": 140, "big": false },
+    { "name": "heavy barbell, at least 2 percent", "unit": "kg", "equipment": "barbell", "from": 200, "to": 205, "big": false },
+    { "name": "dumbbell, kg", "unit": "kg", "equipment": "dumbbell", "from": 30, "to": 32.5, "big": false },
+    { "name": "machine, lb", "unit": "lbs", "equipment": "machine", "from": 100, "to": 105, "big": false },
+    { "name": "heavy machine, lb, at least 2 percent", "unit": "lbs", "equipment": "machine", "from": 400, "to": 410, "big": false },
+    { "name": "small dumbbell, kg", "unit": "kg", "equipment": "dumbbell", "from": 10, "to": 12.5, "big": true },
+    { "name": "small dumbbell, lb", "unit": "lbs", "equipment": "dumbbell", "from": 20, "to": 25, "big": true }
+  ]
+}

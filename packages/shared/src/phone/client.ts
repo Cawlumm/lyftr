@@ -18,9 +18,11 @@ import { userApi, userOf } from './settings'
 import { weightApi } from './weight'
 import { workoutCache } from './workoutCache'
 import { weeksApi } from './weeks'
+import { keptApi } from './kept'
 import { workoutApi } from './workouts'
 import { Store, type Reader, type StoreOptions, type Writer } from './store'
 import { phoneSync } from './sync'
+import { photoBox, type PhotoFiles } from './photos'
 
 // The phone as the app is given it (backend.ts): the person, and an answer for every call of the
 // client. Each area answers in a file of its own; what none answers yet, or ever, is in NOT_ANSWERED.
@@ -35,9 +37,9 @@ const ENOUGH_WORKOUTS = 3
 const QUIET_MS = 30 * 24 * 60 * 60 * 1000
 
 export const NOT_ANSWERED = {
-  userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never', signInMethods: 'never' },
+  userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never', signInMethods: 'never', grant: 'never' },
   exerciseAPI: {
-    usage: 'later', merge: 'later', uploadPhoto: 'later', deletePhoto: 'later', photo: 'later',
+    usage: 'later', merge: 'later',
     getPRs: 'never', getHistory: 'never', cacheStatus: 'never', refreshCache: 'never',
   },
   statsAPI: { year: 'later', progress: 'never' },
@@ -56,12 +58,15 @@ const refused = <T extends Record<string, When>>(group: T) =>
 // Every flag named, so that a new one on the server is a type error until the phone has an answer.
 const flags: Required<Omit<ServerInfo, 'name' | 'version' | 'terms_url' | 'privacy_url'>> = {
   registration_open: false,
+  shop_closed: false,
   demo_mode: false,
   invite_required: false,
   social: [],
   password_reset: false,
   custom_exercises: true,
+  // As the hosted service says (photos.allowed).
   custom_exercise_photos: false,
+  phone_photos: false,
   custom_exercise_merge: false,
   exercise_history: true,
   year_review: false,
@@ -89,6 +94,8 @@ export interface PhoneOptions extends StoreOptions {
   version: string
   /** How the outside food database is reached; the app's own `fetch` unless a test gives one. */
   fetch?: FetchLike
+  /** Where the photos of own exercises lie. Without it none can be added. */
+  photoFiles?: PhotoFiles
 }
 
 /** As long as a server is waited for when the phone is asked at the start (PHONE_WAIT_MS). */
@@ -111,7 +118,7 @@ export const bounded = (store: Store, waitMs: number) => {
 }
 
 export function createPhone({
-  source, catalogue, version, waitMs = CALL_WAIT_MS, fetch: ask = (url, init) => fetch(url, init), ...options
+  source, catalogue, version, photoFiles, waitMs = CALL_WAIT_MS, fetch: ask = (url, init) => fetch(url, init), ...options
 }: PhoneOptions): Phone {
   let list: readonly CatalogExercise[] | undefined
   const edited = new Set<() => void>()
@@ -292,11 +299,18 @@ export function createPhone({
     },
   }, now)
 
+  // Refused with nobody here, as sync.
+  const photos = photoBox({
+    read: (task) => held.read(async (tx) => { await present(tx); return task(tx) }),
+    write: (task) => held.write(async (tx) => { await present(tx); return task(tx) }),
+  }, photoFiles ?? null)
+
   const phone: Phone = {
+    photos,
     sync: { ...sync, onEdited: (tell) => { edited.add(tell); return () => { edited.delete(tell) } } },
     account: (deps) => createPhoneAccount(phone, deps),
     weeks: weeksApi(context({ onHistoryChanged: () => {} })),
-    info: { name: 'Lyftr', version, ...flags },
+    get info() { return { name: 'Lyftr', version, ...flags, custom_exercise_photos: photos.allowed() } },
     backup,
 
     find: () => store.read(async (tx) => {
@@ -317,17 +331,22 @@ export function createPhone({
       if (await tx.meta('created_at')) await tx.setMeta('in_use', '0')
     }),
 
-    erase: () => { workouts.drop(); return store.erase() },
+    // Together, so that the database's turn is the one of this call.
+    erase: async () => {
+      workouts.drop()
+      await Promise.all([photos.clear(), store.erase()])
+    },
 
     backend: (hooks): Backend => {
       const ctx = context(hooks)
       const history = historyApi(ctx)
       return {
         userAPI: { ...refused(NOT_ANSWERED.userAPI), ...userApi(ctx) },
-        exerciseAPI: { ...refused(NOT_ANSWERED.exerciseAPI), ...exerciseApi(ctx), ...history.exerciseAPI },
+        exerciseAPI: { ...refused(NOT_ANSWERED.exerciseAPI), ...exerciseApi(ctx, photos), ...history.exerciseAPI },
         workoutAPI: workoutApi(ctx),
         programAPI: programApi(ctx),
         weightAPI: weightApi(ctx),
+        keptAPI: keptApi(ctx),
         statsAPI: { ...refused(NOT_ANSWERED.statsAPI), ...history.statsAPI },
         ...food,
         // The phone writes the one format a backup has; CSV is a server's.

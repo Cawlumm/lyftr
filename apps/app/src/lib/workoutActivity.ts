@@ -1,5 +1,5 @@
 import { AppState } from 'react-native'
-import { i18n, unitKnown, type RemoteAction } from '@lyftr/shared'
+import { i18n, restAlertInForce, unitKnown, type RemoteAction } from '@lyftr/shared'
 import { createActivitySync, snapshotFormat, unitToShow, type ActivityNative } from '@lyftr/shared/src/activity'
 import { WorkoutActivity } from '../../modules/workout-activity'
 import { useSettingsStore, useWorkoutSession } from './lyftr'
@@ -34,7 +34,7 @@ export function startWorkoutActivity(): (() => void) | null {
       const known = unitKnown(settings)
       // Left out until the person's choice has been read from the phone: native keeps its own.
       const alert = useRestAlert.getState()
-      return snapshotFormat({ t: i18n.t.bind(i18n), unit: unitToShow(known, settings.settings.weight_unit, kept), unitKnown: known, prefs: settings.settings, restAlert: alert.modeKnown ? alert.mode : undefined })
+      return snapshotFormat({ t: i18n.t.bind(i18n), unit: unitToShow(known, settings.settings.weight_unit, kept), unitKnown: known, prefs: settings.settings, restAlert: alert.modeKnown ? restAlertInForce(alert) : undefined })
     },
     // Numbers being typed are shown together, a second later: nobody sees the lock screen meanwhile.
     settleMs: 1000,
@@ -47,7 +47,7 @@ export function startWorkoutActivity(): (() => void) | null {
   // The words and the unit are part of the picture.
   const settings = useSettingsStore.subscribe(sync)
   // So is what the phone does when the rest ends: "Off" takes a waiting alert away at once.
-  const restAlert = useRestAlert.subscribe((state, prev) => { if (state.mode !== prev.mode || state.modeKnown !== prev.modeKnown) sync() })
+  const restAlert = useRestAlert.subscribe((state, prev) => { if (restAlertInForce(state) !== restAlertInForce(prev) || state.modeKnown !== prev.modeKnown) sync() })
   i18n.on('languageChanged', sync)
   sync()
 

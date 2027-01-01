@@ -26,6 +26,12 @@ describe('Toast', () => {
     expect(onPress).toHaveBeenCalledTimes(1)
   })
 
+  // On a narrow phone with large text it takes three lines, and one ended in "when your server is r…".
+  it('lets what it says run on', async () => {
+    await render(<Toast title="Saved on this phone" description="It will upload when there is a connection." onDismiss={jest.fn()} autoDismissMs={0} />)
+    expect(screen.getByText(/^It will upload/).props.numberOfLines).toBeGreaterThanOrEqual(3)
+  })
+
   it('does not give a non-tappable toast body a button role', async () => {
     const onDismiss = jest.fn()
     await render(

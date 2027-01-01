@@ -1,7 +1,7 @@
 import { type ComponentProps, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router, usePreventRemove, type Href } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAsyncAction, useTranslation } from '@lyftr/shared'
 import { Trash2 } from './icons'
 import { Alert } from './Alert'
@@ -101,7 +101,9 @@ export function FormPage({
       onDisabledPress={primary.onDisabledPress}
     />
   )
-  const barInset = useTabBarInset()
+  // Outside the tabs no bar holds the page up: there the phone's own strip at the bottom is left free.
+  const { bottom } = useSafeAreaInsets()
+  const footInset = useTabBarInset() || bottom
   const keyboardUp = useKeyboardUp()
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -147,7 +149,7 @@ export function FormPage({
           {pad ? <PadKeys pad={pad} /> : null}
           {/* No line under the keys: the last row stood on it and read as cut off. A gap there instead took
               its height from the form, and cut the line above the keys. */}
-          <View testID="form-foot" className={`gap-3 border-t ${foot.keys ? 'border-transparent' : 'border-surface-border'} bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : barInset }}>
+          <View testID="form-foot" className={`gap-3 border-t ${foot.keys ? 'border-transparent' : 'border-surface-border'} bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : footInset }}>
             {error ? (
               <Alert variant="error" size="compact">{error}</Alert>
             ) : hint ? (

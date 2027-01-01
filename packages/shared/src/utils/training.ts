@@ -1,7 +1,8 @@
 import { workoutTitle } from './programUtils'
-import type { ExerciseBests, Workout, WorkoutExercise } from '../types'
+import type { ExerciseBests, MapSpan, Workout, WorkoutExercise } from '../types'
 import { addDays, weekdayOf, workoutDay } from './dateUtils'
 import { isBodyOnly, liftPictureOf, type LiftPicture, type PictureExercise } from './liftPicture'
+import { weekStartOf } from './weekPlan'
 import { beatsSet, bestsPassed } from './records'
 import { countsForWeightStats, setInputs, trackingTypeOf } from './trackingType'
 import { calcVolume, muscleBalanceSets } from './workout'
@@ -213,9 +214,26 @@ export function newBests(workouts: Workout[]): NewBest[] {
     .sort((a, b) => b.day.localeCompare(a.day) || b.workoutId - a.workoutId)
 }
 
+// How many days back each stretch of the muscle map goes; the week is the one that runs.
+const MAP_DAYS: Record<'month' | 'year', number> = { month: 30, year: 365 }
+
+/** Sets by muscle group in a stretch up to `today`, most first. */
+export function muscleSets(workouts: readonly Workout[], today: string, span: MapSpan): { muscle: string; sets: number }[] {
+  const from = span === 'week' ? weekStartOf(today) : span === 'all' ? '' : addDays(today, 1 - MAP_DAYS[span])
+  const muscles = new Map<string, number>()
+  for (const w of workouts) {
+    const day = workoutDay(w)
+    if (day < from || day > today) continue
+    for (const we of w.exercises ?? []) {
+      const n = muscleBalanceSets(we)
+      const muscle = we.exercise?.muscle_group
+      if (n && muscle) muscles.set(muscle, (muscles.get(muscle) ?? 0) + n)
+    }
+  }
+  return [...muscles].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets)
+}
+
 export interface TrainingSummary {
-  /** Sets by muscle group in the range, most first. */
-  muscles: { muscle: string; sets: number }[]
   perWeek: number
   /** Exercises ever done. */
   exercises: number
@@ -223,7 +241,6 @@ export interface TrainingSummary {
 
 export function trainingSummary(workouts: Workout[], today: string, range: Range): TrainingSummary {
   const from = addDays(today, 1 - RANGE_DAYS[range])
-  const muscles = new Map<string, number>()
   const exercises = new Set<number>()
   let inside = 0
   let first = today
@@ -233,18 +250,12 @@ export function trainingSummary(workouts: Workout[], today: string, range: Range
     for (const we of w.exercises ?? []) exercises.add(we.exercise_id)
     if (day < from || day > today) continue
     inside++
-    for (const we of w.exercises ?? []) {
-      const n = muscleBalanceSets(we)
-      const muscle = we.exercise?.muscle_group
-      if (n && muscle) muscles.set(muscle, (muscles.get(muscle) ?? 0) + n)
-    }
   }
   // Someone three weeks in has not had twelve weeks to train in.
   let since = 0
   while (since < RANGE_DAYS[range] && addDays(today, -since) > first) since++
   const weeks = Math.max(1, Math.min(RANGE_DAYS[range], since + 1) / 7)
   return {
-    muscles: [...muscles].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets),
     perWeek: Math.round((inside / weeks) * 10) / 10,
     exercises: exercises.size,
   }

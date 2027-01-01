@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { AppState, View } from 'react-native'
 import { restAlertOfferAfter, useTranslation } from '@lyftr/shared'
+import { noteAsked } from '../../lib/asked'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { restAlertOfferNow, restAlertPhone, useRestAlert } from '../../lib/restAlert'
 import { Button } from '../ui/Button'
@@ -28,6 +29,7 @@ export function RestBuzzOffer() {
       void restAlertOfferNow('first_rest').then((due) => {
         if (!live || !due) return
         void useRestAlert.getState().setOffer(restAlertOfferAfter('first_rest', 'not_now'))
+        noteAsked()
         setAsked(true)
         setOpen(true)
       })

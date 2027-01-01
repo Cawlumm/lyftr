@@ -16,6 +16,11 @@ export function phoneQueuedWords(t: Translate): Omit<QueuedWords, 'elsewhere'> {
     weighInSub: t('outbox.notSavedDescription'),
     editsWaiting: (_page, atRisk) => t(atRisk ? 'outbox.editsAtRisk' : 'outbox.editsNotSaved'),
     editRefusedNoAnswer: t('outbox.editRefused'),
+    photoPending: t('outbox.photoPending'),
+    photoFailed: t('outbox.photoFailed'),
+    photoNotSaved: t('outbox.photoNotSaved'),
+    photoNotUp: t('outbox.photoNotUp'),
+    photoMissing: t('outbox.photoMissing'),
   }
 }
 

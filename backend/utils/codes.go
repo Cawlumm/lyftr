@@ -127,6 +127,8 @@ var (
 	CodePhotoInvalid             = define("PHOTO_INVALID", 422, "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.")
 	CodePhotoTooLarge            = define("PHOTO_TOO_LARGE", 413, "That photo is too large. Use one under 10 MB and 26 megapixels.")
 	CodePhotoBusy                = define("PHOTO_BUSY", 503, "The server is busy with other photos. Try again in a moment.")
+	CodePhotoLimit               = define("PHOTO_LIMIT", 409, "Your account is full at {{max}} photos. Remove one to add another.")
+	CodePhotoNotFound            = define("PHOTO_NOT_FOUND", 404, "That photo is no longer on your account.")
 	CodeSyncDocumentInvalid      = define("SYNC_DOCUMENT_INVALID", 422, "This server can't read one of the entries this phone sent.")
 	CodeSyncDocumentTooLarge     = define("SYNC_DOCUMENT_TOO_LARGE", 413, "One of the entries this phone sent is too large.")
 	CodeSyncClockAhead           = define("SYNC_CLOCK_AHEAD", 422, "The date on this phone and the date on the server are more than two days apart. Check the phone's date and time.")

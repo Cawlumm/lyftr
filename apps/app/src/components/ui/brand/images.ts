@@ -21,4 +21,7 @@ export const BRAND_IMAGES: Record<BrandKey, ImageSourcePropType> = {
   mascotPacket: require('../../../../assets/brand/mascot-packet.webp'),
   mascotBowl: require('../../../../assets/brand/mascot-bowl.webp'),
   mascotRest: require('../../../../assets/brand/mascot-rest.webp'),
+  mascotFlex: require('../../../../assets/brand/mascot-flex.webp'),
+  mascotJump: require('../../../../assets/brand/mascot-jump.webp'),
+  mascotWin: require('../../../../assets/brand/mascot-win.webp'),
 }

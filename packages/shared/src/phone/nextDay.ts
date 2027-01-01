@@ -17,7 +17,13 @@ export interface RoundWorkout {
   program_day_id?: number
   /** Its day was deleted from the program, so where it stood in the round is unknown. */
   program_day_dropped?: boolean
+  /** Every day a workout made of several stood for, its own the last. */
+  covered_day_ids?: number[]
 }
+
+/** The other days a workout stood for, newest first: they count as done just before it. */
+export const alsoDone = (w: { program_day_id?: number | null; covered_day_ids?: number[] }): number[] =>
+  (w.covered_day_ids ?? []).filter((day) => day !== w.program_day_id).reverse()
 
 export interface Round {
   current_day_index: number
@@ -93,10 +99,9 @@ export function programRound(program: { id: number; days: RoundDay[] }, workouts
 
   const walk = new RoundWalk(program.days, due)
   const done: number[] = []
-  for (const w of walked) {
-    if (w.program_day_id == null) continue
-    const { counted, ended } = walk.step(w.program_day_id)
-    if (counted) done.push(w.program_day_id)
+  for (const day of walked.flatMap((w) => [...(w.program_day_id == null ? [] : [w.program_day_id]), ...alsoDone(w)])) {
+    const { counted, ended } = walk.step(day)
+    if (counted) done.push(day)
     if (ended) break
   }
   return { current_day_index: due, done_day_ids: done }

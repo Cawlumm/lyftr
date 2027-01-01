@@ -52,15 +52,18 @@ export function setStep(
 }
 
 // Step a numeric value by `delta`, round to the app's 0.1 precision, and clamp to
-// [min, max]. Single source for the +/- stepper math shared by WeightInput and the
+// [min, max]. With `bar`, what an empty one weighs, a press from nothing goes to it and a press down
+// from it back to nothing: no bar can be loaded to less. Single source for the +/- stepper math shared by WeightInput and the
 // gym StepperTile (default min 0 also serves as the "no negatives" guard).
 //
 // The toFixed(1) is what keeps repeated steps exact (183.6 + 0.1 is 183.7, not
 // 183.70000000000002) — and it's also the floor on how fine a step can be: 0.1 is
 // the smallest one this can express, which is why BODYWEIGHT_STEP stops there.
-export function clampStep(base: number, delta: number, opts: { min?: number; max?: number; decimals?: number } = {}): number {
-  const { min = 0, max = Infinity, decimals = 1 } = opts
+export function clampStep(base: number, delta: number, opts: { min?: number; max?: number; decimals?: number; bar?: number } = {}): number {
+  const { min = 0, max = Infinity, decimals = 1, bar = 0 } = opts
   const b = Number.isFinite(base) ? base : 0
+  if (bar > 0 && delta > 0 && b === 0) return Math.min(max, bar)
+  if (bar > 0 && delta < 0 && b === bar) return min
   return Math.min(max, Math.max(min, +(b + delta).toFixed(decimals)))
 }
 
@@ -203,13 +206,23 @@ export function sanitizeNumericInput(raw: string, mode: 'numeric' | 'decimal', d
 // Spanish. The display half of the rule above. Anything a machine reads (SVG path data, keys,
 // query params) stays canonical and never comes through here. It follows the app language, as
 // formatDate does, so one line of copy never mixes two notations.
+//
+// Spanish is the one language of the app that its readers write in two ways: 62,5 in Spain and most
+// of South America, 62.5 in Mexico, Central America and the United States. There the phone's region
+// says which. English stays as it is everywhere, as its copy does.
+let region = ''
+export const setNumberRegion = (code: string | null | undefined): void => {
+  region = /^([A-Za-z]{2}|\d{3})$/.test(code ?? '') ? code!.toUpperCase() : ''
+}
+const notation = () => (region && i18n.language === 'es' ? `es-${region}` : i18n.language)
 const formatters = new Map<string, Intl.NumberFormat>()
 export function formatNumber(n: number, opts: { decimals?: number; grouped?: boolean; fixed?: boolean } = {}): string {
   const { decimals = 1, grouped = false, fixed = false } = opts
-  const key = `${i18n.language}|${decimals}|${grouped}|${fixed}`
+  const locale = notation()
+  const key = `${locale}|${decimals}|${grouped}|${fixed}`
   let f = formatters.get(key)
   if (!f) {
-    f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, minimumFractionDigits: fixed ? decimals : 0, useGrouping: grouped })
+    f = new Intl.NumberFormat(locale, { maximumFractionDigits: decimals, minimumFractionDigits: fixed ? decimals : 0, useGrouping: grouped })
     formatters.set(key, f)
   }
   // Not a number is one that cannot be said, a weight in an unknown unit above all.

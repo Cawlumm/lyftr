@@ -1,4 +1,4 @@
-import { ReduceMotion } from 'react-native-reanimated'
+import { Easing, ReduceMotion } from 'react-native-reanimated'
 
 // Every tuning number of the Lyftr barbell and of the screens that move with it: onboarding, sets in a
 // workout and the mascot on the signed-out screens. Edit here to change the feel; nothing that draws or moves them
@@ -224,3 +224,19 @@ export const STACK_MOTION = {
   home: { waitMs: 380, over: 0.13, upMs: 190, downMs: 160 },
   fadeMs: 260,
 } as const
+
+// The Pro pages. He comes up from behind the sheet, `from` a share of his own height below his place;
+// when Pro is on he jumps (and once more, lower) while the confetti falls.
+export const PRO_MOTION = {
+  rise: { ms: 420, from: 0.7 },
+  jump: { height: 30, up: 220, down: 200 },
+  confettiMs: 1100,
+  // The preview: a scene stands for `sceneMs`; what happens in it begins after `leadMs`. The week stands
+  // longer: its plan has to be read before it changes. The minutes count down, then a row leaves.
+  preview: { sceneMs: 4000, weekMs: 5000, leadMs: 1100, readMs: 1800, countMs: 900, leaveAtMs: 2150, leaveMs: 520, changeMs: 440, outMs: 160, inMs: 220, slideMs: 340, staggerMs: 500, drawMs: 1200 },
+  // The slider's thumb goes a little past the picked price and settles.
+  slide: { duration: 380, easing: Easing.bezier(0.3, 1.25, 0.45, 1) },
+} as const
+
+// He comes up at the edge after a save, is there for a moment and goes.
+export const MASCOT_PEEK = { size: 104, spring: spring(260, 22), inMs: 260, stayMs: 1300, outMs: 180 } as const

@@ -233,6 +233,14 @@ describe('I have my own plan', () => {
     expect(afterOnboarding()).toBe('/programs/8')
   })
 
+  it('starts with the unit of the phone, though the question that settles it was never reached', async () => {
+    mockMeasurement = 'metric'
+    await open()
+    await press(cta('I have my own plan'))
+    expect(useSettingsStore.getState().settings.weight_unit).toBe('kg')
+    mockMeasurement = 'us'
+  })
+
   it('says when it could not, and a retry opens the one the lost answer made', async () => {
     create.mockRejectedValueOnce(new Error('timeout'))
     await open()
@@ -427,6 +435,16 @@ describe('Your plan is ready', () => {
     await press(screen.getByText('Then day 2'))
     await waitFor(() => expect(screen.getByLabelText('Goblet Squat, 3 sets of 10 reps')).toBeTruthy())
     expect(heading('Day 2: Full body B')).toBeTruthy()
+  })
+
+  it('a tap on an exercise shows how to do it, and Done comes back to the plan', async () => {
+    await open()
+    await toPlan()
+    await press(screen.getByRole('button', { name: 'Leg Press, 3 sets of 10 reps' }))
+    expect(screen.getByTestId('how-to-sheet')).toBeTruthy()
+    await press(screen.getByText('Done'))
+    await waitFor(() => expect(screen.queryByTestId('how-to-sheet')).toBeNull())
+    expect(heading('Your plan is ready')).toBeTruthy()
   })
 
   // In one sideways row two answers filled a narrow phone and nothing showed there were more.

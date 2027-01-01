@@ -155,7 +155,9 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
           ...stepPayload('goal', answers),
           // Someone who brings a plan is not walked through each exercise as a new lifter is.
           ...(opens && !answers.experience ? { experience: 'some' as const } : stepPayload('experience', answers)),
-          ...stepPayload('days', answers), ...stepPayload('where', answers), weight_unit: unit,
+          ...stepPayload('days', answers), ...stepPayload('where', answers),
+          // Their own plan may be opened before the last question, which is where the unit is settled.
+          weight_unit: opens && !state.unit ? deviceUnit() : unit,
         })
         // A phone that could not keep the answers keeps the draft, to carry on from after a restart.
         if (kept) clearFlow()
@@ -163,7 +165,7 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
         finishing.current = false
       }
     },
-    [program, answers, unit, stop, finishOnboarding],
+    [program, answers, state.unit, unit, stop, finishOnboarding],
   )
 
   const asked = STEPS.indexOf('building')

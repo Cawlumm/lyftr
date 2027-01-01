@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
+import type { Shown } from '../../figures/useFigure'
 import { AppText } from '../../ui'
 import { Icon } from '../../ui/Icon'
 import { Link2, Repeat, Timer } from '../../ui/icons'
@@ -17,6 +18,7 @@ export interface SupersetCandidate {
   name: string
   /** Primary muscle, already localised. Omit when unknown. */
   muscle?: string
+  exercise?: Shown
   imageUrl?: string
   photo?: { exerciseId: number; photoId?: string }
 }
@@ -115,7 +117,7 @@ export function SupersetSheet({
                       className={`min-h-[64px] flex-row items-center gap-3 rounded-2xl px-3 py-2 ${interactive('hover:bg-surface-muted')}`}
                       style={{ borderWidth: on ? 2 : 1, borderColor: on ? accent : colors.border, backgroundColor: on ? c.tint : undefined }}
                     >
-                      <ExerciseThumb url={cand.imageUrl} photo={cand.photo} size={48} colorIndex={0} />
+                      <ExerciseThumb exercise={cand.exercise} url={cand.imageUrl} photo={cand.photo} size={48} colorIndex={0} />
                       <View className="min-w-0 flex-1 gap-0.5">
                         <AppText variant="subheading" className="text-[15px]" numberOfLines={2}>{cand.name}</AppText>
                         {sub ? <AppText variant="caption" color="secondary" numberOfLines={2}>{sub}</AppText> : null}

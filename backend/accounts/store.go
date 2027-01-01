@@ -24,6 +24,9 @@ var (
 	ErrIdentityTaken = errors.New("accounts: identity belongs to another account")
 	// ErrEmptyHash refuses to store "" as a password, which would lock the account out without a word.
 	ErrEmptyHash = errors.New("refusing to store an empty password hash")
+	// ErrLater is what a Forget answers that cannot be asked yet: what is owed stays noted, and it is
+	// nothing to complain of.
+	ErrLater = errors.New("accounts: not yet")
 )
 
 // MaxID is the largest id an account may have: ids travel as JSON numbers, and above this a phone
@@ -44,6 +47,13 @@ func Key(email string) string {
 // Outside removes an identity of a deleted account where it is kept beside this database: Google's user,
 // with ACCOUNT_LOGIN=firebase.
 type Outside func(ctx context.Context, of Identity) error
+
+// Forget deletes the customer of a shop_id at the payment company (shop.Customers).
+type Forget func(ctx context.Context, shopID string) error
+
+// ForgetWait is how long a deletion of an account waits for Forget; what it does not get done in that
+// is left to FinishDeletes.
+const ForgetWait = 5 * time.Second
 
 // Store is all that may depend on a database. contract_test.go says what each side must do.
 //
@@ -90,6 +100,16 @@ type Store interface {
 	Delete(ctx context.Context, id int64) error
 	// OnDelete sets Outside. Call it before the store is used. Without it no identity is kept.
 	OnDelete(outside Outside)
+	// ShopID is the account's name at the payment company: random, made when first asked for, and the
+	// same from then on. When the account is deleted it is noted, in the same step, as a customer to
+	// forget, and nothing else of the account is noted with it.
+	ShopID(ctx context.Context, id int64) (string, error)
+	// HeldShopID is ShopID without making one: "" for an account that has none, or is gone.
+	HeldShopID(ctx context.Context, id int64) (string, error)
+	// OnForgetCustomer sets Forget, which Delete and FinishDeletes give the noted shop_ids to until it
+	// answers nil. Without it, or while it fails, they stay noted; that is never an error of Delete's.
+	// Call it before the store is used.
+	OnForgetCustomer(forget Forget)
 	// FinishDeletes does the rest of every deletion that stopped halfway, or says why it cannot. The server
 	// calls it when it starts, and every hour.
 	FinishDeletes(ctx context.Context) error

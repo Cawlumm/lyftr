@@ -366,6 +366,8 @@ export function GymModeWorkout() {
       />
       {showPicker ? (
         <ExercisePicker
+          place={session.client_id}
+          duringWorkout
           selectedIds={session.exercises.map((e) => e.exercise_id)}
           onSelect={addExerciseFromPicker}
           onSelectMany={addSeveral}
@@ -378,7 +380,7 @@ export function GymModeWorkout() {
         exercises={session.exercises.map((e, i) => ({
           name: e.exercise.name, ...progressOf(e.sets), finished: exerciseDone(e.sets),
           superset: supersetInfo(session.exercises, i),
-          imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id }, colorIndex: groupColorIndex(session.exercises, i),
+          exercise: e.exercise, imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id }, colorIndex: groupColorIndex(session.exercises, i),
         }))}
         rowKeys={occurrenceKeys(session.exercises.map((e) => e.exercise_id))}
         current={activeIdx}
@@ -409,7 +411,7 @@ export function GymModeWorkout() {
   const pairCandidates = session.exercises.flatMap((e, index) =>
     index === activeIdx || (activeGroup && index >= activeGroup.start && index <= activeGroup.end)
       ? []
-      : [{ index, name: e.exercise.name, muscle: muscleLabel(e.exercise.muscle_group), imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id } }])
+      : [{ index, name: e.exercise.name, muscle: muscleLabel(e.exercise.muscle_group), exercise: e.exercise, imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id } }])
 
   const pairExercise = (partner: number) => {
     const rows = session.exercises
@@ -490,7 +492,7 @@ export function GymModeWorkout() {
   // The open set on the plate: its warm-up, effort and removal. A done one has its own row under it.
   const openSet = !listOnly && face === activeIdx && ex && !ex.sets[shownIdx]?.completed ? ex.sets[shownIdx] : undefined
   const setItems: MenuItem[] = openSet ? [
-    { label: openSet.is_warmup ? t('gym.menu.warmupOff') : t('workouts.set.warmupToggle'), icon: Flame, onSelect: () => { haptic.select(); setWarmup(activeIdx, shownIdx, !openSet.is_warmup) } },
+    { label: openSet.is_warmup ? t('gym.menu.warmupOff') : t('gym.menu.warmupOn'), icon: Flame, onSelect: () => { haptic.select(); setWarmup(activeIdx, shownIdx, !openSet.is_warmup) } },
     { label: openSet.rpe ? `${t('gym.menu.effort')} ${openSet.rpe}` : t('gym.menu.effort'), icon: Gauge, onSelect: () => setOptionsFor(shownIdx) },
     ...(ex.sets.length > 1
       ? [{ label: t('workouts.form.removeSet'), icon: Minus, onSelect: () => { haptic.tap(); announce(t('gym.set.removed', { set: setOrdinalLabel(t, setOrdinals(ex.sets)[shownIdx]) })); removeSet(activeIdx, shownIdx) } }]

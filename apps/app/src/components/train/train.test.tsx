@@ -2,9 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { addDays, i18n, todayStr, type Program, type Workout, type WorkoutSummary } from '@lyftr/shared'
 import { router } from 'expo-router'
-import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { History } from './History'
 import { Plan } from './Plan'
+import { useUses } from '../../shop/free'
+import { freeAccount } from '../../testing/freeAccount'
 import { OFFER_UNDO_MS } from './useOffer'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn(), useNavigation: () => ({ getParent: () => undefined }) }))
@@ -121,6 +123,40 @@ describe('Plan', () => {
   })
 })
 
+describe('suggested weights without Pro', () => {
+  const before = useServerStore.getState().serverUrl
+  beforeEach(freeAccount)
+  afterEach(() => { useServerStore.setState({ serverUrl: before }); useAuthStore.setState({ user: null }) })
+  const page = async () => {
+    jest.spyOn(client.programAPI, 'list').mockResolvedValue([program(190)])
+    await render(<Plan />)
+    await settle()
+    await settle()
+  }
+
+  it('says how many are left, and counts one when it is saved, not while Undo stands', async () => {
+    jest.spyOn(client.programAPI, 'resolveSuggestions').mockResolvedValue(program())
+    await page()
+    expect(screen.getByText('3 free suggestions left')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Put on' }))
+    expect(useUses.getState().uses!.suggestions).toBe(0)
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Put on' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Push A' }))
+    await settle()
+    expect(useUses.getState().uses!.suggestions).toBe(1)
+  })
+
+  it('offers none when they are used up, and the workout is as the plan has it', async () => {
+    await page()
+    await act(async () => { useUses.setState((s) => ({ uses: { ...s.uses!, suggestions: 3 } })) })
+    expect(screen.queryByText(/Ready for/)).toBeNull()
+    expect(screen.queryByText(/free suggestion/)).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Push A' }))
+    expect(useWorkoutSession.getState().session!.exercises[0].sets[0].actual_weight).toBe(185)
+  })
+})
+
 describe('History', () => {
   it('shows the mascot with the first plate, and with a magnifier once a search finds nothing', async () => {
     jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([])
@@ -133,6 +169,17 @@ describe('History', () => {
     await fireEvent.changeText(screen.getByPlaceholderText(/search/i), 'zzzz')
     await waitFor(() => expect(screen.getByText('No workouts found')).toBeTruthy())
     expect(pose()).toBe('lens')
+  })
+
+  it('says that a workout is running, and leads back to it', async () => {
+    useWorkoutSession.setState({ session: { name: 'Push A', started_at: new Date().toISOString(), tz_offset_minutes: 0, exercises: [] } })
+    await render(<History />)
+    await settle()
+    expect(screen.queryByText('No workouts yet')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start a workout' })).toBeNull()
+    expect(screen.getByText('Your workout is running')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to your workout' }))
+    expect(router.navigate).toHaveBeenCalledWith('/workouts/active')
   })
 
   const lift = (exercise_id: number, name: string, best: object) => ({ exercise_id, name, best: { reps: 0, weight: 0, duration: 0, distance: 0, ...best } })

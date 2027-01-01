@@ -48,6 +48,9 @@ jobs:
       SIGNUP_NETWORK_DAILY_LIMIT: ${{ vars.PHONES_SIGNUP_NETWORK_DAILY_LIMIT }}
       SYNC_READ_DAILY_LIMIT: ${{ vars.PHONES_SYNC_READ_DAILY_LIMIT }}
       EXPORT_DAILY_LIMIT: ${{ vars.PHONES_EXPORT_DAILY_LIMIT }}
+      # Photos of own exercises (RUNBOOK.md, "Photos"): 1 is on, unset is off.
+      PHOTOS: ${{ vars.PHONES_PHOTOS }}
+      PHOTO_UPLOAD_DAILY_LIMIT: ${{ vars.PHONES_PHOTO_UPLOAD_DAILY_LIMIT }}
       # 1 once it was seen how Firebase Hosting sends the caller's address (RUNBOOK.md, "Whose address").
       BEHIND_HOSTING: ${{ vars.PHONES_BEHIND_HOSTING }}
       GOOGLE_CLIENT_IDS: ${{ secrets.PHONES_GOOGLE_CLIENT_IDS }}
@@ -66,6 +69,17 @@ jobs:
       FIREBASE_PROVIDERS: ${{ vars.PHONES_FIREBASE_PROVIDERS }}
       FIREBASE_KEY: ${{ vars.PHONES_FIREBASE_KEY }}
       MAIL_DAILY_LIMIT: ${{ vars.PHONES_MAIL_DAILY_LIMIT }}
+      # Selling Pro (RUNBOOK.md, "Selling Pro"). The key itself is in Google's secrets and never here.
+      SHOP: ${{ vars.PHONES_SHOP }}
+      ROUTINE_LIMIT_FROM: ${{ vars.PHONES_ROUTINE_LIMIT_FROM }}
+      FREE_PROGRAMS: ${{ vars.PHONES_FREE_PROGRAMS }}
+      FREE_EXERCISES: ${{ vars.PHONES_FREE_EXERCISES }}
+      FREE_SCANS_A_DAY: ${{ vars.PHONES_FREE_SCANS_A_DAY }}
+      FREE_CHART_MONTHS: ${{ vars.PHONES_FREE_CHART_MONTHS }}
+      FREE_SUGGESTIONS: ${{ vars.PHONES_FREE_SUGGESTIONS }}
+      FREE_CHANGED_WEEKS: ${{ vars.PHONES_FREE_CHANGED_WEEKS }}
+      FREE_MUSCLE_MAP: ${{ vars.PHONES_FREE_MUSCLE_MAP }}
+      REVENUECAT_PROJECT_ID: ${{ secrets.PHONES_REVENUECAT_PROJECT_ID }}
       # The address in a mailed link, where it is not the service's own.
       PUBLIC_URL: ${{ secrets.PHONES_PUBLIC_URL }}
       GH_TOKEN: ${{ github.token }}

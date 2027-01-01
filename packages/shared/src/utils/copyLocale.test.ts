@@ -20,7 +20,7 @@ describe('shared helper copy in es', () => {
     expect(differentRuleLabel()).toBe('Distinta de tu contraseña actual')
     expect(matchRuleLabel('ok')).toBe('Las contraseñas coinciden')
     expect(matchRuleLabel('bad')).toBe('Las contraseñas no coinciden')
-    expect(matchRuleLabel('pending')).toBe('Repite la contraseña nueva')
+    expect(matchRuleLabel('pending')).toBe('Repite la contraseña')
   })
 
   it('weight errors keep the number and the unit', () => {

@@ -22,11 +22,14 @@ import { ExerciseRow } from '../exercises/ExerciseRow'
 import { useDone, usePlates } from '../exercises/useDone'
 import { browseGroups, offeredParts, partFilter, partOf } from '../exercises/words'
 import { useMyExercises } from '../../hooks/useMyExercises'
+import { useSentLimits } from '../../shop'
+import { useExerciseGate } from '../../shop/useRoutineGate'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
 import { useTheme } from '../../theme/useTheme'
 import { PRESS } from '../ui/interaction'
 import { Sky } from '../ui/Sky'
 import { useTabBarInset } from '../shell/barLayout'
+import { FreeExercises } from '../pro/FreeCount'
 import { ExerciseGroupHeading } from './ExerciseGroupHeading'
 import { MyExercisesRetry } from './MyExercisesRetry'
 
@@ -92,8 +95,8 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
   const [filters, setFilters] = useState<FilterValues>(() => initialFilters ?? emptyFilters(browseGroups({ includeMine: true })))
   const [sheetOpen, setSheetOpen] = useState(false)
   // Whether the user has any custom exercise at all, whatever the search: it decides whether
-  // "Custom only" is offered in the filter sheet.
-  const anyMine = useMyExercises({}, 1)
+  // "Custom only" is offered in the filter sheet. As many as the count of free ones needs.
+  const anyMine = useMyExercises({}, useSentLimits().exercises ?? 1)
   const { muscle, equipment, show } = filters
   const groups = browseGroups({ includeMine: anyMine.supported && (anyMine.items.length > 0 || show === 'mine') })
   const count = activeFilterCount(groups, filters)
@@ -177,10 +180,11 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
   const head = yoursFirst ? NONE : myShown
   const shown = yoursFirst ? [...lead, ...listed.filter((e) => !mineIds.has(e.id))] : listed
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
-  const openCreate = () => {
+  const gate = useExerciseGate()
+  const openCreate = () => gate(() => {
     const name = exerciseNameFromQuery(query)
     router.push({ pathname: '/workouts/exercise/new', params: name ? { name } : {} } as unknown as Href)
-  }
+  })
   const changeFilter = (key: string, value: string | null) => setFilters((f) => setFilter(f, key, value))
 
   const part = partOf(muscle)
@@ -231,6 +235,8 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
         onReset={resetFilters}
         onClose={() => setSheetOpen(false)}
       />
+
+      {filtered ? null : <FreeExercises used={anyMine.items.length} className="mx-5 mb-2" />}
 
       {initialLoading ? (
         <BrowseSkeleton />

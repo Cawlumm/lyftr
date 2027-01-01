@@ -18,7 +18,8 @@ import (
 //     is done yet;
 //   - a skipped day is not done;
 //   - rest days are never done, and a workout that names no day (an app from before day
-//     tracking) marks none, though it still moves the due day.
+//     tracking) marks none, though it still moves the due day;
+//   - a workout that stood for several days has done the others just before its own (covered_days.go).
 func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error {
 	for i := range programs {
 		programs[i].DoneDayIDs = []int64{}
@@ -33,8 +34,8 @@ func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error
 		args = append(args, programs[i].ID)
 	}
 	rows, err := s.db.Query(
-		`SELECT program_id, program_day_id FROM workouts
-		 WHERE user_id = ? AND program_id IN (?`+strings.Repeat(",?", len(programs)-1)+`) AND program_day_id IS NOT NULL
+		`SELECT program_id, program_day_id, covered_day_ids FROM workouts
+		 WHERE user_id = ? AND program_id IN (?`+strings.Repeat(",?", len(programs)-1)+`) AND (program_day_id IS NOT NULL OR covered_day_ids <> '')
 		 ORDER BY started_at DESC, id DESC`, args...)
 	if err != nil {
 		return err
@@ -48,21 +49,30 @@ func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error
 		walks[p.ID], of[p.ID] = newRoundWalk(*p), p
 	}
 	for open := len(walks); open > 0 && rows.Next(); {
-		var pid, day int64
-		if err := rows.Scan(&pid, &day); err != nil {
+		var pid int64
+		var own *int64
+		var covered string
+		if err := rows.Scan(&pid, &own, &covered); err != nil {
 			return err
 		}
 		w := walks[pid]
 		if w == nil {
 			continue
 		}
-		counted, ended := w.step(day)
-		if counted {
-			of[pid].DoneDayIDs = append(of[pid].DoneDayIDs, day)
+		days := alsoDone(own, readCovered(covered))
+		if own != nil {
+			days = append([]int64{*own}, days...)
 		}
-		if ended {
-			delete(walks, pid)
-			open--
+		for _, day := range days {
+			counted, ended := w.step(day)
+			if counted {
+				of[pid].DoneDayIDs = append(of[pid].DoneDayIDs, day)
+			}
+			if ended {
+				delete(walks, pid)
+				open--
+				break
+			}
 		}
 	}
 	return rows.Err()

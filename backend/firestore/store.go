@@ -6,10 +6,13 @@
 //
 //	people/{id}                  the account, its reset codes and the state of its sync log
 //	people/{id}/parcels/{seq}    the log
+//	people/{id}/photos/{photo}   a photo of an own exercise: its thumbnail (photos.go)
+//	people/{id}/photo_files/{photo} the same photo at its full size
 //	emails/{hash of accounts.Key} the account's id, which is what keeps an address unique
 //	identities/{hash of provider and subject} the account's id, which keeps one person at one account
 //	sessions/{jti}               a refresh token
 //	limits/{row}                 a limit somebody has used
+//	forget/{shop_id}             a customer of a deleted account, still to be deleted at the payment company
 //
 // indexes.json holds what must be set on the database: when old sessions and limits go away by
 // themselves, and which fields need no index.
@@ -34,11 +37,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// DB is one Firestore database. Accounts and Sync are its two sides.
+// DB is one Firestore database. Accounts, Sync and Photos are its sides.
 type DB struct {
 	c *fs.Client
-	// outside is accounts.Store.OnDelete.
+	// outside is accounts.Store.OnDelete, forget accounts.Store.OnForgetCustomer.
 	outside accounts.Outside
+	forget  accounts.Forget
 }
 
 // Open connects to a database, "(default)" or another, signed in as the service the program runs as. With
@@ -69,6 +73,8 @@ type person struct {
 	Sync  syncState            `firestore:"sync"`
 	// Social is who the person is at each provider, by its name.
 	Social map[string]link `firestore:"social"`
+	// ShopID is accounts.Store.ShopID, "" until it is first asked for.
+	ShopID string `firestore:"shop_id"`
 }
 
 // link is an accounts.Identity.
@@ -110,6 +116,26 @@ func (d *DB) identity(provider, subject string) *fs.DocumentRef {
 }
 
 func (d *DB) session(jti string) *fs.DocumentRef { return d.c.Collection("sessions").Doc(jti) }
+
+func (d *DB) customers() *fs.CollectionRef { return d.c.Collection("forget") }
+
+// goneCustomer is a document under forget.
+type goneCustomer struct {
+	First time.Time `firestore:"first_at"`
+	Asked time.Time `firestore:"asked_at"`
+	Tried time.Time `firestore:"tried_at"`
+}
+
+// forgetNotes asks the payment company about these notes (accounts.ForgetAll).
+func (d *DB) forgetNotes(ctx context.Context, notes []accounts.Gone) error {
+	return accounts.ForgetAll(ctx, d.forget, notes, func(n accounts.Gone) error {
+		_, err := d.customers().Doc(n.ShopID).Set(ctx, goneCustomer{n.First, n.Asked, n.Tried})
+		return err
+	}, func(shopID string) error {
+		_, err := d.customers().Doc(shopID).Delete(ctx)
+		return err
+	})
+}
 
 func (d *DB) limit(u accounts.Use) *fs.DocumentRef { return d.c.Collection("limits").Doc(u.Row()) }
 
@@ -153,6 +179,8 @@ func random(n int) string {
 // The person may hang up, and cannot ask again: the account is gone for them. So it goes on without them.
 //
 // With an Outside the identities stay in what is left until that has removed them: else errOutside.
+//
+// A shop_id is noted under forget in the step that makes the account gone.
 func (d *DB) remove(ctx context.Context, id int64) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
@@ -177,6 +205,11 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 				return err
 			}
 		}
+		if p.ShopID != "" {
+			if err := tx.Set(d.customers().Doc(p.ShopID), goneCustomer{}); err != nil {
+				return err
+			}
+		}
 		left := person{Gone: true}
 		if d.outside != nil {
 			left.Social = p.Social
@@ -190,10 +223,15 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 	for _, q := range []fs.Query{
 		d.c.Collection("sessions").Where("person", "==", id),
 		ref.Collection("parcels").Query,
+		d.photos(id).Query,
 	} {
 		if err := d.empty(ctx, q); err != nil {
 			return err
 		}
+	}
+	// A full photo is most of a megabyte, so few go in one step.
+	if err := d.emptyBy(ctx, d.photoFiles(id).Query, 20); err != nil {
+		return err
 	}
 	// Kept by a server with an Outside: a command of the program leaves them to it.
 	if d.outside == nil && len(social) > 0 {
@@ -214,8 +252,10 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 var errOutside = errors.New("identities left outside")
 
 // empty deletes everything a query finds.
-func (d *DB) empty(ctx context.Context, q fs.Query) error {
-	const at = 300
+func (d *DB) empty(ctx context.Context, q fs.Query) error { return d.emptyBy(ctx, q, 300) }
+
+// emptyBy is empty with at most so many deletes in a step.
+func (d *DB) emptyBy(ctx context.Context, q fs.Query, at int) error {
 	for {
 		found, err := q.Select().Limit(at).Documents(ctx).GetAll()
 		if err != nil || len(found) == 0 {
@@ -237,6 +277,29 @@ func (d *DB) empty(ctx context.Context, q fs.Query) error {
 // FinishDeletes does the rest of every deletion that stopped halfway. The server calls it when it
 // starts, and every hour.
 func (d *DB) FinishDeletes(ctx context.Context) error {
+	return errors.Join(d.finishRemoves(ctx), d.forgetCustomers(ctx))
+}
+
+func (d *DB) forgetCustomers(ctx context.Context) error {
+	if d.forget == nil {
+		return nil
+	}
+	found, err := d.customers().Documents(ctx).GetAll()
+	if err != nil {
+		return err
+	}
+	all := make([]accounts.Gone, 0, len(found))
+	for _, doc := range found {
+		var n goneCustomer
+		if err := doc.DataTo(&n); err != nil {
+			return err
+		}
+		all = append(all, accounts.Gone{ShopID: doc.Ref.ID, First: n.First, Asked: n.Asked, Tried: n.Tried})
+	}
+	return d.forgetNotes(ctx, all)
+}
+
+func (d *DB) finishRemoves(ctx context.Context) error {
 	it := d.c.Collection("people").Where("gone", "==", true).Select().Documents(ctx)
 	defer it.Stop()
 	var failed error
