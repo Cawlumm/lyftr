@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
-import { daysAgoStr, type Exercise, type ExerciseProgress, type ExerciseProgressPoint, type ExerciseSummary, type ExerciseWorkoutEntry, type ServerInfo } from '@lyftr/shared'
+import { daysAgoStr, formatDayInYear, type Exercise, type ExerciseProgress, type ExerciseProgressPoint, type ExerciseSummary, type ExerciseWorkoutEntry, type ServerInfo } from '@lyftr/shared'
 
 const mockPush = jest.fn()
 jest.mock('expo-router', () => ({
@@ -325,8 +325,10 @@ describe('HistorySection', () => {
     it('names a week with its workout count, and has no one workout to open', async () => {
       await setup(full(), progress({ bucket: 'week', points: [point(1, 60, 130, { count: 3, bucket_day: '2026-10-19' }), point(31, 7, 146)] }))
       await tap(0)
-      expect(screen.getByText('Week of Oct 19, 3 workouts')).toBeTruthy()
-      expect(screen.getByText('Week of Oct 19, 3 workouts: 130 lb')).toBeTruthy()
+      // The year is named once it is another one, so the day is written as the app writes it today.
+      const week = `Week of ${formatDayInYear('2026-10-19')}, 3 workouts`
+      expect(screen.getByText(week)).toBeTruthy()
+      expect(screen.getByText(`${week}: 130 lb`)).toBeTruthy()
       expect(screen.getByTestId('best-set').props.accessibilityLabel).not.toMatch(/Open that workout/)
     })
   })
