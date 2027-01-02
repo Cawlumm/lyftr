@@ -938,7 +938,7 @@
   "weight": {
     "errors": {
       "invalid": "Ingresa un peso válido",
-      "tooHigh": "El peso debe ser menor de {{max}} {{unit}}"
+      "tooHigh": "El peso debe ser menor que {{max}} {{unit}}"
     },
     "deleteFailed": "No se pudo eliminar el registro",
     "log": {
@@ -953,16 +953,16 @@
     "row": {
       "link": "{{weight}} {{unit}}, {{date}}"
     },
-    "notePlaceholder": "p. ej., por la mañana, después de entrenar",
-    "noTarget": "Sin peso fijado",
+    "notePlaceholder": "ej.: en la mañana, después de entrenar",
+    "noTarget": "Sin meta de peso",
     "page": {
-      "less": "Unas {{amount}} {{unit}} menos que hace una semana",
-      "more": "Unas {{amount}} {{unit}} más que hace una semana",
+      "less": "Aproximadamente {{amount}} {{unit}} menos que hace una semana",
+      "more": "Aproximadamente {{amount}} {{unit}} más que hace una semana",
       "same": "Más o menos como hace una semana",
-      "averageNote": "La línea es la media de 7 días; los puntos, cada día.",
-      "chartLabel": "Media de 7 días, de {{from}} el {{start}} a {{to}} el {{end}}",
-      "todayMark": "media de 7 días {{weight}}",
-      "dayMark": "{{day}}, media {{weight}}",
+      "averageNote": "La línea es el promedio de 7 días; los puntos son registros diarios.",
+      "chartLabel": "Promedio de 7 días, de {{from}} el {{start}} a {{to}} el {{end}}",
+      "todayMark": "promedio de 7 días {{weight}}",
+      "dayMark": "{{day}}, promedio {{weight}}",
       "range": {
         "month": "Mes",
         "quarter": "3 meses",
@@ -970,23 +970,23 @@
         "all": "Todo"
       },
       "lowest": "mínimo",
-      "average": "media",
+      "average": "promedio",
       "highest": "máximo",
-      "every": "Cada pesada",
+      "every": "Cada registro",
       "thisMorning": "{{unit}}, esta mañana",
       "todayUnit": "{{unit}}, hoy",
       "last": "{{day}} {{weight}}",
       "lastSame": "{{day}}, lo mismo",
-      "log": "Anotar {{weight}} {{unit}}",
+      "log": "Registrar {{weight}} {{unit}}",
       "again": "Pesarme otra vez",
-      "enter": "Anotar mi peso",
+      "enter": "Registrar mi peso",
       "firstTitle": "¿Cuánto pesas hoy?",
       "firstSub": "Basta un número. La línea aparece con el segundo.",
-      "second": "La primera. Pésate otro día y aquí empieza una línea.",
-      "waits": "Espera en este teléfono",
-      "waitsSub": "Se sube solo cuando haya señal.",
-      "missing": "El historial no ha llegado",
-      "missingSub": "Puedes anotar igual.",
+      "second": "Primer registro. Pésate otro día y aquí empieza una línea.",
+      "waits": "Guardado en este teléfono",
+      "waitsSub": "Se subirá solo cuando haya señal.",
+      "missing": "No se pudo cargar el historial",
+      "missingSub": "Igual puedes registrar tu peso.",
       "alreadyTitle": "Hoy ya te pesaste",
       "alreadyDayTitle": "Ese día ya tiene un peso",
       "alreadyDayBody": "{{weight}} {{unit}} ese día. ¿Y el nuevo?",
@@ -997,12 +997,12 @@
       "alreadyBodyToday": "{{weight}} {{unit}} hoy. ¿Y el nuevo?",
       "useNew": "Usar el nuevo",
       "now": "Hoy, {{time}}",
-      "addNote": "Añadir una nota",
+      "addNote": "Agregar una nota",
       "remove": "Quitar {{weight}} {{unit}}",
       "removed": "{{weight}} {{unit}} quitado",
       "undo": "Deshacer",
-      "keepFirst": "Dejar el primero",
-      "first": "La primera",
+      "keepFirst": "Conservar el primero",
+      "first": "Tu primer registro",
       "quarterShort": "3 m"
     }
   },
@@ -1159,9 +1159,9 @@
     "limitHint": "Un registro admite como máximo {{amount}}",
     "favorites": {
       "addFailed": "No se pudo agregar {{name}} a favoritos.",
-      "removeFailed": "No se pudo quitar {{name}} de Favoritos.",
+      "removeFailed": "No se pudo quitar {{name}} de favoritos.",
       "add": "Agregar {{name}} a favoritos",
-      "remove": "Quitar {{name}} de Favoritos"
+      "remove": "Quitar {{name}} de favoritos"
     },
     "diary": {
       "previousDay": "Día anterior",
@@ -1180,11 +1180,11 @@
       "breakfast": "Desayuno",
       "lunch": "Almuerzo",
       "dinner": "Cena",
-      "snacks": "Tentempiés"
+      "snacks": "Snacks"
     },
     "macro": {
       "protein": "Proteína",
-      "carbs": "Carbohid.",
+      "carbs": "Carbos",
       "fat": "Grasa",
       "fiber": "Fibra",
       "kcal": "{{n}} kcal"
@@ -1208,7 +1208,7 @@
       "when": "Cuándo",
       "lookupFailedHint": "No se pudo buscar ese código de barras.",
       "lookupFailed": "No se pudo buscar este código de barras",
-      "pendingGone": "Esta comida ya se subió o se eliminó de este teléfono."
+      "pendingGone": "Este registro ya se subió o se eliminó de este teléfono."
     },
     "scan": {
       "close": "Cerrar escáner",
@@ -1218,7 +1218,7 @@
       "askTitle": "¿Puede Lyftr usar la cámara?",
       "askBody": "Solo para leer el código. No se guarda ninguna foto.",
       "continue": "Continuar",
-      "typeInstead": "Mejor escribir el número",
+      "typeInstead": "Escribir el número",
       "type": "Escribirlo",
       "light": "Luz"
     },
@@ -1227,23 +1227,23 @@
       "slow": "Seguimos buscando. Esto puede tardar unos segundos."
     },
     "day": {
-      "addOne": "Añadir {{name}}",
+      "addOne": "Agregar {{name}}",
       "eaten": "kcal consumidas",
-      "left": "kcal por comer",
+      "left": "kcal restantes",
       "over": "kcal de más",
       "targets": "Metas diarias",
-      "setTargets": "Fija tus metas",
+      "setTargets": "Define tus metas",
       "emptyTitle": "¿Qué comiste hoy?",
-      "emptyHint": "Toca una comida. En unos días tu comida habitual te espera aquí.",
+      "emptyHint": "Toca una comida. En unos días, tus alimentos habituales estarán aquí.",
       "offlineHint": "Tu comida habitual sigue funcionando. La búsqueda necesita internet.",
-      "mealOpen": "{{meal}}, nada todavía. Añadir comida",
-      "addFood": "Añadir comida",
+      "mealOpen": "{{meal}}, nada todavía. Agregar comida",
+      "addFood": "Agregar comida",
       "copyDay": "Copiar todo el día a hoy",
       "copyMeal": {
         "breakfast": "Copiar el desayuno a hoy",
         "lunch": "Copiar el almuerzo a hoy",
         "dinner": "Copiar la cena a hoy",
-        "snacks": "Copiar los tentempiés a hoy"
+        "snacks": "Copiar los snacks a hoy"
       },
       "gramsProtein": "g de proteína",
       "gramsCarbs": "g de carbos",
@@ -1256,15 +1256,15 @@
       "numbers": "Los números",
       "ofKcal": "{{eaten}} de {{target}} kcal",
       "changeTargets": "Cambiar metas",
-      "overTime": "Comida con el tiempo",
+      "overTime": "Evolución de tu comida",
       "again": "{{name}} otra vez",
       "againMore": "{{name}} +{{count}} otra vez",
-      "addMore": "Añadir más",
+      "addMore": "Agregar más",
       "addMoreTo": {
-        "breakfast": "Añadir más al desayuno",
-        "lunch": "Añadir más al almuerzo",
-        "dinner": "Añadir más a la cena",
-        "snacks": "Añadir más a los tentempiés"
+        "breakfast": "Agregar más al desayuno",
+        "lunch": "Agregar más al almuerzo",
+        "dinner": "Agregar más a la cena",
+        "snacks": "Agregar más a los snacks"
       },
       "copyToToday": "Copiar a hoy"
     },
@@ -1272,10 +1272,10 @@
       "line": "{{amount}}, {{kcal}} kcal",
       "placeholder": "Comida, marca o calorías",
       "addTo": {
-        "breakfast": "Añadir al desayuno",
-        "lunch": "Añadir al almuerzo",
-        "dinner": "Añadir a la cena",
-        "snacks": "Añadir a los tentempiés"
+        "breakfast": "Agregar al desayuno",
+        "lunch": "Agregar al almuerzo",
+        "dinner": "Agregar a la cena",
+        "snacks": "Agregar a los snacks"
       },
       "take": "Elegir {{name}}",
       "list": {
@@ -1284,25 +1284,25 @@
         "mine": "Míos"
       },
       "empty": {
-        "often": "Lo que sueles comer a esta hora te esperará aquí.",
-        "favorites": "Marca una comida con estrella y te esperará aquí.",
-        "yesterday": "Ayer no anotaste nada.",
-        "mine": "La comida que anotes se guarda aquí."
+        "often": "Lo que sueles comer a esta hora estará aquí.",
+        "favorites": "Marca un alimento como favorito y estará aquí.",
+        "yesterday": "Ayer no registraste nada.",
+        "mine": "Los alimentos que registres se guardan aquí."
       },
-      "writeOne": "Crear una comida",
+      "writeOne": "Crear un alimento",
       "writeHint": "Nombre, proteína, carbos, grasa",
       "write": "Crear",
-      "writeProperly": "Crearla como comida",
+      "writeProperly": "Crearlo como alimento",
       "writeDown": "Crear «{{name}}»",
-      "nothingFound": "No hay nada con este nombre",
-      "quick": "Añadir {{kcal}} kcal",
+      "nothingFound": "No se encontró nada con ese nombre",
+      "quick": "Agregar {{kcal}} kcal",
       "lookUp": "Buscar el código {{code}}",
-      "scanPacket": "Escanear el envase",
-      "busy": "Demasiadas búsquedas ahora",
-      "busyHint": "Inténtalo en un minuto o créala.",
+      "scanPacket": "Escanear el empaque",
+      "busy": "Demasiadas búsquedas por ahora",
+      "busyHint": "Espera un minuto e inténtalo de nuevo, o créalo.",
       "noSearch": "La búsqueda necesita internet",
       "noSearchHint": "Tu comida habitual sigue funcionando.",
-      "unknownTitle": "No conocemos este envase",
+      "unknownTitle": "No conocemos este empaque",
       "typeLabel": "Escribe lo que dice la etiqueta",
       "scanAgain": "Escanear otra vez",
       "forget": "Olvidar {{name}}",
@@ -1312,18 +1312,18 @@
       "half": "Media",
       "large": "Grande",
       "one": {
-        "bowl": "Un bol",
+        "bowl": "Un tazón",
         "cup": "Una taza",
         "plate": "Un plato",
         "serving": "Una porción"
       },
       "inServings": "Contar en porciones",
       "inUnit": "Contar en {{unit}}",
-      "toToday": "A hoy",
-      "added": "{{name}} añadido",
-      "addedCount_one": "{{count}} comida añadida",
-      "addedCount_other": "{{count}} comidas añadidas",
-      "removed": "{{name}} quitado",
+      "toToday": "Para hoy",
+      "added": "Se agregó {{name}}",
+      "addedCount_one": "{{count}} comida agregada",
+      "addedCount_other": "{{count}} comidas agregadas",
+      "removed": "Se quitó {{name}}",
       "undoFailed": "No se pudo deshacer",
       "addedCount_many": "{{count}} comidas añadidas",
       "servingsUnit_many": "porciones",
@@ -1331,32 +1331,32 @@
       "refused_one": "{{count}} no se aceptó",
       "refused_other": "{{count}} no se aceptaron",
       "refused_many": "{{count}} no se aceptaron",
-      "done": "Listo, {{kcal}} kcal añadidas",
+      "done": "Listo, {{kcal}} kcal agregadas",
       "all": "Toda tu comida",
       "allHint": "Favoritos, ayer, los tuyos",
-      "notHere": "¿No está? Créala",
+      "notHere": "¿No está? Créalo",
       "figures": "{{kcal}} kcal, {{protein}} de proteína",
       "allFigures": "Todas las cifras",
       "when": "{{meal}}, {{day}}",
-      "fromBarcode": "por el código de barras"
+      "fromBarcode": "del código de barras"
     },
     "own": {
-      "title": "Tu propia comida",
+      "title": "Tus alimentos",
       "subtitle": "Se guarda en Míos para la próxima.",
       "name": "Nombre",
-      "per": "Para",
+      "per": "Por",
       "perHint": "1 rebanada",
       "more": "Proteína, carbos, grasa, fibra",
-      "moreHint": "Déjalo si no lo sabes",
-      "add": "Añadir {{kcal}} kcal"
+      "moreHint": "Déjalo en blanco si no lo sabes",
+      "add": "Agregar {{kcal}} kcal"
     },
     "over": {
       "title": "{{kcal}} kcal al día",
-      "empty": "Todavía no hay nada anotado",
-      "hint": "Un bol lleno son tus {{kcal}}.",
-      "hintWeek": "Un bol por semana. Lleno son tus {{kcal}} al día.",
-      "failed": "No se pudo cargar tu comida con el tiempo",
-      "nothing": "nada anotado",
+      "empty": "Todavía no hay nada registrado",
+      "hint": "Un tazón lleno equivale a tus {{kcal}}.",
+      "hintWeek": "Un tazón por semana. Uno lleno equivale a tus {{kcal}} al día.",
+      "failed": "No se pudo cargar tu registro de comidas",
+      "nothing": "nada registrado",
       "kcal": "{{kcal}} kcal",
       "weekOf": "Semana del {{day}}",
       "weekAverage": "kcal al día, semana del {{day}}",
@@ -1367,9 +1367,9 @@
         "quarter": "3 meses"
       },
       "of": "de {{target}} g",
-      "average": "Al día, de media.",
-      "averageFiber": "Al día, de media. Fibra {{grams}} g.",
-      "tapDay": "Toca un bol para abrir su día."
+      "average": "En promedio por día.",
+      "averageFiber": "En promedio por día. Fibra {{grams}} g.",
+      "tapDay": "Toca un tazón para abrir su día."
     },
     "photo": {
       "credit": "Foto: colaboradores de Open Food Facts, CC BY-SA",
