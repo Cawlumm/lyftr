@@ -39,7 +39,7 @@ jobs:
       # picture it: whether it empties by itself is for the iPhone to show.
       LYFTR_ACTIVITY_REST_LINE: '0'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Seconds, not the quarter of an hour the app's build takes: the rule a press follows, compiled
@@ -66,7 +66,7 @@ jobs:
         run: |
           xcrun -sdk iphonesimulator swiftc -typecheck -parse-as-library \
             -target arm64-apple-ios17.0-simulator *.swift _shared/*.swift
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -108,12 +108,12 @@ jobs:
       # A tar, because upload-artifact drops the executable bit.
       - name: Pack the app
         run: tar -C "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" -czf "$RUNNER_TEMP/app.tgz" Lyftr.app
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-sim-app
           path: ${{ runner.temp }}/app.tgz
           retention-days: 3
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ios-sim-build-logs
@@ -142,17 +142,17 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
       MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ios-sim-app
           path: ${{ runner.temp }}
       - run: mkdir -p "$RUNNER_TEMP/app" && tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP/app.tgz"
       # The demo account's server, on this machine: the app signs in to it, so the pictures show
       # the real workout screen. Throwaway data, made at start.
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26.11'
           cache-dependency-path: backend/go.sum
@@ -181,7 +181,7 @@ jobs:
           # Why the app's process ended, when it ended by itself.
           mkdir -p "$RUNNER_TEMP/proof/crashes"
           cp ~/Library/Logs/DiagnosticReports/Lyftr* ~/Library/Logs/DiagnosticReports/WorkoutActivity* "$RUNNER_TEMP/proof/crashes/" 2>/dev/null || true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ios-sim-proof-${{ matrix.part }}
