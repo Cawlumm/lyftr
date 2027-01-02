@@ -21,7 +21,7 @@ Settings live in a `.env` file next to your `docker-compose.yml`. After a change
 | `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
 | `TRUSTED_PROXIES` | `172.28.0.10` (Compose); unset elsewhere | Proxy IPs/CIDRs whose `X-Forwarded-For` is believed for rate limiting. Set: exactly that list. Unset: loopback and private ranges (a startup warning in production). `none`: trust no forwarded header. See below. |
 | `DEMO_MODE` | `false` | Seeds the demo account and sample data. Leave off — its password is public. |
-| `OEDB_CATALOG_URLS` | GitHub Pages, then the raw catalog branch | Comma-separated copies of the open-exercise-db catalog, tried in order. Point it at a mirror to host your own; `off` imports nothing. See [Exercise Library](../exercise-library/). |
+| `OEDB_CATALOG_URLS` | unset: the built-in list | Optional. Comma-separated addresses of an exercise catalog of your own, tried in order; `off` adds no exercises. See [Exercise Library](../exercise-library/). |
 
 ### Without Compose
 

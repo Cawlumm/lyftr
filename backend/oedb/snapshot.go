@@ -16,9 +16,9 @@ import (
 	"time"
 )
 
-// DefaultSnapshotURLs are the published static copies of the catalog, tried in order:
-// GitHub Pages, then the raw branch the Pages site is built from.
-var DefaultSnapshotURLs = []string{
+// RetiredSnapshotURLs are where the catalog was published before Lyftr carried its own list
+// (BuiltIn). Nothing reads them: a setting that still names them means the built-in list.
+var RetiredSnapshotURLs = []string{
 	"https://cawlumm.github.io/open-exercise-db/v1",
 	"https://raw.githubusercontent.com/Cawlumm/open-exercise-db/catalog/v1",
 }
@@ -59,9 +59,11 @@ type Manifest struct {
 	GeneratedAt time.Time `json:"generated_at"`
 	// PublishedAt is the publisher's heartbeat, bumped at least daily even when nothing
 	// changed. Optional: absent, it is GeneratedAt.
-	PublishedAt *time.Time       `json:"published_at"`
-	Source      string           `json:"source"`
-	Locales     []SnapshotLocale `json:"locales"`
+	PublishedAt *time.Time `json:"published_at"`
+	Source      string     `json:"source"`
+	// BuiltIn says this is Lyftr's own list, which has no dates: Source alone tells two apart.
+	BuiltIn bool             `json:"-"`
+	Locales []SnapshotLocale `json:"locales"`
 }
 
 // LoadedSnapshot is one source that validated. Exercises is nil when Unchanged.
@@ -74,6 +76,10 @@ type LoadedSnapshot struct {
 	Locales     []string
 	Unchanged   bool
 	Exercises   map[string][]Exercise
+	// BuiltIn is set for Lyftr's own list. It names what it hides (Hidden), so a held exercise it
+	// does not mention is no removal.
+	BuiltIn bool
+	Hidden  []string
 }
 
 // Snapshot reads the catalog from static copies, trying each base URL in order. Safe for

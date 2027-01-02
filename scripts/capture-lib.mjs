@@ -6,10 +6,8 @@
 // with DEMO_MODE=true.
 //
 // No picture of the exercise catalogue may appear in what they record (their rights are not
-// settled): every request that leaves the stack under test is blocked, and the database should
-// hold no picture addresses either. After the first start:
-//   sqlite3 <db> "UPDATE exercises SET image_url='', image_url_end=''"
-// then restart the server with OEDB_CATALOG_URLS=off so a sync does not put them back.
+// settled): every request that leaves the stack under test is blocked. An empty database gets none:
+// the built-in list has no pictures. Do not set OEDB_CATALOG_URLS for it.
 
 export const VIEWPORTS = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },

@@ -87,7 +87,7 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await expect(page).toHaveURL(/\/settings\/bring$/)
 })
 
-// Three names the catalog only resembles (e2e/oedb-stub/catalog.json holds "Atlas Stones",
+// Three names the catalog only resembles (it holds "Atlas Stones",
 // "Atlas Stone Trainer" and "Balance Board", which the three `Zz` names below resemble; rename
 // those and the suggestions here stop appearing): each row offers its best match inline, one tap takes it,
 // and "Use suggestions" settles the rest together.

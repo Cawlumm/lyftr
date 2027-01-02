@@ -9,8 +9,8 @@ this repository that means the images in:
 - `apps/app/assets/`, `apps/app/public/` and `apps/app/store/`
 - `docs/` and `site/`
 
-Exercise photos and data come from
-[open-exercise-db](https://github.com/Cawlumm/open-exercise-db) and are not covered by this page.
+The names, muscles and equipment of the exercises come from open-exercise-db and are not covered by
+this page.
 
 ## You can, without asking
 

@@ -74,8 +74,8 @@ at startup and only moves forward.
 ## Contributing
 
 Bug reports, ideas, [translations](CONTRIBUTING.md#translations) and pull requests are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md). Exercises come from
-[open-exercise-db](https://github.com/Cawlumm/open-exercise-db), so fix a wrong one there.
+[CONTRIBUTING.md](CONTRIBUTING.md). A wrong
+exercise is fixed in `apps/app/assets/exercises.json`.
 
 If you like Lyftr, give it a star so other people can find it, tell a friend, or
 [sponsor it](https://github.com/sponsors/Cawlumm).

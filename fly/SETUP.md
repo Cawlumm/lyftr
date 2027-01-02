@@ -42,7 +42,7 @@ The first deploy will:
 - Seed the demo user (`demo@lyftr.local` / `password123`) — this happens because
   `fly.toml` sets `DEMO_MODE = "true"`. It is off by default everywhere else, and
   without it the demo deploys with no account to log into
-- Begin importing the whole exercise catalog (800+ exercises, English and Spanish) from open-exercise-db in the background (under a minute)
+- Fill the exercise catalog (800+ exercises, English and Spanish) from the list in the binary, in the background (seconds)
 - Once the catalog is in, seeds the sample data: a four-day program, 10 weeks of workouts,
   90 days of weigh-ins and four weeks of food
 

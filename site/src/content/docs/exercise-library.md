@@ -1,31 +1,42 @@
 ---
 title: Exercise Library
-description: Lyftr keeps its own copy of the exercise catalog and refreshes it daily. No API key, no setup.
+description: Lyftr brings its own list of 800+ exercises. No download, no API key, no setup.
 ---
 
-Lyftr comes with an **800+ exercise library** in English and Spanish. There is no API key and
-nothing to import. Your server keeps its own copy and keeps it up to date.
+Lyftr comes with an **800+ exercise library** in English and Spanish. It is part of the server, so
+there is nothing to download, no API key and nothing to import. It works without internet.
 
-## How it stays up to date
+## What is in it
 
-- The server downloads the library from open-exercise-db when it starts and every 24 hours after. It
-  is a set of plain files, about 2 MB per language.
-- If a download fails, it tries again after 1 minute, then 5, then every 30.
-- Search and browsing use your server's own copy, so logging a workout never waits for the internet.
-- Your server makes the small list pictures once and keeps them next to the database. Full pictures
-  load straight from open-exercise-db.
+- Every exercise has its name, muscles and equipment.
+- Many have a moving figure and short how-to lines. The others show which muscles they train.
+- There are no photos and no long written steps.
 
-## Your own copy of the library
+A new version of Lyftr brings the newer list. Updating the server is all you do.
 
-The server needs outbound HTTPS to `cawlumm.github.io`, with `raw.githubusercontent.com` as a
-fallback. To use your own copy instead, serve open-exercise-db's `catalog` branch from any web server
-and set `OEDB_CATALOG_URLS` in `.env`. `off` downloads nothing.
+## If your server is older than this
+
+Versions up to 1.1 downloaded the library, with photos and long written steps. After an update:
+
+- Everything your server already has stays: the exercises and the written steps, in both languages.
+- Four exercises have a new name: Rope Waves, Sled Sprint, Stair Climber and Half-Ball Cable Crunch
+  With Side Bends. Your workouts stay with them.
+- The photos are no longer shown. Each exercise has a moving figure or a picture of its muscles.
+
+## A catalog of your own
+
+To use another catalog, serve it as plain files from any web server and set `OEDB_CATALOG_URLS` in
+`.env`. The server reads it when it starts and every 24 hours after. If a download fails, it tries
+again after 1 minute, then 5, then every 30. `off` adds nothing and leaves what you have.
+
+The two addresses older examples named (`cawlumm.github.io` and `raw.githubusercontent.com`) are
+retired. A server still set to them uses the built-in list.
 
 ## The library in Settings
 
 In the web app, the admin (the first account) has an **Exercise library** section in **Settings**. It
-shows how many exercises your server has, when it last updated, and whether that failed. **Refresh
-cached** updates now.
+shows how many exercises your server has, when it last read the list, and whether that failed.
+**Refresh cached** reads it again.
 
 If the list is empty on a new server, see [No exercises show up](../troubleshooting/#no-exercises-show-up).
 
@@ -34,8 +45,8 @@ If the list is empty on a new server, see [No exercises show up](../troubleshoot
 If the library drops an exercise, it leaves the picker. Your workouts and programs keep it as you
 logged it. Nothing you logged is deleted.
 
-If a download lists less than half of what your server has, Lyftr takes it to be broken and hides
-nothing. If the removal is real, press **Refresh cached** and confirm with **Sync and hide**.
+If a catalog of your own lists less than half of what your server has, Lyftr takes it to be broken
+and hides nothing. If the removal is real, press **Refresh cached** and confirm with **Sync and hide**.
 
 ## Your own exercises
 

@@ -170,6 +170,11 @@ var aliases = []struct{ Name, Slug string }{
 	{"Stair Machine", "stairmaster"},
 	{"Jump Rope", "rope-jumping"},
 	{"Battle Ropes", "battling-ropes"},
+	// What the catalog called them: oedb.FormerNames.
+	{"Stairmaster", "stairmaster"},
+	{"Battling Ropes", "battling-ropes"},
+	{"Prowler Sprint", "prowler-sprint"},
+	{"Bosu Ball Cable Crunch With Side Bends", "bosu-ball-cable-crunch-with-side-bends"},
 	{"Sled Push", "sled-push"},
 	{"Farmer's Walk", "farmer-s-walk"},
 	{"Power Clean (Barbell)", "power-clean"},

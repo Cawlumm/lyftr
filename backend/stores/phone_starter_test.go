@@ -186,7 +186,7 @@ func TestPhoneStarterGenerate(t *testing.T) {
 		}
 		return out
 	}
-	full, stub := readFullCatalog(t), readStubCatalog(t)
+	full, stub := readFullCatalog(t), readSmallCatalog(t)
 	// Only the rows the builder can choose, under the ids they have in the whole catalog.
 	picked := map[string]bool{}
 	for _, s := range starterSlots {

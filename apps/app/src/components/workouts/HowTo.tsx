@@ -211,8 +211,8 @@ export function HowTo({ exercise, size = 'workout', onClose, editable, framed }:
 
   const words = (
     <>
-      {/* A picture that was there and did not come. */}
-      {failed || own.failed ? (
+      {/* An own photo that did not come. A catalogue picture may be gone for good: the object stands there. */}
+      {own.failed || (failed && exercise.photo_id) ? (
         <View testID="how-to-no-signal" className="mb-1 flex-row items-start gap-2.5 rounded-2xl bg-surface-muted px-3.5 py-3">
           <CloudOff size={19} color={accent} />
           <AppText variant="bodySemibold" className="flex-1">{t(steps.length ? 'workouts.howTo.noSignal' : 'workouts.howTo.noSignalOnly')}</AppText>

@@ -312,7 +312,7 @@
       "title": "Exercise library",
       "database": {
         "label": "Exercise database",
-        "description": "Exercises come from open-exercise-db. This server keeps a copy of the whole catalog and refreshes it daily."
+        "description": "The exercises come with Lyftr, and a newer version brings the newer list. A server set to a catalog of its own reads that one every day."
       },
       "cached_one": "{{amount}} cached",
       "cached_other": "{{amount}} cached",
@@ -410,7 +410,7 @@
       },
       "exercises": {
         "title": "Exercises",
-        "text": "Exercise names, instructions and pictures come from open-exercise-db."
+        "text": "The names, muscles and equipment of the exercises come from open-exercise-db, and so do the written steps and photos a server may still have from it. The short how-to lines and the moving figures are our own."
       },
       "figure": {
         "title": "Body figure"

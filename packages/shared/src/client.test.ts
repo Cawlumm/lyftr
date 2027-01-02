@@ -247,8 +247,8 @@ describe('workoutAPI tz_offset_minutes on legacy rows', () => {
   })
 })
 
-// The exercise catalog is not the client's to hold. It lives in open-exercise-db,
-// the server queries it and returns a page at a time, and the browser keeps only
+// The exercise catalog is not the client's to hold. The server holds it
+// and returns a page at a time, and the browser keeps only
 // what it is showing.
 describe('exerciseAPI.list is server-side and unbuffered', () => {
   // Adapter that records the params of every request and answers with one row.

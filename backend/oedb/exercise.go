@@ -1,9 +1,9 @@
-// Package oedb reads open-exercise-db, the upstream community exercise catalog.
+// Package oedb is the exercise catalog: Lyftr's own list, inside the binary (BuiltIn), or an
+// operator's static copy of one in open-exercise-db's format (Snapshot), a manifest and
+// content-addressed files per language. It is named after the project the list began as.
 //
-// Lyftr reads only its static snapshot (Snapshot): a manifest and content-addressed
-// per-locale files published to GitHub Pages, which the daily pass imports into the local
-// exercises table (see stores.ExerciseStore.Materialize). Nothing queries oedb live;
-// search, filtering and ordering are answered from that local table.
+// A catalog pass imports either into the local exercises table (stores.ExerciseStore.Materialize).
+// Nothing queries a catalog live; search, filtering and ordering are answered from that table.
 package oedb
 
 import (
@@ -54,6 +54,9 @@ type Exercise struct {
 	Level            string      `json:"level"`
 	Images           []Image     `json:"images"`
 	Translation      Translation `json:"translation"`
+	// NamesOnly marks an entry of Lyftr's own list (BuiltIn): it has no steps and no pictures to
+	// give, so an import leaves those a server already holds as they are.
+	NamesOnly bool `json:"-"`
 }
 
 // Name is the display name, which lives on the translation.

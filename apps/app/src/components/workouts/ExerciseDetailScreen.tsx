@@ -478,7 +478,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const short = shortExerciseName(exercise.name)
   const name = (
     <View className="gap-3">
-      {lost ? <AppText variant="caption" color="secondary">{hasOwnPhoto ? words.photoMissing : t('workouts.howTo.noSignalOnly')}</AppText> : null}
+      {/* A catalogue picture that is gone is not missed: the object stands there. */}
+      {lost && hasOwnPhoto ? <AppText variant="caption" color="secondary">{words.photoMissing}</AppText> : null}
       <View>
         <AppText variant="title">{short}</AppText>
         <AppText variant="body" color="secondary" >{what}</AppText>

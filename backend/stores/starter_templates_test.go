@@ -2,7 +2,6 @@ package stores
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -14,8 +13,8 @@ import (
 )
 
 const (
-	// stubCatalogPath is the catalog the e2e stack serves: the smallest catalog the app is tested against.
-	stubCatalogPath = "../../apps/app/e2e/oedb-stub/catalog.json"
+	// smallCatalogPath is slug and category of 72 of them: a server whose copy of the catalog is small.
+	smallCatalogPath = "testdata/small_catalog.tsv"
 	// fullCatalogPath is slug, equipment, category and name of every exercise open-exercise-db publishes
 	// (exercises.en of its v1 snapshot, generated 2026-12-08).
 	fullCatalogPath = "testdata/oedb_catalog.tsv"
@@ -40,24 +39,24 @@ func readFullCatalog(t *testing.T) []catalogRow {
 	return rows
 }
 
-func readStubCatalog(t *testing.T) []catalogRow {
+func readSmallCatalog(t *testing.T) []catalogRow {
 	t.Helper()
-	raw, err := os.ReadFile(stubCatalogPath)
+	raw, err := os.ReadFile(smallCatalogPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var doc struct {
-		Exercises []struct {
-			Slug, Equipment, Category string
-			Translation               struct{ Name string }
-		}
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		t.Fatal(err)
+	bySlug := map[string]catalogRow{}
+	for _, r := range readFullCatalog(t) {
+		bySlug[r.Slug] = r
 	}
 	var rows []catalogRow
-	for _, e := range doc.Exercises {
-		rows = append(rows, catalogRow{e.Slug, e.Equipment, e.Category, e.Translation.Name})
+	for _, line := range strings.Split(strings.TrimSpace(strings.ReplaceAll(string(raw), "\r", "")), "\n") {
+		slug, _, _ := strings.Cut(line, "\t")
+		r, ok := bySlug[slug]
+		if !ok {
+			t.Fatalf("%q is not in the full catalog", slug)
+		}
+		rows = append(rows, r)
 	}
 	return rows
 }
@@ -594,12 +593,12 @@ func TestCatalogMatchFallsBackToTheName(t *testing.T) {
 	}
 }
 
-// Against the e2e stub (72 exercises) a plan degrades, repeating exercises across days and holding
-// fewer a day, before it fails. A change to a template or to the stub that moves a row fails here.
-func TestStarterAgainstStubCatalog(t *testing.T) {
-	rows := readStubCatalog(t)
+// Against 72 exercises a plan degrades, repeating exercises across days and holding
+// fewer a day, before it fails. A change to a template or to those 72 that moves a row fails here.
+func TestStarterAgainstASmallCatalog(t *testing.T) {
+	rows := readSmallCatalog(t)
 	if len(rows) != 72 {
-		t.Fatalf("stub holds %d exercises, this test was written for 72", len(rows))
+		t.Fatalf("the small catalog holds %d exercises, this test was written for 72", len(rows))
 	}
 	plan := planner(rows)
 	eachAnswer([][]string{nil, {"body-only"}, fullGym, {"barbell", "dumbbell"}, {"barbell"}, {"dumbbell"}, {"kettlebells"}, {"cable"}}, func(a StarterAnswers, label string) {

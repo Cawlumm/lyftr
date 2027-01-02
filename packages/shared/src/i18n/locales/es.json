@@ -335,7 +335,7 @@
       "title": "Biblioteca de ejercicios",
       "database": {
         "label": "Base de datos de ejercicios",
-        "description": "Los ejercicios vienen de open-exercise-db. Este servidor guarda una copia de todo el catálogo y la actualiza cada día."
+        "description": "Los ejercicios vienen con Lyftr, y una versión nueva trae la lista nueva. Un servidor configurado con un catálogo propio lo lee cada día."
       },
       "cached_one": "{{amount}} en caché",
       "cached_many": "{{amount}} en caché",
@@ -435,7 +435,7 @@
       },
       "exercises": {
         "title": "Ejercicios",
-        "text": "Los nombres, instrucciones e imágenes vienen de open-exercise-db."
+        "text": "Los nombres, los músculos y el equipo de los ejercicios vienen de open-exercise-db, igual que los pasos escritos y las fotos que un servidor aún tenga de allí. Las indicaciones cortas y las figuras en movimiento son nuestras."
       },
       "figure": {
         "title": "Figura del cuerpo"

@@ -10,7 +10,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	_ "image/png" // oedb serves JPEG today; the e2e stub serves PNG
+	_ "image/png" // a catalog may serve either
 	"io"
 	"net/http"
 	"net/url"
@@ -27,6 +27,8 @@ import (
 )
 
 // Exercise thumbnails, made once from oedb's full image and kept on disk next to the database.
+//
+// Only a server with its own OEDB_CATALOG_URLS fetches any: the built-in list has no pictures.
 //
 // oedb publishes one rendition per image (about 750x500, 55-100 KB) as a static file. Every
 // list row drew that at 44-56 px, so a 50-row page cost about 3 MB from a third-party origin. Other trackers answer the same problem the same way: the server
@@ -47,8 +49,8 @@ const (
 )
 
 var (
-	// ErrThumbUnknown: the id is not an image of any exercise this server holds. The endpoint
-	// is public (an <img> cannot send a bearer token), so it must not proxy arbitrary ids.
+	// ErrThumbUnknown: the id is not an image of any exercise this server holds, or there is no
+	// catalog to fetch it from. The endpoint is public (an <img> cannot send a bearer token), so it must not proxy arbitrary ids.
 	ErrThumbUnknown = errors.New("unknown exercise image")
 	// ErrThumbUpstream: no image host could be reached or sent something that is not an image.
 	ErrThumbUpstream = errors.New("could not fetch exercise image")
@@ -228,7 +230,9 @@ func (s *ThumbStore) fetch(ctx context.Context, u string) ([]byte, error) {
 
 func (s *ThumbStore) make(ctx context.Context, id, stored, dest string) error {
 	var out []byte
-	err := fmt.Errorf("%w: no image URL to try", ErrThumbUpstream)
+	// Without a catalog of the operator's own there is nowhere to ask: what was made before is still
+	// served, and the rest is simply not there.
+	err := ErrThumbUnknown
 	for _, u := range s.candidates(id, stored) {
 		if out, err = s.fetch(ctx, u); err == nil {
 			break

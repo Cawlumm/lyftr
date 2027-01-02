@@ -35,7 +35,7 @@ fail() {
 BASE_ENV=(
   -e ENV=production -e PORT=3000 -e DB_PATH=/app/data/lyftr.db
   -e "JWT_SECRET=$JWT" -e CORS_ORIGIN=https://smoke.example.test
-  # No outbound catalog fetch from CI; browse and search are not under test here.
+  # Browse and search are not under test here.
   -e OEDB_CATALOG_URLS=off
   -e LITESTREAM_REPLICA_URL=file:///replica/db
 )

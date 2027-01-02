@@ -17,13 +17,12 @@ import (
 )
 
 // ExerciseStore owns all SQL for the (global, read-only) exercises catalog: the
-// local copy of oedb's static snapshot, the scheduled sync that fills it, and the admin
-// sync endpoint.
+// local exercise catalog, the pass that fills it, and the admin sync endpoint.
 type ExerciseStore struct {
 	db     *sql.DB
 	photos *PhotoFiles
-	// snapshot is where a catalog pass reads from. Nil means no catalog is configured.
-	snapshot *oedb.Snapshot
+	// catalog is where a catalog pass reads from. Nil means none is configured.
+	catalog catalogSource
 	// syncing is held for the length of a catalog pass, so the daily timer and the
 	// admin endpoint can never run two imports against the one SQLite connection.
 	syncing atomic.Bool
@@ -304,7 +303,7 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 		UPDATE exercises SET
 		  name = COALESCE(?, name), muscle_group = ?, secondary_muscles = ?, category = ?,
 		  equipment = ?, description = COALESCE(?, description), instructions = COALESCE(?, instructions),
-		  image_url = ?, image_url_end = ?, slug = ?, tracking_type = ?,
+		  image_url = COALESCE(?, image_url), image_url_end = COALESCE(?, image_url_end), slug = ?, tracking_type = ?,
 		  upstream_missing_at = NULL
 		WHERE oedb_id = ?`)
 	if err != nil {
@@ -322,8 +321,8 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 		  equipment         = excluded.equipment,
 		  description       = COALESCE(?, description),
 		  instructions      = COALESCE(?, instructions),
-		  image_url         = excluded.image_url,
-		  image_url_end     = excluded.image_url_end,
+		  image_url         = COALESCE(?, image_url),
+		  image_url_end     = COALESCE(?, image_url_end),
 		  oedb_id           = excluded.oedb_id,
 		  slug              = excluded.slug,
 		  tracking_type     = excluded.tracking_type,
@@ -354,19 +353,22 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 		if err != nil {
 			return nil, err
 		}
-		var nameEnglish, descEnglish, stepsEnglish any
+		var nameEnglish, descEnglish, stepsEnglish, image, imageEnd any
 		if nameEN {
 			nameEnglish = name
 		}
-		if descEN {
+		if descEN && !it.NamesOnly {
 			descEnglish = desc
 			stepsEnglish = string(stepsJSON)
+		}
+		if !it.NamesOnly {
+			image, imageEnd = it.ImageURL(imageBase), it.ImageEndURL(imageBase)
 		}
 
 		tracking := DefaultTrackingType(it.Category, it.Slug)
 		args := []any{
 			nameEnglish, it.MuscleGroup, string(secondaryJSON), it.Category,
-			it.Equipment, descEnglish, stepsEnglish, it.ImageURL(imageBase), it.ImageEndURL(imageBase), it.Slug, tracking, it.ID,
+			it.Equipment, descEnglish, stepsEnglish, image, imageEnd, it.Slug, tracking, it.ID,
 		}
 		res, err := byOedbID.Exec(args...)
 		if utils.IsUniqueViolation(err) {
@@ -401,7 +403,7 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 			nameRes, err := byName.Exec(
 				name, it.MuscleGroup, string(secondaryJSON), it.Category,
 				it.Equipment, baseDesc, baseSteps, it.ImageURL(imageBase), it.ImageEndURL(imageBase), it.ID, it.Slug, tracking,
-				descEnglish, stepsEnglish,
+				descEnglish, stepsEnglish, image, imageEnd,
 			)
 			if err != nil {
 				return nil, err
@@ -420,7 +422,11 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 			}
 		}
 
-		if locale != defaultLocale {
+		if locale != defaultLocale && it.NamesOnly {
+			if err := translateName(tx, it, locale); err != nil {
+				return nil, err
+			}
+		} else if locale != defaultLocale {
 			if err := replaceTranslation(tx, it, locale, nameEN, descEN); err != nil {
 				return nil, err
 			}
@@ -504,10 +510,29 @@ func replaceTranslation(tx *sql.Tx, it oedb.Exercise, locale string, nameEN, des
 	return err
 }
 
-// UseSnapshot points the catalog pass at oedb's static snapshot. With none the store
-// answers from the local table alone, which is also what every request does once a pass
-// has filled it: nothing in Lyftr needs the network to work.
-func (s *ExerciseStore) UseSnapshot(sn *oedb.Snapshot) { s.snapshot = sn }
+// translateName writes the name of an exercise in locale and leaves the steps held in it alone.
+func translateName(tx *sql.Tx, it oedb.Exercise, locale string) error {
+	_, err := tx.Exec(
+		`INSERT INTO exercise_translations (exercise_id, locale, name, description, instructions, origin)
+		 SELECT id, ?, ?, '', '[]', 'human' FROM exercises WHERE oedb_id = ?
+		 ON CONFLICT(exercise_id, locale) DO UPDATE SET name = excluded.name`,
+		locale, it.Name(), it.ID,
+	)
+	return err
+}
+
+// catalogSource is where a catalog pass reads: oedb.BuiltIn, or an operator's oedb.Snapshot.
+type catalogSource interface {
+	Load(ctx context.Context, accept func(oedb.Manifest) error) (*oedb.LoadedSnapshot, error)
+}
+
+// UseBuiltIn fills the catalog from the list inside the binary, with no network.
+func (s *ExerciseStore) UseBuiltIn() { s.catalog = oedb.BuiltIn{} }
+
+// UseSnapshot points the catalog pass at an operator's own copy of the catalog. With neither this
+// nor UseBuiltIn the store answers from the local table alone, which is also what every request
+// does once a pass has filled it: nothing in Lyftr needs the network to work.
+func (s *ExerciseStore) UseSnapshot(sn *oedb.Snapshot) { s.catalog = sn }
 
 // Search answers an exercise query from the local table, which the catalog pass fills.
 func (s *ExerciseStore) Search(_ context.Context, f ExerciseFilter) ([]models.Exercise, error) {
@@ -575,6 +600,9 @@ func (s *ExerciseStore) RefreshCachedConfirmed(ctx context.Context) (int, error)
 // stopped listing.
 func (s *ExerciseStore) refreshFrom(locale string, acceptShrink bool, snap *snapshotPass) (int, error) {
 	if servedInEnglish(locale) {
+		if snap.BuiltIn {
+			return s.importBuiltIn(snap)
+		}
 		return s.importEnglish(snap.items(locale), snap.URL, acceptShrink)
 	}
 	held, err := s.cachedOedbIDs()
@@ -601,6 +629,38 @@ func (s *ExerciseStore) importEnglish(items []oedb.Exercise, imageBase string, a
 		return done, err
 	}
 	return done, nil
+}
+
+// importBuiltIn writes Lyftr's own list, then hides what the list marks as hidden. What it does not
+// mention stays as it is: the row came from a catalog the operator chose, or from a newer list.
+func (s *ExerciseStore) importBuiltIn(snap *snapshotPass) (int, error) {
+	for _, it := range snap.items(defaultLocale) {
+		// A row without an id is found by its name, so it takes the new one first.
+		was, renamed := oedb.FormerNames[it.Slug]
+		if !renamed {
+			continue
+		}
+		if _, err := s.db.Exec(`UPDATE exercises SET name = ?1 WHERE name = ?2 AND oedb_id IS NULL AND owner_user_id IS NULL
+			AND NOT EXISTS (SELECT 1 FROM exercises WHERE name = ?1 AND owner_user_id IS NULL)`, it.Name(), was); err != nil {
+			return 0, err
+		}
+	}
+	done, err := s.materializeChunks(snap.items(defaultLocale), snap.URL, defaultLocale)
+	if err != nil || len(snap.Hidden) == 0 {
+		return done, err
+	}
+	held, err := s.cachedOedbIDs()
+	if err != nil {
+		return done, err
+	}
+	for _, id := range snap.Hidden {
+		delete(held, id)
+	}
+	kept := make([]oedb.Exercise, 0, len(held))
+	for id := range held {
+		kept = append(kept, oedb.Exercise{ID: id})
+	}
+	return done, s.markUpstreamMissing(kept, false)
 }
 
 // materializeChunkSize is how many rows one transaction records, so a pass never holds the
@@ -692,7 +752,7 @@ func (s *ExerciseStore) markUpstreamMissing(items []oedb.Exercise, acceptShrink 
 // a caller that needs particular exercises to exist locally (demo data building a routine)
 // does not wait for the scheduled pass. Otherwise it does nothing.
 func (s *ExerciseStore) EnsureCatalog(ctx context.Context) error {
-	if s.snapshot == nil {
+	if s.catalog == nil {
 		return ErrNoCatalog
 	}
 	var held bool

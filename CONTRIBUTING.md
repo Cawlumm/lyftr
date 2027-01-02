@@ -253,7 +253,7 @@ npm run test -w @lyftr/mobile -- --ci --maxWorkers=4
 # Frontend E2E: drives the Expo web export served by the nginx compose stack on :8081
 # (not `expo start`, which also uses 8081 -- stop it first). See docs/TESTING.md.
 # .env needs JWT_SECRET and REGISTRATION=open
-PORT=8081 docker compose -f docker-compose.yml -f apps/app/e2e/oedb-stub/compose.yml up -d --wait
+PORT=8081 docker compose up -d --wait
 (cd apps/app && npm run test:e2e)
 ```
 

@@ -44,8 +44,9 @@ type Config struct {
 	// or RegistrationFirstUser (open only while the users table is empty).
 	Registration string
 	// OEDBCatalogURLs are the static snapshot bases the catalog pass reads, in order; empty
-	// means no catalog. See ResolveCatalogURLs.
+	// means the list inside the binary, unless CatalogOff. See ResolveCatalogURLs.
 	OEDBCatalogURLs []string
+	CatalogOff      bool
 
 	// DemoMode seeds the demo account and its 8 weeks of sample data. Off outside
 	// development: the credentials are published in the README, so an instance that
@@ -223,11 +224,11 @@ func Load() {
 	if os.Getenv("OEDB_BASE_URL") != "" {
 		log.Print(IgnoredBaseURLNotice)
 	}
-	urls, err := ResolveCatalogURLs(os.Getenv("OEDB_CATALOG_URLS"))
+	urls, off, err := ResolveCatalogURLs(os.Getenv("OEDB_CATALOG_URLS"))
 	if err != nil {
 		log.Fatalf("OEDB_CATALOG_URLS: %v", err)
 	}
-	C.OEDBCatalogURLs = urls
+	C.OEDBCatalogURLs, C.CatalogOff = urls, off
 
 	if err := CheckJWTSecret(C.Env, C.JWTSecret); err != nil {
 		log.Fatal(err)
@@ -304,31 +305,31 @@ func Load() {
 }
 
 // IgnoredBaseURLNotice is logged once at startup when OEDB_BASE_URL is still set.
-const IgnoredBaseURLNotice = "OEDB_BASE_URL is ignored: the hosted open-exercise-db API is retired and Lyftr reads only the static snapshot. Use OEDB_CATALOG_URLS to point at a mirror."
+const IgnoredBaseURLNotice = "OEDB_BASE_URL is ignored: the hosted open-exercise-db API is retired and Lyftr brings its own exercise list. Use OEDB_CATALOG_URLS to point at a copy of the catalog of your own."
 
 // ResolveCatalogURLs decides where the catalog pass reads its snapshot. An explicit
-// comma-separated list wins, `off` disables, and unset selects oedb.DefaultSnapshotURLs. A
-// malformed entry is an error, never a quiet fallback.
-func ResolveCatalogURLs(raw string) ([]string, error) {
+// comma-separated list wins, `off` disables, and unset means the built-in list, as does a list
+// with nothing in it but the retired addresses older examples named. A malformed entry is an
+// error, never a quiet fallback.
+func ResolveCatalogURLs(raw string) (urls []string, off bool, err error) {
 	raw = strings.TrimSpace(raw)
 	if strings.EqualFold(raw, "off") {
-		return nil, nil
+		return nil, true, nil
 	}
-	if raw == "" {
-		return slices.Clone(oedb.DefaultSnapshotURLs), nil
-	}
-	var urls []string
 	for _, u := range strings.Split(raw, ",") {
 		u = strings.TrimSpace(u)
 		if u == "" {
 			continue
 		}
 		if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
-			return nil, fmt.Errorf("%q is not an http(s) URL", u)
+			return nil, false, fmt.Errorf("%q is not an http(s) URL", u)
 		}
-		urls = append(urls, strings.TrimRight(u, "/"))
+		if u = strings.TrimRight(u, "/"); slices.Contains(oedb.RetiredSnapshotURLs, u) {
+			continue
+		}
+		urls = append(urls, u)
 	}
-	return urls, nil
+	return urls, false, nil
 }
 
 // MinJWTSecretBytes is the shortest signing key accepted in production: HS256 wants at

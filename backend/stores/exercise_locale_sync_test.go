@@ -647,6 +647,7 @@ func TestBootSkip(t *testing.T) {
 	now := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
 	at := func(d time.Duration) *time.Time { v := now.Add(-d); return &v }
 	unreachable := syncFailureUnreachable
+	builtIn := oedb.BuiltInSource
 	cases := []struct {
 		name string
 		st   models.ExerciseCacheStatus
@@ -658,6 +659,7 @@ func TestBootSkip(t *testing.T) {
 		{"stale", models.ExerciseCacheStatus{LastSyncedAt: at(CatalogSyncInterval)}, true, false},
 		{"last pass failed", models.ExerciseCacheStatus{LastSyncedAt: at(time.Hour), LastFailure: &unreachable}, true, false},
 		{"catalog not held", models.ExerciseCacheStatus{LastSyncedAt: at(time.Hour)}, false, false},
+		{"a catalog of its own after the built-in list", models.ExerciseCacheStatus{LastSyncedAt: at(time.Hour), CatalogSource: &builtIn}, true, false},
 		{"stamp in the future", models.ExerciseCacheStatus{LastSyncedAt: at(-time.Hour)}, true, false},
 	}
 	for _, c := range cases {

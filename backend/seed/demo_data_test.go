@@ -2,7 +2,6 @@ package seed
 
 import (
 	"database/sql"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,21 +48,16 @@ func fullCatalog(t *testing.T, d *sql.DB) {
 	}
 }
 
-// stubCatalog is the e2e stack's, the smallest the app is tested against: no cardio, no cables.
-func stubCatalog(t *testing.T, d *sql.DB) {
+// smallCatalog is a server with few exercises: no cardio, no cables.
+func smallCatalog(t *testing.T, d *sql.DB) {
 	t.Helper()
-	raw, err := os.ReadFile("../../apps/app/e2e/oedb-stub/catalog.json")
+	raw, err := os.ReadFile("../stores/testdata/small_catalog.tsv")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var c struct {
-		Exercises []struct{ Slug, Category string } `json:"exercises"`
-	}
-	if err := json.Unmarshal(raw, &c); err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range c.Exercises {
-		addExercise(t, d, e.Slug, e.Category)
+	for _, line := range strings.Split(strings.TrimSpace(strings.ReplaceAll(string(raw), "\r", "")), "\n") {
+		slug, category, _ := strings.Cut(line, "\t")
+		addExercise(t, d, slug, category)
 	}
 }
 
@@ -238,7 +232,7 @@ func TestResetDemoFillsEveryPage(t *testing.T) {
 
 func TestResetDemoWithASmallCatalog(t *testing.T) {
 	d := realDB(t)
-	stubCatalog(t, d)
+	smallCatalog(t, d)
 	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
 	if err := ResetDemo(d, nil, now); err != nil {
 		t.Fatal(err)
