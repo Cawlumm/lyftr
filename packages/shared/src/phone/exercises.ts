@@ -1,5 +1,5 @@
 import './marker'
-import type { Backend } from '../backend'
+import { phoneError, type Backend } from '../backend'
 import type { CustomExerciseInput, Exercise } from '../types'
 import { exercisePage } from '../utils/stamp'
 import { TRACKING_TYPES, type TrackingType } from '../utils/trackingType'
@@ -7,6 +7,7 @@ import { uuidV4 } from '../utils/uuid'
 import type { CatalogExercise, PhoneContext } from './context'
 import { refusal, refuseAs } from './errors'
 import { customExerciseRefusal, normaliseCustomExercise } from './limits'
+import { attach, photosOf, photoUid, type PhotoBox } from './photos'
 import type { Doc, Reader, Writer } from './store'
 import { defaultTrackingType } from './trackingDefault'
 
@@ -45,6 +46,10 @@ const EVERYDAY: Record<string, string[]> = {
   rdl: ['romanian deadlift'],
   'chin up': ['chin'],
   'abs crunch': ['crunch'],
+  squat: ['barbell squat'],
+  deadlift: ['barbell deadlift'],
+  sentadilla: ['sentadilla con barra'],
+  'peso muerto': ['peso muerto con barra'],
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9Ͱ-￿]+/g, ' ').trim()
@@ -95,7 +100,8 @@ function fromCatalogue(ctx: PhoneContext, e: CatalogExercise, override?: string)
   }
 }
 
-export const fromOwn = (doc: Doc<OwnExercise>): PhoneExercise => ({
+/** `photos`: photosOf. */
+export const fromOwn = (doc: Doc<OwnExercise>, photos: ReadonlyMap<string, string>): PhoneExercise => ({
   id: doc.n,
   uid: doc.uid,
   name: doc.body.name,
@@ -108,6 +114,7 @@ export const fromOwn = (doc: Doc<OwnExercise>): PhoneExercise => ({
   is_custom: true,
   archived: doc.body.archived,
   tracking_type: doc.body.tracking_type,
+  ...(photos.has(doc.uid) && { photo_id: photos.get(doc.uid) }),
 })
 
 const overrides = async (tx: Reader) => new Map((await tx.list<Tracking>('tracking')).map((d) => [d.body.exercise, d]))
@@ -162,7 +169,8 @@ const unknown = (n: number, uid: string): PhoneExercise => ({
 export async function exerciseBook(ctx: PhoneContext, tx: Reader): Promise<ExerciseBook> {
   const list = listed(ctx.catalogue)
   const chosen = await overrides(tx)
-  const own = (await tx.list<OwnExercise>('exercise')).map(fromOwn)
+  const photos = await photosOf(tx)
+  const own = (await tx.list<OwnExercise>('exercise')).map((d) => fromOwn(d, photos))
   const ownByNumber = new Map(own.map((e) => [e.id, e]))
   const ownById = new Map(own.map((e) => [e.uid, e]))
   const views = new Map<number, PhoneExercise>()
@@ -207,7 +215,7 @@ export async function exerciseByNumber(ctx: PhoneContext, tx: Reader, n: number)
   const listed = ctx.catalogue.find((e) => e.n === n)
   if (listed) return fromCatalogue(ctx, listed, (await overrides(tx)).get(listed.id)?.body.tracking_type).exercise
   const own = await tx.byNumber<OwnExercise>('exercise', n)
-  return own ? fromOwn(own) : null
+  return own ? fromOwn(own, await photosOf(tx)) : null
 }
 
 async function ownDoc(ctx: PhoneContext, tx: Reader, id: number): Promise<Doc<OwnExercise>> {
@@ -238,12 +246,13 @@ function normalised(input: CustomExerciseInput): Omit<OwnExercise, 'archived'> {
   }
 }
 
-const save = async (tx: Writer, uid: string, body: OwnExercise) => fromOwn(await tx.put({ kind: 'exercise', uid, body }))
+const save = async (tx: Writer, uid: string, body: OwnExercise) =>
+  fromOwn(await tx.put({ kind: 'exercise', uid, body }), await photosOf(tx))
 
 export type ExerciseAnswers = Pick<Backend['exerciseAPI'],
-  'list' | 'get' | 'create' | 'update' | 'archive' | 'unarchive' | 'setTrackingType' | 'clearTrackingType'>
+  'list' | 'get' | 'create' | 'update' | 'archive' | 'unarchive' | 'setTrackingType' | 'clearTrackingType' | 'uploadPhoto' | 'deletePhoto' | 'photo'>
 
-export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
+export function exerciseApi(ctx: PhoneContext, photos: PhotoBox): ExerciseAnswers {
   const get = async (tx: Reader, id: number) => {
     const found = await exerciseByNumber(ctx, tx, id)
     if (!found) throw notFound()
@@ -265,7 +274,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
 
   const setArchived = (id: number, archived: boolean) => ctx.write(async (tx) => {
     const doc = await ownDoc(ctx, tx, id)
-    if (doc.body.archived === archived) return fromOwn(doc)
+    if (doc.body.archived === archived) return fromOwn(doc, await photosOf(tx))
     // Coming back, it has to fit the cap and the names as a new one does.
     if (!archived) refuseAs(customExerciseRefusal(doc.body, { others: await otherNames(tx, doc.uid) }))
     return save(tx, doc.uid, { ...doc.body, archived })
@@ -283,9 +292,12 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
         const searches = q ? [q, ...(EVERYDAY[q] ?? [])] : []
         const chosen = await overrides(tx)
         const listed = () => ctx.catalogue.map((e) => fromCatalogue(ctx, e, chosen.get(e.id)?.body.tracking_type))
-        const own = async () => (await tx.list<OwnExercise>('exercise'))
-          .filter((d) => !d.body.archived)
-          .map((d): Found => ({ exercise: fromOwn(d), names: [d.body.name] }))
+        const own = async () => {
+          const photos = await photosOf(tx)
+          return (await tx.list<OwnExercise>('exercise'))
+            .filter((d) => !d.body.archived)
+            .map((d): Found => ({ exercise: fromOwn(d, photos), names: [d.body.name] }))
+        }
 
         let pool: Found[]
         let last = new Map<string, string>()
@@ -347,7 +359,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           // A retry finds the row it already made, whatever the cap and the names say now; an id used
           // for something else gets a new one.
           const held = await tx.get<OwnExercise>(uid, { deleted: true })
-          if (held?.kind === 'exercise' && !held.deleted_at) return fromOwn(held)
+          if (held?.kind === 'exercise' && !held.deleted_at) return fromOwn(held, await photosOf(tx))
           if (held) uid = ''
         }
         refuseAs(customExerciseRefusal(input, { others: await otherNames(tx) }))
@@ -372,5 +384,22 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
       return track(id, chosen)
     },
     clearTrackingType: (id) => track(id, null),
+    uploadPhoto: async (id, file) => {
+      // The option is not shown then; the photo would stay on this phone alone.
+      if (!photos.allowed()) throw phoneError(501, 'INTERNAL_ERROR')
+      await ctx.read((tx) => ownDoc(ctx, tx, id))
+      const photoId = photos.newId()
+      return photos.adding(photoId, file, () => ctx.write(async (tx) => {
+        const doc = await ownDoc(ctx, tx, id)
+        await attach(tx, doc.uid, photoId)
+        return fromOwn(doc, await photosOf(tx))
+      }))
+    },
+    deletePhoto: (id) => ctx.write(async (tx) => {
+      const doc = await ownDoc(ctx, tx, id)
+      await tx.delete(photoUid(doc.uid))
+      return fromOwn(doc, await photosOf(tx))
+    }),
+    photo: (_id, size, photoId) => photos.show(photoId, size),
   }
 }

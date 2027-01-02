@@ -21,7 +21,7 @@ import type { Doc, Reader, Writer } from './store'
 import { stageSuggestions } from './suggestions'
 import { workoutSummaries, workoutSummary, workoutHolds } from './summaries'
 import { oldestFirst, ownDay, utcInstant } from './workoutDocs'
-import { workoutLink } from './workoutLink'
+import { coveredDays, workoutLink } from './workoutLink'
 
 const found = async (tx: Reader, id: number): Promise<Doc<WorkoutDoc>> => {
   const doc = await tx.byNumber<WorkoutDoc>('workout', id)
@@ -124,7 +124,9 @@ export function workoutApi(ctx: PhoneContext): Backend['workoutAPI'] {
         const before = offersOf(held ? await ctx.workouts(tx) : [])
         const program = held ? programOf(held, book, before) : undefined
         const links = workoutLink(body, program)
-        const day = held && [...held.body.days, ...held.body.removed_days].find((d) => d.id === links.program_day_id)
+        const days = held ? [...held.body.days, ...held.body.removed_days] : []
+        const day = days.find((d) => d.id === links.program_day_id)
+        const covered = coveredDays(body, links, program)
         let progression: ProgressionResult | null = null
         let offers: Offer[] = []
         if (held) {
@@ -149,6 +151,7 @@ export function workoutApi(ctx: PhoneContext): Backend['workoutAPI'] {
           ...(held && links.program_id != null && { program_uid: held.uid }),
           ...(gone && { program_uid: gone.uid }),
           ...(day && links.program_day_id != null && { program_day_uid: day.uid }),
+          ...(covered.length > 0 && { covered_day_ids: covered, covered_day_uids: covered.map((n) => days.find((d) => d.id === n)!.uid) }),
           ...(clientId && { client_id: clientId }),
           ...(offers.length > 0 && { offers }),
           exercises: blocks,

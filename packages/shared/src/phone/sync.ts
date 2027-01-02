@@ -27,6 +27,9 @@ const KEY = 'sync'
 const PERSON = 'account'
 const kept = async (tx: Reader): Promise<Kept | null> => JSON.parse((await tx.meta(KEY)) ?? 'null')
 
+/** The run of the account's log this phone is in step with, '' before the first visit. */
+export const syncEpoch = async (tx: Reader): Promise<string> => (await kept(tx))?.epoch ?? ''
+
 // The server's limits (docs/guides/sync.md), with room for what is around the documents.
 const LOT_BYTES = 800 * 1024
 const DOCUMENT_BYTES = 128 * 1024

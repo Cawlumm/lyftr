@@ -19,8 +19,11 @@ import { DAYS_OPTIONS, EXPERIENCE_OPTIONS, GOAL_OPTIONS } from '../onboarding/op
 import { PLACE_EQUIPMENT, placeOf, type Place } from '../onboarding/places'
 import { ASSUMED } from '../onboarding/starterRequest'
 import { client, useAuthStore, useSettingsStore } from '../../lib/lyftr'
+import { keepCurrent, newIsCurrent } from '../../lib/currentProgram'
 import { useCurrentServerUrl } from '../../lib/pendingUploads'
 import { useTheme } from '../../theme/useTheme'
+import { useRoutineGate } from '../../shop/useRoutineGate'
+import { FreeRoutines } from '../pro/FreeCount'
 import { PickSheet } from './PickSheet'
 import { makeStarter } from './starter'
 
@@ -45,8 +48,10 @@ export function NewProgram() {
   const show = (id: number) => router.replace(`/programs/${id}` as Href)
 
   // One at a time: a second tap while the first is out would make a second program.
-  const create = useAsyncAction(async (name: string, days: EditDay[], notes: string) => {
+  const create = useAsyncAction(async (name: string, days: EditDay[], notes: string, isCopy = false) => {
+    if (isCopy) await keepCurrent(client)
     const made = await client.programAPI.create(programRequest({ id: 0, name, notes, created_at: '', current_day_index: 0, days }))
+    if (!isCopy) await newIsCurrent(made)
     show(made.id)
   }, t('programs.form.createFailed'))
 
@@ -56,7 +61,7 @@ export function NewProgram() {
   }
   const copy = (program: Program) => {
     const from = editableProgram(program)
-    void create.run(t('programs.page.copyName', { name: from.name }), from.days.map((d) => ({ ...d, id: undefined })), from.notes ?? '')
+    void create.run(t('programs.page.copyName', { name: from.name }), from.days.map((d) => ({ ...d, id: undefined })), from.notes ?? '', true)
   }
   const fromWorkout = async (id: number) => {
     const workout = await client.workoutAPI.get(id)
@@ -87,9 +92,12 @@ export function NewProgram() {
     </Pressable>
   )
 
-  const openMake = () => setSheet('make')
-  const openCopy = () => setSheet('copy')
-  const openWorkout = () => setSheet('workout')
+  // Every row here makes a new program. Past the limit it opens the Pro page instead.
+  const gate = useRoutineGate()
+  const openMake = () => gate(() => setSheet('make'), true)
+  const openCopy = () => gate(() => setSheet('copy'))
+  const openWorkout = () => gate(() => setSheet('workout'))
+  const makeEmpty = () => gate(empty)
   const close = () => setSheet(null)
   const message = create.error || pickWorkout.error
   const names = (programs ?? []).map((p) => p.name).join(', ')
@@ -97,7 +105,7 @@ export function NewProgram() {
     row('calendar-check', t('programs.new.make'), t('programs.new.makeHint'), openMake),
     programs?.length ? row('plates', t('programs.new.copy'), names, openCopy) : null,
     row('barbell', t('programs.new.fromWorkout'), t('programs.new.fromWorkoutHint'), openWorkout),
-    row('barbell-empty', t('programs.new.empty'), t('programs.new.emptyHint'), empty),
+    row('barbell-empty', t('programs.new.empty'), t('programs.new.emptyHint'), makeEmpty),
   ]
 
   return (
@@ -108,6 +116,7 @@ export function NewProgram() {
         </View>
         {message ? <Alert variant="error" size="compact" className="mb-3">{message}</Alert> : null}
         {rows}
+        <FreeRoutines routines={programs} className="mt-5" />
       </ScrollView>
 
       {sheet === 'make' ? <MakeSheet onClose={close} onMade={show} /> : null}
@@ -144,6 +153,7 @@ function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: numb
       ...(place !== placeOf(settings.equipment) && { equipment }),
     }
     if (Object.keys(kept).length) save(kept).catch(() => {})
+    await newIsCurrent(program)
     onClose()
     onMade(program.id)
   }, t('programs.form.createFailed'))

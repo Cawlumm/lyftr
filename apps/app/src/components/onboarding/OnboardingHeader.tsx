@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useTranslation } from '@lyftr/shared'
@@ -17,11 +18,15 @@ export interface HeaderProps {
   onBack?: () => void
   /** Skip leaves the question unanswered and moves on. */
   onSkip?: () => void
+  /** A drawn progress bar, where no stage draws the barbell. */
+  bar?: ReactNode
+  /** Room kept for Skip, shown or not. */
+  skipRoom?: number
 }
 
 // The top of every step: Back, room for the barbell that is the progress, Skip. The bar itself is
 // drawn by the stage, over the steps, because it outlives them; what it means is said here.
-export function OnboardingHeader({ step, total, onBack, onSkip }: HeaderProps) {
+export function OnboardingHeader({ step, total, onBack, onSkip, bar, skipRoom = TOUCH_MIN }: HeaderProps) {
   const { t } = useTranslation()
   const stage = useStage()
   const chrome = useChrome()
@@ -37,14 +42,16 @@ export function OnboardingHeader({ step, total, onBack, onSkip }: HeaderProps) {
         </View>
         {step === undefined ? <View className="h-11 flex-1" /> : (
           <View
-            className="h-11 flex-1"
+            className="h-11 flex-1 justify-center px-1"
             accessible
             accessibilityRole="progressbar"
             accessibilityLabel={t('onboarding.progress', { current: step, total })}
             accessibilityValue={{ min: 1, max: total, now: step }}
-          />
+          >
+            {bar}
+          </View>
         )}
-        <View style={{ minWidth: TOUCH_MIN, height: TOUCH_MIN }} className="items-end justify-center">
+        <View style={{ minWidth: skipRoom, height: TOUCH_MIN }} className="items-end justify-center">
           {onSkip ? <Button variant="ghost" size="sm" onSky flushEnd title={t('onboarding.skip')} onPress={onSkip} /> : null}
         </View>
       </View>

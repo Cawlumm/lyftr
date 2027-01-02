@@ -31,6 +31,8 @@ export type TextColor =
   | 'warning'
   | 'error'
   | 'white'
+  /** On the main colour: a chosen pill. */
+  | 'cta'
 
 // Sizes in px: the design's numbers, and the phone's rem is 14. A line of large letters is at least 1.18
 // of their size: Android cuts off what hangs below a lower one, the g of Progress (tallTitles.test.ts).
@@ -64,6 +66,7 @@ const COLOR: Record<TextColor, string> = {
   warning: '',
   error: '',
   white: 'text-white',
+  cta: 'text-cta-ink',
 }
 
 // The four semantic colours resolve per theme rather than to a fixed shade. They

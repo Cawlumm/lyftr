@@ -22,10 +22,15 @@ export function backedUpText(t: Translate, { session, at, problem, deleting }: P
 
 export function BackedUpLine({ account }: { account: PhoneAccountState }) {
   const { t } = useTranslation()
+  const entries = account.refused - account.photosRefused
+  // While everything waits for signal, the line above has said it.
+  const going = account.problem ? 0 : account.photos - account.photosRefused
   return (
     <>
       <AppText variant="caption" color="secondary" className="mb-1" testID="backed-up" accessibilityLiveRegion="polite">{backedUpText(t, account)}</AppText>
-      {account.refused ? <AppText variant="caption" color="secondary" className="mb-1">{t('settings.phone.notBackedUp', { count: account.refused })}</AppText> : null}
+      {going ? <AppText variant="caption" color="secondary" className="mb-1">{t('settings.phone.photosWaiting', { count: going })}</AppText> : null}
+      {entries ? <AppText variant="caption" color="secondary" className="mb-1">{t('settings.phone.notBackedUp', { count: entries })}</AppText> : null}
+      {account.photosRefused ? <AppText variant="caption" color="secondary" className="mb-1">{t('settings.phone.photosNotBackedUp', { count: account.photosRefused })}</AppText> : null}
     </>
   )
 }

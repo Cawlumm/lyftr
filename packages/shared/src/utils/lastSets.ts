@@ -63,14 +63,27 @@ const untouched = (s: types.ActiveSessionSet) =>
   !s.completed && !s.duration && !s.distance && !s.rpe && s.timer_started_at == null &&
   s.actual_reps === s.target_reps && s.actual_weight === s.target_weight
 
+// More reps than this above what a weight was lifted for, and it is not offered: somebody could be hurt.
+const REPS_SPARE = 2
+
+// Whether a weight done, or meant, for `done` reps may stand on a set that asks for `asked`. The one place
+// that says so, for last time's weights and for one carried along in a workout. 0 asks for nothing.
+export const fitsReps = (asked: number, done: number): boolean => !(asked > 0) || asked <= done + REPS_SPARE
+
+// Whether a set asks for clearly more reps than its weight, or a heavier one, was done for last time.
+// A plan that names no reps takes last time's along with the weight.
+const tooManyReps = (s: types.ActiveSessionSet, from: types.LastSet, time: types.LastTime): boolean =>
+  !fitsReps(s.target_reps, Math.max(...time.sets.filter((l) => l.weight > from.weight - 0.05).map((l) => l.reps)))
+
 // Each field without a target takes last time's value; a target always wins. Reps and weight are
-// filled in as typed. Time and distance become the set's target, marked, because a filled value
+// filled in as typed, a weight only for about the reps it was lifted for: else it stays empty and is
+// asked for, and nothing is worked out in its place. Time and distance become the set's target, marked, because a filled value
 // would be what a stopwatch counts on from.
-function filled(s: types.ActiveSessionSet, from: types.LastSet, type: TrackingType): types.ActiveSessionSet {
+function filled(s: types.ActiveSessionSet, { set: from, time }: { set: types.LastSet; time: types.LastTime }, type: TrackingType): types.ActiveSessionSet {
   const inputs = setInputs(type)
   const out = { ...s }
   if (inputs.reps && !s.target_reps) out.actual_reps = from.reps
-  if (inputs.weight && !s.target_weight) out.actual_weight = from.weight
+  if (inputs.weight && !s.target_weight && !(inputs.reps && tooManyReps(s, from, time))) out.actual_weight = from.weight
   // One pair: a plan that names either has said what it wants of both (sessionSetEffort).
   if (!s.target_duration && !s.target_distance) {
     const duration = inputs.duration ? from.duration : 0
@@ -85,13 +98,14 @@ function filled(s: types.ActiveSessionSet, from: types.LastSet, type: TrackingTy
 // Starts blank sets from last time.
 export function fillFromLast(exercises: types.ActiveSessionExercise[], last: LastTimes): types.ActiveSessionExercise[] {
   return exercises.map((ex, exIdx) => {
+    if (ex.own_numbers) return ex
     const type = trackingTypeOf(ex.exercise)
     const before = setsBefore(exercises, exIdx)
     return {
       ...ex,
       sets: ex.sets.map((s, i) => {
         const found = untouched(s) ? lastSetFor(last, ex.exercise_id, ex.sets, i, before) : null
-        return found ? filled(s, found.set, type) : s
+        return found ? filled(s, found, type) : s
       }),
     }
   })
@@ -110,19 +124,20 @@ export function addedSet(
   prev: types.ActiveSessionSet, copy: types.ActiveSessionSet, last: LastTimes,
 ): types.ActiveSessionSet {
   const ex = exercises[exIdx]
+  if (ex.own_numbers) return copy
   const type = trackingTypeOf(ex.exercise)
   const before = setsBefore(exercises, exIdx)
   const was = lastSetFor(last, ex.exercise_id, ex.sets, ex.sets.indexOf(prev), before)
   const next = lastSetFor(last, ex.exercise_id, [...ex.sets, copy], ex.sets.length, before)
   if (!was || !next || next.past || prev.duration || prev.distance) return copy
-  const expected = filled(asPlanned(prev), was.set, type)
+  const expected = filled(asPlanned(prev), was, type)
   const same = (['actual_reps', 'actual_weight', 'target_duration', 'target_distance'] as const)
     .every((k) => expected[k] === prev[k])
   if (!same) return copy
-  const fresh = filled(asPlanned(copy), next.set, type)
+  const fresh = filled(asPlanned(copy), next, type)
   const out = { ...copy }
   if (!copy.target_reps) out.actual_reps = fresh.actual_reps
-  if (!copy.target_weight) out.actual_weight = fresh.actual_weight
+  if (!copy.target_weight && !tooManyReps(copy, next.set, next.time)) out.actual_weight = fresh.actual_weight
   if (copy.target_from_last || (!copy.target_duration && !copy.target_distance)) {
     delete out.target_duration
     delete out.target_distance

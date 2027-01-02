@@ -437,7 +437,19 @@ func offBrand(brands []string) string {
 	return strings.Join(out, ", ")
 }
 
+// Pure fat has about 900 kcal in 100 g and nothing has more; the rest is room for
+// labels that round a small serving up: 130 a tablespoon of 14 g is 928.
+const offMostKcal = 950
+
+func (p offProduct) impossible() bool {
+	return offKcal(p.Nutriments.EnergyKcal100g, p.Nutriments.EnergyKJ100g, p.Nutriments.Energy100g) > offMostKcal
+}
+
 func offProductToResult(p offProduct, lang string) models.FoodSearchResult {
+	// Figures that cannot be are no figures, whichever of them is the wrong one.
+	if p.impossible() {
+		p.Nutriments, p.NoNumbers = offNutrients{}, true
+	}
 	brand := offBrand(p.Brands)
 	imageURL := p.ImageURL
 	if !strings.HasPrefix(imageURL, "https://") {
@@ -603,7 +615,7 @@ func (h *Handler) SearchFood(c *gin.Context) {
 	results := make([]models.FoodSearchResult, 0, len(products))
 	for _, p := range products {
 		r := offProductToResult(p, lang)
-		if r.Name == "" {
+		if r.Name == "" || p.impossible() {
 			continue
 		}
 		results = append(results, r)

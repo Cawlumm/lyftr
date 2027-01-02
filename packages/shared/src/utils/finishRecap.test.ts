@@ -7,7 +7,7 @@ const recap = (exercises: ActiveSessionExercise[], seconds = 2280) => finishReca
 
 describe('finishRecap', () => {
   it('counts what was done', () => {
-    expect(recap([ex('weight_reps', [reps(true), reps(true)]), ex('reps', [reps(true)])])).toEqual({ exercises: 2, sets: 3, planned: 3, minutes: 38, share: 'all' })
+    expect(recap([ex('weight_reps', [reps(true), reps(true)]), ex('reps', [reps(true)])])).toEqual({ exercises: 2, sets: 3, planned: 3, minutes: 38, share: 'all', missed: false })
   })
 
   it('leaves out an exercise with nothing done and says how much was', () => {
@@ -23,6 +23,13 @@ describe('finishRecap', () => {
   it('a very short one is under a minute, never negative', () => {
     expect(recap([ex('reps', [reps(true)])], 20).minutes).toBe(0)
     expect(recap([ex('reps', [reps(true)])], -50).minutes).toBe(0)
+  })
+
+  it('knows a missed set: one left out, or done short of what was asked', () => {
+    expect(recap([ex('reps', [reps(true), reps(false)])]).missed).toBe(true)
+    expect(recap([ex('weight_reps', [reps(true, { actual_reps: 8 })])]).missed).toBe(true)
+    expect(recap([ex('weight_reps', [reps(true, { target_weight: 100, actual_weight: 95 })])]).missed).toBe(true)
+    expect(recap([ex('weight_reps', [reps(true, { target_weight: 100, actual_weight: 105 }), reps(true, { is_warmup: true, actual_reps: 2 })])]).missed).toBe(false)
   })
 
   it('warm-ups count only when nothing else was done', () => {

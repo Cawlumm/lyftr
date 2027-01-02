@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { shortExerciseName,
   formatSet, liftKindOf, platesFor, semanticInk, setsDelta, trackingTypeOf, useTranslation, uuidV4, weightShort,
@@ -14,7 +14,8 @@ import { SheetBar } from '../ui/SheetBar'
 import { SheetPill } from '../ui/SheetPill'
 import { UnitQuestion } from '../settings/UnitQuestion'
 import { asked, LINES, SetLine, storedOf, textOf, type Line, type Stored, type Typed } from '../workouts/setLines'
-import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
+import { orAway, PadFoot, PadScroll, usePad, usePadState, useFoot } from '../ui/Pad'
+import { UnitSwitch } from '../workouts/gym/UnitSwitch'
 import { useKept } from '../workouts/finished/useKept'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useUnitKnown } from '../../lib/useUnitKnown'
@@ -59,6 +60,15 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const [at, setAt] = useState(0)
   const pad = usePad(LINES)
   const typing = useFoot(pad).away
+  // Each set on its own is typed set after set: the last number of one leads to the first of the next.
+  const typed = usePadState(pad, (s) => s.at)
+  const more = each && at < drafts.length - 1 && LINES.includes(typed as Line)
+  const [first, setOpening] = useState<Line | null>(null)
+  useEffect(() => {
+    if (!first) return
+    pad.open(first)
+    setOpening(null)
+  }, [first, pad])
   const shown = drafts[Math.min(at, drafts.length - 1)]
 
   const values = (d: Draft): Stored => {
@@ -84,6 +94,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
     if (changed || Object.keys(patch).length) onChange(patch, changed ?? undefined)
   }
   const done = () => { save(); onClose() }
+  const nextSet = () => { setAt(at + 1); setOpening(LINES.find((l) => ask[l]) ?? null) }
   const then = (act: () => void) => () => { save(); act() }
 
   const fresh = (from: Draft): Draft => {
@@ -103,7 +114,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const gear = row.exercise?.equipment
   const number = (l: Line) => (ask[l] ? (
     <SetLine
-      key={`${l}:${each ? shown.set.key : 'all'}`}
+      key={l}
       line={l}
       value={textOf(l, storedFor(shown.set)[l], shown.typed, unit)}
       onChange={(next) => write(l, next)}
@@ -205,6 +216,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
                   <AppText variant="bodySemibold" style={{ color: colors.teal }}>{t(each ? 'programs.page.oneTarget' : 'programs.page.each')}</AppText>
                 </Pressable>
                 <View className="flex-row flex-wrap items-center gap-2">
+                  {ask.weight ? <UnitSwitch onSwitched={() => {}} /> : null}
                   {each ? <SheetPill label={t('programs.page.addSet')} onPress={() => { count(drafts.length + 1); setAt(drafts.length) }} /> : null}
                   {superset ? <SheetPill label={superset.label} onPress={then(superset.press)} /> : null}
                   <SheetPill label={t('programs.page.swap')} onPress={then(onSwap)} />
@@ -221,7 +233,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
               </View>
             )}
           </PadScroll>
-          <PadFoot pad={pad} onPress={done} onlyTyping />
+          <PadFoot pad={pad} title={more ? t('programs.page.nextSet', { number: at + 2 }) : undefined} onPress={more ? nextSet : done} onlyTyping />
         </>
       )}
     </Sheet>

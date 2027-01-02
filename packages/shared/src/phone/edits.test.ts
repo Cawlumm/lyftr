@@ -14,14 +14,18 @@ const DAY = { logged_on: '2026-03-04', logged_at: '2026-03-04T04:00:00.000Z' }
 const rice = { name: 'My rice', calories: 200, protein: 4, carbs: 44, fat: 1, meal: 'lunch', servings: 1 }
 const lift = (weight: number, more: object = {}) => [{ exercise_id: 2, sets: [{ set_number: 1, reps: 8, weight, ...more }] }]
 
+const NO_FILES = { add: async () => {}, keep: async () => {}, find: async () => null, part: () => null, remove: async () => {}, ids: async () => [], clear: async () => {} }
+
 async function filled() {
   const path = temp(`${Math.random()}.db`)
   const clock = { at: START }
-  const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1', now: () => new Date(clock.at) })
+  const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1', now: () => new Date(clock.at), photoFiles: NO_FILES })
+  phone.photos.allow(true)
   await phone.start()
   const api = { ...phone.backend({ onHistoryChanged: () => {} }), weeks: phone.weeks } as any
   await api.userAPI.updateSettings({ weight_unit: 'kg', onboarding_done: true })
   const mine = await api.exerciseAPI.create({ name: 'Wall Sit', muscle_group: 'quadriceps', equipment: 'body-only', category: 'strength', tracking_type: 'time' })
+  await api.exerciseAPI.uploadPhoto(mine.id, {})
   await api.exerciseAPI.setTrackingType(1, 'reps')
   const target = [{ set_number: 1, target_reps: 8, target_weight: 50 }]
   const made = await api.programAPI.create({ name: 'Push', days: [
@@ -58,6 +62,7 @@ type World = Awaited<ReturnType<typeof filled>>
 const step = (w: World) => ({ weight: 70, reps: 8, set_number: 1, program_set_id: w.set })
 /** The call, the kinds of the documents it is about (one of each), and the call itself. */
 const WRITES: [string, string[], (w: World) => Promise<unknown>][] = [
+  ['keptAPI.put', ['goal'], (w) => w.api.keptAPI.put([{ uid: 'goal-c-why', kind: 'goal', day: null, body: { part: 'choice', field: 'why', value: 'fun' } }])],
   ['userAPI.updateSettings', ['settings'], (w) => w.api.userAPI.updateSettings({ weight_unit: 'lbs' })],
   ['userAPI.updateSettings', [], (w) => w.api.userAPI.updateSettings({ timezone: 'Asia/Tokyo' })],
   // Fewer days: the week before keeps the old number, which follows from the change.
@@ -66,6 +71,8 @@ const WRITES: [string, string[], (w: World) => Promise<unknown>][] = [
   ['exerciseAPI.update', ['exercise'], (w) => w.api.exerciseAPI.update(w.mine.id, { name: 'Wall', muscle_group: 'chest', equipment: 'other', category: 'strength', tracking_type: 'time' })],
   ['exerciseAPI.archive', ['exercise'], (w) => w.api.exerciseAPI.archive(w.mine.id)],
   ['exerciseAPI.unarchive', [], (w) => w.api.exerciseAPI.unarchive(w.mine.id)],
+  ['exerciseAPI.uploadPhoto', ['photo'], (w) => w.api.exerciseAPI.uploadPhoto(w.mine.id, {})],
+  ['exerciseAPI.deletePhoto', ['photo'], (w) => w.api.exerciseAPI.deletePhoto(w.mine.id)],
   ['exerciseAPI.setTrackingType', ['tracking'], (w) => w.api.exerciseAPI.setTrackingType(3, 'reps')],
   ['exerciseAPI.clearTrackingType', ['tracking'], (w) => w.api.exerciseAPI.clearTrackingType(1)],
   ['programAPI.create', ['program'], (w) => w.api.programAPI.create({ name: 'New', days: [{ name: 'A', exercises: [] }] })],
@@ -110,18 +117,21 @@ const WRITES: [string, string[], (w: World) => Promise<unknown>][] = [
   ['weeks.savePause', ['pause'], (w) => w.api.weeks.savePause({ from: '2026-03-01' })],
   ['weeks.savePause', ['pause'], (w) => w.api.weeks.savePause({ uid: w.pause, from: '2026-02-02', to: '2026-02-09' })],
   ['weeks.savePause', [], (w) => w.api.weeks.savePause({ uid: w.pause, from: '2026-02-02' })],
+  ['weeks.saveChanges', ['week_change'], (w) => w.api.weeks.saveChanges(w.program.id, [{ from: '2026-03-04', to: '2026-03-08', kind: [], days: [] }])],
+  // Its own changes again, and nothing new.
+  ['weeks.saveChanges', [], async (w) => w.api.weeks.saveChanges(w.program.id, (await w.api.weeks.changes()).programs[w.program.id] ?? [])],
   ['weeks.removePause', ['pause'], (w) => w.api.weeks.removePause(w.pause)],
 ]
 const READS = new Set([
-  'userAPI.me', 'userAPI.getSettings', 'exerciseAPI.list', 'exerciseAPI.get', 'programAPI.list', 'programAPI.get', 'programAPI.rounds',
+  'userAPI.me', 'userAPI.getSettings', 'exerciseAPI.list', 'exerciseAPI.get', 'exerciseAPI.photo', 'programAPI.list', 'programAPI.get', 'programAPI.rounds',
   'workoutAPI.list', 'workoutAPI.get', 'workoutAPI.summaries', 'workoutAPI.summary', 'weightAPI.list', 'weightAPI.get', 'weightAPI.stats',
-  'foodAPI.list', 'foodAPI.get', 'foodAPI.stats', 'foodAPI.history', 'foodAPI.usual', 'foodAPI.search', 'foodAPI.barcode', 'savedFoodsAPI.list', 'statsAPI.year', 'statsAPI.progress', 'exportAPI.download', 'weeks.held',
+  'foodAPI.list', 'foodAPI.get', 'foodAPI.stats', 'foodAPI.history', 'foodAPI.usual', 'foodAPI.search', 'foodAPI.barcode', 'savedFoodsAPI.list', 'statsAPI.year', 'statsAPI.progress', 'exportAPI.download', 'weeks.held', 'weeks.changes', 'keptAPI.list',
 ])
 
 /** Not on the phone, each answers with a refusal. */
 const ABSENT = new Set([
-  'userAPI.deleteAccount', 'userAPI.changeEmail', 'userAPI.changePassword', 'userAPI.signInMethods', 'exerciseAPI.usage', 'exerciseAPI.merge',
-  'exerciseAPI.uploadPhoto', 'exerciseAPI.deletePhoto', 'exerciseAPI.photo', 'exerciseAPI.cacheStatus', 'exerciseAPI.refreshCache',
+  'userAPI.deleteAccount', 'userAPI.changeEmail', 'userAPI.changePassword', 'userAPI.signInMethods', 'userAPI.grant', 'exerciseAPI.usage', 'exerciseAPI.merge',
+  'exerciseAPI.cacheStatus', 'exerciseAPI.refreshCache',
   'importAPI.preview', 'importAPI.run',
 ])
 

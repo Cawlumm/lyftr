@@ -1,11 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { AppState } from 'react-native'
 import { router } from 'expo-router'
 import { addDays, daysAgoStr, i18n, todayStr, type Program, type Workout } from '@lyftr/shared'
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { BAR, TabBarInsetContext } from '../shell/barLayout'
 import { Home } from './Home'
 
+let mockStrip: string | null = null
+jest.mock('../../shop/goals', () => {
+  const actual = jest.requireActual('../../shop/goals')
+  const { Text } = jest.requireActual('react-native')
+  return { ...actual, useHomeGoal: (on: never) => (mockStrip ? { strip: <Text>{mockStrip}</Text>, takeover: null } : actual.useHomeGoal(on)) }
+})
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn() }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => {
@@ -76,7 +83,7 @@ it('while everything is new, the running day keeps its number', async () => {
 it('says what the next thing on the way up takes, in training days', async () => {
   server()
   await home()
-  expect(screen.getByText('4 more training days to your first step up.')).toBeTruthy()
+  expect(screen.getByText('Each training day adds a plate. 4 more and your stack is as tall as a step.')).toBeTruthy()
 })
 
 it('with no plan and no workout there is nothing to climb yet, only him', async () => {
@@ -125,6 +132,16 @@ it('weight hidden: no weight line, nor an offer to track it', async () => {
   expect(screen.queryByText('Body weight')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Log weight' })).toBeNull()
   expect(screen.getByText('1,640')).toBeTruthy()
+})
+
+it('weight hidden: under the goal strip only food is offered', async () => {
+  mockStrip = 'goal strip'
+  server({ stats: { ...food, total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0 } })
+  settings({ weight_hidden: true, targets_chosen: false })
+  await home()
+  expect(screen.getByText('Food')).toBeTruthy()
+  expect(screen.queryByText('Body weight')).toBeNull()
+  mockStrip = null
 })
 
 it('weight hidden: a weigh-in already logged stays off Home', async () => {
@@ -183,7 +200,7 @@ it('a part that did not come is said in its place, not read as zero', async () =
   server({ stats: new Error('down') })
   await home()
   expect(screen.getByText('Food did not come')).toBeTruthy()
-  expect(screen.queryByText('kcal')).toBeNull()
+  expect(screen.queryByText('kcal eaten')).toBeNull()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
 })
 
@@ -198,6 +215,34 @@ it('when nothing came, the whole page says so', async () => {
   jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('offline'))
   await render(<Home />)
   expect(await screen.findByText("Couldn't load your dashboard")).toBeTruthy()
+})
+
+// The app closed by the phone in the middle of a workout, and opened again where there is no signal.
+it('when nothing came and a workout is running, leads back to it', async () => {
+  server()
+  jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('offline'))
+  useWorkoutSession.setState({ session: { name: 'Legs', started_at: new Date().toISOString(), tz_offset_minutes: 0, exercises: [] } })
+  await render(<Home />)
+  await fireEvent.press(await screen.findByRole('button', { name: 'Back to your workout' }))
+  expect(router.navigate).toHaveBeenLastCalledWith('/workouts/active')
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+})
+
+it('when nothing came, reads again by itself on coming to the front', async () => {
+  server()
+  const list = jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('offline'))
+  const listen = jest.spyOn(AppState, 'addEventListener')
+  await render(<Home />)
+  await screen.findByRole('button', { name: 'Try again' })
+  const tell = () => act(async () => { for (const [, cb] of listen.mock.calls) cb('active') })
+  // Still nothing: the page stays, and is not asked for over and over.
+  const asked = list.mock.calls.length
+  await tell()
+  expect(list).toHaveBeenCalledTimes(asked + 1)
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  list.mockResolvedValue([])
+  await tell()
+  await waitFor(() => expect(screen.getByTestId('home-next')).toBeTruthy())
 })
 
 // Signed in, or restarted, with a workout still running: the page after it needs the week before it.

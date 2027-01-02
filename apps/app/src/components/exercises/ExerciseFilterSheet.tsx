@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import Body, { type Slug } from 'react-native-body-highlighter'
 import {
   EXERCISE_FILTER_EQUIPMENT, activeFilterCount, equipmentLabel, muscleChipLabel, useTranslation,
   type FilterGroup, type FilterValues,
@@ -11,13 +10,12 @@ import { ObjectTiles } from './ObjectTiles'
 import { TOUCH_MIN } from '../ui/interaction'
 import { haptic } from '../../lib/haptics'
 import { client } from '../../lib/lyftr'
-import { bodySlugToMuscle, muscleToBodySlugs } from '../../utils/exerciseUtils'
-import { useTheme } from '../../theme/useTheme'
-import { bodyFigure, withRest } from '../workouts/bodyFigure'
+import { BodySide } from '../figures/ExerciseFigure'
 import { partFilter, partOf, type BodyPart } from './words'
 
 const MOST = 100
 const SIDES = ['front', 'back'] as const
+const FIGURE_HEIGHT = 240
 
 // How many the list will hold, for the button: one page of each list is asked for, so past a page it
 // says "100+". Null while unknown.
@@ -56,21 +54,15 @@ export function ExerciseFilterSheet({ open, query, groups, parts, values, onChan
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const { isDark } = useTheme()
   const { height } = useWindowDimensions()
   const titleId = useId()
-  const figure = bodyFigure(isDark)
   const { muscle, equipment, show } = values
   const mineOffered = groups.some((g) => g.key === 'show')
   const matches = useMatches(open, { q: query.trim(), muscle, equipment }, show === 'mine', mineOffered)
   const part = partOf(muscle)
-  const slugs = muscle ? muscle.split(',').flatMap(muscleToBodySlugs) : []
-  const data = slugs.map((slug) => ({ slug: slug as Slug, intensity: 2 }))
+  const worked = { main: muscle?.split(',') ?? [], also: [] }
   const pick = (key: string, value: string | null) => { haptic.select(); onChange(key, value) }
-  const pickFigure = (slug?: string) => {
-    const m = bodySlugToMuscle(slug)
-    if (m) pick('muscle', muscle === m ? null : m)
-  }
+  const pickFigure = (m: string) => pick('muscle', muscle === m ? null : m)
   const chip = (label: string, on: boolean, onPress: () => void, key: string) => (
     <OptionChip key={key} accessibilityRole="button" accessibilityState={{ selected: on }} label={label} on={on} onPress={onPress} />
   )
@@ -107,7 +99,7 @@ export function ExerciseFilterSheet({ open, query, groups, parts, values, onChan
         {/* Touch and mouse only: the chips below are the same choice for a screen reader and keys. */}
         <View testID="filter-figure" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-row justify-center gap-6">
           {SIDES.map((side) => (
-            <Body key={side} side={side} scale={0.55} data={withRest(data, figure.rest)} colors={figure.colors} defaultFill={figure.rest} border="none" onBodyPartPress={(p) => pickFigure(p.slug)} />
+            <BodySide key={side} side={side} height={FIGURE_HEIGHT} worked={worked} onPick={pickFigure} />
           ))}
         </View>
         <View role="group" aria-label={t('exercises.browse.muscle')} className="flex-row flex-wrap gap-2">

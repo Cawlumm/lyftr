@@ -25,6 +25,7 @@ import (
 type api struct {
 	t *testing.T
 	r *gin.Engine
+	h *controllers.Handler
 }
 
 func newAPI(t *testing.T) *api {
@@ -56,8 +57,9 @@ func newAPI(t *testing.T) *api {
 	r := gin.New()
 	st := stores.New(conn)
 	st.Photos.SetDir(t.TempDir())
-	Setup(r, controllers.NewHandler(st))
-	return &api{t: t, r: r}
+	h := controllers.NewHandler(st)
+	Setup(r, h)
+	return &api{t: t, r: r, h: h}
 }
 
 func (a *api) do(method, path, token string, body any) (int, map[string]any) {

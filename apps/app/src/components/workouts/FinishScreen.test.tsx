@@ -9,6 +9,7 @@ import { haptic } from '../../lib/haptics'
 import { client, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { LIFT_FRAMES } from '../ui/brand/liftFrames'
+import * as jokes from '../mascot/jokes'
 import { dropShare } from './FinishBar'
 import { FinishScreen } from './FinishScreen'
 
@@ -61,7 +62,7 @@ describe('FinishScreen', () => {
     expect(screen.getByLabelText('38 minutes')).toBeTruthy()
     expect(screen.getByText('Day 2: Full body B')).toBeTruthy()
     expect(screen.getByText('Wednesday')).toBeTruthy()
-    expect(screen.getByText('Your weights are filled in next time.')).toBeTruthy()
+    expect(screen.getByText('Next time you do an exercise from today, you see what you lifted beside it.')).toBeTruthy()
     expect(screen.queryByTestId('finish-queued')).toBeNull()
     await fireEvent.press(screen.getByText('Done'))
     expect(router.dismissTo).toHaveBeenCalledWith('/')
@@ -115,6 +116,42 @@ describe('FinishScreen', () => {
     await render(<FinishScreen after={[{ key: 'x', Page: () => null }]} />)
     await fireEvent.press(screen.getByText('Done'))
     expect(router.dismissTo).toHaveBeenCalledWith('/')
+  })
+
+  describe('a page after the first workout that asks whether it is due', () => {
+    const due = (key: string, answer: () => Promise<boolean>) => ({ key, due: answer, Page: ({ onDone }: { onDone: () => void }) => <Text onPress={onDone}>{key}</Text> })
+    const open = async (after: Parameters<typeof FinishScreen>[0]['after'], first = true) => {
+      useFinished.getState().set(finished(session([true]), { first }))
+      await render(<FinishScreen after={after} />)
+    }
+
+    it('keeps its place in the order, and is left out by a no or a failure', async () => {
+      await open([due('no', async () => false), due('one', async () => true), due('failed', async () => { throw new Error('offline') }), due('last', async () => true)])
+      expect(screen.queryByText('one')).toBeNull()
+      await fireEvent.press(screen.getByText('Done'))
+      await fireEvent.press(screen.getByText('one'))
+      expect(router.dismissTo).not.toHaveBeenCalled()
+      await fireEvent.press(screen.getByText('last'))
+      expect(router.dismissTo).toHaveBeenCalledWith('/')
+    })
+
+    it('is left out without an answer by Done, and a late yes puts nothing in front of anybody', async () => {
+      let answer: (is: boolean) => void = () => {}
+      await open([due('one', async () => true), due('late', () => new Promise((done) => { answer = done }))])
+      await fireEvent.press(screen.getByText('Done'))
+      await act(async () => answer(true))
+      await fireEvent.press(screen.getByText('one'))
+      expect(screen.queryByText('late')).toBeNull()
+      expect(router.dismissTo).toHaveBeenCalledWith('/')
+    })
+
+    it('is not asked after a later workout', async () => {
+      const ask = jest.fn(async () => true)
+      await open([due('one', ask)], false)
+      await fireEvent.press(screen.getByText('Done'))
+      expect(ask).not.toHaveBeenCalled()
+      expect(router.dismissTo).toHaveBeenCalledWith('/')
+    })
   })
 
   it('a workout that was not from a plan still says when to come back', async () => {
@@ -273,6 +310,14 @@ describe('FinishScreen', () => {
     expect(lockedOut).toHaveBeenCalledTimes(1)
   })
 
+  it('promises to show what was lifted only for working sets: a warm-up is not shown next time', async () => {
+    const lifted = session([true, true])
+    const sets = lifted.exercises[0].sets.map((x, i) => ({ ...x, is_warmup: i === 0, actual_weight: i === 0 ? 40 : 0, target_weight: 0 }))
+    await show({ ...lifted, exercises: [{ ...lifted.exercises[0], sets }] })
+    expect(screen.getByTestId('finish-next')).toBeTruthy()
+    expect(screen.queryByText(/you see what you lifted/)).toBeNull()
+  })
+
   describe('after a later workout', () => {
     const later = async (over: Partial<Parameters<typeof finishedOf>[2]>) => {
       useFinished.getState().set(finished(session([true, true]), { first: false, bests: 1, ...over }))
@@ -381,4 +426,16 @@ it('shows the week as a row where the screen is too short for the rack', async (
   expect(screen.getByTestId('week-row')).toBeTruthy()
   expect(screen.queryByTestId('home-rack')).toBeNull()
   screenAt.mockRestore()
+})
+
+// The joke after the cheer is the one place a mistake would be quiet: it must not follow a missed set.
+describe('the joke after a finished workout', () => {
+  it.each([['every set done', [true, true], 1], ['a set left out', [true, false], 0]] as const)('%s: %s', async (_, sets, told) => {
+    const take = jest.spyOn(jokes, 'takeJoke')
+    useFinished.getState().set(finished(session([...sets])))
+    await render(<FinishScreen />)
+    for (let i = 0; i < 12; i++) await act(async () => { jest.advanceTimersByTime(1000) })
+    expect(take).toHaveBeenCalledTimes(told)
+    take.mockRestore()
+  })
 })

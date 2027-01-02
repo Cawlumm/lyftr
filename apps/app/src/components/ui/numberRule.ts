@@ -15,12 +15,18 @@ export interface NumberRule {
   fixed?: boolean
   /** How many places a decimal keeps; one unless said. */
   decimals?: number
+  /** What the empty bar weighs, below which there is nothing to step to. */
+  bar?: number
 }
 
 export function numberRule(kind: NumberKind, opts: { unit?: string; equipment?: string; smallPlates?: boolean; /** The plates owned, which a bar's step follows. */ plates?: PlateSet; /** Body weight: the last weigh-ins in pounds, newest first. */ recent?: readonly number[] } = {}): NumberRule {
   const unit = opts.unit ?? ''
   switch (kind) {
-    case 'weight': return { step: setStep('weight', opts), min: 0, max: maxWeight(unit), mode: 'decimal' }
+    case 'weight': return {
+      step: setStep('weight', opts), min: 0, max: maxWeight(unit), mode: 'decimal',
+      // A curl bar weighs less than the one in the settings, and how much is not known.
+      ...(opts.plates && opts.equipment === 'barbell' && { bar: opts.plates.bar }),
+    }
     case 'bodyweight': return { step: bodyweightStep(unit, opts.recent), min: 0, max: maxWeight(unit), mode: 'decimal', fixed: true }
     case 'reps': return { step: REP_STEP, min: 0, max: 999, mode: 'numeric' }
     case 'sets': return { step: 1, min: 1, max: 99, mode: 'numeric' }
@@ -33,7 +39,7 @@ export function numberRule(kind: NumberKind, opts: { unit?: string; equipment?: 
 }
 
 export const stepValue = (value: string, direction: 1 | -1, rule: NumberRule): string =>
-  String(clampStep(parseFloat(value) || 0, direction * rule.step, { min: rule.min, max: rule.max, decimals: rule.decimals }))
+  String(clampStep(parseFloat(value) || 0, direction * rule.step, { min: rule.min, max: rule.max, decimals: rule.decimals, bar: rule.bar }))
 
 /** The canonical value as a person reads it. A half-typed "182." keeps its separator. */
 export function showValue(value: string, mode: NumberRule['mode'], fixed = false, decimals = 1): string {
@@ -45,6 +51,10 @@ export function showValue(value: string, mode: NumberRule['mode'], fixed = false
 }
 
 export const decimalMark = (): string => formatNumber(1.5).charAt(1)
+
+/** A field's text as the person reads it. The buffer and the planned number keep ".", and words that
+ *  stand in a field's place are left as they are. */
+export const inMark = (text: string): string => text.replace(/^(\+?\d*)\./, (_, whole: string) => whole + decimalMark())
 
 const LONGEST = 6
 

@@ -145,9 +145,9 @@ describe('Add set', () => {
   })
 
   it('keeps a program target and takes only what it leaves open from the next position', () => {
-    const s = running([exercise('weight_reps', { target_reps: 10, actual_reps: 10 })], ramp)
+    const s = running([exercise('weight_reps', { target_reps: 6, actual_reps: 6 })], ramp)
     s.getState().addSet(0)
-    expect(rows(s)[1]).toMatchObject({ target_reps: 10, actual_reps: 10, actual_weight: 185 })
+    expect(rows(s)[1]).toMatchObject({ target_reps: 6, actual_reps: 6, actual_weight: 185 })
   })
 })
 
@@ -184,4 +184,61 @@ it('knows a set that would save a figure nobody saw', () => {
   expect(savesUnseenFigure(one('time', { duration: 30 }))).toBe(false)
   expect(savesUnseenFigure(one('reps', { reps: 5 }))).toBe(false)
   expect(savesUnseenFigure({ ...blankSessionSet(1), target_weight: 100, actual_weight: 100 })).toBe(false)
+})
+
+// A heavy day done, then a lighter copy of it that asks for tens and names no weight.
+describe('a weight for far more reps than it was lifted for', () => {
+  const heavy = [set({ weight: 226, reps: 5 }), set({ weight: 242.5, reps: 4 }), set({ weight: 259, reps: 3 })]
+  const asked = (reps: number, n = 3) => exercise('weight_reps', ...Array.from({ length: n }, () => ({ target_reps: reps, actual_reps: reps })))
+  const weights = (sets: { actual_weight: number }[]) => sets.map((x) => x.actual_weight)
+
+  it('is not offered: the set is left to ask, with last time still there to read', () => {
+    const out = filled(asked(10), heavy)
+    expect(weights(out)).toEqual([0, 0, 0])
+    expect(out[0].actual_reps).toBe(10)
+    expect(lastSetFor({ 1: time(heavy) }, 1, out, 1)?.set).toMatchObject({ weight: 242.5, reps: 4 })
+  })
+
+  it('is offered for two more at most, and for the same or fewer', () => {
+    expect(weights(filled(asked(7), heavy))).toEqual([226, 0, 0])
+    expect(weights(filled(asked(5), heavy))).toEqual([226, 242.5, 259])
+    expect(weights(filled(asked(3), heavy))).toEqual([226, 242.5, 259])
+  })
+
+  it('goes by the most reps done with that weight or more, so a tired last set still gets it', () => {
+    const straight = [set({ weight: 100, reps: 10 }), set({ weight: 100, reps: 8 }), set({ weight: 100, reps: 6 })]
+    expect(weights(filled(asked(10), straight))).toEqual([100, 100, 100])
+  })
+
+  it('leaves a planned weight, a set without planned reps and a warm-up as they were', () => {
+    const [planned] = filled(exercise('weight_reps', { target_reps: 10, actual_reps: 10, target_weight: 90, actual_weight: 90 }), heavy)
+    expect(planned.actual_weight).toBe(90)
+    const [open] = filled(exercise('weight_reps', {}), heavy)
+    expect([open.actual_weight, open.actual_reps]).toEqual([226, 5])
+    const [warm, first] = filled(exercise('weight_reps', { is_warmup: true, target_reps: 10, actual_reps: 10 }, { target_reps: 5, actual_reps: 5 }), heavy)
+    expect([warm.actual_weight, first.actual_weight]).toEqual([0, 226])
+  })
+
+  it('is not offered as extra weight on a bodyweight lift either', () => {
+    expect(weights(filled(asked(12, 1), [set({ weight: 22, reps: 8 })]))).toEqual([0])
+  })
+
+  it('changes nothing for holds and carries', () => {
+    const [carry] = filled(exercise('time_weight', { target_duration: 120 }), [set({ weight: 50, duration: 30 })])
+    expect(carry.actual_weight).toBe(50)
+  })
+
+  it('once given on the first set goes along to the others, and to an added one', () => {
+    const s = running([asked(10)], heavy)
+    s.getState().updateSet(0, 0, 'actual_weight', 155)
+    expect(weights(rows(s))).toEqual([155, 155, 155])
+    s.getState().addSet(0)
+    expect(weights(rows(s))).toEqual([155, 155, 155, 155])
+  })
+
+  it('an added set keeps the weight of the one before it, not a heavier one from last time', () => {
+    const s = running([asked(7, 1)], heavy)
+    s.getState().addSet(0)
+    expect(weights(rows(s))).toEqual([226, 226])
+  })
 })

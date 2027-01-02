@@ -14,6 +14,18 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Photos for phones with an account (additive, off by default)
+
+With `PHONE_SYNC=true` and `PHONE_PHOTOS=true`, `GET /info` has `"phone_photos": true` and `PUT /phone-photos/:id` (multipart, field `photo`, up to 2 MB) keeps a photo under an id the phone made: 32 hexadecimal digits. `GET /phone-photos` lists the ids, `GET /phone-photos/:id?size=thumb|full` answers the JPEG, `DELETE /phone-photos/:id` removes it. Those three also answer while `PHONE_PHOTOS` is off. `GET /export` has `phone_photos`. `/exercises/:id/photo` is unchanged.
+
+## Whether the shop is closed, and the account in the export (additive)
+
+`GET /info` of a server with `PHONES_ONLY=true` has `shop_closed`, true unless `SHOP=true`; other servers do not have the field. `GET /me/grant` answers `{"shop_id"?, "free_limits"?}`, what comes with a session, without a new one; empty where there is no shop. `GET /export` has `account`: `{"email", "created_at", "consent_at"?}`.
+
+## The free limits and a shop id with a session (additive, off by default)
+
+On a hosted service with `SHOP=true`, the answers of `/auth/register`, `/auth/login`, `/auth/social`, `/auth/refresh`, `PUT /me/password` and `PUT /me/email` also have `shop_id`, and `free_limits`, what is free without Pro: `{"programs"?, "exercises"?, "scans_a_day"?, "chart_months"?, "suggestions"?, "changed_weeks"?, "muscle_map"?: "week"|"month"}`. An absent one is no limit; `programs` and `exercises` are only there for accounts made at or after `ROUTINE_LIMIT_FROM`. A program may have `starter: true`, in answers and in the export. `GET /export` has `shop_id` too, for an account that has one. Older apps ignore all three.
+
 ## Settings: hidden weight (additive)
 
 `GET` and `PUT /settings` gain `weight_hidden`: `true` takes weight off every screen, `false` (the default) shows it. An account that never set it reads `false`; an older server ignores the field and keeps showing weight. As with every setting, a field not sent is left alone. Hiding weight deletes nothing; the weigh-ins stay. The JSON export's `settings` gains `weight_hidden`, and a restore takes it.

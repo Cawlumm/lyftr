@@ -8,6 +8,8 @@ import { cleanupSeed } from './seedHelpers'
 //  - the Expo page's history block says your best, "Every time", "How it moved" and the heaviest
 //    for each number of reps (the Vite page had a "Your Best" card).
 
+const DRAWN = 'Barbell Bench Press - Medium Grip'
+
 let authToken: string
 let exerciseId: number
 let workoutId: number
@@ -89,9 +91,13 @@ test.describe('Exercise Detail', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Every time')
   })
 
-  // The stub publishes two pictures for every exercise, as the catalog does.
-  test('the large picture moves, and can be paused', async ({ page }) => {
-    await page.goto(`/workouts/exercise/${exerciseId}`)
+  // One of the exercises with a drawn figure; the others show the body, which stands still.
+  test('the large picture moves, and can be paused', async ({ page, request }) => {
+    const headers = { Authorization: `Bearer ${authToken}` }
+    const found = (await (await request.get(`${API}/exercises?q=${encodeURIComponent(DRAWN)}&limit=5`, { headers })).json()).data as { id: number; name: string }[]
+    const drawn = found.find((e) => e.name === DRAWN)
+    expect(drawn, `${DRAWN} is in the stub's catalogue`).toBeTruthy()
+    await page.goto(`/workouts/exercise/${drawn!.id}`)
     await page.getByRole('button', { name: 'Pause the movement' }).click()
     await expect(page.getByRole('button', { name: 'Play the movement' })).toBeVisible()
   })

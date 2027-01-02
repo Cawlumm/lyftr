@@ -328,7 +328,7 @@ export function TopLiftsCard({ review }: CardProps) {
       {muscles.length > 0 ? (
         <>
           <Heading>{t('yearReview.top.muscles')}</Heading>
-          {/* The figure is 400 high where the two are 416 wide: the width is chosen by the height left. */}
+          {/* The figure is as high as the two are wide, less the gap: the width is chosen by the height left. */}
           <Fill min={160}>
             {(width, height) => (
               <View className="items-center justify-center" style={{ height }}>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Image, Platform, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import Body, { type Slug } from 'react-native-body-highlighter'
 import { Archive, ArchiveRestore, BookOpen, Camera, ChevronLeft, Dumbbell, ImagePlus, Merge, MoreHorizontal, Play, Plus, Repeat, Trash2 } from '../ui/icons'
 import Animated, {
   Easing,
@@ -18,7 +17,6 @@ import { shortExerciseName,
   customExercisePhotos,
   customExercises,
   uiMessage,
-  exerciseSteps,
   dayLabel,
   hasEquipmentToShow,
   trackingTypeOf,
@@ -29,27 +27,33 @@ import { interactive, PRESS, TOUCH_MIN } from '../ui/interaction'
 import { ActionSheet, AppText, Button, ErrorState, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
 import { Sky } from '../ui/Sky'
 import { MuscleDiagram } from './MuscleDiagram'
+import { TipsUsed } from '../pro/TipsUsed'
 import { HistorySection } from './history/HistorySection'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { cameraSupported, uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
+import { useQueuedWords } from '../../lib/onPhone'
 import { usePhotoPicker } from '../../hooks/usePhotoPicker'
 import { useTheme } from '../../theme/useTheme'
-import { equipmentLabel, muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
+import { equipmentLabel, muscleChipLabel } from '../../utils/exerciseUtils'
 import { useTabBarInset } from '../shell/barLayout'
+import { BodyFigures, MovingFigure } from '../figures/ExerciseFigure'
+import { useFigure, useFigureGround } from '../figures/useFigure'
+import { cataloguePhoto } from './cataloguePhoto'
 import { ExerciseImage } from './ExerciseImage'
 import { ExerciseMotion } from './ExerciseMotion'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
 import { TrackingTypeSheet } from './TrackingTypeSheet'
 import { exerciseObject, StepRow, shownSteps } from './HowTo'
+import { writtenSteps } from './writtenSteps'
 import { ProgramPicker } from './ProgramPicker'
-import { bodyFigure, withRest } from './bodyFigure'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { useStartWithExercise } from '../exercises/useStartWithExercise'
 import { useDueDay, type Due } from '../exercises/useDueDay'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { goals } from '../../shop/goals'
 
 // An exercise's page: the movement in the sky, the name, what you have done with it (history/),
 // the muscles and the steps, with one button pinned at the foot. Tracking, the program and, on one of
@@ -79,8 +83,11 @@ function Steps({ exercise, answered, addHref, onAdd }: { exercise: Exercise; ans
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   // While the running workout's copy stands in, missing steps are "not known yet": nothing stands in
   // for them until the answer has said there are none.
-  if (!answered && exerciseSteps(exercise).length === 0) return null
+  const catalogueOnPhone = !exercise.is_custom && Platform.OS !== 'web'
+  if (!answered && !catalogueOnPhone && writtenSteps(exercise).length === 0) return null
   const steps = shownSteps(t, exercise)
+  // On a phone only our own lines are shown, and a lift without them has no such part.
+  if (catalogueOnPhone && steps.length === 0) return null
   const toggle = (i: number) => setOpen((o) => {
     const next = new Set(o)
     if (!next.delete(i)) next.add(i)
@@ -144,6 +151,9 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
   const [exercise, setExercise] = useState<Exercise | null>(null)
   const [imgFailed, setImgFailed] = useState(false)
+  const { figure, onFigureError, figureWaits, body } = useFigure(exercise)
+  const figureGround = useFigureGround()
+  const [room, setRoom] = useState(0)
   const [loading, setLoading] = useState(true)
   // Whether the server has answered (or failed to) for the exercise on screen.
   const [answered, setAnswered] = useState(false)
@@ -157,6 +167,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const photosOn = customExercisePhotos(serverInfo)
   const mergeOn = customExerciseMerge(serverInfo)
   const pickPhoto = usePhotoPicker()
+  const words = useQueuedWords()
   const { width: windowWidth } = useWindowDimensions()
   const scroll = useRef<ScrollViewInstance>(null)
   const musclesAt = useRef(0)
@@ -301,7 +312,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       setExercise(await client.exerciseAPI.uploadPhoto(exercise.id, uploadPart(photo)))
       setToast({ variant: 'success', title: t('exercises.custom.photo.updated') })
     } catch (err) {
-      setUnsent({ photo, why: apiErrorMessage(err, t('exercises.custom.photo.uploadFailed')) })
+      setUnsent({ photo, why: apiErrorMessage(err, words.photoFailed) })
       setSourceOpen(true)
     } finally {
       setPhotoBusy(false)
@@ -335,7 +346,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const unsentNote = unsent ? (
     <View accessibilityLiveRegion="polite" className="mt-2 flex-row items-center gap-3 rounded-2xl border border-surface-border px-3 py-2">
       <View className="min-w-0 flex-1">
-        <AppText variant="bodySemibold">{t('exercises.custom.photo.notUp')}</AppText>
+        <AppText variant="bodySemibold">{words.photoNotUp}</AppText>
         <AppText variant="caption" color="secondary">{unsent.why}</AppText>
       </View>
       <Pressable accessibilityRole="button" onPress={() => { setSourceOpen(false); void sendPhoto(unsent.photo) }} className={`min-h-11 min-w-11 items-center justify-center px-2 ${PRESS.control}`}>
@@ -399,7 +410,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
           onClose={() => setMenuOpen(false)}
           header={
             <View className="flex-row items-center gap-3">
-              <ExerciseImage sky url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" />
+              <ExerciseImage sky exercise={exercise} url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" />
               <View className="flex-1">
                 <AppText variant="subheading" numberOfLines={2}>{shortExerciseName(exercise.name)}</AppText>
                 {custom ? <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">{t('exercises.custom.badgeLabel')}</AppText> : null}
@@ -431,10 +442,11 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // A custom exercise's own picture replaces the catalog movement; while it loads its space is held
   // so the page does not jump, and a failed load leaves the thing it is done with.
   const hasOwnPhoto = !!exercise.photo_id
-  const lost = hasOwnPhoto ? heroPhoto.failed : imgFailed
-  const hasImage = !lost && (hasOwnPhoto || !!exercise.image_url)
-  const heroSource = hasOwnPhoto ? (heroPhoto.uri ? { uri: heroPhoto.uri } : undefined) : { uri: exercise.image_url }
-  const heroEnd = hasOwnPhoto ? undefined : exercise.image_url_end
+  const catalogue = cataloguePhoto(exercise.image_url)
+  const lost = !figure && !figureWaits && !body && (hasOwnPhoto ? heroPhoto.failed : imgFailed)
+  const hasImage = !lost && (!!figure || figureWaits || body || hasOwnPhoto || !!catalogue)
+  const heroSource = hasOwnPhoto ? (heroPhoto.uri ? { uri: heroPhoto.uri } : undefined) : { uri: catalogue }
+  const heroEnd = hasOwnPhoto ? undefined : cataloguePhoto(exercise.image_url_end)
   const object = OBJECT_IMAGES[exerciseObject(exercise)]
 
   const bar = (disc: boolean) => (
@@ -447,7 +459,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     <View testID="exercise-top">
       {/* The box is the photo's own shape, so nothing of it is cut off. */}
       <View className={column ? 'w-full overflow-hidden rounded-3xl' : 'w-full'} style={{ aspectRatio: 3 / 2, maxHeight: MOST_PICTURE }}>
-        {heroSource ? <ExerciseMotion sky framed={column} source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-full w-full" /> : null}
+        {figure || figureWaits || body ? <View testID="exercise-drawn" className="h-full w-full justify-center" onLayout={(e) => setRoom(e.nativeEvent.layout.height)} style={{ backgroundColor: column ? figureGround : undefined }}>{figure ? <MovingFigure name={figure} button onError={onFigureError} /> : body && room ? <BodyFigures exercise={exercise} height={room - 20} /> : null}</View>
+          : heroSource ? <ExerciseMotion sky own={hasOwnPhoto} framed={column} source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-full w-full" /> : null}
       </View>
       {column ? null : <View pointerEvents="box-none" className="absolute left-0 right-0 top-1">{bar(true)}</View>}
     </View>
@@ -465,12 +478,13 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const short = shortExerciseName(exercise.name)
   const name = (
     <View className="gap-3">
-      {lost ? <AppText variant="caption" color="secondary">{t('workouts.howTo.noSignalOnly')}</AppText> : null}
+      {lost ? <AppText variant="caption" color="secondary">{hasOwnPhoto ? words.photoMissing : t('workouts.howTo.noSignalOnly')}</AppText> : null}
       <View>
         <AppText variant="title">{short}</AppText>
         <AppText variant="body" color="secondary" >{what}</AppText>
         {short !== exercise.name ? <AppText variant="caption">{exercise.name}</AppText> : null}
       </View>
+      {goals ? <goals.ExerciseCard exercise={exercise} /> : null}
       {showActions && photosOn && !exercise.photo_id && !exercise.archived ? (
         <Pressable onPress={() => setSourceOpen(true)} accessibilityRole="button" className={`min-h-11 flex-row items-center gap-2 self-start ${PRESS.control}`}>
           <Camera size={18} color={accent} />
@@ -512,10 +526,10 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       ) : null}
     </View>
   )
-  const muscles = muscleToBodySlugs(exercise.muscle_group).length ? (
+  const muscles = exercise.muscle_group ? (
     <View onLayout={(e) => { musclesAt.current = e.nativeEvent.layout.y }}>
       <AppText variant="heading" headingLevel={2} className="mb-2">{t('exercises.detail.muscles')}</AppText>
-      <MuscleDiagram exercise={exercise} />
+      <MuscleDiagram exercise={exercise} words={body} />
     </View>
   ) : null
   const steps = <Steps exercise={exercise} answered={answered} addHref={showActions ? editPath : undefined} onAdd={showActions ? openEdit : undefined} />
@@ -545,7 +559,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
                   {picture(true)}{name}{top}{action}
                 </View>
                 <View className="gap-6" style={{ flexGrow: 6, flexShrink: 1, flexBasis: 0 }} onLayout={(e) => { restAt.current = e.nativeEvent.layout.y }}>
-                  {rest}{after}
+                  {rest}<TipsUsed />{after}
                 </View>
               </View>
             ))}
@@ -564,6 +578,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
         <View className="gap-4 px-5 pt-2" onLayout={(e) => { restAt.current = e.nativeEvent.layout.y }}>
           {name}
           {history((top, rest) => (top || rest ? <>{top}{rest}</> : null))}
+          <TipsUsed />
           {after}
         </View>
       </ScrollView>

@@ -100,6 +100,8 @@ func infos[T any](rows []*parsed[T]) []*fileRow {
 // restoreFile is a whole export, decoded and checked. res starts with the rows that could not
 // be read at all.
 type restoreFile struct {
+	// kept are the documents Pro keeps with the account (kept.go).
+	kept     []json.RawMessage
 	now      time.Time
 	res      RestoreResult
 	settings json.RawMessage
@@ -572,8 +574,8 @@ func (r *restorer) linkDays(p *ExportProgram, id int64) error {
 }
 
 func (r *restorer) insertProgram(p *ExportProgram, uid string, exercises []int64) (int64, error) {
-	pid, err := insertID(r.tx, `INSERT INTO programs (user_id, name, notes, created_at, client_id, uid) VALUES (?, ?, ?, ?, ?, ?)`,
-		r.uid, p.Name, p.Notes, r.made(p.CreatedAt), clientIDFor(uid), uid)
+	pid, err := insertID(r.tx, `INSERT INTO programs (user_id, name, notes, created_at, client_id, uid, starter) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		r.uid, p.Name, p.Notes, r.made(p.CreatedAt), clientIDFor(uid), uid, p.Starter)
 	if err != nil {
 		return 0, err
 	}
@@ -650,6 +652,25 @@ func (l *programLinks) link(w *ExportWorkout) (program, day *int64, dropped bool
 	return &pid, &did, w.ProgramDayDropped
 }
 
+// covered finds the days a workout stood for, as link finds its own.
+func (l *programLinks) covered(w *ExportWorkout) string {
+	var ids []int64
+	if len(w.CoveredDayUIDs) > 0 {
+		for _, uid := range w.CoveredDayUIDs {
+			if id, ok := l.days[uid]; ok {
+				ids = append(ids, id)
+			}
+		}
+	} else if w.ProgramUID == "" {
+		for _, old := range w.CoveredDayIDs {
+			if id, ok := l.oldDays[old]; ok {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return writeCovered(ids)
+}
+
 func (r *restorer) workouts(rows []*parsed[ExportWorkout]) error {
 	insertSet, err := r.tx.Prepare(`INSERT INTO sets (workout_exercise_id, set_number, reps, weight, duration, distance, rpe, is_warmup, uid)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -676,9 +697,9 @@ func (r *restorer) workouts(rows []*parsed[ExportWorkout]) error {
 			}
 			program, day, dropped := r.program.link(w)
 			wid, err := insertID(r.tx, `INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes, created_at,
-				program_id, program_day_id, program_day_dropped, client_id, uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				program_id, program_day_id, program_day_dropped, covered_day_ids, client_id, uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				r.uid, w.Name, w.Notes, w.Duration, w.StartedAt.UTC(), w.TZOffsetMinutes, r.made(w.CreatedAt),
-				program, day, dropped, clientIDFor(uid), uid)
+				program, day, dropped, r.program.covered(w), clientIDFor(uid), uid)
 			if err != nil {
 				return 0, "", err
 			}

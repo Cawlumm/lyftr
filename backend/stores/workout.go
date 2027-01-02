@@ -167,14 +167,18 @@ func createWorkoutTx(tx *sql.Tx, uid int64, req models.CreateWorkoutRequest) (in
 			}
 		}
 	}
+	covered, err := coveredDays(tx, uid, req.ProgramID, dayID, req.CoveredDayIDs)
+	if err != nil {
+		return 0, err
+	}
 	// NULL, never '': the unique index would otherwise treat every unnamed workout as one.
 	var clientID any
 	if req.ClientID != "" {
 		clientID = req.ClientID
 	}
 	res, err := tx.Exec(
-		`INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes, program_id, program_day_id, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		uid, req.Name, req.Notes, req.Duration, req.StartedAt, req.TZOffsetMinutes, req.ProgramID, dayID, clientID,
+		`INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes, program_id, program_day_id, covered_day_ids, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		uid, req.Name, req.Notes, req.Duration, req.StartedAt, req.TZOffsetMinutes, req.ProgramID, dayID, covered, clientID,
 	)
 	if err != nil {
 		return 0, err

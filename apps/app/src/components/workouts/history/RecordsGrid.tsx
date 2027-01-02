@@ -20,9 +20,11 @@ function useCells(summary: ExerciseSummary, unit: string): Cell[] {
   const { t } = useTranslation()
   if (summary.bodyweight) {
     const b = summary.bodyweight_records
+    // The short word: a third of a small phone does not hold "repeticiones".
+    const reps = (n: number) => (n === 1 ? repsText(n) : `${formatNumber(n, { decimals: 0 })} ${t('workouts.page.reps')}`)
     return [
-      { key: 'best', head: t('exercises.history.records.bestSet'), best: b?.best_reps, fmt: repsText },
-      { key: 'total', head: t('exercises.history.records.mostTotal'), best: b?.best_total_reps, fmt: repsText },
+      { key: 'best', head: t('exercises.history.records.bestSet'), best: b?.best_reps, fmt: reps },
+      { key: 'total', head: t('exercises.history.records.mostTotal'), best: b?.best_total_reps, fmt: reps },
       {
         key: 'added',
         head: t('exercises.history.records.heaviestAdded'),
@@ -67,11 +69,13 @@ function One({ cell }: { cell: Cell }) {
 // latest workout stands on cream; one not set yet is a dash.
 export const RecordsGrid = memo(function RecordsGrid({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
   const { t } = useTranslation()
-  const { fontScale } = useWindowDimensions()
+  const { fontScale, width } = useWindowDimensions()
   const cells = useCells(summary, unit)
   const known = cells.filter((c) => c.value !== null)
   const one = known.length === 1 ? known[0] : null
-  const across = summary.bodyweight ? 3 : fontScale > COMPACT_MAX_FONT_SCALE ? 2 : 4
+  const across = summary.bodyweight ? 3
+    // Four to a row break the word for reps on the narrowest phones.
+    : fontScale > COMPACT_MAX_FONT_SCALE || width < 360 ? 2 : 4
   const rows: Cell[][] = []
   for (let i = 0; i < cells.length; i += across) rows.push(cells.slice(i, i + across))
   return (

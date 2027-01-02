@@ -14,16 +14,18 @@ import (
 	"github.com/Cawlumm/lyftr-backend/stores"
 )
 
-const deleteUsage = `usage: lyftr-api delete-account <email>
+const deleteUsage = `usage: lyftr-api delete-account [--dry-run] <email>
 
 Deletes an account and everything in it, after showing what that is and asking you
-to type the address again.
+to type the address again. With --dry-run it only shows it.
 
 The address must match the stored one exactly, letter case included.
 
 Run it against the container holding your data volume:
 
   docker compose exec backend ./lyftr-api delete-account you@example.com
+
+For the hosted service see cloudrun/RUNBOOK.md, "When somebody asks for their data".
 `
 
 // runDeleteAccount is the operator's way to remove an account, chiefly the unwanted one of
@@ -38,15 +40,14 @@ Run it against the container holding your data volume:
 //
 // Returns the process exit code.
 func runDeleteAccount(args []string) int {
-	if len(args) != 1 || strings.HasPrefix(args[0], "-") || strings.TrimSpace(args[0]) == "" {
-		fmt.Fprint(os.Stderr, deleteUsage)
+	email, dryRun, ok := deleteArgs(args)
+	if !ok {
 		return 2
 	}
-	email := strings.TrimSpace(args[0])
 
-	config.Load()
-	db.Connect()
-
+	if !openSQLite(os.Stdout) {
+		return 1
+	}
 	s := stores.New(db.DB)
 	s.Photos.SetDir(filepath.Join(filepath.Dir(config.C.DBPath), "exercise-photos"))
 	if config.C.UsesFirebase() {
@@ -85,6 +86,8 @@ func runDeleteAccount(args []string) int {
 	fmt.Printf("  %-16s %d\n", "active sessions", d.ActiveSessions)
 	fmt.Printf("  %-16s %d\n", "custom exercises", d.CustomExercises)
 	fmt.Printf("  %-16s %d\n", "phone changes", d.SyncParcels)
+	fmt.Printf("  %-16s %d\n", "Pro documents", d.Kept)
+	fmt.Printf("  %-16s %d\n", "phone photos", d.PhonePhotos)
 	fmt.Println("This cannot be undone. Catalog exercises are shared and are not affected.")
 
 	if n, err := s.User.Count(); err == nil && n == 1 {
@@ -98,14 +101,11 @@ func runDeleteAccount(args []string) int {
 		}
 	}
 
-	fmt.Printf("Type %s to confirm: ", u.Email)
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil && (!errors.Is(err, io.EOF) || line == "") {
-		fmt.Fprintln(os.Stderr, "\nno confirmation on stdin (run with -it for a prompt). Nothing was deleted.")
-		return 1
+	if dryRun {
+		fmt.Println(nothingDeleted)
+		return 0
 	}
-	if strings.TrimRight(line, "\r\n") != u.Email {
-		fmt.Fprintln(os.Stderr, "\nThat does not match. Nothing was deleted.")
+	if !confirmed(u.Email) {
 		return 1
 	}
 
@@ -115,4 +115,50 @@ func runDeleteAccount(args []string) int {
 	}
 	fmt.Printf("Deleted %s and everything it held.\n", u.Email)
 	return 0
+}
+
+// openSQLite connects to the database there is and says to w which one that is. Never to a new one: every
+// address would be nobody's in it.
+func openSQLite(w io.Writer) bool {
+	config.Load()
+	path := config.C.DBPath
+	if full, err := filepath.Abs(path); err == nil {
+		path = full
+	}
+	if _, err := os.Stat(path); err != nil {
+		fmt.Fprintf(os.Stderr, "there is no database at %s (DB_PATH)\n", path)
+		return false
+	}
+	db.Connect()
+	fmt.Fprintf(w, "Database: %s (SQLite)\n", path)
+	return true
+}
+
+const nothingDeleted = "This was only a look (--dry-run). Nothing was deleted."
+
+// deleteArgs reads the arguments of delete-account, and prints how it is used where they are wrong.
+func deleteArgs(args []string) (email string, dryRun, ok bool) {
+	if len(args) > 0 && args[0] == "--dry-run" {
+		dryRun, args = true, args[1:]
+	}
+	if len(args) != 1 || strings.HasPrefix(args[0], "-") || strings.TrimSpace(args[0]) == "" {
+		fmt.Fprint(os.Stderr, deleteUsage)
+		return "", false, false
+	}
+	return strings.TrimSpace(args[0]), dryRun, true
+}
+
+// confirmed asks for the address to be typed again.
+func confirmed(address string) bool {
+	fmt.Printf("Type %s to confirm: ", address)
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && (!errors.Is(err, io.EOF) || line == "") {
+		fmt.Fprintln(os.Stderr, "\nno confirmation on stdin (run with -it for a prompt). Nothing was deleted.")
+		return false
+	}
+	if strings.TrimRight(line, "\r\n") != address {
+		fmt.Fprintln(os.Stderr, "\nThat does not match. Nothing was deleted.")
+		return false
+	}
+	return true
 }

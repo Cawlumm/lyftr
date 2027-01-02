@@ -18,7 +18,7 @@ const SEGMENT_TITLE = {
   onboarding: 'nav.onboarding',
 } as const
 
-type TitleKey = 'nav.home' | 'yearReview.title' | (typeof SEGMENT_TITLE)[keyof typeof SEGMENT_TITLE]
+type TitleKey = 'nav.home' | 'yearReview.title' | 'pro.name' | (typeof SEGMENT_TITLE)[keyof typeof SEGMENT_TITLE]
 
 export function titleKeyForSegments(segments: readonly string[]): TitleKey | null {
   const [group, section] = segments
@@ -26,6 +26,7 @@ export function titleKeyForSegments(segments: readonly string[]): TitleKey | nul
   if (group === 'onboarding') return 'nav.onboarding'
   if (group === 'workout-done') return 'nav.train'
   if (group === 'year-review') return 'yearReview.title'
+  if (group === 'pro') return 'pro.name'
   return section ? SEGMENT_TITLE[section as keyof typeof SEGMENT_TITLE] ?? null : null
 }
 

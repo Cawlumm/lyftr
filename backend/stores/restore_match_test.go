@@ -21,6 +21,8 @@ func accountX(t *testing.T) (*sql.DB, int64) {
 	t.Helper()
 	conn := testDB(t)
 	uid := seedExportAccount(t, conn, "x@x.com", "A", "lbs", 0)
+	// Kept documents are matched by their uid and counted nowhere (controllers/kept_test.go restores them).
+	mustExec(t, conn, `DELETE FROM kept_documents`)
 	mustExec(t, conn, `UPDATE exercise_tracking_overrides SET tracking_type = 'time'`)
 	mustExec(t, conn, `UPDATE food_logs SET logged_at = '2026-03-01 12:00:00 +0000 UTC'`)
 	w := mustExec(t, conn, `INSERT INTO workouts (user_id, name, started_at) VALUES (?, 'Second', '2026-03-02 10:00:00 +0000 UTC')`, uid)

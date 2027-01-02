@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native'
+import { formatDay } from '@lyftr/shared'
 import { Rack, rackSize } from './Rack'
 import type { RackDay } from './week'
 
@@ -28,4 +29,15 @@ describe('a day on the rack', () => {
     expect(plates()).toBe(5)
     expect(screen.queryByTestId('rack-planned')).toBeNull()
   })
+})
+
+// Android leaves the mark square when its colour is put on a view already drawn.
+it('the mark of today is a new view when the day changes', async () => {
+  const size = rackSize({ wide: false, short: false })
+  const days = [{ day: TODAY, groups: [], how: 'none' as const }]
+  const mark = () => screen.getByText(formatDay(TODAY, 'weekdayNarrow')).parent
+  const view = await render(<Rack days={days} today="2026-12-21" size={size} />)
+  const before = mark()
+  await view.rerender(<Rack days={days} today={TODAY} size={size} />)
+  expect(mark()).not.toBe(before)
 })

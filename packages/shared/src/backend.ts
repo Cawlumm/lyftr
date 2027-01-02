@@ -2,8 +2,10 @@
 // calling the same functions; `switchBackend` is the one place that decides where a call goes.
 import type { StoreApi, UseBoundStore } from 'zustand'
 import type { LyftrClient, ServerInfo } from './client'
+import type { Change, ChangesHeld } from './pro/types'
 import type { StorageAdapter } from './storage'
-import type { AccountProof, SignInMethods, SocialSignInRequest, User } from './types'
+import { underWay } from './utils/underWay'
+import type { Grant, AccountProof, SignInMethods, SocialSignInRequest, User } from './types'
 
 // Every call the phone has to answer. `api` and `authAPI` talk to a server by definition. A
 // function added to the client is a type error here until the phone answers it too.
@@ -26,12 +28,40 @@ export interface Phone {
     /** A new one, or with `uid` another version of one that is there. Answers its uid. */
     savePause(pause: { uid?: string; from: string; to?: string | null }): Promise<string>
     removePause(uid: string): Promise<void>
+    /** The changed weeks (phone/weekChange.ts). */
+    changes(): Promise<ChangesHeld>
+    /** Keeps these of a program: new ones, and the end of one that is kept. Answers all there are. */
+    saveChanges(programId: number, changes: readonly Change[]): Promise<ChangesHeld>
   }
   /** Keeps this phone in step with the others of an account. */
   sync: PhoneSync
+  photos: PhonePhotos
   account(deps: AccountDeps): PhoneAccount
   backend(hooks: { onHistoryChanged: (workoutId?: number) => void }): Backend
   info: ServerInfo
+}
+
+export type PhotoSize = 'thumb' | 'full'
+
+/** The account's side of the photos, with the session of whoever is signed in. */
+export interface PhotoRemote {
+  list(): Promise<string[]>
+  send(id: string, part: unknown): Promise<unknown>
+  get(id: string, size: PhotoSize): Promise<Blob>
+  remove(id: string): Promise<unknown>
+}
+
+/** What the account does with the photos of own exercises (phone/photos.ts). */
+export interface PhonePhotos {
+  /** Whether a new one may be added: the hosted service said that it keeps them. */
+  allowed(): boolean
+  allow(yes: boolean): void
+  connect(remote: PhotoRemote | null): void
+  /** Photos that are on this phone alone. `refused`: the service will not take them. */
+  waiting(): Promise<{ waiting: number; refused: number }>
+  /** After a visit that left nothing unsent: sends what waits, and removes from the account and from here
+   *  what no exercise has any more. `visit` makes another visit. Rejects when something has to wait. */
+  step(visit: () => Promise<void>, pressed?: boolean): Promise<void>
 }
 
 /** The days planned from each of these Mondays on, and the time somebody was ill or away. */
@@ -53,6 +83,8 @@ export interface AccountDeps {
 }
 
 export interface PhoneAccountState {
+  /** What the service last said with a session; null before it has said anything. Kept while signed in. */
+  grant?: Grant | null
   /** `ended`: the server no longer knows the session; the same person has to sign in again. */
   session: 'none' | 'in' | 'ended'
   email: string | null
@@ -66,6 +98,12 @@ export interface PhoneAccountState {
   waiting: number
   /** Entries the server will not take as they are. */
   refused: number
+  /** Photos among the two above. No backup file holds them. */
+  photos: number
+  /** Those of them the server will not take. */
+  photosRefused: number
+  /** The service keeps photos of own exercises. */
+  photosOn: boolean
   /** Why the last visit did not do all: no signal, no answer of the server's, the data is another
    *  account's, or what the server said (SyncTrouble). */
   problem: SyncTrouble | 'signal' | 'server' | 'other' | null
@@ -92,6 +130,8 @@ export interface PhoneAccount {
   social(request: SocialSignInRequest, how?: AccountStart): Promise<boolean>
   /** How this account can be signed in to. */
   signInMethods(): Promise<SignInMethods>
+  /** Asks what comes with a session, for one from before the shop opened. Never rejects. */
+  askGrant(): Promise<void>
   /** The proof is a password or a sign-in with a provider. Every other device is signed out. */
   setPassword(next: string, proof: AccountProof): Promise<void>
   /** Every other device is signed out. The data goes on belonging to the account, under its new address. */
@@ -217,7 +257,7 @@ export function switchBackend(server: LyftrClient, phone: () => Backend | null):
     group,
     Object.fromEntries(Object.keys(methods).map((name) => [
       name,
-      (...args: unknown[]) => ((phone() ?? server) as unknown as Groups)[group][name](...args),
+      (...args: unknown[]) => underWay(((phone() ?? server) as unknown as Groups)[group][name](...args)),
     ])),
   ]))
   return { api, authAPI, ...switched } as unknown as LyftrClient

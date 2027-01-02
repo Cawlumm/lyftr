@@ -43,7 +43,10 @@ func TestDemoResetScript(t *testing.T) {
 		t.Fatal("on an empty volume it created a database")
 	}
 
-	// Any command opens the database and so creates the schema; this one then finds no account.
+	// Any command opens the database there is and so creates the schema; this one then finds no account.
+	if err := os.WriteFile(live, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	_, _ = run("true", bin, "delete-account", "nobody@example.com")
 	d, err := sql.Open("sqlite", live+"?_pragma=busy_timeout(5000)")
 	if err != nil {

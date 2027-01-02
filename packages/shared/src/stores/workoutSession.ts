@@ -7,6 +7,7 @@ import { isSetLogged, setInputs, trackingTypeOf, type TrackingType } from '../ut
 import { MAX_DURATION_SECONDS } from '../utils/duration'
 import { nextOpenExercise, normaliseRpe } from '../utils/workoutSets'
 import { uuidV4 } from '../utils/uuid'
+import { createCarry } from '../utils/carryWeight'
 import { addedSet, type LastTimes } from '../utils/lastSets'
 import { swapInSession } from '../utils/swapExercise'
 import { utcOffsetMinutes } from '../utils/dateUtils'
@@ -40,19 +41,12 @@ export function sessionSetEffort(s: types.ActiveSessionSet, type: TrackingType):
 export const isSetSaved = (s: types.ActiveSessionSet, type: TrackingType): boolean =>
   s.completed && (setInputs(type).reps || isSetLogged(sessionSetEffort(s, type), type))
 
-export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'distance'
+export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'distance' | 'target_reps'
 
 // A stopwatch resumes: the time already on the set is the base, so start, stop, start counts
 // both runs and never discards the first.
 export const elapsedSeconds = (startedAt: number, base = 0, now = Date.now()) =>
   Math.min(MAX_DURATION_SECONDS, Math.max(0, base) + Math.max(0, Math.round((now - startedAt) / 1000)))
-
-// Weights closer than this are the same weight: half the finest step either unit shows.
-const SAME_LBS = 0.05
-const sameNumber = (a: number, b: number) => Math.abs(a - b) < SAME_LBS
-// An empty weight stands for its target, so two empty sets are alike only if their targets are.
-const sameLoad = (a: types.ActiveSessionSet, b: types.ActiveSessionSet) =>
-  sameNumber(a.actual_weight, b.actual_weight) && (a.actual_weight > 0 || sameNumber(a.target_weight, b.target_weight))
 
 const loggedIds = (session: types.ActiveSession): string[] => (Array.isArray(session.logged) ? session.logged : [])
 
@@ -203,10 +197,12 @@ export interface WorkoutSessionStore {
   // persisted session, gym UI and the rest that was on, once at app startup.
   isHydrated: boolean
   hydrate: () => Promise<void>
-  startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan) => void
+  startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan, coveredDayIds?: number[]) => void
   restoreSession: (session: types.ActiveSession) => void
   updateSet: (exIdx: number, setIdx: number, field: SetUpdateField, val: number) => void
   /** True while a grip is held: its changes are saved at most once a second, and on release. */
+  /** A number is tapped to be typed: the weight before it is typed to its end. */
+  settleWeight: () => void
   holdSaves: (on: boolean) => void
   completeSet: (exIdx: number, setIdx: number) => void
   // Takes back the last ticked set, wherever it now is, with the rest that tick ended. Returns
@@ -367,10 +363,8 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
 
   let ownerChain: Promise<void> = Promise.resolve()
 
-  // Which sets a run of weight changes carries along. Chosen at the first change and kept while
-  // nothing else touches that exercise's sets (`sets` is the array the last change left), so
-  // typing 1, 18, 185 does not pick up a set that happens to be 18 on the way.
-  let carry: { sets: types.ActiveSessionSet[]; setIdx: number; followers: number[] } | null = null
+  // A new working weight is also for the sets still to come (utils/carryWeight.ts).
+  const carry = createCarry()
 
   // Memory only. Keyed by the log_id of the tick that ended the rest.
   const endedRests = new Map<string, EndedRest>()
@@ -503,7 +497,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ gymPhase, gymExIdx, gymSetIdx })
     },
 
-    startSession: (name, exercises, programId, programDayId, plan) => {
+    startSession: (name, exercises, programId, programDayId, plan, coveredDayIds) => {
       const owner = deps.owner?.()
       const { finished, experience } = deps.lifter?.() ?? {}
       const session: types.ActiveSession = {
@@ -514,6 +508,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         exercises: ensureSetUids(exercises),
         program_id: programId,
         program_day_id: programDayId,
+        ...(coveredDayIds?.length && { covered_day_ids: coveredDayIds }),
         ...(plan && { plan }),
         ...(finished != null && { finished_before: finished }),
         ...(experience !== undefined && { experience }),
@@ -542,26 +537,18 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
 
     updateSet: (exIdx, setIdx, field, val) => {
       const session = get().session
-      const row = session?.exercises[exIdx]
-      const changed = row?.sets[setIdx]
-      if (!session || !row || !changed) return
-      // A new working weight is also for the sets still to come that had the same one. Reps are
-      // about this set only, and so is a correction to a set already done.
-      const carries = field === 'actual_weight' && setInputs(trackingTypeOf(row.exercise)).weight
-        && !changed.completed && !changed.is_warmup
-      const sameRun = carry?.sets === row.sets
-      const followers = !carries ? []
-        : sameRun && carry!.setIdx === setIdx ? carry!.followers
-          : row.sets.flatMap((s, j) => (j > setIdx && !s.completed && !s.is_warmup && sameLoad(s, changed) ? [j] : []))
-      const sets = row.sets.map((s, j) => (j === setIdx || followers.includes(j) ? { ...s, [field]: val } : s))
-      if (carries) carry = { sets, setIdx, followers }
-      // Reps or time changed in between: the run of weight changes goes on.
-      else if (sameRun && field !== 'actual_weight') carry = { ...carry!, sets }
-      const updated = { ...session, exercises: session.exercises.map((ex, i) => (i === exIdx ? { ...ex, sets } : ex)) }
+      // Sets are told apart by uid, so each has one before anything is remembered about it.
+      const exercises = ensureSetUids(session?.exercises ?? [])
+      const row = exercises[exIdx]
+      if (!session || !row?.sets[setIdx]) return
+      const sets = carry.change(row, setIdx, field, val)
+      const updated = { ...session, exercises: exercises.map((ex, i) => (i === exIdx ? { ...ex, sets } : ex)) }
       if (holding && Date.now() - wroteAt < HELD_SAVE_MS) unwritten = true
       else saveLocal(updated)
       set({ session: updated })
     },
+
+    settleWeight: carry.settle,
 
     holdSaves: (on) => {
       holding = on
@@ -970,6 +957,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         tz_offset_minutes: session.tz_offset_minutes ?? utcOffsetMinutes(session.started_at),
         program_id: session.program_id ?? null, // lets the backend auto-progress the routine (#40)
         program_day_id: session.program_day_id ?? null, // which cycle day this was — drives the due-day tracker
+        ...(session.covered_day_ids?.length && { covered_day_ids: session.covered_day_ids }),
         // Only ticked sets are saved (a ticked set with empty fields means "did the target").
         // A partner with no ticked sets is dropped, so groups are re-normalised afterwards.
         exercises: normaliseSupersets(

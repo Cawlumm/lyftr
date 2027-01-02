@@ -60,7 +60,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 	meta := stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()}
 	var err error
 	if format == "json" {
-		if meta.Identities, err = h.accounts.Identities(c.Request.Context(), uid); utils.DBError(c, err) {
+		if err = meta.About(c.Request.Context(), h.accounts, uid); utils.DBError(c, err) {
 			failed()
 			return
 		}
@@ -74,7 +74,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 	} else {
 		c.Header("Content-Type", "application/json; charset=utf-8")
 		if h.s == nil {
-			err = stores.WritePhonesJSON(c.Request.Context(), c.Writer, uid, h.sync, meta)
+			err = stores.WritePhonesJSON(c.Request.Context(), c.Writer, uid, h.sync, h.photos, meta)
 		} else {
 			err = h.s.Export.WriteJSON(c.Writer, uid, meta)
 		}

@@ -5,6 +5,7 @@
 import './marker'
 import type { FoodSearchResult } from '../types'
 import { trimSpace } from './goText'
+import { isBarcode } from '../utils/food'
 import type { Refusal } from './limits'
 
 /** Who the server says it is, with the app's version: no person and no device in it. */
@@ -40,7 +41,7 @@ export const productUrl = (code: string, locale: string): string => {
 export const searchRefusal = (q: string): Refusal | null => (q ? null : { status: 400, code: 'SEARCH_TERM_REQUIRED' })
 
 export const barcodeRefusal = (code: string): Refusal | null =>
-  /^\d{6,14}$/.test(code) ? null : { status: 400, code: 'INVALID_BARCODE' }
+  isBarcode(code) ? null : { status: 400, code: 'INVALID_BARCODE' }
 
 type Json = Record<string, unknown>
 
@@ -81,7 +82,11 @@ const nameOf = (p: Json, lang: string): string => {
   return [inLanguage(lang), inLanguage('en'), text(p.product_name)].map(trimSpace).find(Boolean) ?? ''
 }
 
-function productToFood(raw: unknown, locale: string): FoodSearchResult {
+// Pure fat has about 900 kcal in 100 g and nothing has more; the rest is room for
+// labels that round a small serving up: 130 a tablespoon of 14 g is 928.
+const MOST_KCAL = 950
+
+function productToFood(raw: unknown, locale: string): { food: FoodSearchResult; impossible: boolean } {
   const lang = baseLanguage(locale)
   const p = object(raw)
   const nutriments = object(p.nutriments)
@@ -96,8 +101,11 @@ function productToFood(raw: unknown, locale: string): FoodSearchResult {
     const calories = kcal !== 0 || kj <= 0 ? kcal : Math.round((kj / 4.184) * 10) / 10
     return [calories, of('proteins'), of('carbohydrates'), of('fat'), of('fiber')]
   }
-  const per100 = figures('100g')
-  const perServing = figures('serving')
+  const said = { per100: figures('100g'), perServing: figures('serving') }
+  // Figures that cannot be are no figures, whichever of them is the wrong one.
+  const impossible = said.per100[0] > MOST_KCAL
+  const none = [0, 0, 0, 0, 0]
+  const { per100, perServing } = impossible ? { per100: none, perServing: none } : said
   const label = text(p.serving_size)
   const unit = unitOf(label, text(p.product_quantity_unit))
   const serving = perServing[0] > 0 && !!trimSpace(label)
@@ -108,8 +116,8 @@ function productToFood(raw: unknown, locale: string): FoodSearchResult {
   const image = text(p.image_url)
   const code = text(p.code)
   // Nobody entered any figure: not the same as a food that has none, which says 0.
-  const noNumbers = !Object.keys(nutriments).some((k) => /^(energy|proteins|carbohydrates|fat)/.test(k))
-  return {
+  const noNumbers = impossible || !Object.keys(nutriments).some((k) => /^(energy|proteins|carbohydrates|fat)/.test(k))
+  const food: FoodSearchResult = {
     name: nameOf(p, lang),
     ...(brand ? { brand } : {}),
     calories, protein, carbs, fat, fiber,
@@ -121,6 +129,7 @@ function productToFood(raw: unknown, locale: string): FoodSearchResult {
     source: 'off',
     ...(noNumbers ? { no_numbers: true } : {}),
   }
+  return { food, impossible }
 }
 
 const refusal = (status: number, code: string): Refusal => ({ status, code })
@@ -136,14 +145,16 @@ function read<T>(body: string, of: (answer: Json) => T): T | Refusal {
   }
 }
 
-/** GET food/search, from the database's status and answer. Products without a name are left out. */
+/** GET food/search, from the database's status and answer. Products without a name are left out,
+ *  and those with more energy than there can be. */
 export function searchAnswer(status: number, body: string, lang: string): FoodSearchResult[] | Refusal {
   if (status === 429) return RATE_LIMITED
   if (status !== 200) return refusal(503, 'FOOD_SEARCH_UNAVAILABLE')
   return read(body, (answer) => {
     const hits = list(answer.hits)
     const products = list(answer.products)
-    return (hits.length ? hits : products).map((p) => productToFood(p, lang)).filter((f) => f.name)
+    return (hits.length ? hits : products).map((p) => productToFood(p, lang))
+      .filter((p) => p.food.name && !p.impossible).map((p) => p.food)
   })
 }
 
@@ -152,7 +163,7 @@ export function productAnswer(status: number, body: string, lang: string): FoodS
   if (status === 429) return RATE_LIMITED
   if (status >= 500) return refusal(503, 'BARCODE_LOOKUP_UNAVAILABLE')
   return read(body, (answer): FoodSearchResult | Refusal => {
-    const food = productToFood(answer.product, lang)
+    const { food } = productToFood(answer.product, lang)
     return text(answer.status).startsWith('success') && food.name ? food : refusal(404, 'PRODUCT_NOT_FOUND')
   })
 }

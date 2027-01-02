@@ -12,10 +12,12 @@ const PHONE_ONLY = [
   'src/components/settings/PhoneData.tsx',
   'src/components/settings/BackupScreen.tsx',
   'src/components/account/AccountPages.tsx', 'src/components/auth/AccountEntry.tsx',
-  'src/lib/phoneQueuedWords.ts', 'src/lib/received.ts', 'src/lib/usePhoneSync.ts',
+  'src/lib/phoneQueuedWords.ts', 'src/lib/received.ts', 'src/lib/newZone.ts', 'src/lib/usePhoneSync.ts',
+  'src/components/settings/SmallFixesRow.tsx', 'src/lib/useSmallFixes.ts',
 ]
 // Loaded only by the files above, so they need no twin of their own.
 const PHONE_HELPERS = [
+  'src/components/onboarding/numbersFrom.ts',
   'src/components/auth/WelcomeBackSheet.tsx', 'src/components/auth/startFailure.ts',
   'src/components/backup/useLoadBackup.tsx', 'src/lib/backupFiles.ts',
   'src/components/settings/BackedUpLine.tsx', 'src/components/settings/useSaveCopy.ts', 'src/lib/phoneAccount.ts', 'src/lib/hostedAccount.ts',
@@ -23,7 +25,7 @@ const PHONE_HELPERS = [
   'src/components/account/AccountForm.tsx', 'src/components/account/useAccountForm.tsx',
   'src/components/account/SocialButtons.tsx', 'src/components/account/AppleLeftSheet.tsx', 'src/components/account/AppleButton.tsx', 'src/components/account/AppleButton.ios.tsx',
   'src/components/account/useSocial.tsx', 'src/components/account/useProof.ts', 'src/lib/socialSignIn.ts', 'src/lib/socialSignIn.ios.ts',
-  'src/components/account/SignOutSheet.tsx', 'src/lib/leavePhone.ts',
+  'src/components/account/SignOutSheet.tsx', 'src/lib/leavePhone.ts', 'src/lib/smallFixes.ts',
 ]
 
 const exported = (path: string) => [...codeOf(path).matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1])
@@ -90,6 +92,7 @@ const PHONE_WORDS_IN_SHARED_FILES = {
   'src/components/food/AddFood.tsx': ['food.phone.searchAll'],
   'src/components/food/PhotoCredit.tsx': ['food.phone.credit'],
   'src/components/food/TargetsSheet.tsx': ['food.phone.noTarget'],
+  'src/components/settings/CreditsScreen.tsx': ['settings.credits.exercises.onPhone'],
   'src/components/settings/DeveloperSettingsGroup.tsx': ['settings.phone.replayDetail'],
   'src/components/onboarding/FirstWorkoutStep.tsx': ['onboarding.plan.howItWorks'],
   'src/components/stack/WeekRow.tsx': ['home.rack.doneUnsaved'],

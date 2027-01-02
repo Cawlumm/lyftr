@@ -10,6 +10,7 @@ import { edgeBleed } from '../ui/ContentColumn'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { DISCS } from '../progress/liftArt'
 import { readRange } from '../../lib/historyRows'
+import { useOnNewDay } from '../../lib/newDay'
 import { useOnReceived } from '../../lib/received'
 
 const SMALLEST = 26
@@ -59,7 +60,7 @@ const Month = memo(function Month({ month, rows, colourOf }: { month: string; ro
                   ? <Image source={DISCS[colourOf(top.name)]} style={{ width: size(top.volume_lbs), height: size(top.volume_lbs) }} />
                   : <Image source={OBJECT_IMAGES.shoe} style={{ width: 34, height: 34 }} resizeMode="contain" />
               ) : null}
-              <View className={`min-w-[24px] items-center rounded-full px-1 ${day === today ? 'bg-cta' : ''}`}>
+              <View key={day === today ? 'today' : 'day'} className={`min-w-[24px] items-center rounded-full px-1 ${day === today ? 'bg-cta' : ''}`}>
                 <AppText variant="caption" color={day === today ? 'inverse' : undefined} maxFontSizeMultiplier={1.3} className={`text-[12.5px] ${day > today ? 'opacity-40' : ''}`}>{Number(day.slice(8))}</AppText>
               </View>
             </View>
@@ -109,6 +110,7 @@ export function MonthView({ header, bottom }: { header: React.ReactNode; bottom:
     load()
   }, [load]))
   useOnReceived(load)
+  useOnNewDay(load)
 
   const colourOf = dayColours([...(rows ?? [])].reverse().map((r) => r.name))
   // Each name in full beside its plate, for reading the month by.

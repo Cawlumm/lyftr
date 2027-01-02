@@ -283,6 +283,13 @@ func alterMigrations() {
 	goneIdentityMigration()
 	targetsChosenMigration()
 	weightHiddenMigration()
+	shopMigration()
+	goneCustomerDatesMigration()
+	goneCustomerTriedMigration()
+	programStarterMigration()
+	coveredDaysMigration()
+	keptDocumentsMigration()
+	phonePhotosMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1758,4 +1765,103 @@ func targetsChosenMigration() {
 // when the column comes keeps showing weight; hiding it deletes nothing.
 func weightHiddenMigration() {
 	ensureColumn("user_settings", "weight_hidden", `ALTER TABLE user_settings ADD COLUMN weight_hidden INTEGER NOT NULL DEFAULT 0`)
+}
+
+// shopMigration holds an account's name at the payment company (accounts.Store.ShopID), and those of
+// deleted accounts whose customer is still to be deleted there. The trigger notes it in the step that
+// removes the account, whichever way that is. No key to users: the account is gone.
+func shopMigration() {
+	ensureColumn("users", "shop_id", `ALTER TABLE users ADD COLUMN shop_id TEXT`)
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS gone_customers (
+		  shop_id TEXT PRIMARY KEY
+		) WITHOUT ROWID;
+		CREATE TRIGGER IF NOT EXISTS users_gone_customer AFTER DELETE ON users WHEN OLD.shop_id IS NOT NULL
+		BEGIN
+		  INSERT OR IGNORE INTO gone_customers (shop_id) VALUES (OLD.shop_id);
+		END`); err != nil {
+		log.Fatalf("create gone_customers: %v", err)
+	}
+}
+
+// goneCustomerDatesMigration dates the note of a deleted account's customer: when the account went and
+// when the payment company was last asked (accounts.ForgetAll), in Unix seconds.
+func goneCustomerDatesMigration() {
+	ensureColumn("gone_customers", "noted_at", `ALTER TABLE gone_customers ADD COLUMN noted_at INTEGER`)
+	ensureColumn("gone_customers", "asked_at", `ALTER TABLE gone_customers ADD COLUMN asked_at INTEGER`)
+}
+
+// goneCustomerTriedMigration adds the last try, so the next round starts with the longest not tried.
+// noted_at is the first ask that worked.
+func goneCustomerTriedMigration() {
+	ensureColumn("gone_customers", "tried_at", `ALTER TABLE gone_customers ADD COLUMN tried_at INTEGER`)
+}
+
+// programStarterMigration marks the programs that are a starter plan. Those made before are known: only
+// POST /programs/starter and a restore have ever given a program a client_id, and a restore notes old_uid
+// on what it adds. A starter plan that came by a restore is not known and stays unmarked. The column and
+// the marks are written together, so that a server stopped in between does it again. It runs after
+// uidMigration, which makes old_uid.
+func programStarterMigration() {
+	has, err := hasColumn("programs", "starter")
+	if err != nil {
+		log.Printf("migrations: check programs.starter: %v (skipping alter this boot)", err)
+		return
+	}
+	if has {
+		return
+	}
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("add programs.starter: %v", err)
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`ALTER TABLE programs ADD COLUMN starter INTEGER NOT NULL DEFAULT 0`,
+		`UPDATE programs SET starter = 1 WHERE client_id IS NOT NULL AND old_uid IS NULL`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			log.Fatalf("add programs.starter: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("add programs.starter: %v", err)
+	}
+	log.Println("migration: added programs.starter")
+}
+
+// coveredDaysMigration adds the days a workout stood for when it was made of several, as a JSON list of
+// program_days ids. Empty for every workout until now: each stood for its own day.
+func coveredDaysMigration() {
+	ensureColumn("workouts", "covered_day_ids", `ALTER TABLE workouts ADD COLUMN covered_day_ids TEXT NOT NULL DEFAULT ''`)
+}
+
+// keptDocumentsMigration adds what Pro keeps with an account: documents stored unread.
+func keptDocumentsMigration() {
+	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS kept_documents (
+		user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		uid       TEXT    NOT NULL,
+		kind      TEXT    NOT NULL,
+		day       TEXT,
+		body      TEXT    NOT NULL,
+		edited_at TEXT    NOT NULL,
+		PRIMARY KEY (user_id, uid)
+	)`); err != nil {
+		log.Fatalf("add kept_documents: %v", err)
+	}
+}
+
+// phonePhotosMigration adds the photos the phones of an account keep on it. body is last, so that
+// reading a thumbnail does not walk the pages of the full photo.
+func phonePhotosMigration() {
+	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS phone_photos (
+		user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		photo_id TEXT    NOT NULL,
+		created  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		thumb    BLOB    NOT NULL,
+		body     BLOB    NOT NULL,
+		PRIMARY KEY (user_id, photo_id)
+	)`); err != nil {
+		log.Fatalf("add phone_photos: %v", err)
+	}
 }

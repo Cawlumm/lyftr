@@ -124,7 +124,7 @@ export function LogPast() {
           onSelect={(_program, picked) => { closePicker(); void save.run(fromDay(picked, dayLabel(picked, picked.order_index))) }}
         />
       ) : null}
-      {picking === 'exercises' ? <ExercisePicker selectedIds={[]} onSelect={(e) => chosen([e])} onSelectMany={chosen} onClose={closePicker} /> : null}
+      {picking === 'exercises' ? <ExercisePicker place={day} selectedIds={[]} onSelect={(e) => chosen([e])} onSelectMany={chosen} onClose={closePicker} /> : null}
     </Screen>
   )
 }

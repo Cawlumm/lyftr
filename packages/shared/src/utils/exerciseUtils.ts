@@ -6,11 +6,8 @@
 //  - Colour: web returns Tailwind class strings ("bg-red-500/20 text-red-400 ...");
 //    mobile returns a {chip, border, text} tint because RN needs the text colour as an
 //    inline style to beat stylesheet ordering. Same palette, different delivery.
-//  - Slugs: web draws with react-body-highlighter, mobile with
-//    react-native-body-highlighter, and the two libraries do not agree on their slug
-//    sets — the web one splits front/back deltoids and has 'abductors'; the RN one has
-//    a single 'deltoids' and neither 'abductors' nor 'middle-back'. Sharing one table
-//    would mean emitting slugs a renderer silently ignores.
+//  - Slugs: they name the parts of the body a renderer draws, so they stay beside it
+//    (apps/app/src/utils/exerciseUtils.ts).
 //
 // The *lookup rule* over those tables is identical on both sides, so it lives here.
 
@@ -117,8 +114,10 @@ export const CUSTOM_EXERCISE_CATEGORIES: readonly string[] = customTaxonomy.cate
 // own spelling and is left alone. Only for pre-filling; what is typed into the name field
 // afterwards is never touched.
 export function exerciseNameFromQuery(query: string): string {
-  return query.trim().split(/(\s+)/).map((w) =>
-    /\s/.test(w) || /\p{Lu}/u.test(w) ? w : w.charAt(0).toLocaleUpperCase() + w.slice(1),
+  // Spanish writes a name as a sentence: only its first word.
+  const every = i18n.language !== 'es'
+  return query.trim().split(/(\s+)/).map((w, i) =>
+    /\s/.test(w) || /\p{Lu}/u.test(w) || (i > 0 && !every) ? w : w.charAt(0).toLocaleUpperCase() + w.slice(1),
   ).join('')
 }
 

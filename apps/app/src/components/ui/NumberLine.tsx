@@ -8,7 +8,7 @@ import { Icon } from './Icon'
 import { Minus, Plus, type LucideIcon } from './icons'
 import { interactive, NO_INPUT_OUTLINE } from './interaction'
 import { swallowEscapeKeyup } from './overlay'
-import { useOwnKeys, usePadState, usePadText, type ScreenPad } from './Pad'
+import { startOver, useOwnKeys, usePadState, usePadText, type ScreenPad } from './Pad'
 import { useDurationText } from './useDurationText'
 import { RollingDigits } from './RollingDigits'
 import { decimalMark, showValue, stepValue, type NumberRule } from './numberRule'
@@ -165,6 +165,7 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
   ) : typing ? (
     <TextInput
       autoFocus
+      {...startOver(pad, id)}
       accessibilityLabel={[name, unit].filter(Boolean).join(', ')}
       value={text}
       selectTextOnFocus

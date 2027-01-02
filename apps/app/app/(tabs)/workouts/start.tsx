@@ -14,6 +14,9 @@ import { haptic } from '../../../src/lib/haptics'
 import { client, useWorkoutSession } from '../../../src/lib/lyftr'
 import { usePendingUploads } from '../../../src/lib/pendingUploads'
 import { startEmptyWorkout, startProgramDay } from '../../../src/lib/startProgramDay'
+import { useWeekPrograms } from '../../../src/shop/fit'
+
+const NONE: Program[] = []
 
 // Quiet and never cut: the days under it are what is tapped.
 const ProgramName = ({ name }: { name: string }) => <AppText variant="bodySemibold" color="secondary" headingLevel={2}>{name}</AppText>
@@ -26,18 +29,21 @@ export default function StartWorkout() {
   const session = useWorkoutSession((s) => s.session)
   const cancelSession = useWorkoutSession((s) => s.cancelSession)
   const pending = usePendingUploads()
-  const [programs, setPrograms] = useState<Program[] | null>(null)
+  const [listed, setListed] = useState<Program[] | null>(null)
   // A UiMessage, not its sentence, so the banner follows a live language switch.
   const [error, setError] = useState<UiMessage | null>(null)
   const [retryKey, setRetryKey] = useState(0)
   const [discarding, setDiscarding] = useState(false)
+  // As this week has them, where one of its weeks is changed.
+  const { programs: thisWeek } = useWeekPrograms(listed ?? NONE)
+  const programs = listed && thisWeek
   const ticked = session?.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0) ?? 0
 
   useEffect(() => {
     let live = true
     client.programAPI
       .list({ limit: 100 })
-      .then((rows) => { if (live) setPrograms(rows ?? []) })
+      .then((rows) => { if (live) setListed(rows ?? []) })
       .catch((err) => { if (live) setError({ key: 'errors.unknown', cause: err }) })
     return () => { live = false }
   }, [retryKey])

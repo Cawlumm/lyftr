@@ -70,7 +70,11 @@ export function useGymPad() {
   const [pad] = useState(() => {
     // Where there are real fields, the page says how to get into one.
     const focus = { current: undefined as Focus | undefined }
-    return Object.assign(createPad({ get: (id) => fieldAt(id, words.current, focus.current), next: after }), { focus })
+    const made = createPad({ get: (id) => fieldAt(id, words.current, focus.current), next: after })
+    const { open, replace } = made
+    // Going to a number, or starting it over, ends the one before it (utils/carryWeight.ts).
+    const settled = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => { useWorkoutSession.getState().settleWeight(); run(...args) }
+    return Object.assign(made, { focus, open: settled(open), replace: settled(replace) })
   })
   return pad
 }

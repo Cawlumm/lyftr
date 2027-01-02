@@ -58,11 +58,42 @@ describe('a changed weight follows to the sets still to come', () => {
     expect(t.weights()).toEqual([105, 100, 100, 95, 105])
   })
 
-  it('does not follow from a warm-up or from a set already done', () => {
-    const t = start(exercise(1, [set(1, 100, { is_warmup: true }), set(2, 100, { completed: true }), set(3)]))
+  it('does not follow from a warm-up', () => {
+    const t = start(exercise(1, [set(1, 100, { is_warmup: true }), set(2), set(3)]))
     t.type(0, 50)
-    t.type(1, 90)
-    expect(t.weights()).toEqual([50, 90, 100])
+    expect(t.weights()).toEqual([50, 100, 100])
+  })
+
+  // 400 typed for 40, the set done, then put right: the next set must not offer 400.
+  it('moves the sets still to come when the last set done is corrected', () => {
+    const t = start(exercise(1, four()))
+    t.type(0, 400)
+    t.store().completeSet(0, 0)
+    t.type(0, 4, 40)
+    expect(t.weights()).toEqual([40, 40, 40, 40])
+  })
+
+  it('leaves the rest alone once a later set is done', () => {
+    const t = start(exercise(1, four()))
+    t.store().completeSet(0, 0)
+    t.store().completeSet(0, 1)
+    t.type(0, 90)
+    expect(t.weights()).toEqual([90, 100, 100, 100])
+  })
+
+  it('leaves a set that was typed into alone when a done set is corrected', () => {
+    const t = start(exercise(1, four()))
+    t.type(2, 120)
+    t.store().completeSet(0, 0)
+    t.type(0, 90)
+    expect(t.weights()).toEqual([90, 90, 120, 120])
+  })
+
+  it('does the same for weight-with-time sets', () => {
+    const t = start(exercise(1, [set(1, 45), set(2, 45)], 'time_weight'))
+    t.store().completeSet(0, 0)
+    t.type(0, 55)
+    expect(t.weights()).toEqual([55, 55])
   })
 
   it('tells two empty sets apart by their targets', () => {
@@ -85,6 +116,110 @@ describe('a changed weight follows to the sets still to come', () => {
     t.type(0, 55)
     expect(t.weights(0)).toEqual([55, 55])
     expect(t.weights(1)).toEqual([45, 45])
+  })
+})
+
+describe('a changed weight goes only to sets of about as many reps', () => {
+  const asks = (n: number, reps: number, weight = 0, extra: Partial<ActiveSessionSet> = {}) => set(n, weight, { target_reps: reps, actual_reps: reps, ...extra })
+  const of = (...reps: number[]) => exercise(1, reps.map((r, i) => asks(i + 1, r)))
+
+  it('stays off sets that ask for more than two more', () => {
+    const t = start(of(5, 10, 15))
+    t.type(0, 1, 10, 100)
+    expect(t.weights()).toEqual([100, 0, 0])
+    const near = start(of(5, 7, 8))
+    near.type(0, 100)
+    expect(near.weights()).toEqual([100, 100, 0])
+  })
+
+  it('passes a set of many over and still reaches a later one of few', () => {
+    const t = start(of(5, 15, 5, 3))
+    t.type(0, 100)
+    expect(t.weights()).toEqual([100, 0, 100, 100])
+    t.type(1, 60)
+    expect(t.weights()).toEqual([100, 60, 100, 100])
+  })
+
+  it('is one typing for three sets of ten, and down a ladder of reps', () => {
+    const t = start(of(10, 10, 10))
+    t.type(0, 6, 60)
+    expect(t.weights()).toEqual([60, 60, 60])
+    const down = start(of(12, 10, 8))
+    down.type(0, 60)
+    expect(down.weights()).toEqual([60, 60, 60])
+  })
+
+  it('goes by the reps the set says now, also when they change half way', () => {
+    const t = start(of(10, 10))
+    t.store().updateSet(0, 0, 'actual_reps', 5)
+    t.type(0, 100)
+    expect(t.weights()).toEqual([100, 0])
+    const later = start(of(10, 10))
+    later.type(0, 60)
+    later.store().updateSet(0, 0, 'actual_reps', 5)
+    later.type(0, 1, 10, 100)
+    expect(later.weights()).toEqual([100, 0])
+  })
+
+  it('a later set without reps gets it; from a set without reps none that asks for some', () => {
+    const t = start(of(5, 0))
+    t.type(0, 100)
+    expect(t.weights()).toEqual([100, 100])
+    const open = start(of(0, 10, 0))
+    open.type(0, 100)
+    expect(open.weights()).toEqual([100, 0, 100])
+  })
+
+  it('a done set put right: more goes to no set of many, less goes to every one that had the old weight', () => {
+    const plan = () => exercise(1, [asks(1, 5, 100), asks(2, 10, 100), asks(3, 5, 100)])
+    const up = start(plan())
+    up.store().completeSet(0, 0)
+    up.type(0, 1, 12, 120)
+    expect(up.weights()).toEqual([120, 100, 120])
+    const down = start(plan())
+    down.store().completeSet(0, 0)
+    down.type(0, 4, 40)
+    expect(down.weights()).toEqual([40, 40, 40])
+  })
+
+  // The reps say what the next weight is for, so what was put right by then does not come back (all orders: carryWeight.test.ts).
+  it('brings no older weight back when the reps change between two weights', () => {
+    const t = start(of(10, 10, 10))
+    t.type(0, 6, 60)
+    t.store().completeSet(0, 0)
+    t.type(0, 7, 70)
+    t.type(0, 5, 50)
+    expect(t.weights()).toEqual([50, 50, 50])
+    // They had no weight of their own, and a triple says nothing about ten.
+    t.store().updateSet(0, 0, 'actual_reps', 3)
+    t.type(0, 1, 13, 130)
+    expect(t.weights()).toEqual([130, 0, 0])
+
+    const heavy = start(exercise(1, [asks(1, 10, 100), asks(2, 10, 100), asks(3, 10, 100)]))
+    heavy.store().completeSet(0, 0)
+    heavy.type(0, 6, 60)
+    heavy.store().updateSet(0, 0, 'actual_reps', 3)
+    heavy.type(0, 1, 13, 130)
+    expect(heavy.weights()).toEqual([130, 60, 60])
+    // And back to ten: the same sets follow again.
+    heavy.store().updateSet(0, 0, 'actual_reps', 10)
+    heavy.type(0, 6, 65)
+    expect(heavy.weights()).toEqual([65, 65, 65])
+  })
+
+  it('leaves a planned weight that is only shown as it was', () => {
+    const plan = () => exercise(1, [asks(1, 5, 100), asks(2, 10, 100, { actual_weight: 0 })])
+    const t = start({ ...plan(), sets: plan().sets.map((s) => ({ ...s, actual_weight: 0 })) })
+    t.type(0, 120)
+    expect(t.weights()).toEqual([120, 0])
+    t.type(0, 80)
+    expect(t.weights()).toEqual([80, 80])
+  })
+
+  it('leaves warm-ups out, and is the same for extra weight on a bodyweight lift', () => {
+    const t = start({ ...exercise(1, [asks(1, 5), asks(2, 5, 0, { is_warmup: true }), asks(3, 12), asks(4, 6)]), exercise: { id: 1, name: 'Dips', equipment: 'body-only', tracking_type: 'weight_reps' } as never })
+    t.type(0, 20)
+    expect(t.weights()).toEqual([20, 0, 0, 20])
   })
 })
 

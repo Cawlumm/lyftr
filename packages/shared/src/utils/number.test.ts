@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { BODYWEIGHT_STEP, REP_STEP, setStep, clampStep, clampValue, formatNumber, insertedInto, sanitizeNumericInput } from './number'
+import { BODYWEIGHT_STEP, REP_STEP, setStep, clampStep, clampValue, formatNumber, insertedInto, sanitizeNumericInput, setNumberRegion } from './number'
 
 // The stepping math behind every +/- button in the app. It used to be covered only
 // through WeightInput's buttons; those moved to StepperTile (#91), so it's tested
@@ -220,5 +220,38 @@ describe('insertedInto', () => {
     for (const [before, raw] of [['255', '25'], ['255', '2'], ['255', '1000'], ['255', '260255'], ['', '2']]) {
       expect(insertedInto(before, raw)).toBeNull()
     }
+  })
+})
+
+describe('an empty bar', () => {
+  it('is the first step up from nothing, and the last one down to it', () => {
+    expect(clampStep(0, 2.5, { bar: 20 })).toBe(20)
+    expect(clampStep(20, 2.5, { bar: 20 })).toBe(22.5)
+    expect(clampStep(20, -2.5, { bar: 20 })).toBe(0)
+    // A lighter bar that was typed in steps as it always did.
+    expect(clampStep(15, 2.5, { bar: 20 })).toBe(17.5)
+  })
+})
+
+describe('Spanish follows the region of the phone', () => {
+  afterEach(async () => { setNumberRegion(null); await i18n.changeLanguage('en') })
+  const both = () => [formatNumber(62.5), formatNumber(12910, { decimals: 0, grouped: true })]
+
+  it('62.5 in Mexico, 62,5 in Spain, and what is typed reads the same in both', async () => {
+    await i18n.changeLanguage('es')
+    expect(both()).toEqual(['62,5', '12.910'])
+    setNumberRegion('MX')
+    expect(both()).toEqual(['62.5', '12,910'])
+    setNumberRegion('ES')
+    expect(both()).toEqual(['62,5', '12.910'])
+    expect(sanitizeNumericInput('62,5', 'decimal')).toBe(sanitizeNumericInput('62.5', 'decimal'))
+  })
+
+  it('changes nothing in English, and a region it cannot read is none', async () => {
+    setNumberRegion('DE')
+    expect(formatNumber(62.5)).toBe('62.5')
+    await i18n.changeLanguage('es')
+    setNumberRegion('not a region')
+    expect(formatNumber(62.5)).toBe('62,5')
   })
 })

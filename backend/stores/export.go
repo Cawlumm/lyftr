@@ -17,6 +17,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonephotos"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
@@ -91,6 +92,9 @@ type ExportWorkout struct {
 	// The links by the ids that travel; the numbers above mean something on one server only.
 	ProgramUID    string `json:"program_uid,omitempty"`
 	ProgramDayUID string `json:"program_day_uid,omitempty"`
+	// Every day the workout stood for when it was made of several, its own the last.
+	CoveredDayIDs  []int64  `json:"covered_day_ids,omitempty"`
+	CoveredDayUIDs []string `json:"covered_day_uids,omitempty"`
 	// Set when an edit of the program removed the day this was logged under, which the
 	// due-day tracker reads differently from a workout that never had a day.
 	ProgramDayDropped bool                    `json:"program_day_dropped,omitempty"`
@@ -138,6 +142,7 @@ type ExportProgram struct {
 	Notes     string             `json:"notes"`
 	CreatedAt time.Time          `json:"created_at"`
 	Days      []ExportProgramDay `json:"days"`
+	Starter   bool               `json:"starter,omitempty"`
 	// Exercises that belong to no day: none are written today, but a row left that way by an
 	// older version is data the account holds, so it is kept rather than dropped.
 	Exercises []ExportProgramExercise `json:"exercises,omitempty"`
@@ -193,8 +198,32 @@ type ExportSettings struct {
 type ExportMeta struct {
 	AppVersion string
 	Now        time.Time
+	// Account is the account itself. Its password and tokens are not part of it.
+	Account ExportAccount
 	// Identities are the account's, see accounts.Identity.
 	Identities []accounts.Identity
+	// ShopID is the account's name at the payment company, "" for one that has none.
+	ShopID string
+}
+
+type ExportAccount struct {
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+	// ConsentAt is when the terms were agreed to, where the server asks for that.
+	ConsentAt *time.Time `json:"consent_at,omitempty"`
+}
+
+// About reads what an export says of the account itself.
+func (m *ExportMeta) About(ctx context.Context, a accounts.Store, uid int64) (err error) {
+	u, err := a.ByID(ctx, uid)
+	if err != nil {
+		return err
+	}
+	m.Account = ExportAccount{Email: u.Email, CreatedAt: u.CreatedAt.UTC(), ConsentAt: u.ConsentAt}
+	if m.Identities, err = a.Identities(ctx, uid); err == nil {
+		m.ShopID, err = a.HeldShopID(ctx, uid)
+	}
+	return err
 }
 
 // ExportTableKeys says where each user-owned table lands in the JSON export. A table with an
@@ -215,6 +244,7 @@ var ExportTableKeys = map[string]string{
 	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
 	"sync_parcels":      "phone_documents",
+	"kept_documents":    "other_documents",
 	"social_identities": "linked_sign_ins",
 
 	"exercise_tracking_overrides": "tracking_overrides",
@@ -222,8 +252,10 @@ var ExportTableKeys = map[string]string{
 
 // ExportOmitted lists the tables the export leaves out, with why.
 var ExportOmitted = map[string]string{
+	"phone_photos":               "the photos of the phones' own exercises: every phone holds them, as with the files of exercise-photos",
 	"gone_identities":            "what is left to remove at Google of accounts that are gone",
-	"users":                      "the account itself: credentials and tokens stay on the server",
+	"gone_customers":             "what is left to delete at the payment company of accounts that are gone",
+	"users":                      "the account itself: credentials and tokens stay on the server; its address, dates and shop_id are in the file (ExportMeta)",
 	"sync_logs":                  "server bookkeeping: how far the account's phones are",
 	"reset_codes":                "credentials, not data the account holds",
 	"limits":                     "server bookkeeping: how often somebody tried to sign in, for a few hours",
@@ -363,6 +395,14 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.phoneDocuments(context.Background(), uid, phonesync.NewServer(NewSyncStore(s.db)))
 		},
+		func() error {
+			// Read whole: a person's documents are capped (MaxKept). The phone reads this list too.
+			docs, err := NewKeptStore(s.db).List(uid, "")
+			if err != nil {
+				return err
+			}
+			return d.value("other_documents", docs)
+		},
 		d.close,
 	}
 	for _, step := range steps {
@@ -375,12 +415,13 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 
 // WritePhonesJSON is WriteJSON for a server for phones only, where an account holds nothing but what its
 // phones sent.
-func WritePhonesJSON(ctx context.Context, w io.Writer, uid int64, sync *phonesync.Server, meta ExportMeta) error {
+func WritePhonesJSON(ctx context.Context, w io.Writer, uid int64, sync *phonesync.Server, photos phonephotos.Store, meta ExportMeta) error {
 	d := newJSONDoc(w)
 	for _, step := range []func() error{
 		d.open,
 		func() error { return d.head(meta) },
 		func() error { return d.phoneDocuments(ctx, uid, sync) },
+		func() error { return d.phonePhotos(ctx, uid, photos) },
 		d.close,
 	} {
 		if err := step(); err != nil {
@@ -391,12 +432,17 @@ func WritePhonesJSON(ctx context.Context, w io.Writer, uid int64, sync *phonesyn
 }
 
 func (d *jsonDoc) head(meta ExportMeta) error {
-	return errors.Join(
+	err := errors.Join(
 		d.value("schema_version", ExportSchemaVersion),
 		d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)),
 		d.value("app_version", meta.AppVersion),
 		d.value("made_by", "server"),
+		d.value("account", meta.Account),
 		d.value("linked_sign_ins", append([]accounts.Identity{}, meta.Identities...)))
+	if meta.ShopID != "" {
+		err = errors.Join(err, d.value("shop_id", meta.ShopID))
+	}
+	return err
 }
 
 // phoneDocuments is what the account's phones hold and sent here, as they sent it: the last version of
@@ -404,6 +450,33 @@ func (d *jsonDoc) head(meta ExportMeta) error {
 func (d *jsonDoc) phoneDocuments(ctx context.Context, uid int64, sync *phonesync.Server) error {
 	return d.array("phone_documents", func(emit func(any) error) error {
 		return sync.Current(ctx, uid, func(doc json.RawMessage) error { return emit(doc) })
+	})
+}
+
+// phonePhotos is the photos the account's phones put on their own exercises, one in memory at a time.
+// A file without photos has no phone_photos.
+func (d *jsonDoc) phonePhotos(ctx context.Context, uid int64, photos phonephotos.Store) error {
+	ids, err := photos.IDs(ctx, uid)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	return d.array("phone_photos", func(emit func(any) error) error {
+		for _, id := range ids {
+			jpeg, err := photos.Get(ctx, uid, id, false)
+			if errors.Is(err, phonephotos.ErrNone) { // removed since it was listed
+				continue
+			}
+			if err == nil {
+				err = emit(struct {
+					ID   string `json:"id"`
+					JPEG []byte `json:"jpeg_base64"`
+				}{id, jpeg})
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -639,7 +712,8 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 	}
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(workoutOwnerSQL)
 	rows, err := s.db.Query(`SELECT w.id, w.name, w.notes, w.duration, w.started_at, w.tz_offset_minutes, w.created_at,
-			w.program_id, w.program_day_id, COALESCE(w.uid, ''), COALESCE(p.uid, ''), COALESCE(pd.uid, ''), w.program_day_dropped,
+			w.program_id, w.program_day_id, COALESCE(w.uid, ''), COALESCE(p.uid, ''), COALESCE(pd.uid, ''), w.program_day_dropped, w.covered_day_ids,
+			(SELECT json_group_array(COALESCE(cd.uid, '')) FROM json_each(NULLIF(w.covered_day_ids, '')) j JOIN program_days cd ON cd.id = j.value AND cd.program_id = p.id),
 			we.id, we.order_index, we.notes, we.rest_seconds, we.superset_group, we.uid,
 			e.id, e.name, e.oedb_id, e.slug, e.custom_uuid, `+trackCols+`,
 			st.set_number, st.reps, st.weight, st.duration, st.distance, st.rpe, st.is_warmup, st.uid
@@ -661,13 +735,14 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 	var curWE int64
 	for rows.Next() {
 		var w ExportWorkout
+		var covered, coveredUIDs string
 		var tz, progID, dayID, weID, weOrder, weRest, weSuper, exID sql.NullInt64
 		var weNotes, weUID, setUID, exName, oedb, slug, uuid, tracking sql.NullString
 		var overridden sql.NullBool
 		var setNum, reps, dur, warm sql.NullInt64
 		var weight, dist, rpe sql.NullFloat64
 		if err := rows.Scan(&w.ID, &w.Name, &w.Notes, &w.Duration, &w.StartedAt, &tz, &w.CreatedAt, &progID, &dayID,
-			&w.UID, &w.ProgramUID, &w.ProgramDayUID, &w.ProgramDayDropped,
+			&w.UID, &w.ProgramUID, &w.ProgramDayUID, &w.ProgramDayDropped, &covered, &coveredUIDs,
 			&weID, &weOrder, &weNotes, &weRest, &weSuper, &weUID, &exID, &exName, &oedb, &slug, &uuid, &tracking, &overridden,
 			&setNum, &reps, &weight, &dur, &dist, &rpe, &warm, &setUID); err != nil {
 			return nil, err
@@ -676,6 +751,10 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 			w.TZOffsetMinutes = nullIntPtr(tz)
 			w.ProgramID = nullInt64Ptr(progID)
 			w.ProgramDayID = nullInt64Ptr(dayID)
+			w.CoveredDayIDs = readCovered(covered)
+			if len(w.CoveredDayIDs) > 0 {
+				_ = json.Unmarshal([]byte(coveredUIDs), &w.CoveredDayUIDs)
+			}
 			w.Exercises = []ExportWorkoutExercise{}
 			cur, curWE = &w, 0
 			out[w.ID] = cur
@@ -709,14 +788,14 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 }
 
 func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) error {
-	rows, err := s.db.Query(`SELECT id, name, notes, created_at, COALESCE(uid, '') FROM programs WHERE user_id = ? ORDER BY id`, uid)
+	rows, err := s.db.Query(`SELECT id, name, notes, created_at, COALESCE(uid, ''), starter FROM programs WHERE user_id = ? ORDER BY id`, uid)
 	if err != nil {
 		return err
 	}
 	var programs []*ExportProgram
 	for rows.Next() {
 		var p ExportProgram
-		if err := rows.Scan(&p.ID, &p.Name, &p.Notes, &p.CreatedAt, &p.UID); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Notes, &p.CreatedAt, &p.UID, &p.Starter); err != nil {
 			rows.Close()
 			return err
 		}

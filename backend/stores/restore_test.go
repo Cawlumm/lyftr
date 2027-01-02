@@ -17,7 +17,7 @@ var restoreNow = time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC)
 func exportBytes(t *testing.T, conn *sql.DB, uid int64) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := NewExportStore(conn).WriteJSON(&buf, uid, ExportMeta{AppVersion: "v-test", Now: restoreNow}); err != nil {
+	if err := NewExportStore(conn).WriteJSON(&buf, uid, ExportMeta{AppVersion: "v-test", Now: restoreNow, ShopID: "of another account"}); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()

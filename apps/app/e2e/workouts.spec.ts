@@ -420,7 +420,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await exitMenu(page, 'Discard workout')
     const confirm = page.getByRole('dialog').filter({ hasText: 'Discard the workout?' })
     await expect(confirm).toBeVisible({ timeout: 3000 })
-    await confirm.getByRole('button', { name: 'Go on training' }).click()
+    await confirm.getByRole('button', { name: 'Keep training' }).click()
     await expect(confirm).toHaveCount(0)
     await expect(logButton(page)).toBeVisible()
   })

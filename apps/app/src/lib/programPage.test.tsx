@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
@@ -131,4 +132,56 @@ it('a long day name is not written on the Start button', async () => {
   long.days[0].name = 'Upper body strength and arms'
   await open(long)
   expect(screen.getByRole('button', { name: 'Start workout' })).toBeTruthy()
+})
+
+it('the place of a day under its name picks the day, as the name does', async () => {
+  await open()
+  await act(async () => { fireEvent.press(screen.getByTestId('now:1', { includeHiddenElements: true })) })
+  expect(screen.getByRole('button', { name: 'Rest, rest day' }).props.accessibilityState.selected).toBe(true)
+})
+
+it('Undo stands clear of Start, so a late tap on it starts nothing', async () => {
+  jest.spyOn(client.programAPI, 'removeExercise').mockResolvedValue({ ...change(), days: [{ ...program().days[0], exercises: [{ ...program().days[0].exercises[0], id: 12 }] }] } as never)
+  const two = program()
+  two.days[0].exercises.push({ ...two.days[0].exercises[0], id: 12 })
+  await open(two)
+  await act(async () => { fireEvent.press(screen.getAllByLabelText(/^Change Barbell Bench Press/)[0]) })
+  await press('Remove Barbell Bench Press')
+  let place = screen.getByText('Exercise removed').parent
+  while (place && !JSON.stringify(place.props.style ?? '').includes('marginBottom')) place = place.parent
+  expect(StyleSheet.flatten(place!.props.style).marginBottom).toBeGreaterThanOrEqual(72)
+})
+
+it('with a target for each set, Done on the keys goes to the next set before it closes', async () => {
+  const patch = jest.spyOn(client.programAPI, 'updateExercise').mockResolvedValue(change() as never)
+  const one = program()
+  one.days[0].exercises[0].sets[1].target_reps = 6
+  await open(one)
+  await press(/^Change Barbell Bench Press/)
+  await press(/^reps, 8/)
+  await press('9')
+  await pressText('Next: set 2')
+  expect(screen.getByText('Next, reps')).toBeTruthy()
+  await pressText('Next, reps')
+  await press('7')
+  await pressText('Done')
+  expect(patch.mock.calls.map((c) => c[3])).toEqual([{ sets: [{ id: 1, target_reps: 9 }, { id: 2, target_reps: 7 }] }])
+})
+
+it('the unit can be changed where the weights are written', async () => {
+  const save = jest.spyOn(client.userAPI, 'updateSettings').mockImplementation(async (s) => ({ ...useSettingsStore.getState().settings, ...s }) as never)
+  await open()
+  await press(/^Change Barbell Bench Press/)
+  await press('Weight in lb. Change to kg')
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ weight_unit: 'kg' }))
+  expect(screen.getByLabelText(/^weight, 83.9 kg/)).toBeTruthy()
+})
+
+it('plus from nothing on a barbell puts the empty bar on', async () => {
+  const bare = program()
+  bare.days[0].exercises[0].sets.forEach((s: { target_weight: number }) => { s.target_weight = 0 })
+  await open(bare)
+  await press(/^Change Barbell Bench Press/)
+  await press(/^Increase weight/i)
+  expect(screen.getByLabelText(/^weight, 45 lb/)).toBeTruthy()
 })

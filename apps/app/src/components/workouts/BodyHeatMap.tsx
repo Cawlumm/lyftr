@@ -1,65 +1,45 @@
 import { memo, useMemo, useState } from 'react'
 import { Platform, View } from 'react-native'
-import Body, { type Slug } from 'react-native-body-highlighter'
-import { palette, useTranslation, type YearReviewMuscle } from '@lyftr/shared'
-import { muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
-import { useTheme } from '../../theme/useTheme'
+import { useTranslation, type YearReviewMuscle } from '@lyftr/shared'
+import { muscleChipLabel } from '../../utils/exerciseUtils'
 import { AppText } from '../ui'
-import { bodyFigure, withRest } from './bodyFigure'
+import { BodySide } from '../figures/ExerciseFigure'
+import type { bodyParts, Worked } from '../figures/bodyMuscles'
+import { BODY_STEPS } from '../figures/tone'
+import { useKit } from '../figures/useKit'
 
-// Read-only front + back body shaded by how many sets each region took in a year. Sets are summed
-// per body slug first (a muscle can span regions and regions can serve several muscles), then
-// bucketed into STEPS intensities against the busiest region, so the ramp always uses its range.
-// More is brighter on dark and darker on light: both run away from the empty fill.
-const STEPS = 4
-const RAMP = {
-  light: [palette.brand[300], palette.brand[500], palette.brand[700], palette.brand[900]],
-  dark: [palette.brand[800], palette.brand[600], palette.brand[400], palette.brand[200]],
-} as const
+const SIDES = ['front', 'back'] as const
 const LABEL_MUSCLES = 3
+const TALLEST = 340
+const GAP = 16
 
-const FIGURE_WIDTH = 200
-const FIGURE_GAP = 16
-const MAX_SCALE = 0.85
-
-export const bucketSets = (muscles: YearReviewMuscle[]): { slug: Slug; intensity: number }[] => {
-  const bySlug = new Map<string, number>()
-  for (const { muscle, sets } of muscles ?? []) {
-    if (!(sets > 0)) continue
-    for (const slug of muscleToBodySlugs(muscle)) bySlug.set(slug, (bySlug.get(slug) ?? 0) + sets)
-  }
-  const max = Math.max(0, ...bySlug.values())
-  if (max === 0) return []
-  return [...bySlug].map(([slug, sets]) => ({
-    slug: slug as Slug,
-    intensity: Math.min(STEPS, Math.max(1, Math.ceil((sets / max) * STEPS))),
-  }))
+/** The muscles that took sets, each in one of the steps against the busiest. Sets are added up per part of the body first. */
+export const workedMost = (muscles: YearReviewMuscle[], parts: typeof bodyParts): Worked => {
+  const sum = new Map<string, number>()
+  for (const { muscle, sets } of muscles ?? []) if (sets > 0) for (const part of parts(muscle)) sum.set(part, (sum.get(part) ?? 0) + sets)
+  const max = Math.max(0, ...sum.values())
+  return { main: [...sum.keys()], also: [], step: Object.fromEntries([...sum].map(([m, sets]) => [m, Math.ceil((sets / max) * BODY_STEPS) - 1])) }
 }
 
+/** Front and back of the body, read-only, by how many sets each muscle took. */
 export const BodyHeatMap = memo(function BodyHeatMap({ muscles }: { muscles: YearReviewMuscle[] }) {
-  const { isDark } = useTheme()
   const { t } = useTranslation()
-  const [width, setWidth] = useState(0)
-  const data = useMemo(() => bucketSets(muscles), [muscles])
-
-  const scale = width > 0 ? Math.min(MAX_SCALE, (width - FIGURE_GAP) / 2 / FIGURE_WIDTH) : MAX_SCALE
+  const { kit } = useKit()
+  const [width, setWidth] = useState(TALLEST + GAP)
+  const worked = useMemo(() => (kit ? workedMost(muscles, kit.bodyParts) : { main: [], also: [] }), [kit, muscles])
+  const height = Math.min(TALLEST, width - GAP)
   const top = [...(muscles ?? [])].filter((m) => m.sets > 0).sort((a, b) => b.sets - a.sets).slice(0, LABEL_MUSCLES)
   const summary = `${t('yearReview.top.muscles')}: ${top.map((m) => muscleChipLabel(m.muscle)).join(', ')}`
   const hidden = Platform.OS === 'web' ? { 'aria-hidden': true } : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
-  const colors = [...RAMP[isDark ? 'dark' : 'light']]
-  const fill = bodyFigure(isDark).rest
-
   return (
     <View accessible accessibilityRole={top.length > 0 ? 'image' : undefined} accessibilityLabel={top.length > 0 ? summary : undefined} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View {...hidden} className="flex-row items-start justify-center" style={{ gap: FIGURE_GAP }}>
-        <View className="items-center gap-1">
-          <Body data={withRest(data, fill)} side="front" scale={scale} colors={colors} defaultFill={fill} border="none" />
-          <AppText variant="caption" color="muted">{t('bodyMap.front')}</AppText>
-        </View>
-        <View className="items-center gap-1">
-          <Body data={withRest(data, fill)} side="back" scale={scale} colors={colors} defaultFill={fill} border="none" />
-          <AppText variant="caption" color="muted">{t('bodyMap.back')}</AppText>
-        </View>
+      <View {...hidden} className="flex-row items-start justify-center" style={{ gap: GAP }}>
+        {SIDES.map((side) => (
+          <View key={side} className="items-center gap-1">
+            <BodySide side={side} height={height} worked={worked} />
+            <AppText variant="caption" color="muted">{t(`bodyMap.${side}`)}</AppText>
+          </View>
+        ))}
       </View>
     </View>
   )

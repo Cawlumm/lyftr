@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount, cleanBrand } from './food'
+import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, formatBarcode, isBarcode, sameCode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount, cleanBrand } from './food'
 import type { FoodLog, SavedFood } from '../types'
 
 const log = (over: Partial<FoodLog> = {}): FoodLog => ({
@@ -215,6 +215,20 @@ describe('isDailyStats', () => {
     ['a stringified number', { ...ok, total_calories: '1840' }],
   ])('rejects %s', (_label, value) => {
     expect(isDailyStats(value)).toBe(false)
+  })
+})
+
+describe('barcodes', () => {
+  it('are one packet with or without the zeros a scanner puts in front', () => {
+    expect(sameCode('012345678905', '0012345678905')).toBe(true)
+    expect(sameCode('012345678905', '112345678905')).toBe(false)
+    expect([sameCode('', ''), sameCode(undefined, undefined), sameCode('000000', undefined)]).toEqual([false, false, false])
+    const oats = { id: 1, name: 'Oats', barcode: '0012345678905' } as never
+    expect(findSavedFood([oats], { name: 'Avena', barcode: '012345678905' })).toBe(oats)
+  })
+
+  it('have six to fourteen digits', () => {
+    expect(['12345', '123456', '1234567', '12345678901234', '123456789012345', '12a456'].map(isBarcode)).toEqual([false, true, true, true, false, false])
   })
 })
 

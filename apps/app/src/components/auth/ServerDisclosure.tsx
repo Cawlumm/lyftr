@@ -52,7 +52,8 @@ export function ServerDisclosure({ children }: { children: ReactNode }) {
       : mode.label === 'selfHosting'
         ? t('server.disclosure.label')
         : t('server.settingsTitle')
-  const showHost = mode.label === 'settingsTitle'
+  // Open from the start is a phone with no server yet: it has no default to name.
+  const showHost = mode.label === 'settingsTitle' && (!!mode.host || !mode.initialOpen)
   const hostText = mode.host ?? t('server.defaultShort')
   const hit = touchTarget(0, 44)
 

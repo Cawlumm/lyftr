@@ -1,8 +1,11 @@
 import '../src/lib/polyfills'
 import '../global.css'
 import { useEffect, useRef } from 'react'
+import { getLocales } from 'expo-localization'
+import { setNumberRegion } from '@lyftr/shared'
 import { Platform, useColorScheme, View } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
+import { isRunningInExpoGo } from 'expo'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { colorScheme } from 'nativewind'
@@ -18,6 +21,7 @@ import { useNeedsOnboarding } from '../src/lib/useNeedsOnboarding'
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
 import { usePhoneSync } from '../src/lib/usePhoneSync'
+import { useSmallFixes } from '../src/lib/useSmallFixes'
 import { useSessionRetry } from '../src/lib/useSessionRetry'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { afterOnboarding } from '../src/lib/afterOnboarding'
@@ -25,18 +29,32 @@ import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
 import { startWorkoutActivity } from '../src/lib/workoutActivity'
+import { startRestAlarm } from '../src/lib/restAlarm'
+import { useDayWatch } from '../src/lib/newDay'
+import { useReminders } from '../src/shop/goals'
+import { useShopStart } from '../src/shop'
 import { useRestAlert } from '../src/lib/restAlert'
 import { startActivitySample } from '../src/lib/workoutActivitySample'
 import { phoneOffered, useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { LaunchScreen } from '../src/components/auth/LaunchScreen'
+import { WarmPictures } from '../src/components/auth/WarmPictures'
+import { PageLoad } from '../src/components/shell/PageLoad'
+import { FirstPage, useOpeningLimit, waitsForPage } from '../src/lib/opening'
 import { KeyboardRoot } from '../src/components/ui/KeyboardAvoid'
 import { WorkoutSessionLayer } from '../src/components/workouts/WorkoutSessionLayer'
 
-// Hold the native splash (the static barbell icon) up until React has painted its
-// first frame, so cold start hands off splash → animated barbell loader with no
-// white/blank flash in between. Hidden on mount below.
+// Before anything writes a number.
+setNumberRegion(getLocales()[0]?.regionCode)
+
+// The native splash stays until the first page is drawn: lib/opening decides when it goes.
 SplashScreen.preventAutoHideAsync().catch(() => {})
+// Expo Go holds its own loading page the same way, but refuses this.
+if (Platform.OS !== 'web' && !isRunningInExpoGo()) SplashScreen.setOptions({ duration: 180, fade: true })
+
+// A build starts from `lyftr:///`, which is Home. Expo Go's address holds no path, and the router then takes
+// the first group by name, sign-in, only to be sent on: a blank page and a slide. There it is told.
+export const unstable_settings = isRunningInExpoGo() ? { anchor: '(tabs)' } : {}
 
 // Route access is declared, not navigated. Stack.Protected takes a boolean guard and,
 // when a screen becomes protected while it is active, expo-router redirects to the first
@@ -78,10 +96,19 @@ function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: bo
   return (
     // The app's own surface behind every screen: the navigator's is near white, and shows whenever a
     // route's code is still on its way.
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base } }}>
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base } }}
+      screenLayout={({ route, children }) => <FirstPage wait={waitsForPage(route.name)}><PageLoad>{children}</PageLoad></FirstPage>}
+    >
       <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/welcome'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
+        <Stack.Screen name="pro" />
+        <Stack.Screen name="try" />
+        <Stack.Screen name="goal" />
+        <Stack.Screen name="goal-start" />
+        <Stack.Screen name="goal-session" />
+        <Stack.Screen name="goal-things" />
         <Stack.Screen name="workout-done" options={{ animation: SWAP }} />
       </Stack.Protected>
       <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : afterOnboarding()}>
@@ -133,7 +160,9 @@ export default function RootLayout() {
   useServerInfo()
   useDocumentChrome(mode)
   useOutboxTriggers()
+  useDayWatch()
   usePhoneSync()
+  useShopStart()
   useSessionRetry()
   const [fontsLoaded, fontError] = useFonts({
     Outfit_700Bold,
@@ -145,6 +174,7 @@ export default function RootLayout() {
   })
   const fontsReady = useFontFallback(fontsLoaded || !!fontError)
   const ready = isHydrated && serverHydrated && themeHydrated && languageHydrated && fontsReady
+  useSmallFixes(ready)
   const waitingOnSettings = ready && isAuthed && !settingsLoaded
   const gateGraceOver = useSettingsGateGrace(waitingOnSettings)
   // Someone who just signed up goes to onboarding next. Letting them into the app meanwhile would only
@@ -180,9 +210,12 @@ export default function RootLayout() {
     void useRestAlert.getState().hydrate()
     const stopActivity = startWorkoutActivity()
     const stopSample = startActivitySample()
+    // Android's alert at the end of a rest; the iPhone's is native.
+    const stopRestAlarm = startRestAlarm()
     return () => {
       stopActivity?.()
       stopSample?.()
+      stopRestAlarm?.()
     }
   }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydrateLogOutbox, hydratePrefs])
 
@@ -195,11 +228,7 @@ export default function RootLayout() {
     if (ready && isAuthed && !settingsLoaded) void fetchSettings()
   }, [ready, isAuthed, settingsLoaded, fetchSettings])
 
-  // React has mounted → the barbell loader (or the app, if already ready) is on screen.
-  // Drop the native splash now so it flows straight into the animated loader.
-  useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {})
-  }, [])
+  useOpeningLimit()
 
   // Drive NativeWind's className theming from the same store the inline-styled
   // screens read, so `dark:`/CSS-var tokens flip together with useTheme().
@@ -212,10 +241,14 @@ export default function RootLayout() {
     if (themeChoice === 'system' && (deviceScheme === 'light' || deviceScheme === 'dark')) setDeviceScheme(deviceScheme)
   }, [themeChoice, deviceScheme, setDeviceScheme])
 
+  // The goal reminder (the founder's test build): planned, and taken off on sign-out.
+  useReminders(isHydrated && serverHydrated ? isAuthed : undefined, ready && isAuthed && settingsLoaded && !needsOnboarding && !undecided)
+
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <KeyboardRoot>
+        <WarmPictures />
         {/* While signed in but settings unread, show the loader rather than a stack: the
             gate cannot tell tabs from onboarding yet, and guessing flashes the wrong one
             (and a refresh on /onboarding would bounce to the tabs). Only for a short grace:

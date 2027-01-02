@@ -33,6 +33,9 @@ export const MASCOT_FIGURE: Record<MascotPose, MascotBox> = {
   mascotPacket: box(0.2, 0.8, 0.039, 0.946, 0.498, 0.411),
   mascotBowl: box(0.08, 0.92, 0.041, 0.944, 0.567, 0.43),
   mascotRest: box(0.081, 0.917, 0.041, 0.944, 0.498, 0.758),
+  mascotFlex: box(0.031, 0.969, 0.089, 0.978, 0.499, 0.383),
+  mascotJump: box(0.039, 0.961, 0.035, 0.954, 0.499, 0.58),
+  mascotWin: box(0.036, 0.964, 0.117, 0.964, 0.55, 0.45),
 }
 
 /** The waving picture's own, which Welcome and the walk to sign-in are placed by. */

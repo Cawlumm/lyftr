@@ -7,6 +7,7 @@ package stores_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand"
 	"slices"
 	"strings"
@@ -438,8 +439,8 @@ func TestPhoneSeriesGenerate(t *testing.T) {
 		t.Skip("run with -gen-cases")
 	}
 	rules := []genRule{
-		{"nextDay", 14, 22, map[string]int{"workout": 60, "edit": 22, "replace": 6, "move": 5, "delete_workout": 5, "create": 3, "delete_program": 1, "wait": 2}, false, nil},
-		{"programRounds", 8, 22, map[string]int{"workout": 68, "edit": 18, "replace": 6, "move": 4, "delete_workout": 4}, false, writtenRounds},
+		{"nextDay", 14, 22, map[string]int{"workout": 60, "edit": 22, "replace": 6, "move": 5, "delete_workout": 5, "create": 3, "delete_program": 1, "wait": 2}, false, writtenCovers},
+		{"programRounds", 8, 22, map[string]int{"workout": 68, "edit": 18, "replace": 6, "move": 4, "delete_workout": 4}, false, withCovers(writtenRounds)},
 		{"programChange", 22, 16, map[string]int{"edit": 62, "replace": 8, "create": 4, "workout": 16, "wait": 5, "delete_program": 1, "resolve": 2}, true, writtenChanges},
 		{"suggestedTargets", 10, 16, map[string]int{"workout": 45, "resolve": 20, "edit": 25, "replace": 3, "create": 3, "wait": 1}, true, writtenSuggestions},
 		{"workoutLink", 6, 16, map[string]int{"workout": 60, "edit": 25, "replace": 6, "create": 6, "delete_program": 4, "wait": 3}, false, writtenLinks},
@@ -510,6 +511,13 @@ func logStep(day int, hour int, exercises string) string {
 	return fmt.Sprintf(`{"op":"workout","request":{"name":"W","started_at":"2026-04-01T%02d:00:00Z","tz_offset_minutes":0,"program_id":1,"program_day_id":%d,"exercises":[%s]}}`, hour, day, exercises)
 }
 
+// coverStep logs a workout that stood for several days.
+func coverStep(day int, hour int, covered string) string {
+	return fmt.Sprintf(`{"op":"workout","request":{"name":"W","started_at":"2026-04-01T%02d:00:00Z","tz_offset_minutes":0,"program_id":1,"program_day_id":%d,"covered_day_ids":[%s],"exercises":[]}}`, hour, day, covered)
+}
+
+const fourDays = threeDays + `,{"name":"D"}`
+
 func rows(n int) string {
 	out := make([]string, n)
 	for i := range out {
@@ -524,6 +532,21 @@ const threeDays = `{"name":"A"},{"name":"B"},{"name":"C"}`
 func sets(n int) string { return `[` + strings.Repeat(`{},`, n-1) + `{}]` }
 
 func ofSets(n int) string { return `{"exercise_id":1,"sets":` + sets(n) + `}` }
+
+var writtenCovers = map[string][]string{
+	"one workout for several days": {createStep(fourDays), coverStep(2, 1, "1,2"), coverStep(4, 2, "3,4"), logStep(1, 3, "")},
+	"a workout for days of two rounds": {createStep(fourDays), logStep(1, 1, ""), logStep(2, 2, ""), logStep(3, 3, ""),
+		coverStep(1, 4, "4,1"), coverStep(3, 5, "2,3")},
+	"covers of a program that changed": {createStep(fourDays), coverStep(3, 1, "1,2,3,99,3"),
+		editStep(`{"type":"removeDay","dayId":2}`), editStep(`{"type":"updateDay","dayId":3,"is_rest_day":true}`), logStep(4, 2, "")},
+	"one workout day that covers itself": {createStep(`{"name":"A"}`), coverStep(1, 1, "1"), coverStep(1, 2, "1")},
+}
+
+func withCovers(cases map[string][]string) map[string][]string {
+	out := maps.Clone(cases)
+	maps.Copy(out, writtenCovers)
+	return out
+}
 
 var writtenRounds = map[string][]string{
 	"a workout without an offset is counted as UTC": {createStep(threeDays),

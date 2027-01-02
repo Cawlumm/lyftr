@@ -89,6 +89,16 @@
    "name":"a Spanish reader typing the English name ranks both names",
    "input":{"query":"bench","locale":"es","exercises":[{"name":"Bench Press","name_es":"Press de banca"},{"name":"Remo bench"}]},
    "answer":["Press de banca","Remo bench"]
+  },
+  {
+   "name":"squat puts the plain barbell squat first",
+   "input":{"query":"squat","exercises":[{"name":"Squat Jerk"},{"name":"Barbell Squat To A Bench"},{"name":"Barbell Squat"},{"name":"Box Squat"}]},
+   "answer":["Barbell Squat","Squat Jerk","Barbell Squat To A Bench","Box Squat"]
+  },
+  {
+   "name":"sentadilla puts the plain barbell squat first",
+   "input":{"query":"sentadilla","locale":"es","exercises":[{"name":"Single-Leg High Box Squat","name_es":"Sentadilla a una pierna en cajón alto"},{"name":"Barbell Squat","name_es":"Sentadilla con barra"},{"name":"Barbell Squat To A Bench","name_es":"Sentadilla con barra a un banco"}]},
+   "answer":["Sentadilla con barra","Sentadilla a una pierna en cajón alto","Sentadilla con barra a un banco"]
   }
  ]
 }

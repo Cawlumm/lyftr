@@ -137,6 +137,16 @@ export function savedToResult(s: SavedFood): FoodSearchResult {
   }
 }
 
+/** What the lookup takes as a barcode: six digits (a short UPC-E) to fourteen, as the server does. */
+export const isBarcode = (text: string): boolean => /^\d{6,14}$/.test(text)
+export const MAX_BARCODE = 14
+
+/** One packet: a scanner may put a zero in front of the twelve digits the packet shows. */
+export function sameCode(a?: string | null, b?: string | null): boolean {
+  const bare = (code?: string | null) => (code ?? '').replace(/^0+/, '')
+  return bare(a) !== '' && bare(a) === bare(b)
+}
+
 // Which saved food, if any, is the same favourite as `item`.
 //
 // Starring stores the unscaled food and the servings stepper scales at log time, so
@@ -153,7 +163,7 @@ export function findSavedFood(
   // A barcode names one product in every language; name+brand only matches while the
   // name is spelled the way it was saved.
   if (item.barcode) {
-    const byCode = saved.find(s => s.barcode === item.barcode)
+    const byCode = saved.find(s => sameCode(s.barcode, item.barcode))
     if (byCode) return byCode
   }
   const name = normaliseFoodKey(item.name)

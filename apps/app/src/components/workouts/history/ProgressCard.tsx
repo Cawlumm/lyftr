@@ -10,6 +10,9 @@ import { Search } from '../../ui/icons'
 import { LINE } from '../ExerciseHistoryChart'
 import { setSpoken, setValue } from '../../progress/words'
 import { useTheme } from '../../../theme/useTheme'
+import { openPro, useFree } from '../../../shop/free'
+import { ProMark } from '../../pro/ProMark'
+import { RANGE_MONTHS } from './useExerciseHistory'
 import { MetricChips } from './MetricChips'
 import { metricChange, metricFigure, metricNumber, metricText, repsText } from './format'
 import { SessionLine, type Session } from './SessionLine'
@@ -78,6 +81,8 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry,
   const [kept, setKept] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [width, setWidth] = useState(0)
+  const { reaches } = useFree()
+  const toPro = () => openPro('chart')
   const narrow = useWindowDimensions().width < 360
   const rangeRef = useRef<ComponentRef<typeof View>>(null)
 
@@ -108,13 +113,16 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry,
 
   const rangeControl = (
     <SegmentedControl
-      options={(Object.keys(RANGE_LABEL) as RangeKey[]).map((k) => ({ value: k, label: t(`exercises.history.${RANGE_LABEL[k]}`) }))}
+      options={(Object.keys(RANGE_LABEL) as RangeKey[]).map((k) => ({ value: k, label: t(`exercises.history.${RANGE_LABEL[k]}`), pro: !reaches(RANGE_MONTHS[k]) }))}
       value={range}
       onChange={onRange}
+      onPro={toPro}
       size={narrow ? 'sm' : 'md'}
     />
   )
+  const allIsPro = !reaches(RANGE_MONTHS[ALL_TIME])
   const pressShowAll = () => {
+    if (allIsPro) { toPro(); return }
     onRange(ALL_TIME)
     // Show all goes away with the empty range; on web, keep keyboard focus on the range control (now All).
     if (Platform.OS === 'web') {
@@ -125,9 +133,11 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry,
     <Pressable
       accessibilityRole="button"
       onPress={pressShowAll}
-      className={`min-h-[44px] justify-center rounded-xl bg-brand-500/15 px-3 active:opacity-70 ${interactive('hover:bg-brand-500/25')}`}
+      accessibilityLabel={allIsPro ? `${t('exercises.history.showAll')}, ${t('pro.tablePro')}` : undefined}
+      className={`min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-xl bg-brand-500/15 px-3 active:opacity-70 ${interactive('hover:bg-brand-500/25')}`}
     >
       <AppText variant="bodySemibold" className="text-sm" style={{ color: accent }}>{t('exercises.history.showAll')}</AppText>
+      {allIsPro ? <ProMark /> : null}
     </Pressable>
   ) : null
 

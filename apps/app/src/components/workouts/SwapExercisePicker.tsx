@@ -13,13 +13,15 @@ export function SwapExercisePicker({ exIdx, onClose, onSwapped }: {
 }) {
   const { t } = useTranslation()
   // As it was when this opened: the swap moves rows about.
-  const [{ row, taken }] = useState(() => {
+  const [{ place, row, taken }] = useState(() => {
     const rows = useWorkoutSession.getState().session?.exercises ?? []
-    return { row: rows[exIdx], taken: rows.map((r) => r.exercise_id) }
+    return { place: `${useWorkoutSession.getState().session?.client_id}:${exIdx}`, row: rows[exIdx], taken: rows.map((r) => r.exercise_id) }
   })
   if (!row) return null
   return (
     <ExercisePicker
+      place={place}
+      duringWorkout
       title={t('workouts.swap.title', { name: shortExerciseName(row.exercise.name) })}
       subtitle={t('workouts.swap.todayOnly')}
       muscle={row.exercise.muscle_group}

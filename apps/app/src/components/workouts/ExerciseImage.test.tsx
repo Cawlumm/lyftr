@@ -1,4 +1,4 @@
-import { Text } from 'react-native'
+import { Platform, Text } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { ExerciseImage, forgetBrokenThumbs } from './ExerciseImage'
@@ -21,7 +21,8 @@ const fail = async () => { await fireEvent(images()[0], 'error') }
 const wait = async (ms: number) => { await act(async () => { jest.advanceTimersByTime(ms) }) }
 const LONGEST = IMAGE_RETRY_DELAY_MS + IMAGE_RETRY_JITTER_MS
 
-beforeEach(() => { jest.useFakeTimers() })
+// Only the web has the catalogue's photos (cataloguePhoto.ts).
+beforeEach(() => { jest.useFakeTimers(); jest.replaceProperty(Platform, 'OS', 'web') })
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks() })
 
 describe('ExerciseImage', () => {
@@ -143,6 +144,13 @@ describe('ExerciseImage', () => {
       await render(<ExerciseImage photo={{ exerciseId: 3 }} />)
       expect(photo).not.toHaveBeenCalled()
       expect(images()).toHaveLength(0)
+    })
+
+    it("shows it in its own colours, also where the catalogue's picture takes the sky's", async () => {
+      jest.spyOn(client.exerciseAPI, 'photo').mockResolvedValue('file:///mine.jpg')
+      await render(<ExerciseImage sky photo={{ exerciseId: 3, photoId: 'p1' }} />)
+      expect(await screen.findByTestId('own-photo')).toBeTruthy()
+      expect(screen.queryByTestId('sky-picture', { includeHiddenElements: true })).toBeNull()
     })
 
     it('keeps the glyph when the photo cannot be loaded', async () => {

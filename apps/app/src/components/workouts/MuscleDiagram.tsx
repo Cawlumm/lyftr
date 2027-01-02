@@ -1,65 +1,35 @@
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { Platform, View } from 'react-native'
-import Body, { type Slug } from 'react-native-body-highlighter'
-import { useTranslation, type Exercise } from '@lyftr/shared'
-import { muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
-import { useTheme } from '../../theme/useTheme'
+import { muscleLabel, useTranslation, type Exercise } from '@lyftr/shared'
+import { muscleChipLabel } from '../../utils/exerciseUtils'
 import { AppText } from '../ui'
-import { bodyFigure, withRest } from './bodyFigure'
+import { BodyFigures } from '../figures/ExerciseFigure'
 
-// Mobile equivalent of web's react-body-highlighter `Model` (gym exercise-info "Muscles
-// Worked"). Renders front + back highlighted body maps via react-native-body-highlighter
-// (react-native-svg). Primary muscles get the brighter colour (intensity 2), secondary
-// the darker (intensity 1) — same split + colours as web. Returns null when nothing maps.
-// Memoized: the SVG body maps are expensive to re-render, and the parent gym overlay can
-// re-render for unrelated reasons (rest sheet toggling) — this keeps the diagram stable
-// unless the exercise (or theme) actually changes.
+const HEIGHT = 260
 
-// react-native-body-highlighter draws each figure 200 * scale wide. The scale follows the card's
-// inner width so two figures and the gap between them never run past it, capped so a wide
-// screen does not blow them up.
-const FIGURE_WIDTH = 200
-const FIGURE_GAP = 16
-const MAX_SCALE = 0.85
-
-export const MuscleDiagram = memo(function MuscleDiagram({ exercise }: { exercise: Exercise }) {
-  const { isDark } = useTheme()
+/** The muscles an exercise works: the body, front and back, with their names under it, the main one
+ *  first. One sentence to a screen reader. Memoized: the page around it renders for much else. */
+export const MuscleDiagram = memo(function MuscleDiagram({ exercise, words }: {
+  exercise: Exercise
+  /** The names alone, where the page's big picture is the body already. */
+  words?: boolean
+}) {
   const { t } = useTranslation()
-  const [width, setWidth] = useState(0)
-  const primary = muscleToBodySlugs(exercise.muscle_group)
-  const secondary = (exercise.secondary_muscles || [])
-    .flatMap((m) => muscleToBodySlugs(m))
-    .filter((s) => !primary.includes(s))
-
-  const data = [
-    ...primary.map((slug) => ({ slug: slug as Slug, intensity: 2 })),
-    ...secondary.map((slug) => ({ slug: slug as Slug, intensity: 1 })),
-  ]
-  if (data.length === 0) return null
-
-  const scale = width > 0 ? Math.min(MAX_SCALE, (width - FIGURE_GAP) / 2 / FIGURE_WIDTH) : MAX_SCALE
-  const figure = bodyFigure(isDark)
-  const secondaryNames = (exercise.secondary_muscles || []).filter((m) => m !== exercise.muscle_group).map(muscleChipLabel)
-  const summary = secondaryNames.length > 0
-    ? t('exercises.detail.musclesWorkedLabel', { primary: muscleChipLabel(exercise.muscle_group), secondary: secondaryNames.join(', ') })
-    : t('exercises.detail.musclesWorkedLabelOne', { primary: muscleChipLabel(exercise.muscle_group) })
+  if (!exercise.muscle_group) return null
+  const main = muscleChipLabel(exercise.muscle_group)
+  const also = (exercise.secondary_muscles ?? []).filter((m) => m !== exercise.muscle_group)
+  const summary = also.length > 0
+    ? t('exercises.detail.musclesWorkedLabel', { primary: main, secondary: also.map(muscleChipLabel).join(', ') })
+    : t('exercises.detail.musclesWorkedLabelOne', { primary: main })
   const hidden = Platform.OS === 'web' ? { 'aria-hidden': true } : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
-
   return (
-    <View accessible accessibilityLabel={summary} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View {...hidden} className="flex-row items-start justify-center" style={{ gap: FIGURE_GAP }}>
-        <View className="items-center gap-1">
-          <Body data={withRest(data, figure.rest)} side="front" scale={scale} colors={figure.colors} defaultFill={figure.rest} border="none" />
-          <AppText variant="caption" color="muted">{t('bodyMap.front')}</AppText>
+    <View accessible accessibilityLabel={summary}>
+      <View {...hidden} className={words ? '' : 'items-center gap-3'}>
+        {words ? null : <BodyFigures exercise={exercise} height={HEIGHT} />}
+        <View className={words ? '' : 'items-center'}>
+          <AppText variant="subheading">{main}</AppText>
+          {also.length > 0 ? <AppText variant="body" color="secondary" className={words ? '' : 'text-center'}>{t('exercises.detail.also', { list: also.map((m) => muscleLabel(m).toLocaleLowerCase()).join(', ') })}</AppText> : null}
         </View>
-        <View className="items-center gap-1">
-          <Body data={withRest(data, figure.rest)} side="back" scale={scale} colors={figure.colors} defaultFill={figure.rest} border="none" />
-          <AppText variant="caption" color="muted">{t('bodyMap.back')}</AppText>
-        </View>
-      </View>
-      <View {...hidden} className="mt-3 items-center">
-        <AppText variant="subheading">{muscleChipLabel(exercise.muscle_group)}</AppText>
-        {secondaryNames.length > 0 ? <AppText variant="body" color="secondary" className="text-center">{t('exercises.detail.also', { list: secondaryNames.join(', ').toLocaleLowerCase() })}</AppText> : null}
       </View>
     </View>
   )

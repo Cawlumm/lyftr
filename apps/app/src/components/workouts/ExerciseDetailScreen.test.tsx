@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import type { Exercise } from '@lyftr/shared'
 
@@ -68,8 +69,14 @@ beforeEach(() => { mockInfo = { exercise_history: true }; mockSupported = true; 
 afterEach(() => { jest.restoreAllMocks(); mockReplace.mockReset(); useWorkoutSession.getState().cancelSession() })
 
 describe('ExerciseDetailScreen custom exercises', () => {
+  it('shows none of a catalog exercise\'s written steps on a phone, and no empty part for them', async () => {
+    await load({ ...base, instructions: ['First step', 'Second step'] })
+    expect(screen.queryByText(/First step|No instructions/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'How to' })).toBeNull()
+  })
+
   it('gives a catalog row with nothing to change no menu', async () => {
-    await load({ ...base, description: '1. Stand tall' })
+    await load({ ...base, name: 'Face Pull' })
     expect(screen.getByText('Calves, bodyweight')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Exercise actions' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'How to' })).toBeTruthy()
@@ -90,14 +97,16 @@ describe('ExerciseDetailScreen custom exercises', () => {
     expect(screen.queryByText('2.')).toBeNull()
   })
 
-  it('numbers the server\'s list, not the description', async () => {
+  it('numbers the server\'s list, not the description, on the web', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
     await load({ ...base, description: '1. Old text', instructions: ['First step', 'Second step'] })
     expect(screen.getByText(/First step/)).toBeTruthy()
     expect(screen.getByText('2')).toBeTruthy()
     expect(screen.queryByText(/Old text/)).toBeNull()
   })
 
-  it('a catalog exercise without instructions says so; no link to add them', async () => {
+  it('a catalog exercise without instructions says so on the web; no link to add them', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
     await load({ ...base, description: '' })
     expect(screen.getByText('No instructions for this exercise yet.')).toBeTruthy()
     expect(screen.queryByText('Add instructions')).toBeNull()
@@ -212,7 +221,8 @@ describe('ExerciseDetailScreen custom exercises', () => {
       expect(await screen.findByText('Offline Copy')).toBeTruthy()
     })
 
-    it('shows the copy of a catalog exercise at once, then the steps the server has', async () => {
+    it('shows the copy of a catalog exercise at once, then the steps the server has, on the web', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
       inSession({ ...base, name: 'Catalog Copy', instructions: [], description: '' })
       let answer: (ex: Exercise) => void = () => {}
       jest.spyOn(client.exerciseAPI, 'get').mockReturnValue(new Promise((r) => { answer = r }))
@@ -226,6 +236,7 @@ describe('ExerciseDetailScreen custom exercises', () => {
     })
 
     it('keeps the copy of a catalog exercise when the server cannot be reached', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web')
       inSession({ ...base, name: 'Catalog Copy', instructions: ['Stand tall.'] })
       jest.spyOn(client.exerciseAPI, 'get').mockRejectedValue(new Error('offline'))
       mockHistory()
@@ -246,8 +257,22 @@ describe('ExerciseDetailScreen custom exercises', () => {
 describe('ExerciseDetailScreen large picture', () => {
   const pictured: Exercise = { ...base, image_url: 'https://c.test/a.jpg', image_url_end: 'https://c.test/b.jpg' }
 
-  it('hands a catalog exercise both pictures', async () => {
-    await load(pictured)
+  it('shows the body, with its muscles named once below, in place of a catalog exercise\'s photo', async () => {
+    await load({ ...pictured, muscle_group: 'chest' })
+    await fireEvent(screen.getByTestId('exercise-drawn'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 260 } } })
+    expect(screen.getAllByTestId('body-figures', { includeHiddenElements: true })).toHaveLength(1)
+    expect(screen.queryByTestId('exercise-picture')).toBeNull()
+  })
+
+  it('shows one whose muscle is not on the body as its equipment, and asks for no photo', async () => {
+    await load({ ...pictured, muscle_group: 'other' })
+    expect(screen.getByTestId('exercise-top')).toBeTruthy()
+    expect(JSON.stringify(screen.toJSON())).not.toContain('c.test')
+  })
+
+  it('hands one whose muscle is not on the body both photos on the web', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    await load({ ...pictured, muscle_group: 'other' })
     await fireEvent(screen.getByTestId('exercise-picture'), 'load')
     await fireEvent(screen.getByTestId('exercise-picture-end', { includeHiddenElements: true }), 'load')
     expect(screen.getByRole('button', { name: 'Pause the movement' })).toBeTruthy()
@@ -257,7 +282,7 @@ describe('ExerciseDetailScreen large picture', () => {
 
 describe('ExerciseDetailScreen history', () => {
   it('leads one never done with the steps, then the muscles, and says nothing of history', async () => {
-    await load(base)
+    await load({ ...base, name: 'Face Pull' })
     await waitFor(() => expect(client.exerciseAPI.getSummary).toHaveBeenCalled())
     const text = JSON.stringify(screen.toJSON())
     expect(text.indexOf('How to')).toBeGreaterThan(-1)

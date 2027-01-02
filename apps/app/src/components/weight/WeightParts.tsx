@@ -1,7 +1,6 @@
-import { Image, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { displayWeight, formatNumber, useTranslation, weightShort, type WeightLog } from '@lyftr/shared'
-import { BRAND_IMAGES } from '../ui/brand'
-import { HIDDEN } from '../ui/hidden'
+import { Mascot } from '../mascot/Mascot'
 import { AppText } from '../ui/Typography'
 import { Icon } from '../ui/Icon'
 import { Notice } from '../ui/Notice'
@@ -34,11 +33,11 @@ export function SaidWeight({ log, unit, onPress }: { log: WeightLog; unit: strin
 }
 
 /** Nothing weighed yet. */
-export function FirstWeighIn() {
+export function FirstWeighIn({ short = false }: { short?: boolean }) {
   const { t } = useTranslation()
   return (
-    <View className="items-center gap-2 px-4 py-6">
-      <Image source={BRAND_IMAGES.mascotScale} {...HIDDEN} alt="" style={{ width: 180, height: 180 }} />
+    <View className={`items-center gap-2 px-4 ${short ? 'py-2' : 'py-6'}`}>
+      <Mascot pose="mascotScale" size={short ? 116 : 180} />
       <AppText variant="heading" className="text-center text-[24px] leading-[30px]">{t('weight.page.firstTitle')}</AppText>
       <AppText variant="body" color="secondary" className="text-center">{t('weight.page.firstSub')}</AppText>
     </View>

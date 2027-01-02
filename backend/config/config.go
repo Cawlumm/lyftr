@@ -9,10 +9,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/Cawlumm/lyftr-backend/firebaseauth"
 	"github.com/Cawlumm/lyftr-backend/mail"
+	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/joho/godotenv"
@@ -60,6 +62,12 @@ type Config struct {
 	// PhoneSync lets the phones of one account keep each other in step through this server
 	// (POST /api/v1/sync). Off by default.
 	PhoneSync bool
+	// PhonePhotos lets them also keep the photos of their own exercises there (phone-photos). Only with
+	// PhoneSync. Off by default; turning it off again stops new photos only.
+	PhonePhotos bool
+	// PhotoUploadDailyLimit is how many photos one account may put there in a day, counted in the
+	// database. Unset is 60, and 0 is no limit.
+	PhotoUploadDailyLimit int
 	// PhonesOnly leaves of the API what a phone with its own data needs, accounts and sync, and nothing
 	// else. It turns PhoneSync on. Off by default.
 	PhonesOnly bool
@@ -91,6 +99,18 @@ type Config struct {
 	// PublicURL is where people reach this server, for the link that it mails itself (ACCOUNT_LOGIN=firebase
 	// with a mail server). No path and no slash at the end.
 	PublicURL string
+
+	// Shop is set on a hosted service that sells Pro: its sessions come with the account's shop_id. Only
+	// with PhonesOnly. Off by default, and always on a server of one's own.
+	Shop bool
+	// RoutineLimitFrom is the launch date: accounts made from then on have a limit on their own programs and
+	// exercises. Zero, which unset is, means no account has one. Only with Shop.
+	RoutineLimitFrom time.Time
+	// Free is what is free without Pro, sent to the apps, which know no numbers of their own. Empty without Shop.
+	Free models.FreeLimits
+	// RevenueCatProject and RevenueCatKey, both set or both empty, are what deletes the customer of a
+	// deleted account at the payment company. Without them that stays noted.
+	RevenueCatProject, RevenueCatKey string
 }
 
 // MinInviteCodeLength is the shortest INVITE_CODE accepted: a guessable code is worse than none.
@@ -247,6 +267,10 @@ func Load() {
 		}
 	}
 
+	if C.PhonePhotos, C.PhotoUploadDailyLimit, err = readPhotos(C.PhoneSync, os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+
 	if C.Social, err = social.Read(os.Getenv); err != nil {
 		log.Fatal(err)
 	}
@@ -265,6 +289,10 @@ func Load() {
 	}
 
 	if err := readLogin(C, os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+
+	if err := readShop(C, os.Getenv); err != nil {
 		log.Fatal(err)
 	}
 
@@ -416,6 +444,24 @@ func readDaily(raw string) (int, error) {
 	return n, nil
 }
 
+// readPhotos reads PHONE_PHOTOS and PHOTO_UPLOAD_DAILY_LIMIT.
+func readPhotos(phoneSync bool, env func(string) string) (on bool, daily int, err error) {
+	if on, err = parseSwitch(env("PHONE_PHOTOS")); err != nil {
+		return false, 0, fmt.Errorf("PHONE_PHOTOS: %w", err)
+	}
+	if on && !phoneSync {
+		return false, 0, errors.New("PHONE_PHOTOS needs PHONE_SYNC: a photo belongs to an exercise the phones sync")
+	}
+	raw := env("PHOTO_UPLOAD_DAILY_LIMIT")
+	if strings.TrimSpace(raw) == "" {
+		raw = "60"
+	}
+	if daily, err = readDaily(raw); err != nil {
+		return false, 0, fmt.Errorf("PHOTO_UPLOAD_DAILY_LIMIT: %w", err)
+	}
+	return on, daily, nil
+}
+
 // readMail reads the SMTP settings. Anything half set is an error, never quietly no mail.
 func readMail(env func(string) string) (mail.Config, int, error) {
 	get := func(key, fallback string) string {
@@ -438,6 +484,98 @@ func readMail(env func(string) string) (mail.Config, int, error) {
 		return c, 0, fmt.Errorf("MAIL_DAILY_LIMIT must be a number above 0")
 	}
 	return c, limit, c.Validate()
+}
+
+// freeSettings are the free limits: each setting, and what it is where the setting is absent.
+var freeSettings = []struct {
+	name, unset string
+	of          func(*models.FreeLimits) **int
+}{
+	{"FREE_PROGRAMS", "3", func(l *models.FreeLimits) **int { return &l.Programs }},
+	{"FREE_EXERCISES", "7", func(l *models.FreeLimits) **int { return &l.Exercises }},
+	{"FREE_SCANS_A_DAY", "3", func(l *models.FreeLimits) **int { return &l.ScansADay }},
+	{"FREE_CHART_MONTHS", "3", func(l *models.FreeLimits) **int { return &l.ChartMonths }},
+	{"FREE_SUGGESTIONS", "3", func(l *models.FreeLimits) **int { return &l.Suggestions }},
+	{"FREE_CHANGED_WEEKS", "2", func(l *models.FreeLimits) **int { return &l.ChangedWeeks }},
+}
+
+// freeMuscleMap is the setting for how far back the muscle map goes: week, month or none.
+const freeMuscleMap = "FREE_MUSCLE_MAP"
+
+// noLimit as a setting takes one limit away.
+const noLimit = "none"
+
+// readFree reads the free limits. Without a shop there are none, and naming one is an error.
+func readFree(shop bool, get func(string) string) (l models.FreeLimits, err error) {
+	for _, s := range freeSettings {
+		said := get(s.name)
+		if !shop {
+			if said != "" {
+				return l, fmt.Errorf("%s needs SHOP: nobody may be limited who cannot buy Pro", s.name)
+			}
+			continue
+		}
+		if said == "" {
+			said = s.unset
+		}
+		if said == noLimit {
+			continue
+		}
+		n, err := strconv.Atoi(said)
+		if err != nil || n < 1 || n > 1000 {
+			return l, fmt.Errorf("%s must be a number from 1 to 1000, or none for no limit, got %q", s.name, said)
+		}
+		*s.of(&l) = &n
+	}
+	switch said := get(freeMuscleMap); {
+	case !shop && said != "":
+		return l, fmt.Errorf("%s needs SHOP: nobody may be limited who cannot buy Pro", freeMuscleMap)
+	case !shop || said == noLimit:
+	case said == "":
+		l.MuscleMap = "week"
+	case said == "week" || said == "month":
+		l.MuscleMap = said
+	default:
+		return l, fmt.Errorf("%s must be week, month or none, got %q", freeMuscleMap, said)
+	}
+	return l, nil
+}
+
+// readShop reads SHOP, ROUTINE_LIMIT_FROM, the free limits and the two of RevenueCat, after PHONES_ONLY. A date is a day,
+// which begins at midnight UTC, or a moment (RFC 3339). Anything half set is an error, never a quiet no.
+func readShop(c *Config, env func(string) string) error {
+	get := func(key string) string { return strings.TrimSpace(env(key)) }
+	var err error
+	if c.Shop, err = parseSwitch(env("SHOP")); err != nil {
+		return fmt.Errorf("SHOP: %w", err)
+	}
+	if c.Shop && !c.PhonesOnly {
+		return errors.New("SHOP is for a hosted service: it needs PHONES_ONLY. A server of one's own sells nothing")
+	}
+	c.RoutineLimitFrom = time.Time{}
+	if from := get("ROUTINE_LIMIT_FROM"); from != "" {
+		if !c.Shop {
+			return errors.New("ROUTINE_LIMIT_FROM needs SHOP: nobody may be limited who cannot buy Pro")
+		}
+		at, err := time.Parse(time.DateOnly, from)
+		if err != nil {
+			if at, err = time.Parse(time.RFC3339, from); err != nil {
+				return fmt.Errorf("ROUTINE_LIMIT_FROM must be a date such as 2030-01-31, got %q", from)
+			}
+		}
+		c.RoutineLimitFrom = at
+	}
+	if c.Free, err = readFree(c.Shop, get); err != nil {
+		return err
+	}
+	c.RevenueCatProject, c.RevenueCatKey = get("REVENUECAT_PROJECT_ID"), get("REVENUECAT_SECRET_KEY")
+	if (c.RevenueCatProject == "") != (c.RevenueCatKey == "") {
+		return errors.New("REVENUECAT_PROJECT_ID and REVENUECAT_SECRET_KEY must be set together")
+	}
+	if c.Shop && c.RevenueCatKey == "" {
+		log.Print("WARNING: SHOP is on without REVENUECAT_SECRET_KEY: the payment customers of deleted accounts are only noted, not deleted")
+	}
+	return nil
 }
 
 const (

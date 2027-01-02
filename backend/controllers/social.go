@@ -67,12 +67,12 @@ func (h *Handler) SocialSignIn(c *gin.Context) {
 		}
 	}
 	h.remember(c, user.Email)
-	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
+	access, refresh, grant, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
 	}
-	utils.OK(c, models.SocialSignInResponse{AuthResponse: models.AuthResponse{Token: access, RefreshToken: refresh, User: user}, Created: created})
+	utils.OK(c, models.SocialSignInResponse{AuthResponse: models.AuthResponse{Token: access, RefreshToken: refresh, User: user, Grant: grant}, Created: created})
 }
 
 // joinOrCreate is for somebody the server does not know yet. It writes the answer itself when it fails.

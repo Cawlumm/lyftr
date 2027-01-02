@@ -27,6 +27,8 @@ interface Props {
   /** Auto-dismiss delay; pass 0 to keep it until dismissed. Default 4s, 10s with an action so
    *  there is time to reach it. */
   autoDismissMs?: number
+  /** What stands at the foot of the page, which the toast stays clear of. */
+  above?: number
   /** Extra classes on the absolute wrapper (e.g. to raise the dock point). */
   className?: string
 }
@@ -44,6 +46,7 @@ export function Toast({
   onDismiss,
   action,
   autoDismissMs = action ? 10000 : 4000,
+  above = 0,
   className = '',
 }: Props) {
   const { t } = useTranslation()
@@ -74,9 +77,9 @@ export function Toast({
         <Icon size={18} color={ICON_COLOR[variant]} />
       )}
       <View className="flex-1">
-        <AppText variant="bodySemibold" numberOfLines={2} style={{ color: TOAST.ink }}>{title}</AppText>
+        <AppText variant="bodySemibold" numberOfLines={3} style={{ color: TOAST.ink }}>{title}</AppText>
         {description ? (
-          <AppText variant="caption" numberOfLines={1} style={{ color: TOAST.quiet }}>
+          <AppText variant="caption" numberOfLines={4} style={{ color: TOAST.quiet }}>
             {description}
           </AppText>
         ) : null}
@@ -88,7 +91,7 @@ export function Toast({
   return (
     // The place is a plain View's: on the web an animated one takes no classes, and the toast sat in
     // the page and pushed it. Above the floating bar, where the page has one under it.
-    <View style={{ marginBottom: barInset, pointerEvents: 'box-none' }} className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}>
+    <View style={{ marginBottom: barInset + above, pointerEvents: 'box-none' }} className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}>
     <Animated.View
       entering={FadeInUp.duration(duration(DURATION.base))}
       exiting={FadeOutDown.duration(duration(DURATION.fast))}

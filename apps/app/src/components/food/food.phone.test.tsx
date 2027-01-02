@@ -21,6 +21,11 @@ jest.mock('react-native-safe-area-context', () => {
 })
 
 // The bowls say what they were given.
+let mockScan = false
+jest.mock('../nutrition/BarcodeScannerLoader', () => {
+  const { Text } = require('react-native')
+  return { get cameraAvailable() { return mockScan }, BarcodeScanner: ({ onType }: { onType: () => void }) => <Text onPress={onType}>scanner: type</Text> }
+})
 jest.mock('./DayBowl', () => {
   const { Text } = require('react-native')
   return { DayBowl: (p: { eaten: number; target: number }) => <Text>{`bowl ${p.eaten} of ${p.target}`}</Text> }
@@ -145,6 +150,49 @@ it('a server account with 0 has no target either: no 2,000 stands in', async () 
   await render(<FoodDay />)
   await waitFor(() => expect(screen.getByText('kcal eaten')).toBeTruthy())
   expect(screen.queryByText('1,580')).toBeNull()
+})
+
+it('"Type the number instead" lands on an empty number field with a hint, and the number finds the packet', async () => {
+  mockScan = true
+  const barcode = jest.spyOn(client.foodAPI, 'barcode').mockResolvedValue({ ...oats, barcode: '5901234123457', source: 'off' })
+  await render(<AddFood />)
+  await fireEvent.changeText(field(), 'muesli')
+  await fireEvent.press(screen.getByRole('button', { name: 'Scan barcode' }))
+  await fireEvent.press(screen.getByText('scanner: type'))
+  const number = screen.getByLabelText('Barcode number')
+  expect(number.props).toMatchObject({ value: '', keyboardType: 'number-pad' })
+  expect(screen.getByText('Type the number under the bars, 6 to 14 digits.')).toBeTruthy()
+  // Half a barcode is not a number of calories.
+  await fireEvent.changeText(number, '5901')
+  expect(screen.queryByText(/5,901 kcal/)).toBeNull()
+  await fireEvent.changeText(number, '5 901234 123457')
+  await act(async () => { await fireEvent.press(screen.getByRole('button', { name: /^Look up barcode/ })) })
+  expect(barcode).toHaveBeenCalledWith('5901234123457')
+  await waitFor(() => expect(screen.queryByLabelText('Barcode number')).toBeNull())
+})
+
+it('the twelve digits on the packet find the food scanned as thirteen, and no more than fourteen are taken', async () => {
+  mockScan = true
+  keep({ usual: [{ ...oats, barcode: '0012345678905' }] })
+  const barcode = jest.spyOn(client.foodAPI, 'barcode').mockResolvedValue({ ...oats, source: 'off' })
+  await render(<AddFood />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Scan barcode' }))
+  await fireEvent.press(screen.getByText('scanner: type'))
+  await fireEvent.changeText(screen.getByLabelText('Barcode number'), '123456789012345678')
+  expect(screen.getByLabelText('Barcode number').props.value).toBe('12345678901234')
+  await fireEvent.changeText(screen.getByLabelText('Barcode number'), '012345678905')
+  await act(async () => { await fireEvent.press(screen.getByRole('button', { name: /^Look up barcode/ })) })
+  expect(barcode).not.toHaveBeenCalled()
+  expect(screen.getByText(/^420 kcal, /)).toBeTruthy()
+})
+
+it('from the number field one tap goes back to searching by name', async () => {
+  mockScan = true
+  await render(<AddFood />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Scan barcode' }))
+  await fireEvent.press(screen.getByText('scanner: type'))
+  await fireEvent.press(screen.getByRole('button', { name: 'Search by name' }))
+  expect(field().props.keyboardType).toBeUndefined()
 })
 
 it('on a server a packet eaten before is still looked up', async () => {

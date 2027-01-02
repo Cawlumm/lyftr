@@ -11,6 +11,7 @@ import { AppText } from './Typography'
 import { interactive } from './interaction'
 import { KeyboardAvoid } from './KeyboardAvoid'
 import { haptic as feel } from '../../lib/haptics'
+import { SheetDepth, useCover } from '../mascot/covered'
 import { SHEET_SKY, SHEET_VEIL } from './sheetColors'
 import { SheetBackdrop, SheetSurface, dialogA11y, useSheetDialog } from './SheetFrame'
 
@@ -89,6 +90,9 @@ export function Sheet({
   const veil = useRef(new RNAnimated.Value(0)).current
 
   // Up while open, and for the length of the exit after it.
+  // What lies under an open sheet holds still.
+  useCover(open)
+  const depth = useContext(SheetDepth)
   const [shown, setShown] = useState(open)
   if (open && !shown) setShown(true)
   const leaving = !open && shown
@@ -199,6 +203,7 @@ export function Sheet({
   )
 
   return (
+    <SheetDepth.Provider value={depth + 1}>
     <Modal
       visible={open || leaving}
       onDismiss={ios ? finish : undefined}
@@ -256,6 +261,7 @@ export function Sheet({
         </SheetBackdrop>
       </KeyboardAvoid>
     </Modal>
+    </SheetDepth.Provider>
   )
 }
 

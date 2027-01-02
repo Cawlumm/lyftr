@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Image, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
-import { BRAND_IMAGES } from '../ui/brand'
+import { Mascot } from '../mascot'
 import { useMotion } from '../../lib/useMotion'
 import { TOWER_DROP } from '../../theme/lyftrMotion'
 import { PLANK } from '../dashboard/rackArt'
@@ -46,7 +46,7 @@ export function Tower({ layout, width, fall }: {
         ))}
       </View>
       <LinearGradient pointerEvents="none" colors={PLANK} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: GROUND }} />
-      <Image source={BRAND_IMAGES.mascotLookup} {...HIDDEN} alt="" resizeMode="contain" style={{ position: 'absolute', right: 0, bottom: -8, width: MASCOT, height: MASCOT, pointerEvents: 'none' }} />
+      <Mascot pose="mascotLookup" size={MASCOT} style={{ position: 'absolute', right: 0, bottom: -8 }} />
     </View>
   )
 }

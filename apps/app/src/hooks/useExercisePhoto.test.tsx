@@ -38,6 +38,12 @@ describe('useExercisePhoto', () => {
     expect(photo).toHaveBeenCalledWith(3, 'thumb', 'p1')
   })
 
+  it('uses a file of the phone as it is', async () => {
+    jest.spyOn(client.exerciseAPI, 'photo').mockResolvedValue('file:///p9-thumb.jpg')
+    const { result } = await renderHook(() => useExercisePhoto(3, 'thumb', 'p9'))
+    await waitFor(() => expect(result.current.uri).toBe('file:///p9-thumb.jpg'))
+  })
+
   it('refetches when the photo id changes', async () => {
     const photo = jest.spyOn(client.exerciseAPI, 'photo').mockResolvedValue(new Blob(['abc']))
     const { result, rerender } = await renderHook(({ id }: { id: string }) => useExercisePhoto(3, 'full', id), { initialProps: { id: 'a' } })

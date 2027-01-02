@@ -19,6 +19,13 @@ export interface QueuedWords {
   /** Changes to a program or a workout: `page` is the page's own line, which speaks of signal. */
   editsWaiting: (page: string, atRisk: boolean) => string
   editRefusedNoAnswer: string
+  /** A photo of an own exercise: on the phone it is kept at once, and goes up by itself. */
+  photoPending: string
+  photoFailed: string
+  photoNotSaved: string
+  photoNotUp: string
+  /** Its picture cannot be shown. */
+  photoMissing: string
   /** An entry of another owner than the one signed in. */
   elsewhere: (url: string) => { badge: string; why: string }
 }
@@ -35,6 +42,11 @@ const serverWords = (t: Translate): QueuedWords => ({
   weighInSub: t('weight.page.waitsSub'),
   editsWaiting: (page, atRisk) => (atRisk ? t('common.edits.unsaved') : page),
   editRefusedNoAnswer: t('common.edits.signal'),
+  photoPending: t('exercises.custom.photo.pending'),
+  photoFailed: t('exercises.custom.photo.uploadFailed'),
+  photoNotSaved: t('exercises.custom.photo.savedNoPhoto'),
+  photoNotUp: t('exercises.custom.photo.notUp'),
+  photoMissing: t('workouts.howTo.noSignalOnly'),
   elsewhere: (url) => phoneElsewhere(t, url) ?? { badge: t('outbox.otherServer'), why: t('outbox.willUploadTo', { host: serverHost(url) }) },
 })
 

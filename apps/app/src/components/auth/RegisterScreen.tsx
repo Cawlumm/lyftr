@@ -6,7 +6,7 @@ import { AuthField, AuthError, AuthLink, AuthPill, Footer } from '../authui'
 import { Button } from '../ui/Button'
 import { ArrowRight } from '../ui/icons'
 import {
-  apiErrorCode, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
+  apiErrorCode, inviteRequired, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
 import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
@@ -17,6 +17,7 @@ import { ServerDisclosure, useServerFirst } from './ServerDisclosure'
 import { preloadOnboarding } from '../../lib/preloadRoutes'
 import { preloadFirstStepArt } from '../onboarding/preloadSteps'
 import { useClearAuthErrorOnFocus } from '../../lib/useClearAuthErrorOnFocus'
+import { useTypedAddress } from '../../lib/useTypedAddress'
 import { useInviteAsked } from './useInviteAsked'
 import { useTheme } from '../../theme/useTheme'
 
@@ -38,7 +39,9 @@ export function RegisterScreen() {
   const [localError, setLocalError] = useState<UiMessage | null>(null)
   const register = useAuthStore((s) => s.register)
   // Still busy once signed in: this screen stays up until the app knows where to go next.
-  const loading = useAuthStore((s) => s.isLoading || s.isAuthenticated)
+  const signingUp = useAuthStore((s) => s.isLoading || s.isAuthenticated)
+  const address = useTypedAddress(() => { setPassword(''); setPasswordConfirm('') })
+  const loading = signingUp || address.settling
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
   useClearAuthErrorOnFocus(setLocalError)
@@ -64,8 +67,6 @@ export function RegisterScreen() {
     setConsent(false)
   }, [serverUrl, termsUrl, privacyUrl])
   useEffect(() => {
-    setPassword('')
-    setPasswordConfirm('')
     setInviteCode('')
     forgetInvite()
   }, [serverUrl])
@@ -91,6 +92,15 @@ export function RegisterScreen() {
     if (terms && !consent) { setLocalError({ key: 'errors.api.codes.CONSENT_REQUIRED' }); return }
     setLocalError(null)
     setRefusedCode(null)
+    const typed = await address.settle()
+    if ('failure' in typed) { setLocalError(typed.failure); return }
+    if (typed.info) {
+      // What this server asks for was not on the page yet. A closed one says so itself.
+      if (!registrationOpen(typed.info)) return
+      if (typed.ask) { setLocalError({ key: 'auth.validation.passwordAgain' }); passwordBox.current?.focus(); return }
+      if (inviteRequired(typed.info)) { setLocalError({ key: 'auth.validation.inviteRequired' }); return }
+      if (termsLinks(typed.info)) { setLocalError({ key: 'errors.api.codes.CONSENT_REQUIRED' }); return }
+    }
     try {
       await register(email.trim(), password, {
         inviteCode: askInvite ? inviteCode.trim() : undefined,
@@ -112,6 +122,7 @@ export function RegisterScreen() {
   const serverCode = !localError && error ? apiErrorCode(error.cause) : undefined
   const said = shownError ? uiMessage(shownError) : null
   const emailError = localError?.key === 'auth.validation.emailInvalid' || serverCode === 'EMAIL_TAKEN' ? said : null
+  const passwordError = localError?.key === 'auth.validation.passwordAgain' ? said : null
   const inviteError = askInvite && (localError?.key === 'auth.validation.inviteRequired' || serverCode === 'INVITE_CODE_INVALID') ? said : null
 
   // A closed server explains itself instead of letting someone fill in three fields and
@@ -121,7 +132,7 @@ export function RegisterScreen() {
   // One element with one key, whatever is drawn around it: what Connect found out is in it.
   const server = (
     <ServerDisclosure key="server">
-      <ServerChoice locked={loading} onChange={() => { clearError(); setLocalError(null); setPassword(''); setPasswordConfirm('') }} />
+      <ServerChoice settle={address.form} locked={loading} onChange={() => { clearError(); setLocalError(null); setPassword(''); setPasswordConfirm('') }} />
     </ServerDisclosure>
   )
 
@@ -177,6 +188,7 @@ export function RegisterScreen() {
               password
               value={password}
               onChangeText={onChange(setPassword)}
+              error={passwordError}
               autoComplete={Platform.OS === 'web' ? 'new-password' : undefined}
             />
             <View className="gap-1.5 mt-2">
@@ -214,7 +226,7 @@ export function RegisterScreen() {
                 <ConsentBox terms={terms} checked={consent} onChange={(v) => { clearError(); setLocalError(null); setConsent(v) }} />
               </View>
             ) : null}
-            {said && !emailError && !inviteError ? <AuthError message={said} /> : null}
+            {said && !emailError && !passwordError && !inviteError ? <AuthError message={said} /> : null}
             <View style={{ marginTop: 26 }}>
               <Button size="pill" title={t('auth.register.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.register.submit')} trailingIcon={ArrowRight} />
             </View>

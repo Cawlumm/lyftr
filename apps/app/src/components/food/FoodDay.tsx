@@ -21,6 +21,7 @@ import { addFoods, addMany, onDay, removeFood, say, useFoodNotice, withdraw } fr
 import { haptic } from '../../lib/haptics'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { pendingAsFoodLog, useLogUploads } from '../../lib/pendingUploads'
+import { useOnNewDay } from '../../lib/newDay'
 import { useOnReceived } from '../../lib/received'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useTheme } from '../../theme/useTheme'
@@ -72,6 +73,13 @@ export function FoodDay() {
   const request = useRef(0)
   const today = todayStr()
   useEffect(() => { setOpen(null) }, [day])
+  // Left on today, the page goes along when that becomes another day; an earlier one stays open.
+  const lastToday = useRef(today)
+  useEffect(() => {
+    const was = lastToday.current
+    lastToday.current = today
+    if (was !== today) setDay((d) => (d === was ? today : d))
+  }, [today])
 
   const load = useCallback(async (date: string) => {
     // Last request wins: paging back on a slow line must not let an earlier day own the screen.
@@ -93,6 +101,7 @@ export function FoodDay() {
   useEffect(() => { void fetchSettings() }, [fetchSettings])
   useFocusEffect(useCallback(() => { void reload() }, [reload]))
   useOnReceived(reload)
+  useOnNewDay(reload)
   // Something was taken back, maybe from another page or after its request landed late.
   const changed = useFoodNotice((s) => s.changed)
   const seen = useRef(changed)

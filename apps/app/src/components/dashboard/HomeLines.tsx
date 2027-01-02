@@ -61,6 +61,27 @@ export function TrackLine({ icon, title, onPress }: { icon: LucideIcon; title: s
   )
 }
 
+/** Two ways in on one row, where the page has something else to show. */
+export function TrackHalves({ items }: { items: readonly { icon: LucideIcon; title: string; onPress: () => void }[] }) {
+  const { accent } = useTheme()
+  return (
+    <View className="mt-3 flex-row border-t border-surface-border">
+      {items.map((item) => (
+        <Pressable
+          key={item.title}
+          testID="home-track"
+          accessibilityRole="button"
+          onPress={item.onPress}
+          className={`min-h-[56px] flex-1 flex-row items-center justify-center gap-2 px-2 py-2 ${PRESS.row} ${interactive('hover:bg-surface-muted/50', { inset: true })}`}
+        >
+          <Icon icon={item.icon} size="lg" color={accent} />
+          <AppText variant="bodySemibold" className="shrink">{item.title}</AppText>
+        </Pressable>
+      ))}
+    </View>
+  )
+}
+
 /** One part of the page that did not come, said where it would have been. */
 export function MissingLine({ text, retry, onRetry }: { text: string; retry: string; onRetry: () => void }) {
   return <Notice alert className="my-1.5 min-h-[60px]" title={text} action={{ label: retry, onPress: onRetry }} />

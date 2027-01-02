@@ -4,7 +4,7 @@ import { client, useWorkoutSession } from '../../lib/lyftr'
 import StartWorkout from '../../../app/(tabs)/workouts/start'
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }
-jest.mock('expo-router', () => ({ router: new Proxy({}, { get: (_, k) => mockRouter[k as keyof typeof mockRouter] }) }))
+jest.mock('expo-router', () => ({ useFocusEffect: () => {}, router: new Proxy({}, { get: (_, k) => mockRouter[k as keyof typeof mockRouter] }) }))
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('react-native-safe-area-context', () => ({

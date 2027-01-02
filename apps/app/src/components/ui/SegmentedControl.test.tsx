@@ -7,6 +7,14 @@ const options = [
 ] as const
 
 describe('SegmentedControl', () => {
+  it('a part of Pro says so, and asks for it instead of being picked', async () => {
+    const [pick, pro] = [jest.fn(), jest.fn()]
+    await render(<SegmentedControl options={[options[0], { ...options[1], pro: true }]} value="a" onChange={pick} onPro={pro} />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Beta, Pro' }))
+    expect(pro).toHaveBeenCalledTimes(1)
+    expect(pick).not.toHaveBeenCalled()
+  })
+
   it('renders every option label', async () => {
     await render(<SegmentedControl options={options} value="a" onChange={() => {}} />)
     expect(screen.getByText('Alpha')).toBeTruthy()

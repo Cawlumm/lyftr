@@ -20,6 +20,9 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 
+// A whole rest goes by frame by frame, with him breathing through it: near 5 s on a busy machine.
+jest.setTimeout(20_000)
+
 const sets = (n: number, over: Partial<ActiveSessionSet> = {}): ActiveSessionSet[] =>
   Array.from({ length: n }, (_, i) => ({ set_number: i + 1, target_reps: 8, target_weight: 185, actual_reps: 8, actual_weight: 185, completed: false, ...over }))
 const exercise = (id: number, name: string, s: ActiveSessionSet[], extra: Partial<ActiveSessionExercise> = {}, tracking_type?: string): ActiveSessionExercise => ({
@@ -215,6 +218,17 @@ describe('rest', () => {
 })
 
 describe('on the phone', () => {
+  it('names no next exercise while one is being done out of turn', async () => {
+    await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Deadlift', sets(3)), exercise(3, 'Plank', sets(3)))
+    await press()
+    await act(async () => { store().setGymState('exercise', 2, 0) })
+    expect(screen.getByTestId('gym-rest-clock')).toBeTruthy()
+    expect(screen.queryByText('Next: Deadlift')).toBeNull()
+    await wait(120_500)
+    expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
+    expect(screen.queryByText('Next: Deadlift')).toBeNull()
+  })
+
   it('does not call the lift one is on the next one, with the rest before it still running', async () => {
     await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
     await press()
@@ -352,10 +366,49 @@ describe('the row under it', () => {
     await fireEvent.press(screen.getByLabelText(/^Set 2, done/))
     await fireEvent.press(screen.getByLabelText('Increase reps'))
     expect(screen.getByText('Back to set 4')).toBeTruthy()
-    for (const name of ['Not done', 'Warm-up', 'RPE', 'Remove']) expect(screen.getByLabelText(name)).toBeTruthy()
+    for (const name of ['Not done', 'Warm-up', 'Effort (RPE)', 'Remove']) expect(screen.getByLabelText(name)).toBeTruthy()
     await press()
     expect(store().session!.exercises[0].sets.map((s) => [s.actual_reps, s.completed])).toEqual([[8, true], [9, true], [8, true], [8, false]])
     expect(main()).toHaveTextContent('Start set 4')
+  })
+})
+
+describe('plus on an empty barbell lift', () => {
+  it('gives the bar first, then the next weight it loads, and nothing again on the way down', async () => {
+    await open(exercise(1, 'Bench Press', sets(1, { target_weight: 0, actual_weight: 0 })))
+    const weight = () => store().session!.exercises[0].sets[0].actual_weight
+    await fireEvent.press(screen.getByLabelText('Increase weight'))
+    expect(weight()).toBe(45)
+    await fireEvent.press(screen.getByLabelText('Increase weight'))
+    expect(weight()).toBe(50)
+    await fireEvent.press(screen.getByLabelText('Decrease weight'))
+    await fireEvent.press(screen.getByLabelText('Decrease weight'))
+    expect(weight()).toBe(0)
+  })
+})
+
+describe('a timed hold in the list', () => {
+  it('keeps its goal in sight while the clock runs', async () => {
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'list' } }))
+    const hold = sets(1, { target_weight: 0, actual_weight: 0, target_reps: 0, actual_reps: 0, target_duration: 20, duration: 0, timer_started_at: Date.now() })
+    await open(exercise(1, 'Plank', hold, {}, 'time'))
+    await wait(29_000)
+    expect(screen.getByText('Goal 0:20')).toBeTruthy()
+  })
+})
+
+describe('a dumbbell weight on the plate', () => {
+  const lift = (name: string) => exercise(1, name, sets(1), { exercise: { id: 1, name, muscle_group: 'chest', equipment: 'dumbbell' } as never })
+
+  it('is per dumbbell where two are held', async () => {
+    await open(lift('Hammer Curls'))
+    expect(screen.getByText('lb per dumbbell')).toBeTruthy()
+  })
+
+  it('is plain where one is held', async () => {
+    await open(lift('Bent-Arm Dumbbell Pullover'))
+    expect(screen.queryByText('lb per dumbbell')).toBeNull()
+    expect(screen.getByText('lb')).toBeTruthy()
   })
 })
 

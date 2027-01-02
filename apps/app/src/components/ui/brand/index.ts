@@ -19,6 +19,9 @@ export const BRAND_FILES = {
   mascotPacket: 'mascot-packet',
   mascotBowl: 'mascot-bowl',
   mascotRest: 'mascot-rest',
+  mascotFlex: 'mascot-flex',
+  mascotJump: 'mascot-jump',
+  mascotWin: 'mascot-win',
 } as const
 
 export type BrandKey = keyof typeof BRAND_FILES

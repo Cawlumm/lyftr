@@ -73,6 +73,9 @@ export interface WorkoutDoc {
   program_day_id?: number
   program_day_uid?: string
   program_day_dropped?: boolean
+  /** As in RoundWorkout. */
+  covered_day_ids?: number[]
+  covered_day_uids?: string[]
   client_id?: string
   /** What it suggests for its program's targets. */
   offers?: Offer[]
@@ -80,10 +83,10 @@ export interface WorkoutDoc {
 }
 
 /** A workout as the rules read it: the API's shape with its program kept, everything current. */
-export type PhoneWorkout = Workout & { program_id?: number; program_day_id?: number; program_day_dropped?: boolean }
+export type PhoneWorkout = Workout & { program_id?: number; program_day_id?: number; program_day_dropped?: boolean; covered_day_ids?: number[] }
 
 export function storedWorkout(doc: Doc<WorkoutDoc>, book: ExerciseBook): PhoneWorkout {
-  const { exercises, offers: _o, client_id: _c, program_uid: _p, program_day_uid: _d, ...body } = doc.body
+  const { exercises, offers: _o, client_id: _c, program_uid: _p, program_day_uid: _d, covered_day_uids: _v, ...body } = doc.body
   return {
     ...body,
     id: doc.n,
@@ -120,7 +123,7 @@ export const answerSet = (set: LoggedSet): LoggedSet =>
 
 /** A workout as GET answers it, which leaves its program out. */
 export function answerWorkout(workout: PhoneWorkout): Workout {
-  const { program_id: _p, program_day_id: _d, program_day_dropped: _x, ...w } = workout
+  const { program_id: _p, program_day_id: _d, program_day_dropped: _x, covered_day_ids: _c, ...w } = workout
   return without({
     ...w,
     exercises: (w.exercises ?? []).map((b) => without({ ...b, sets: b.sets.map(answerSet) }, ['notes'])),

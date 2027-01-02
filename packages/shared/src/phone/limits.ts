@@ -122,7 +122,7 @@ const TARGETS = {
   target_reps: 'whole', target_weight: 'number', target_duration: 'whole', target_distance: 'number',
 } satisfies Shape
 const WORKOUT: Shape = {
-  duration: 'whole', started_at: 'instant', tz_offset_minutes: 'whole', program_id: 'whole', program_day_id: 'whole',
+  duration: 'whole', started_at: 'instant', tz_offset_minutes: 'whole', program_id: 'whole', program_day_id: 'whole', covered_day_ids: { each: 'whole' },
   exercises: { each: {
     exercise_id: 'whole', order_index: 'whole', rest_seconds: 'whole', superset_group: 'whole',
     sets: { each: { ...SET_VALUES, set_number: 'whole', program_set_id: 'whole' } },

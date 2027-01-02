@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react-native'
+import { AccessibilityInfo } from 'react-native'
+import { act, renderHook } from '@testing-library/react-native'
 import { useMotion } from './useMotion'
 import { DURATION, motionFor } from '../theme/motion'
 
@@ -7,6 +8,10 @@ jest.mock('react-native-reanimated', () => ({
   Easing: { out: (f: unknown) => f, in: (f: unknown) => f, inOut: (f: unknown) => f, cubic: 'cubic', quad: 'quad', ease: 'ease', linear: 'linear' },
   useReducedMotion: () => mockReduced,
 }))
+
+let tell: (on: boolean) => void
+const listen = jest.spyOn(AccessibilityInfo, 'addEventListener')
+  .mockImplementation(((_: string, cb: (on: boolean) => void) => { tell = cb; return { remove() {} } }) as never)
 
 describe('motionFor', () => {
   it('passes durations through when motion is allowed', () => {
@@ -36,5 +41,14 @@ describe('useMotion (native)', () => {
     expect((await renderHook(() => useMotion())).result.current.duration(180)).toBe(0)
     mockReduced = false
     expect((await renderHook(() => useMotion())).result.current.duration(180)).toBe(180)
+  })
+  it('stops at once when it is switched on while the app runs', async () => {
+    const view = await renderHook(() => useMotion())
+    expect(listen).toHaveBeenCalledWith('reduceMotionChanged', expect.any(Function))
+    expect(view.result.current.reduced).toBe(false)
+    await act(async () => tell(true))
+    expect(view.result.current.reduced).toBe(true)
+    await act(async () => tell(false))
+    expect(view.result.current.reduced).toBe(false)
   })
 })

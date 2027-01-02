@@ -1,5 +1,5 @@
 // How to in the place of the plate, the line for a lift never done, and the workout screen's fixes.
-import { AccessibilityInfo } from 'react-native'
+import { AccessibilityInfo, StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type ActiveSessionExercise, type ActiveSessionSet } from '@lyftr/shared'
 import { useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
@@ -63,18 +63,35 @@ describe('How to', () => {
     await wait(1000)
     await tap('How to')
     expect(screen.getByTestId('how-to-view')).toBeTruthy()
-    expect(screen.getByText('Lie back on the bench.')).toBeTruthy()
-    expect(screen.queryByText('Hold the bar wide.')).toBeNull()
+    // The catalogue's steps are not shown on a phone.
+    expect(screen.queryByText('Lie back on the bench.')).toBeNull()
     expect(main()).toHaveTextContent('Start set 2')
     expect(screen.getByTestId('gym-rest-clock')).toBeTruthy()
     await tap('Skip')
     expect(main()).toHaveTextContent('Set 2 done, 185 × 8')
-    await fireEvent.press(screen.getByText('Lie back on the bench.'))
-    expect(screen.getByText('Hold the bar wide.')).toBeTruthy()
     await tap('Close')
     expect(screen.queryByTestId('how-to-view')).toBeNull()
     expect([store().gymExIdx, store().gymSetIdx]).toEqual([0, 1])
     expect(main()).toHaveTextContent('Set 2 done')
+  })
+
+  it('from the list takes the whole page, with a way out, and gives the list back', async () => {
+    await two()
+    await fireEvent.press(screen.getByTestId('gym-view'))
+    await wait(1000)
+    await tap('How to, Overhead Press')
+    await wait(1000)
+    // Nothing of the list is left in sight or in reach under it.
+    expect(StyleSheet.flatten(screen.getByTestId('gym-list-page', { includeHiddenElements: true }).props.style)).toMatchObject({ opacity: 0 })
+    expect(screen.queryByTestId('gym-list-page')).toBeNull()
+    expect(screen.getByTestId('gym-how-to')).toBeTruthy()
+    await tap('Close')
+    await wait(1000)
+    expect(screen.queryByTestId('gym-how-to')).toBeNull()
+    expect(screen.getByTestId('gym-list-page')).toBeTruthy()
+    // The view is kept as a setting.
+    await fireEvent.press(screen.getByTestId('gym-view'))
+    await wait(1000)
   })
 
   it('goes away as the set is logged, and the rest starts', async () => {
@@ -218,7 +235,7 @@ describe('the main button', () => {
     await open(exercise(1, 'Run', blank(), {}, 'distance_time'))
     await fireEvent.press(screen.getByTestId('gym-set-timer'))
     await wait(5000)
-    expect(main()).toHaveTextContent('Stop at 0:05')
+    expect(main()).toHaveTextContent('Stop, 0:05')
   })
 
   it('lets a hold stopped by mistake go on', async () => {

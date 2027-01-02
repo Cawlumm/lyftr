@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { shortExerciseName, useTranslation } from '@lyftr/shared'
+import type { Shown } from '../figures/useFigure'
 import { ArrowUpDown, CheckCircle2, Circle, CircleDot } from '../ui/icons'
 import { AppText, Sheet, SheetButton } from '../ui'
 import { currentStep, interactive } from '../ui/interaction'
@@ -20,6 +21,7 @@ export interface ExerciseProgress {
   finished?: boolean
   /** Set when it is in a superset. */
   superset?: { letter: string; position: number; total: number }
+  exercise?: Shown
   imageUrl?: string
   photo?: { exerciseId: number; photoId?: string }
   /** groupColorIndex of the row; only read when it is in a superset. */
@@ -150,6 +152,7 @@ function Body({
                 >
                   <Text className="font-sans-bold text-sm" style={{ color: here ? accent : colors.txMuted, fontVariant: ['tabular-nums'], minWidth: 18 }}>{i + 1}</Text>
                   <ExerciseThumb
+                    exercise={e.exercise}
                     url={e.imageUrl}
                     photo={e.photo}
                     size={36}

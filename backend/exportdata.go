@@ -25,25 +25,21 @@ Writes one account's data, the same file the app's Settings > Import & export gi
 Run it against the container holding your data volume:
 
   docker compose exec backend ./lyftr-api export --email you@example.com --format json > lyftr.json
+
+For the hosted service see cloudrun/RUNBOOK.md, "When somebody asks for their data".
 `
 
 // runExport is the operator's way to take one account's data out without its password,
 // through the same store code the HTTP route uses. Returns the process exit code.
 func runExport(args []string) int {
-	fs := flag.NewFlagSet("export", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var email, out string
-	format := "json"
-	fs.StringVar(&email, "email", "", "")
-	fs.StringVar(&format, "format", "json", "")
-	fs.StringVar(&out, "out", "", "")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || email == "" || (format != "json" && format != "csv") {
-		fmt.Fprint(os.Stderr, exportUsage)
+	email, format, out, ok := exportArgs(args)
+	if !ok {
 		return 2
 	}
 
-	config.Load()
-	db.Connect()
+	if !openSQLite(os.Stderr) {
+		return 1
+	}
 	s := stores.New(db.DB)
 	u, spellings, err := s.User.GetByExactEmail(email)
 	switch {
@@ -60,7 +56,34 @@ func runExport(args []string) int {
 		fmt.Fprintf(os.Stderr, "lookup failed: %v\n", err)
 		return 1
 	}
+	return writeExport(out, func(w io.Writer) error {
+		if format == "csv" {
+			return s.Export.WriteWorkoutsCSV(w, u.ID)
+		}
+		meta := stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()}
+		if err := meta.About(context.Background(), s.Accounts, u.ID); err != nil {
+			return err
+		}
+		return s.Export.WriteJSON(w, u.ID, meta)
+	})
+}
 
+// exportArgs reads the arguments of export, and prints how it is used where they are wrong.
+func exportArgs(args []string) (email, format, out string, ok bool) {
+	fs := flag.NewFlagSet("export", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.StringVar(&email, "email", "", "")
+	fs.StringVar(&format, "format", "json", "")
+	fs.StringVar(&out, "out", "", "")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || email == "" || (format != "json" && format != "csv") {
+		fmt.Fprint(os.Stderr, exportUsage)
+		return "", "", "", false
+	}
+	return email, format, out, true
+}
+
+// writeExport has write fill the file out, "" for standard output, and returns the exit code.
+func writeExport(out string, write func(io.Writer) error) int {
 	var w io.Writer = os.Stdout
 	var file *os.File
 	if out != "" {
@@ -77,14 +100,7 @@ func runExport(args []string) int {
 		w = f
 	}
 
-	if format == "csv" {
-		err = s.Export.WriteWorkoutsCSV(w, u.ID)
-	} else {
-		meta := stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()}
-		if meta.Identities, err = s.Accounts.Identities(context.Background(), u.ID); err == nil {
-			err = s.Export.WriteJSON(w, u.ID, meta)
-		}
-	}
+	err := write(w)
 	if file != nil {
 		if cerr := file.Close(); err == nil {
 			err = cerr

@@ -6,15 +6,19 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { Dumbbell, Plus, X } from '../ui/icons'
 import {
   activeFilterCount, emptyFilters, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, setFilter,
-  EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise, type FilterValues,
+  EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, sentenceCase, useTranslation, type Exercise, type FilterValues,
 } from '@lyftr/shared'
 import { ActiveFilters, AppText, BackButton, Button, EmptyState, ErrorState, FilterButton, SearchField } from '../ui'
 import { interactive } from '../ui/interaction'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
+import { useCover } from '../mascot/covered'
 import { Sky } from '../ui/Sky'
-import { client, useServerInfo } from '../../lib/lyftr'
+import { client, useAuthStore, useServerInfo } from '../../lib/lyftr'
 import { requestExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
+import { useSentLimits } from '../../shop'
+import { openPro } from '../../shop/free'
+import { useExerciseGate } from '../../shop/useRoutineGate'
 import { MAX_CUSTOM_EXERCISES, useMyExercises } from '../../hooks/useMyExercises'
 import { useTheme } from '../../theme/useTheme'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -28,6 +32,18 @@ import { ExerciseGroupHeading } from './ExerciseGroupHeading'
 import { MyExercisesRetry } from './MyExercisesRetry'
 import { HowToSheet } from './HowToSheet'
 
+// What a picker held when its "Create" was opened. The picker is gone by then, so one opened again from
+// the same place within a few minutes takes it up; an exercise made in between ends it, and so does
+// signing out.
+let leftOff: { from: string; at: number; query: string; filters: FilterValues; ticked: Exercise[] } | null = null
+const LEFT_OFF_MS = 5 * 60_000
+let unwatch = () => {}
+function leave(what: typeof leftOff) {
+  unwatch()
+  leftOff = what
+  unwatch = what ? useAuthStore.subscribe((now, before) => { if (!now.isAuthenticated || now.user?.id !== before.user?.id) leave(null) }) : () => {}
+}
+
 interface Props {
   selectedIds: number[]
   onSelect: (exercise: Exercise) => void
@@ -40,8 +56,12 @@ interface Props {
   allowCreate?: boolean
   /** Opens on this muscle's exercises only, with a chip that lifts it. */
   muscle?: string
+  /** The day or workout it picks for, where the page or the title does not tell two apart. */
+  place?: string
   /** What How to's foot button says: what a pick from it does. */
   howToAction?: string
+  /** A workout is running: with the free own exercises used up this says so, and does not lead away to Pro. */
+  duringWorkout?: boolean
   /** Given where several can be added at once: each row gets a round button, and one at the foot adds them. */
   onSelectMany?: (exercises: Exercise[]) => void
 }
@@ -59,9 +79,10 @@ const RowSeparator = memo(function RowSeparator() {
 // back to the form without a store detour, hence Modal).
 
 // "Create <query>": first row of the list, so it is one tap away with results on screen or none.
-const CreateRow = memo(function CreateRow({ name, onPress }: { name: string; onPress: () => void }) {
+const CreateRow = memo(function CreateRow({ name, onPress, full }: { name: string; onPress: () => void; full?: number }) {
   const { t } = useTranslation()
   const { accent } = useTheme()
+  if (full) return <AppText variant="caption" color="secondary" accessibilityLiveRegion="polite" className="mb-2 px-1 py-2">{t('exercises.custom.freeUsed', { count: full })}</AppText>
   return (
     <Pressable
       accessibilityRole="button"
@@ -89,16 +110,22 @@ type ListItem = Exercise | typeof CREATE_ITEM
 const CREATE_KEY = 'create'
 const itemKey = (e: ListItem) => ('createRow' in e ? CREATE_KEY : String(e.id))
 
-export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction, onSelectMany }: Props) {
+export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction, onSelectMany, place, duringWorkout }: Props) {
+  useCover(true)
   const select = useStableCallback(onSelect)
+  const selectMany = useStableCallback((list: Exercise[]) => onSelectMany?.(list))
   // How to over the list; the list and the search stay as they were behind it.
   const [looking, setLooking] = useState<Exercise | null>(null)
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
-  const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const path = usePathname()
+  const from = [path, title, muscle, place].join('|')
+  const [held] = useState(() => (leftOff?.from === from && Date.now() - leftOff.at < LEFT_OFF_MS ? leftOff : null))
+  useEffect(() => { leave(null) }, [])
+  const [query, setQuery] = useState(held?.query ?? '')
+  const [debouncedQuery, setDebouncedQuery] = useState(query)
   // The same filters as Train's exercises; a swap opens on the muscle it is for.
-  const [filters, setFilters] = useState<FilterValues>(() => ({ ...emptyFilters(browseGroups({ includeMine: true })), muscle: muscle ?? null }))
+  const [filters, setFilters] = useState<FilterValues>(() => held?.filters ?? ({ ...emptyFilters(browseGroups({ includeMine: true })), muscle: muscle ?? null }))
   const { muscle: only, equipment, show } = filters
   const [sheetOpen, setSheetOpen] = useState(false)
   const change = (key: string, value: string | null) => setFilters((f) => setFilter(f, key, value))
@@ -108,7 +135,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const plates = usePlates()
   const doneOf = useDone()
   // Taken several at a time, in the order ticked.
-  const [ticked, setTicked] = useState<Exercise[]>([])
+  const [ticked, setTicked] = useState<Exercise[]>(() => (held?.ticked ?? []).filter((e) => !selectedIds.includes(e.id)))
   const tick = useStableCallback((e: Exercise) => setTicked((list) => (list.some((x) => x.id === e.id) ? list.filter((x) => x.id !== e.id) : [...list, e])))
   // With some ticked a tap on a row is one more of them; with none it is the pick, at once.
   const several = ticked.length > 0
@@ -175,16 +202,29 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const catalogExact = showCreate && settled && mineExact === 0 ? leadingExact(available) : 0
   const createInHeader = showCreate && mineExact === 0 && catalogExact === 0
   // The create page lives in the tab the picker was opened from, so Back stays in that stack.
-  const base = usePathname().startsWith('/programs') ? '/programs' : '/workouts'
+  const base = path.startsWith('/programs') ? '/programs' : '/workouts'
   // The picker is an RN Modal and must be gone before the route changes, or the page would open
   // underneath it. What the caller does with the created exercise is parked with the request
   // and run by the page on save, exactly as for a pick.
-  const openCreate = useCallback(() => {
-    const request = requestExerciseCreate(select)
+  const gate = useExerciseGate()
+  const [full, setFull] = useState(false)
+  const freeOnes = useSentLimits().exercises
+  const openCreate = useCallback(() => gate(() => {
+    const request = requestExerciseCreate((made) => {
+      leave(null)
+      if (ticked.length) selectMany([...ticked, made])
+      else select(made)
+    })
+    leave({ from, at: Date.now(), query, filters, ticked })
     onClose()
     router.push({ pathname: `${base}/exercise/new`, params: { name: createName, request } } as unknown as Href)
-  }, [select, onClose, base, createName])
-  const createRow = useMemo(() => showCreate ? <CreateRow name={createName} onPress={openCreate} /> : null, [showCreate, createName, openCreate])
+  }, () => {
+    if (duringWorkout) { setFull(true); return }
+    leave({ from, at: Date.now(), query, filters, ticked })
+    onClose()
+    openPro('exercises')
+  }), [gate, duringWorkout, select, selectMany, onClose, base, createName, from, query, filters, ticked])
+  const createRow = useMemo(() => showCreate ? <CreateRow name={createName} onPress={openCreate} full={full ? freeOnes : undefined} /> : null, [showCreate, createName, openCreate, full, freeOnes])
   // Yours that are listed above are not listed again.
   const rest = useMemo(() => (myRows.length ? available.filter((e) => !myRows.some((m) => m.id === e.id)) : available), [available, myRows])
   const listData = useMemo<ListItem[]>(
@@ -248,7 +288,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
             accessibilityLabel={`${muscleChipLabel(only)}. ${t('exercises.picker.allMuscles')}`}
             className="mb-2 ml-5 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-surface-border bg-surface-muted px-4 active:opacity-70"
           >
-            <AppText variant="bodySemibold" className="capitalize">{muscleChipLabel(only)}</AppText>
+            <AppText variant="bodySemibold">{sentenceCase(muscleChipLabel(only))}</AppText>
             <X size={16} color={colors.txMuted} />
           </Pressable>
         ) : null}

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
+import { clampValue, distanceUnitLabel, formatDuration, formatNumber, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField } from '../../ui'
-import { decimalMark } from '../../ui/numberRule'
+import { inMark } from '../../ui/numberRule'
 import { NO_KEYBOARD } from '../../ui/Pad'
-import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
+import { startOver, useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
 import { Timer, TimerOff } from '../../ui/icons'
 import { HIDDEN } from '../../ui/hidden'
 import { NO_INPUT_OUTLINE, WEB_BUTTON } from '../../ui/interaction'
@@ -37,11 +37,13 @@ const PEEK = GYM_MOMENT.hop.up - (SIZE * (1 - GYM_MOMENT.hop.scale)) / 2
 // A press is one step; holding runs, in double steps after a dozen. onPress and onLongPress rather
 // than the touch going down, so a scroll that starts on a grip changes nothing and a screen
 // reader's activation is a press like any other.
-function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
+function Grip({ label, value, x, y, tall, up, wide, onStep, onHold }: {
   label: string
   /** The number it changes, as a screen reader says it. */
   value: string
   x: number; y: number; tall: boolean; up: boolean
+  /** As wide as it has to be in the plate's own measure to be 44 on a small plate. */
+  wide: number
   onStep: (big: number) => void
   /** A held grip starts and stops running. */
   onHold?: (on: boolean) => void
@@ -79,7 +81,8 @@ function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
       // the two grips there.
       accessibilityValue={{ text: value }}
       className="items-center justify-center rounded-[36px] active:bg-white/20"
-      style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
+      // Wider outwards only, away from the number, with the sign where it was.
+      style={{ position: 'absolute', left: up ? x - 37 : x + 37 - wide, top: y - h / 2, width: wide, height: h, paddingLeft: up ? 0 : wide - 74, paddingRight: up ? wide - 74 : 0 }}
     >
       <Image source={up ? SIGN.plus : SIGN.minus} fadeDuration={0} style={{ width: SIGN_SIZE, height: SIGN_SIZE }} />
     </Pressable>
@@ -102,9 +105,11 @@ const POCKET_EDGE = 8 + 3
 // `taken`: room that is not the number's. Our own keys draw the number inside the pocket, which
 // is there (unseen) before it is typed in too; a number sized for the whole room was cut off on
 // a phone ("176.4" stood as "17…").
-const numberSize = (text: string, one: boolean, lower: boolean, taken = 0) => {
+export const numberSize = (text: string, one: boolean, lower: boolean, taken = 0) => {
   const { left, most } = place(one, lower)
-  const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.28 : 0.56), 0)
+  // The display face's tabular digits are 0.59 em wide and its separators 0.3: a guess under
+  // that cut the last digit of "182,5" off.
+  const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.31 : 0.6), 0)
   return Math.min(most, Math.floor((SIZE - left * 2 - taken) / Math.max(1, ems)))
 }
 
@@ -149,9 +154,9 @@ function DrawnNumber({ pad, id, field, text, value, placeholder, label, size, in
 }) {
   const at = usePadState(pad, (s) => s.at === id)
   const typed = usePadText(pad, id, value)
-  const held = (typed == null || field === 'duration' ? text : typed).replace('.', decimalMark())
+  const held = inMark(typed == null || field === 'duration' ? text : typed)
   // While typing never a 0 or a word: the planned number, or nothing.
-  const words = !at ? held || placeholder : typed === '' ? '' : held || (/\d/.test(placeholder) ? placeholder : '')
+  const words = !at ? held || inMark(placeholder) : typed === '' ? '' : held || (/\d/.test(placeholder) ? inMark(placeholder) : '')
   const real = at && typed != null ? true : !!text
   const drawn = at ? pocketed(size, words) : size
   return (
@@ -188,7 +193,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
   const at = usePadState(pad, (s) => s.at === padId)
   const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' && !unit ? '–' : field === 'weight' && added ? '+0' : '0')
   const label = t(({ weight: 'gym.labels.weight', reps: 'gym.labels.reps', distance: 'gym.labels.distance', duration: 'gym.labels.time' } as const)[field])
-  // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
+  // Typed and stored with a full stop, shown with the reader's mark; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
   const drawn = field === 'duration' && value.duration ? formatDuration(value.duration) : typed ?? (text || placeholder)
   const style = { fontSize: numberSize(drawn, one, lower), color: ink, height: 86, padding: 0, includeFontPadding: false, fontVariant: ['tabular-nums' as const] }
@@ -202,6 +207,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
     onFocus: pad ? () => pad.open(padId!) : undefined,
     onSubmit: pad ? () => pad.submit() : undefined,
     noKeyboard: !!pad && own && Platform.OS === 'web',
+    again: startOver(pad, padId),
   }
   // A web phone types on our keys into a real field: the same pocket says which.
   if (Platform.OS === 'web' && shared.noKeyboard && at) Object.assign(shared.style, { height: POCKET, marginTop: (86 - POCKET) / 2, fontSize: pocketed(style.fontSize, drawn), borderWidth: 3, borderRadius: 24, borderColor: PLATE.mark, backgroundColor: typed == null ? PLATE.typed : 'transparent' }, NO_INPUT_OUTLINE)
@@ -223,17 +229,20 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
       replaceOnType={Platform.OS === 'android'}
       onChange={(next) => {
         if (field === 'distance') setDistance(next)
-        return commitPlateNumber(field, next, unit, onType)
+        const taken = commitPlateNumber(field, next, unit, onType)
+        pad?.refuse(!taken)
+        return taken
       }}
     />
   )
 }
 
-function DurationNumber({ seconds, onChange, placeholder, placeholderColor, accessibilityLabel, style, className, inputRef, onFocus, onSubmit, noKeyboard }: {
+function DurationNumber({ seconds, onChange, placeholder, placeholderColor, accessibilityLabel, style, className, inputRef, onFocus, onSubmit, noKeyboard, again }: {
   inputRef?: (r: TextInputInstance | null) => void
   onFocus?: () => void
   onSubmit?: () => void
   noKeyboard?: boolean
+  again?: object
   seconds: number
   onChange: (s: number) => void
   placeholder: string
@@ -252,6 +261,7 @@ function DurationNumber({ seconds, onChange, placeholder, placeholderColor, acce
       placeholder={placeholder}
       placeholderTextColor={placeholderColor}
       ref={inputRef}
+      {...again}
       {...(noKeyboard ? NO_KEYBOARD : { keyboardType: 'number-pad' as const })}
       onFocus={onFocus}
       onSubmitEditing={onSubmit}
@@ -319,6 +329,8 @@ interface Props {
   onHold?: (on: boolean) => void
   /** The exercise needs no weight: what is typed is added to the body's own. */
   added?: boolean
+  /** The weight is one dumbbell's, not the two together. */
+  each?: boolean
   /** In a superset: whose plate this is, of which one, and the plate that waits behind it. */
   member?: { group: number; exIdx: number; behind: PlateColour; /** Its partner is not drawn, for as long as a number is typed. */ alone?: boolean }
 }
@@ -357,8 +369,10 @@ let lastRoom: { width: number; height: number } | undefined
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false, member }: Props) {
+export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false, each = false, member }: Props) {
   const { t } = useTranslation()
+  // Typed more than there is: the caption says how much there is.
+  const tooMuch = usePadState(useContextPad(), (s) => !!s.over && s.at === `${padRow}:weight`)
   const { still: reduced, less } = useGymMotion()
   const known = useUnitKnown()
   const window = useWindowDimensions()
@@ -381,7 +395,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   }, [landing?.n])
   const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale * press.value }] }), [scale])
 
-  const unitName = (f: SetField) => (f === 'weight' ? (added && unit && !value.weight && !targets.weight ? t('gym.plate.added', { unit }) : unit || t('common.weightName'))
+  const unitName = (f: SetField) => (f === 'weight' ? (tooMuch && unit ? t('gym.list.most', { max: formatNumber(maxWeight(unit)), unit }) : added && unit && !value.weight && !targets.weight ? t('gym.plate.added', { unit }) : each && unit ? t('gym.plate.perDumbbell', { unit }) : unit || t('common.weightName'))
     : f === 'distance' ? (unit ? distanceUnitLabel(unit) : t('gym.labels.distanceName'))
       : f === 'reps' ? t('gym.labels.repsName') : t('gym.labels.timeName'))
   const name = (f: SetField) => t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[f])
@@ -392,8 +406,10 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     const running = field === 'duration' && runningSince != null
     const top = one ? 58 : lower ? 180 : 56
     const height = one ? 220 : lower ? 128 : 124
+    // 74 of the plate's 360, and more where the plate is so small that this is under 44.
+    const wide = Math.max(74, Math.ceil(44 / scale))
     // A grip is pressed inside its row only (Android), so the row reaches out to it.
-    const left = one ? 8 : 16
+    const left = Math.min(one ? 8 : 16, (one ? GRIP_X.one : GRIP_X.two) + 37 - wide)
     const width = SIZE - left * 2
     // The middle of the grips in the picture, and the captions clear of the hub.
     const gripY = (one ? GRIP_Y.one : lower ? GRIP_Y.lower : GRIP_Y.upper) - top
@@ -402,20 +418,21 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     // pocket, and larger text grows upwards, away from it.
     const caption = one ? 216 - top : lower ? 272 - top : 52 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
     const unitText = (
-      <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
-        {unitName(field)}
+      <Text key="unit" accessibilityLiveRegion={field === 'weight' ? 'polite' : undefined} maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
+        {running && targetSeconds ? t('gym.timer.goal', { time: formatDuration(targetSeconds) }) : unitName(field)}
       </Text>
     )
     const grip = (up: boolean) => (
       <Grip
         key={up ? 'up' : 'down'}
-        value={[field === 'duration' ? formatDuration(value.duration ?? 0) : valueText(field, value, unit) || targets[field] || '0', unitName(field)].join(' ')}
+        value={[field === 'duration' ? formatDuration(value.duration ?? 0) : inMark(valueText(field, value, unit) || targets[field] || '0'), unitName(field)].join(' ')}
         onHold={onHold}
         label={t(up ? 'common.stepper.increase' : 'common.stepper.decrease', { name: name(field) })}
         x={(up ? SIZE - gripX : gripX) - left}
         y={gripY}
         tall={one}
         up={up}
+        wide={wide}
         onStep={(big) => onStep(field, (up ? 1 : -1) * big)}
       />
     )
@@ -449,7 +466,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
       colour, one, group: member?.group,
       texts: fields.map((f) => {
         const own = f === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(f, value, unit)
-        return { field: f, text: (own || targets[f] || (f === 'duration' ? '0:00' : '0')).replace('.', decimalMark()), unit: unitName(f), planned: !own }
+        return { field: f, text: inMark(own || targets[f] || (f === 'duration' ? '0:00' : '0')), unit: unitName(f), planned: !own }
       }),
     }
   })
@@ -489,7 +506,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
             accessibilityRole={WEB_BUTTON}
             accessibilityLabel={t(watch.running ? 'gym.timer.stop' : 'gym.timer.start')}
             className="flex-row items-center justify-center gap-1.5 rounded-full active:bg-white/20"
-            style={{ position: 'absolute', left: 100, width: 160, top: 296, height: 50 }}
+            style={{ position: 'absolute', left: 100, width: 160, top: one ? 262 : 284, height: 50 }}
           >
             <WatchIcon size={18} color={ink} />
             <Text maxFontSizeMultiplier={1.2} className="font-sans-bold text-sm" style={{ color: ink }}>{t(watch.running ? 'gym.timer.stop' : 'gym.timer.start')}</Text>

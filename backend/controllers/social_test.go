@@ -400,9 +400,30 @@ func TestTheDemoAccountCannotBeJoined(t *testing.T) {
 func TestExportHasTheProviders(t *testing.T) {
 	p, _ := signIns(t)
 	uid := in(t, proof(p, "apple", "s", "x@example.com"), true)
-	c, w := newContext(uid, "GET", "/x", nil)
-	th.ExportData(c)
-	got := decodeResponse(t, w)["linked_sign_ins"].([]any)
+	export := func() map[string]any {
+		c, w := newContext(uid, "GET", "/x", nil)
+		th.ExportData(c)
+		return decodeResponse(t, w)
+	}
+	// The name at the payment company, once there is one: an export makes none.
+	file := export()
+	if file["shop_id"] != nil {
+		t.Fatal(file["shop_id"])
+	}
+	if a := file["account"].(map[string]any); a["email"] != "x@example.com" || a["created_at"] == nil || a["consent_at"] != nil || len(a) != 2 {
+		t.Fatal(a)
+	}
+	if _, err := db.DB.Exec(`UPDATE users SET consent_at = '2026-01-31 09:00:00' WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if a := export()["account"].(map[string]any); a["consent_at"] != "2026-01-31T09:00:00Z" {
+		t.Fatal(a)
+	}
+	mine, err := th.s.Accounts.ShopID(context.Background(), uid)
+	if file := export(); err != nil || file["shop_id"] != mine {
+		t.Fatal(err, file["shop_id"], mine)
+	}
+	got := export()["linked_sign_ins"].([]any)
 	if len(got) != 1 {
 		t.Fatal(got)
 	}

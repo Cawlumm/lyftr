@@ -11,7 +11,7 @@ interface Props {
   say?: string
   small: boolean
   onPress: () => void
-  /** A running hold: the words are "Stop at" its time now, and say so once the target is reached. */
+  /** A running hold: the words are "Stop," and its time now, and say so once the target is reached. */
   hold?: { since: number; base?: number; target?: number }
   /** An outline: it can be pressed, but it is not what to do now. */
   quiet?: boolean

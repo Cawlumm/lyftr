@@ -14,7 +14,6 @@ interface Props {
 // this instead of a two-segment control (common iOS and workout-tracker convention).
 export function Toggle({ value, onValueChange, disabled = false, accessibilityLabel }: Props) {
   const { colors } = useTheme()
-  const thumb = value ? colors.ctaInk : '#ffffff'
   return (
     <Switch
       value={value}
@@ -25,10 +24,11 @@ export function Toggle({ value, onValueChange, disabled = false, accessibilityLa
         onValueChange(v)
       }}
       trackColor={{ false: colors.track, true: colors.cta }}
-      thumbColor={thumb}
+      // White both ways: the web's thumb is larger than its track, and a dark one was lost on a dark page.
+      thumbColor="#ffffff"
       // react-native-web draws an on thumb in activeThumbColor, not thumbColor, and defaults it
       // to Material teal.
-      {...((Platform.OS === 'web' ? { activeThumbColor: colors.ctaInk } : null) as object)}
+      {...((Platform.OS === 'web' ? { activeThumbColor: '#ffffff' } : null) as object)}
       ios_backgroundColor={colors.track}
     />
   )

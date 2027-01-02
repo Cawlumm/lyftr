@@ -7,6 +7,7 @@ import { PRESS } from '../ui/interaction'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { X } from '../ui/icons'
 import { linkProps } from '../ui/link'
+import { popupShown } from '../../lib/asked'
 import { client, useServerInfo } from '../../lib/lyftr'
 import { storage } from '../../lib/storage'
 
@@ -52,7 +53,7 @@ export function useYearReviewBanner(): YearReviewBannerState {
   // canShow: the server offers it and it was not dismissed. The count is asked for as soon as
   // that is not ruled out, so an /info still in flight does not delay it (on a slow link the
   // two used to go out seconds apart); a server that says no is never asked.
-  const canShow = yearReview(info) && dismissed === false
+  const canShow = yearReview(info) && dismissed === false && !popupShown()
   const mayShow = (info === null || yearReview(info)) && dismissed === false
   useEffect(() => {
     if (!mayShow) return

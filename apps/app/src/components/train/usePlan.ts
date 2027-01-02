@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { uiMessage, type HistoryRow, type Program, type UiMessage } from '@lyftr/shared'
 import { client, useBests, useSettingsStore } from '../../lib/lyftr'
+import { useOnNewDay } from '../../lib/newDay'
 import { useOnReceived } from '../../lib/received'
 import { readHistory } from '../../lib/historyRows'
 
@@ -39,6 +40,7 @@ export function usePlan() {
     void load()
   }, [load, syncBests]))
   useOnReceived(load)
+  useOnNewDay(load)
 
   const replace = useCallback((program: Program) => setPrograms((ps) => (ps ?? []).map((p) => (p.id === program.id ? program : p))), [])
 

@@ -1,4 +1,4 @@
-import { AccessibilityInfo, TextInput } from 'react-native'
+import { AccessibilityInfo, Platform, TextInput } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
@@ -151,7 +151,7 @@ describe('top bar', () => {
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     // The set's rows, the exercise's, then the workout's; what is on the screen already is not said again.
-    const labels = ['Warm-up set', 'Effort (RPE)', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
+    const labels = ['Make this set a warm-up', 'Effort (RPE)', 'Remove set', 'Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
     for (const l of ['All exercises', 'Add set', 'Set options']) expect(screen.queryByText(l)).toBeNull()
     expect(screen.getAllByTestId('action-group')).toHaveLength(3)
@@ -298,7 +298,7 @@ describe('top bar', () => {
     const names = () => useWorkoutSession.getState().session!.exercises[0].sets.length
     expect(screen.queryByLabelText('Options, Set 2, Bench Press')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    expect(screen.getByText('Warm-up set')).toBeTruthy()
+    expect(screen.getByText('Make this set a warm-up')).toBeTruthy()
     expect(screen.getByText('Remove set')).toBeTruthy()
     await fireEvent.press(screen.getByText('Effort (RPE)'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
@@ -374,7 +374,7 @@ describe('a workout left open', () => {
   it('forgets the old end once the person goes on', async () => {
     stale(true)
     const spy = await finish()
-    await fireEvent.press(screen.getByText('Go on training'))
+    await fireEvent.press(screen.getByText('Keep training'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     await fireEvent.press(screen.getByLabelText('Finish'))
     expect(screen.queryByTestId('finish-left-open')).toBeNull()
@@ -528,7 +528,10 @@ describe('supersets', () => {
   })
 })
 
+// The catalogue's own steps are for the web alone.
 describe('exercise info instructions', () => {
+  beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'web') })
+  afterEach(() => jest.restoreAllMocks())
   const showInfo = (exercise: Partial<ActiveSession['exercises'][0]['exercise']>) => {
     const s = session()
     s.exercises[0].exercise = { ...s.exercises[0].exercise, ...exercise }
@@ -587,7 +590,7 @@ describe('tracking types in gym mode', () => {
     expect(useWorkoutSession.getState().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
     await act(async () => { jest.advanceTimersByTime(65_000) })
     expect(screen.getByTestId('gym-running-clock').props.children).toBe('1:05')
-    await fireEvent.press(screen.getByText('Stop at 1:05'))
+    await fireEvent.press(screen.getByText('Stop, 1:05'))
     const set = useWorkoutSession.getState().session!.exercises[0].sets[0]
     expect([set.duration, set.completed, set.timer_started_at]).toEqual([65, true, undefined])
     await view.unmount()

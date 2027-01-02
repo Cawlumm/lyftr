@@ -1,15 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { AccessibilityInfo } from 'react-native'
 
-jest.mock('react-native-body-highlighter', () => {
+jest.mock('../figures/ExerciseFigure', () => {
   const { Pressable, View } = require('react-native')
   return {
-    __esModule: true,
-    default: ({ side, data, onBodyPartPress }: { side: string; data: { slug: string; intensity: number }[]; onBodyPartPress: (p: { slug: string }) => void }) => (
-      <View testID={`figure-${side}`} accessibilityHint={JSON.stringify(data)}>
-        {['chest', 'upper-back', 'head'].map((slug) => (
-          <Pressable key={slug} accessibilityLabel={`${side}-${slug}`} onPress={() => onBodyPartPress({ slug })} />
-        ))}
+    ...jest.requireActual('../figures/ExerciseFigure'),
+    BodySide: ({ side, worked, onPick }: { side: string; worked: object; onPick: (muscle: string) => void }) => (
+      <View testID={`figure-${side}`} accessibilityHint={JSON.stringify(worked)}>
+        {['chest', 'lats'].map((m) => <Pressable key={m} accessibilityLabel={`${side}-${m}`} onPress={() => onPick(m)} />)}
       </View>
     ),
   }
@@ -28,26 +26,19 @@ const groups = [
 const hidden = { hidden: true }
 
 describe('BodyMapPicker', () => {
-  it('a tap on a region picks the muscle it stands for; the most specific one where it stands for several', async () => {
+  it('a tap on a region picks its muscle', async () => {
     const onChange = jest.fn()
     await render(<BodyMapPicker value={null} onChange={onChange} groups={groups} />)
     await fireEvent.press(screen.getByLabelText('front-chest', hidden))
     expect(onChange).toHaveBeenLastCalledWith('chest')
-    await fireEvent.press(screen.getByLabelText('back-upper-back', hidden))
+    await fireEvent.press(screen.getByLabelText('back-lats', hidden))
     expect(onChange).toHaveBeenLastCalledWith('lats')
-  })
-
-  it('a region that is not a muscle picks nothing', async () => {
-    const onChange = jest.fn()
-    await render(<BodyMapPicker value={null} onChange={onChange} groups={groups} />)
-    await fireEvent.press(screen.getByLabelText('front-head', hidden))
-    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('draws the main muscle brighter than the others', async () => {
     await render(<BodyMapPicker value="chest" secondary={['calves']} onChange={jest.fn()} groups={groups} />)
     const data = JSON.parse(screen.getByTestId('figure-front', hidden).props.accessibilityHint)
-    expect(data).toEqual(expect.arrayContaining([{ slug: 'chest', intensity: 2 }, { slug: 'calves', intensity: 1 }]))
+    expect(data).toEqual({ main: ['chest'], also: ['calves'] })
     expect(screen.getByText('Chest')).toBeTruthy()
   })
 
@@ -87,7 +78,7 @@ describe('BodyMapPicker', () => {
       await fireEvent.press(screen.getByLabelText('front-chest', hidden))
       expect(onChange).toHaveBeenLastCalledWith(['chest'])
       await rerender(<BodyMapPicker mode="multi" value={['chest']} main="calves" onChange={onChange} groups={groups} />)
-      await fireEvent.press(screen.getByLabelText('back-upper-back', hidden))
+      await fireEvent.press(screen.getByLabelText('back-lats', hidden))
       expect(onChange).toHaveBeenLastCalledWith(['chest', 'lats'])
       await fireEvent.press(screen.getByLabelText('front-chest', hidden))
       expect(onChange).toHaveBeenLastCalledWith([])
@@ -98,7 +89,7 @@ describe('BodyMapPicker', () => {
       const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})
       await render(<BodyMapPicker mode="multi" value={['lats']} main="chest" onChange={onChange} groups={groups} />)
       const data = JSON.parse(screen.getByTestId('figure-front', hidden).props.accessibilityHint)
-      expect(data).toEqual(expect.arrayContaining([{ slug: 'chest', intensity: 2 }, { slug: 'upper-back', intensity: 1 }]))
+      expect(data).toEqual({ main: ['chest'], also: ['lats'] })
       expect(screen.getByText('Main muscle: Chest')).toBeTruthy()
       await fireEvent.press(screen.getByLabelText('front-chest', hidden))
       expect(onChange).not.toHaveBeenCalled()
@@ -120,7 +111,7 @@ describe('BodyMapPicker', () => {
       expect(screen.getByText('1 picked, the most there can be. Remove one to add another.')).toBeTruthy()
       await fireEvent.press(screen.getByLabelText('front-chest', hidden))
       expect(onChange).not.toHaveBeenCalled()
-      await fireEvent.press(screen.getByLabelText('back-upper-back', hidden))
+      await fireEvent.press(screen.getByLabelText('back-lats', hidden))
       expect(onChange).toHaveBeenLastCalledWith([])
     })
 

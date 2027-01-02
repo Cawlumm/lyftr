@@ -65,6 +65,15 @@ describe('cloudServerUrl', () => {
     expect(cloudServerUrl('http://localhost:3000')).toBe('http://localhost:3000')
   })
 
+  it('takes http to a Tailscale address only where asked to', () => {
+    const laptop = 'http://100.101.102.103:3010'
+    expect(cloudServerUrl(laptop)).toBe('')
+    expect(cloudServerUrl(laptop, { tailnet: true })).toBe(laptop)
+    for (const other of ['http://100.63.0.1:3010', 'http://100.128.0.1:3010', 'http://192.168.1.10:3000', 'http://100.101.102.103.example:80']) {
+      expect(cloudServerUrl(other, { tailnet: true })).toBe('')
+    }
+  })
+
   it('garbage -> empty', () => {
     expect(cloudServerUrl('cloud.lyftr.app')).toBe('')
     expect(cloudServerUrl('ftp://x')).toBe('')

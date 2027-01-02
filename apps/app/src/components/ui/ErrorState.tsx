@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Image, View } from 'react-native'
-import { BRAND_IMAGES } from './brand'
+import { View } from 'react-native'
+import { Mascot, type Play } from '../mascot/Mascot'
 import { useTranslation } from '@lyftr/shared'
 import { semanticInk } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
@@ -34,6 +34,8 @@ interface Props {
   secondary?: ReactNode
 }
 
+const SQUEEZE: Play = { move: 'squeeze', key: 'retry' }
+
 export function ErrorState({
   title,
   message,
@@ -62,7 +64,7 @@ export function ErrorState({
       className={`items-center justify-center px-6 ${page ? 'flex-1 py-16 gap-3' : 'py-10 gap-2.5'}`}
     >
       {page ? (
-        <Image source={BRAND_IMAGES.mascotPlug} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
+        <Mascot pose="mascotPlug" size={170} play={retrying ? SQUEEZE : null} />
       ) : (
         <BarbellBroken size={44} color={ink} />
       )}

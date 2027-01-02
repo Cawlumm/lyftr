@@ -564,3 +564,31 @@ alone('with a provider', () => {
     expect(a.state().session).toBe('none')
   })
 })
+
+// The built server has no shop to open.
+;(process.env.LYFTR_API ? it.skip : it)('gets a shop_id for a session from before the shop opened, and stays in the same session', async () => {
+  const a = await phoneAt()
+  await a.account.askGrant()
+  expect(a.state().grant).toBeNull()
+  await a.account.register(email(), PASSWORD)
+  const [renewals, token] = [server.renewals(), a.kept.get('phone_refresh_token')]
+  try {
+    // Nothing yet, a gate's page, no network: what is there stays.
+    for (const say of [() => server.grant({}), () => server.grant(null), () => server.down()]) {
+      await say()
+      await a.account.askGrant()
+      expect(a.state()).toMatchObject({ session: 'in', grant: {} })
+    }
+    await server.up()
+    server.grant({ shop_id: 'SHOP-A', free_limits: { programs: 3 } })
+    await a.account.askGrant()
+    expect(a.state().grant).toEqual({ shop_id: 'SHOP-A', free_limits: { programs: 3 } })
+    expect([server.renewals(), a.kept.get('phone_refresh_token')]).toEqual([renewals, token])
+    expect((await phoneAt(a.path, a.kept)).state().grant).toEqual({ shop_id: 'SHOP-A', free_limits: { programs: 3 } })
+    // An answer that comes after the sign-out is nobody's.
+    const late = a.account.askGrant()
+    await a.account.signOut()
+    await late
+    expect(a.state().grant).toBeNull()
+  } finally { server.grant({}) }
+})

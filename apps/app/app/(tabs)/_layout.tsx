@@ -3,8 +3,11 @@ import { Tabs } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../src/theme/useTheme'
 import { Sidebar } from '../../src/components/shell/Sidebar'
+import { MascotPeek } from '../../src/components/mascot'
+import { PageLoad } from '../../src/components/shell/PageLoad'
 import { TabBar, useBarPlacement } from '../../src/components/shell/TabBar'
 import { TabBarInsetContext } from '../../src/components/shell/barLayout'
+import { FirstPage } from '../../src/lib/opening'
 import { tabPressListener, tabRouterOverride } from '../../src/lib/tabStacks'
 
 export default function TabsLayout() {
@@ -19,6 +22,8 @@ export default function TabsLayout() {
         // Cross-tab links, tab switches and re-taps: the rule lives in lib/tabStacks.
         UNSTABLE_router={tabRouterOverride}
         screenListeners={tabPressListener}
+        // Home says itself when it is drawn.
+        screenLayout={({ route, children }) => <FirstPage wait={route.name === 'index'}><PageLoad>{children}</PageLoad></FirstPage>}
         // A tab switch is a browser history entry on the web, as a link click is on any site, so
         // Back and Forward walk between tabs. The default only pushes the first switch away from
         // Home and replaces after that. Native keeps the default (Android's back button).
@@ -41,6 +46,7 @@ export default function TabsLayout() {
         {/* Behind the picture on Home and in the sidebar's user menu: a route with no button. */}
         <Tabs.Screen name="settings" />
       </Tabs>
+      <MascotPeek bottom={placement.inset + 8} />
     </TabBarInsetContext.Provider>
   )
 }

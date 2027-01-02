@@ -3,12 +3,15 @@
 // they are kept (docs/guides/phone.md).
 import './marker'
 import type { Phone } from '../backend'
-import { addDays } from '../utils/dateUtils'
+import { addDays, dateToDay } from '../utils/dateUtils'
 import { changedNumber, plannedNumber, plannedNumberUid, type PlannedNumber } from '../utils/trainingWeeks'
 import { weekStartOf } from '../utils/weekPlan'
 import type { PhoneContext } from './context'
 import { refusal } from './errors'
+import type { StoredProgram } from './documents'
+import { exerciseBook } from './exercises'
 import { isDay } from './limits'
+import { changesHeld, saveChanges, withChanged } from './weekChange'
 import type { Reader, Writer } from './store'
 
 /** `day` is the Monday. */
@@ -65,7 +68,7 @@ export function weeksApi(ctx: PhoneContext): Phone['weeks'] {
   }
   return {
     held: () => ctx.read(async (tx) => ({
-      numbers: await numbersHeld(tx),
+      numbers: await withChanged(tx, await numbersHeld(tx), (await tx.list<{ days_per_week?: number }>('settings'))[0]?.body.days_per_week, dateToDay(ctx.now())),
       pauses: (await tx.list<PauseDoc>('pause')).map((d) => ({ uid: d.uid, from: d.day!, ...(d.body.to != null && { to: d.body.to }) })),
     })),
     savePause: async ({ uid, from, to = null }) => {
@@ -75,6 +78,14 @@ export function weeksApi(ctx: PhoneContext): Phone['weeks'] {
         return (await tx.put<PauseDoc>({ kind: 'pause', uid, day: from, body: { to } })).uid
       })
     },
+    changes: () => ctx.read(async (tx) => changesHeld(tx, await exerciseBook(ctx, tx))),
+    saveChanges: (programId, changes) => ctx.write(async (tx) => {
+      const program = await tx.byNumber<StoredProgram>('program', programId)
+      if (!program) throw refusal('PROGRAM_NOT_FOUND')
+      const book = await exerciseBook(ctx, tx)
+      await saveChanges(tx, book, program, changes)
+      return changesHeld(tx, book)
+    }),
     removePause: (uid) => ctx.write(async (tx) => { await tx.delete((await found(tx, uid)).uid) }),
   }
 }

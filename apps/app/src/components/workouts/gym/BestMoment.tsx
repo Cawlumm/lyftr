@@ -6,6 +6,7 @@ import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
 import { GYM_MOMENT } from '../../../theme/lyftrMotion'
 import { FACE } from './art'
+import { BestBuddy } from './BestBuddy'
 
 const M = GYM_MOMENT.best
 const SIZE = 360
@@ -66,6 +67,7 @@ export function BestMoment({ best, less, onDone }: { best: Best; less: boolean; 
       className="items-center justify-center"
       style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
     >
+      {less ? null : <BestBuddy />}
       <Animated.View style={[{ width: SIZE, height: SIZE, position: 'absolute' }, style]}>
         {less ? null : Array.from({ length: M.threads }, (_, n) => <Thread key={n} n={n} />)}
         <Pressable onPress={onDone} accessible={false} className="bg-surface-base" style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2 }}>

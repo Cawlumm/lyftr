@@ -19,6 +19,7 @@ import { MASCOT_LIGHT, MASCOT_SHADOW } from '../ui/objects/hues'
 import { AppText } from '../ui/Typography'
 import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
+import { Mascot } from '../mascot'
 import { useMascotHome, useMascotStage } from './MascotStage'
 import { useBuddyJump } from './useBuddyJump'
 import { DemoButton } from './DemoButton'
@@ -64,7 +65,7 @@ function HeroBuddy({ size, floor, isDark, arrives, wide, entrance }: { size: num
       <View pointerEvents="none" style={{ position: 'absolute', left: -size, top: -size, width: size * 3, height: size + floor, overflow: 'hidden', opacity: playing ? 0 : 1 }}>
         <Animated.View style={[{ position: 'absolute', left: size, top: size, width: size, height: size, transformOrigin: feet }, jump.body]}>
           <Animated.View style={home.style}>
-            <Image testID="welcome-buddy-picture" source={BRAND_IMAGES.mascotBuddy} onLoad={jump.onLoad} fadeDuration={0} style={{ width: size, height: size }} resizeMode="contain" />
+            <Mascot testID="welcome-buddy-picture" pose="mascotBuddy" size={size} onLoad={jump.onLoad} />
           </Animated.View>
         </Animated.View>
       </View>

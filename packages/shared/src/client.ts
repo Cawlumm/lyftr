@@ -1,7 +1,9 @@
 import axios, { AxiosInstance } from 'axios'
+import type { KeptDoc } from './pro/goals/kept'
 import * as types from './types'
 import { StorageAdapter, STORAGE_KEYS } from './storage'
 import { normalizeServerUrl } from './utils/serverUrl'
+import { underWay } from './utils/underWay'
 import { networkFailureMessage, type MessageDetail } from './utils/networkError'
 import {
   exercisePage, stampFood, stampWeight, stampWorkout, stampWorkoutInfo,
@@ -24,6 +26,8 @@ export interface ServerInfo {
   // Optional: a backend older than the REGISTRATION feature omits it. Read it through
   // registrationOpen() so "absent" means open rather than closed.
   registration_open?: boolean
+  /** Only from the hosted service: it sells no Pro for now. Absent says nothing. */
+  shop_closed?: boolean
   // Optional, and the opposite polarity to the field above: read through demoMode() so
   // "absent" means no demo account. Guessing wrong here shows a sign-in button that 401s,
   // whereas guessing wrong on registration only hides a link that would have worked.
@@ -44,6 +48,8 @@ export interface ServerInfo {
   custom_exercises?: boolean
   // Optional: read through customExercisePhotos(); only an explicit true offers photo upload.
   custom_exercise_photos?: boolean
+  // The hosted service keeps photos for the phones of an account (phone/photos.ts).
+  phone_photos?: boolean
   // Optional: read through customExerciseMerge(); only an explicit false takes merging away.
   custom_exercise_merge?: boolean
   // Optional: a backend older than exercise history v2 omits it and has no summary/progress
@@ -324,6 +330,9 @@ export function createClient(
     // Called after a request the server answered with success, at most once per
     // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
     onReachable?: () => void
+    // Called with what came with a session that this client renewed by itself or for a new password or
+    // address. A sign-in's answer goes to whoever asked for it.
+    onSession?: (grant: types.Grant) => void
     // Called after the server accepted a change to the logged workouts: saved, edited, deleted,
     // imported or moved by an exercise merge. An edit or delete names its workout.
     onHistoryChanged?: (workoutId?: number) => void
@@ -393,11 +402,12 @@ export function createClient(
     if (res.data.data.refresh_token) {
       await storage.set(STORAGE_KEYS.refresh, res.data.data.refresh_token)
     }
+    opts.onSession?.(res.data.data)
     return newToken
   }
 
   const refreshOnce = (): Promise<string> => {
-    refreshInFlight ??= refreshSession().finally(() => { refreshInFlight = null })
+    refreshInFlight ??= underWay(refreshSession()).finally(() => { refreshInFlight = null })
     return refreshInFlight
   }
 
@@ -555,6 +565,8 @@ export function createClient(
     deleteAccount: (proof: string | types.AccountProof) =>
       api.delete<{ data?: { deleted?: boolean; apple_revoked?: boolean } }>('/me', { data: typeof proof === 'string' ? { current_password: proof } : proof }).then((r) => r.data?.data ?? {}),
     signInMethods: () => api.get<{ data: types.SignInMethods }>('/me/sign-in').then(unwrap),
+    // What comes with a session, without a new one.
+    grant: () => api.get<{ data: types.Grant }>('/me/grant').then(unwrap),
     // Persisting the returned pair is not optional, for either of these. The change bumps
     // the account's token version, which invalidates every token minted before it, this
     // device's included, so skipping this would sign the user out of the very session that
@@ -565,6 +577,7 @@ export function createClient(
       const { token, refresh_token, user } = res.data.data
       await storage.set(STORAGE_KEYS.access, token)
       await storage.set(STORAGE_KEYS.refresh, refresh_token)
+      opts.onSession?.(res.data.data)
       return user
     },
     changePassword: async (data: types.ChangePasswordRequest) => {
@@ -572,6 +585,7 @@ export function createClient(
       const pair = res.data.data
       await storage.set(STORAGE_KEYS.access, pair.token)
       await storage.set(STORAGE_KEYS.refresh, pair.refresh_token)
+      opts.onSession?.(pair)
     },
   }
 
@@ -710,7 +724,8 @@ export function createClient(
     deletePhoto: (id: number) => api.delete<{ data: types.Exercise }>(`/exercises/${id}/photo`).then(unwrap),
     // The route needs the bearer token, so an <Image uri> cannot fetch it; the caller turns the Blob
     // into a data URI. photoId is the cache buster: it changes whenever the picture does.
-    photo: (id: number, size: 'thumb' | 'full', photoId: string) =>
+    // On the phone the answer is the address of its own file.
+    photo: (id: number, size: 'thumb' | 'full', photoId: string): Promise<Blob | string> =>
       api.get<Blob>(`/exercises/${id}/photo`, { params: { size, v: photoId }, responseType: 'blob' }).then((r) => r.data),
     getPRs: (id: number) => api.get<{ data: types.PersonalRecord }>(`/exercises/${id}/prs`).then(unwrap),
     getHistory: (id: number, limit = EXERCISE_HISTORY_LIMIT) => api.get<{ data: types.ExerciseHistoryPoint[] }>(`/exercises/${id}/history`, { params: { limit } }).then(unwrap),
@@ -816,9 +831,17 @@ export function createClient(
     delete: (id: number): Promise<unknown> => api.delete(`/food/saved/${id}`),
   }
 
+  // What Pro keeps with the account, stored unread. An older server has no such page and answers 404.
+  const keptAPI = {
+    list: (kind: KeptDoc['kind']) => api.get<{ data: KeptDoc[] }>('/kept', { params: { kind } }).then(unwrap),
+    /** `ignored`: the documents a later write stands over, which were not taken. */
+    put: (documents: KeptDoc[]) => api.put<{ data: { ignored?: string[] } }>('/kept', { documents }).then(unwrap),
+  }
+
   return {
     api,
     authAPI,
+    keptAPI,
     userAPI,
     exportAPI,
     importAPI,

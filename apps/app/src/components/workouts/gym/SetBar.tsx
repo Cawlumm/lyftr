@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Image, Platform, Pressable, Text, View, type ViewStyle } from 'react-native'
+import { Image, Platform, Pressable, Text, View, useWindowDimensions, type ViewStyle } from 'react-native'
 import Svg, { Ellipse } from 'react-native-svg'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type AnimatedStyle } from 'react-native-reanimated'
 import { groupOf, removableSet, setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
@@ -163,7 +163,10 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const { isDark, accent } = useTheme()
   const { reduced } = useMotion()
   const ink = PLATE[isDark ? 'dark' : 'light']
-  const [width, setWidth] = useState(360)
+  // Never wider than the window: on the web a bar that was first the closed one is not measured.
+  const { width: page } = useWindowDimensions()
+  const [measured, setWidth] = useState(360)
+  const width = Math.min(measured, page)
   const steps = barSteps(rows, exIdx)
   const at = current ? steps.findIndex((s) => stepKey(s) === stepKey(current)) : -1
   const size = sizes(small)
@@ -231,7 +234,8 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     const first = START + 12 * k
     const end = first + (steps.length - 1) * gap + w + 8 * k
     return (
-      <View testID="gym-set-bar" className="flex-row items-center" style={{ minHeight: height, marginHorizontal: -20, marginTop: 8, paddingRight: 8 }}>
+      // Keyed apart from the open bar, so that one is measured when it takes this one's place.
+      <View key="closed" testID="gym-set-bar" className="flex-row items-center" style={{ minHeight: height, marginHorizontal: -20, marginTop: 8, paddingRight: 8 }}>
         <Pressable
           testID="gym-bar-closed"
           onPress={closed.onOpen}
@@ -324,6 +328,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
 
   return (
     <View
+      key="open"
       testID="gym-set-bar"
       role="group"
       accessibilityLabel={t('gym.labels.sets')}

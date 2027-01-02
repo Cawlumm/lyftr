@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { foodInstant, portionOf, type FoodLog, type FoodMeal, type FoodPortion } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 import { saveFoodLog } from './saveLog'
+import { peekFood } from '../components/mascot/peek'
 import { haptic } from './haptics'
 
 // Every "add at once" goes through here, and says what it did where the day is shown, with Undo.
@@ -76,6 +77,7 @@ interface Options {
 /** One food written down, said by nobody: the caller says what it did. */
 export async function keepFood(food: FoodPortion, { meal, day, own, replaces }: Options) {
   const saved = await saveFoodLog({ food: { ...portionOf(food), ...(own ? { own: true } : {}) }, meal, day, replaces })
+  peekFood(day)
   if (saved.status === 'queued') {
     return { queued: true, undo: () => withdraw(saved.clientId) }
   }

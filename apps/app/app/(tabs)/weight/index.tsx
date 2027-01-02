@@ -36,11 +36,15 @@ import { client, useAuthStore, useServerStore, useSettingsStore } from '../../..
 import { useTheme } from '../../../src/theme/useTheme'
 import { useLogUploads } from '../../../src/lib/pendingUploads'
 import { useQueuedWords } from '../../../src/lib/onPhone'
+import { useOnNewDay } from '../../../src/lib/newDay'
+import { openPro, useFree } from '../../../src/shop/free'
 import { useOnReceived } from '../../../src/lib/received'
 
 const RANGES = ['month', 'quarter', 'year', 'all'] as const
 type Range = typeof RANGES[number]
 const RANGE_DAYS: Record<Range, number | null> = { month: 30, quarter: 90, year: 365, all: null }
+// The same as months, which the free limit is told in.
+const RANGE_MONTHS: Record<Range, number | null> = { month: 1, quarter: 3, year: 12, all: null }
 // The server's largest page of weigh-ins.
 const SERIES_PAGE = 1000
 
@@ -96,7 +100,10 @@ export default function Weight() {
   // The trend's own read: the range asked for and the six days before it, so its first average is
   // a week's too. `range` says which question the series answers: a failed read keeps the series
   // of the same range, and never shows another range's under this one.
-  const [range, setRange] = useState<Range>('quarter')
+  const { reaches } = useFree()
+  const toPro = () => openPro('chart')
+  const [picked, setRange] = useState<Range>('quarter')
+  const range = reaches(RANGE_MONTHS[picked]) ? picked : 'month'
   const [series, setSeries] = useState<{ range: Range; logs: WeightLog[] } | null>(null)
   const [seriesFailed, setSeriesFailed] = useState(false)
   const request = useRef(0)
@@ -156,6 +163,7 @@ export default function Weight() {
     refreshAll()
   }, [refreshAll]))
   useOnReceived(refreshAll)
+  useOnNewDay(refreshAll)
 
   // What was last weighed: what waits on this phone comes before what the server holds.
   const pending = merged.pending.some((e) => e.state === 'pending')
@@ -304,7 +312,7 @@ export default function Weight() {
   const rule = numberRule('bodyweight', { unit, recent })
   const top = (
     <View className="gap-1">
-      {lost ? null : empty ? <FirstWeighIn /> : today && !refused ? (
+      {lost ? null : empty ? <FirstWeighIn short={short} /> : today && !refused ? (
         <SaidWeight
           log={today}
           unit={shown}
@@ -365,7 +373,7 @@ export default function Weight() {
       ) : null}
       {rows.length > 1 ? (
         <View className="mt-3 gap-3">
-          <SegmentedControl options={RANGES.map((value) => ({ value, label: value === 'quarter' && narrow ? t('weight.page.quarterShort') : t(`weight.page.range.${value}`) }))} value={range} onChange={setRange} />
+          <SegmentedControl options={RANGES.map((value) => ({ value, label: value === 'quarter' && narrow ? t('weight.page.quarterShort') : t(`weight.page.range.${value}`), pro: !reaches(RANGE_MONTHS[value]) }))} value={range} onChange={setRange} onPro={toPro} />
           {known && inRange.length > 1 ? <WeightTrio values={inRange} unit={shown} /> : null}
         </View>
       ) : null}

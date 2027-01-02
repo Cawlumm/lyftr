@@ -20,3 +20,11 @@ it('no two files are told apart by capital letters only', () => {
   })
   expect(clashes).toEqual([])
 })
+
+// Metro tries one ending after the other, .web.ts and .ts before .web.tsx: beside X.ts the browser never gets X.web.tsx.
+it('a file for the web has the same ending as the one it stands in for', () => {
+  const files = ['app', 'src'].flatMap((dir) => (readdirSync(join(root, dir), { recursive: true }) as string[]).map((f) => join(dir, f)))
+  const twins = files.filter((f) => /\.web\.tsx$/.test(f) && files.includes(f.replace(/\.web\.tsx$/, '.ts')))
+  expect(files.some((f) => f.endsWith('.web.tsx'))).toBe(true)
+  expect(twins).toEqual([])
+})

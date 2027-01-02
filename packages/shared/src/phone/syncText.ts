@@ -27,7 +27,7 @@ const rowsOf = (body: Body): Body[] => daysOf(body).flatMap((d) => [...d.exercis
 export function unnumbered(kind: string, body: Body): Body {
   const sets = (row: Body) => ({ ...without(row), sets: row.sets.map(without) })
   if (kind === 'workout') {
-    const { program_id: _, program_day_id: __, program_day_dropped, ...rest } = body
+    const { program_id: _, program_day_id: __, covered_day_ids: ___, program_day_dropped, ...rest } = body
     return { ...rest, ...(program_day_dropped && !body.program_day_uid && { program_day_dropped }), exercises: body.exercises.map(sets) }
   }
   if (kind === 'program') {
@@ -75,14 +75,16 @@ export function numbered(kind: string, body: Body, held: Body | null | undefined
 /** The numbers this phone has for the program and day a workout names, where they are here. A day that
  *  is gone from a program that is not says so: the workout had one. */
 export function linked(body: Body, program: Doc<any> | null | undefined): Body {
-  const { program_id: _, program_day_id: __, program_day_dropped, ...rest } = body
+  const { program_id: _, program_day_id: __, covered_day_ids: ___, program_day_dropped, ...rest } = body
   const uid = body.program_day_uid
   const kept = program_day_dropped && !uid ? { program_day_dropped } : {}
   if (!program || program.kind !== 'program') return { ...rest, ...kept }
   // A workout keeps the number of a deleted program, as on the server, and loses the day.
   if (program.deleted_at) return { ...rest, ...kept, program_id: program.n }
-  const day = daysOf(program.body).find((d) => d.uid === uid)
-  return { ...rest, ...kept, program_id: program.n, ...(day ? { program_day_id: day.id } : uid && { program_day_dropped: true }) }
+  const days = daysOf(program.body)
+  const day = days.find((d) => d.uid === uid)
+  const covered = (Array.isArray(body.covered_day_uids) ? body.covered_day_uids : []).flatMap((u) => days.find((d) => d.uid === u)?.id ?? [])
+  return { ...rest, ...kept, program_id: program.n, ...(covered.length > 0 && { covered_day_ids: covered }), ...(day ? { program_day_id: day.id } : uid && { program_day_dropped: true }) }
 }
 
 /** Links every workout anew after programs or workouts were written. No edit: a workout names its
@@ -91,7 +93,7 @@ export async function relink(tx: Writer, workouts?: readonly Doc<any>[]): Promis
   const programs = new Map((await tx.list<any>('program', { deleted: true })).map((d) => [d.uid, d]))
   for (const { uid, body } of workouts ?? await tx.list<any>('workout')) {
     const next = linked(body, programs.get(body.program_uid))
-    if (['program_id', 'program_day_id', 'program_day_dropped'].some((key) => next[key] !== body[key])) await tx.refit(uid, next)
+    if (['program_id', 'program_day_id', 'program_day_dropped', 'covered_day_ids'].some((key) => ordered(next[key] ?? null) !== ordered(body[key] ?? null))) await tx.refit(uid, next)
   }
 }
 

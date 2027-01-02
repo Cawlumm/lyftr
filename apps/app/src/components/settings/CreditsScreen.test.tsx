@@ -1,4 +1,4 @@
-import { Linking } from 'react-native'
+import { Linking, Platform } from 'react-native'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
@@ -30,4 +30,15 @@ it('names Open Food Facts with its licences, and each name is a way there', asyn
   expect(screen.getByText(/Attribution-ShareAlike/)).toBeTruthy()
   await fireEvent.press(screen.getByText('Open Food Facts'))
   expect(open).toHaveBeenCalledWith(OFF_TERMS_URL)
+})
+
+it.each(['en', 'es'])('says for the phone version that the how-to lines and figures are our own (%s)', async (language) => {
+  await i18n.changeLanguage(language)
+  const view = await render(<CreditsScreen />)
+  expect(screen.getByText(/open-exercise-db\. (The how-to lines|Las indicaciones)/)).toBeTruthy()
+  await view.unmount()
+  jest.replaceProperty(Platform, 'OS', 'web')
+  await render(<CreditsScreen />)
+  expect(screen.getByText(/instructions and pictures come|instrucciones e imágenes vienen/)).toBeTruthy()
+  jest.restoreAllMocks()
 })

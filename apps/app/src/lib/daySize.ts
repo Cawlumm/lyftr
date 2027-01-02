@@ -15,3 +15,10 @@ export function daySize(t: Translate, day: ProgramDay): string {
   const count = countParams((day.exercises ?? []).length)
   return t('onboarding.plan.size', { exercises: t('onboarding.plan.exercises', count), minutes: planMinutes(day) }) as string
 }
+
+// Past this the Start button wraps onto a second line, and the day is named above it anyway.
+const LONG_DAY_NAME = 20
+
+/** What the button that starts a day of a program says. */
+export const startDay = (t: Translate, name: string): string =>
+  t(name.length > LONG_DAY_NAME ? 'programs.page.startWorkout' : 'programs.page.start', { name }) as string
