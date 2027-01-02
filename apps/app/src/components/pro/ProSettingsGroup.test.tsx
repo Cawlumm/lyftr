@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react-native'
 
 let mockAccess: object = { shop: true, pro: false, record: { status: 'none' }, waiting: false }
+let mockPrices: object[] | null = null
 jest.mock('@react-native-async-storage/async-storage', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
 jest.mock('../../shop', () => ({
   useAccess: () => mockAccess,
+  useKnownPrices: () => mockPrices,
   shop: { manage: async () => {} },
 }))
 const mockWarm = jest.fn()
@@ -49,5 +51,20 @@ it.each([['runs', 'Then your plan begins.'], ['cancelled', 'Cancelled. You pay n
   await render(<ProSettingsGroup />)
   expect(screen.getByText(/^Free trial until .*7/)).toBeTruthy()
   expect(screen.getByText(then)).toBeTruthy()
+  expect(screen.getByText('Manage subscription')).toBeTruthy()
+})
+
+it('a free trial that runs says what it will cost once the store has said its prices', async () => {
+  mockAccess = { shop: true, pro: true, record: { status: 'on', plan: 'yearly', until: '2027-01-07', trial: 'runs' }, waiting: false }
+  mockPrices = [{ id: 'pro_yearly', price: '€ 9' }]
+  await render(<ProSettingsGroup />)
+  expect(screen.getByText('Then € 9 a year.')).toBeTruthy()
+  mockPrices = null
+})
+
+it.each([[true, /^Pro renews .*8/], [false, /^Pro ends .*8/], [undefined, /^Pro until .*8/]])('a subscription whose renewal is %s says so', async (renews, line) => {
+  mockAccess = { shop: true, pro: true, record: { status: 'on', plan: 'yearly', until: '2027-01-08', renews }, waiting: false }
+  await render(<ProSettingsGroup />)
+  expect(screen.getByText(line)).toBeTruthy()
   expect(screen.getByText('Manage subscription')).toBeTruthy()
 })

@@ -8,7 +8,8 @@ export type ProPlan = 'yearly' | 'monthly' | 'once'
 /** What the store said about this account the last time it said anything. */
 export type ProRecord =
   // `until` is a calendar day: the renewal or end day of a subscription. Null for bought once.
-  // `renews`: bought once while a subscription still runs and will be billed again.
+  // `renews`, of a subscription: false once it was cancelled, left out where the store does not say. Of bought
+  // once: a subscription still runs beside it and will be billed again.
   // `trial`: until then it is free. 'runs' is paid from that day on, 'cancelled' ends on it.
   | { status: 'on'; plan: ProPlan; until: string | null; renews?: boolean; trial?: 'runs' | 'cancelled' }
   | { status: 'ended'; until: string | null }

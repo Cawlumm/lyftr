@@ -129,6 +129,13 @@ describe('what the store holds', () => {
     expect(recordOf(YEARLY)).toEqual({ status: 'on', plan: 'yearly', until: '2027-06-15' })
     expect(recordOf(info(entitlement('pro_monthly', '2027-06-15T12:00:00Z')))).toMatchObject({ plan: 'monthly' })
   })
+  it.each([
+    ['renews', { willRenew: true, unsubscribeDetectedAt: null }, { renews: true }],
+    ['was cancelled', { willRenew: false, unsubscribeDetectedAt: '2027-01-02T12:00:00Z' }, { renews: false }],
+    ['has a payment that failed, which is tried again', { willRenew: false, unsubscribeDetectedAt: null, billingIssueDetectedAt: '2027-01-02T12:00:00Z' }, {}],
+  ])('reads a subscription that %s', (_, over, says) => {
+    expect(recordOf(info({ ...entitlement('pro_yearly', '2027-06-15T12:00:00Z'), periodType: 'NORMAL', ...over }))).toEqual({ status: 'on', plan: 'yearly', until: '2027-06-15', ...says })
+  })
   it('reads bought once, and whether a subscription still renews beside it', () => {
     expect(recordOf(info(entitlement('pro_once', null)))).toEqual({ status: 'on', plan: 'once', until: null, renews: false })
     expect(recordOf(info(entitlement('pro_once', null), undefined, { pro_yearly: { willRenew: true } }))).toMatchObject({ renews: true })

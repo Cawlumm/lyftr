@@ -334,11 +334,11 @@ describe('the free week of the yearly plan', () => {
     expect(usePrices.getState().products!.some((p) => p.trialDays)).toBe(false)
   })
 
-  it.each([['runs', 'Then your plan begins.'], ['cancelled', 'Cancelled. You pay nothing.']] as const)('%s: says until when, and what comes then', async (trial, then) => {
+  it.each([['runs', 'Then $29.99 a year.'], ['cancelled', 'Cancelled. You pay nothing.']] as const)('%s: says until when, and what comes then', async (trial, then) => {
     await setFake({ holds: { status: 'on', plan: 'yearly', until: '2027-01-07', trial } })
     await render(<ProScreen />)
     expect(await screen.findByText(`Free trial until ${formatDayInYear('2027-01-07')}`)).toBeTruthy()
-    expect(screen.getByText(then)).toBeTruthy()
+    expect(await screen.findByText(then)).toBeTruthy()
     expect(screen.getByText('Manage subscription')).toBeTruthy()
   })
 })
@@ -700,6 +700,28 @@ it('offers only the once price to a subscriber who wants it instead', async () =
   expect(screen.queryByTestId('pro_yearly')).toBeNull()
   expect(screen.queryByTestId('pro_monthly')).toBeNull()
   expect(screen.queryByText(/until you cancel/)).toBeNull()
+  jest.restoreAllMocks()
+})
+
+it.each([
+  [{ status: 'on', plan: 'yearly', until: '2027-06-15', renews: true }, true],
+  [{ status: 'on', plan: 'yearly', until: '2027-06-15', trial: 'runs' }, true],
+  [{ status: 'on', plan: 'yearly', until: '2027-06-15', renews: false }, false],
+  [{ status: 'on', plan: 'yearly', until: '2027-06-15', trial: 'cancelled' }, false],
+] as const)('before "once" is paid, says that the subscription goes on, where it does (%o: %s)', async (holds, said) => {
+  await setFake({ holds })
+  await render(<ProScreen />)
+  await fireEvent.press(await screen.findByText('Buy once instead'))
+  await screen.findByText('$74.99 once')
+  expect(screen.queryByText('This does not cancel your subscription. Cancel it too, or you pay for both.') !== null).toBe(said)
+})
+
+it('a subscription that is brought back is not told to be cancelled', async () => {
+  await show()
+  jest.spyOn(fakeShop, 'restore').mockResolvedValue({ status: 'on', plan: 'yearly', until: '2027-06-15', renews: true })
+  await fireEvent.press(screen.getByText('Restore purchase'))
+  expect(await screen.findByText('Pro is back!')).toBeTruthy()
+  expect(screen.queryByText(/Your subscription still runs/)).toBeNull()
   jest.restoreAllMocks()
 })
 

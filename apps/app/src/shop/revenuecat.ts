@@ -58,7 +58,10 @@ export function recordOf(info: CustomerInfo): ProRecord | null {
   }
   const plan = PLANS[active.productIdentifier as ProductId] ?? 'yearly'
   const trial = active.periodType === 'TRIAL' ? { trial: active.willRenew ? 'runs' as const : 'cancelled' as const } : null
-  return { status: 'on', plan, until: day(active.expirationDate), ...trial }
+  // A payment that failed is "will not renew" to the SDK too, but the store tries it again: only a
+  // cancellation ends it.
+  const renews = active.willRenew ? { renews: true } : active.unsubscribeDetectedAt ? { renews: false } : null
+  return { status: 'on', plan, until: day(active.expirationDate), ...(trial ?? renews) }
 }
 
 const DAYS: Record<string, number | undefined> = { DAY: 1, WEEK: 7 }

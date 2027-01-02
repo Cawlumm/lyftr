@@ -26,6 +26,7 @@ beforeEach(() => { mockRecord = null; mockOpen = []; mockShop = true; mockManage
 
 it.each([
   { status: 'on', plan: 'monthly', until: '2027-01-01' },
+  { status: 'on', plan: 'monthly', until: '2027-01-01', renews: true },
   { status: 'on', plan: 'once', until: null, renews: true },
 ])('tells somebody still billed that deleting does not stop it, with Manage (%o)', async (record) => {
   mockRecord = record
@@ -35,7 +36,7 @@ it.each([
   expect(mockManage).toHaveBeenCalled()
 })
 
-it.each([{ status: 'none' }, { status: 'ended', until: null }, { status: 'on', plan: 'once', until: null }])('says nothing to who is not billed (%o)', async (record) => {
+it.each([{ status: 'none' }, { status: 'ended', until: null }, { status: 'on', plan: 'once', until: null }, { status: 'on', plan: 'yearly', until: '2027-01-08', renews: false }])('says nothing to who is not billed (%o)', async (record) => {
   mockRecord = record
   await render(<StillBilled />)
   expect(screen.queryByText(BILLED)).toBeNull()

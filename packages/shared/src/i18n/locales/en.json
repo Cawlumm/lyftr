@@ -3233,11 +3233,14 @@
     "nothing": "No purchase on this Apple Account.",
     "done": "Continue",
     "until": "Pro until {{date}}",
+    "renewsOn": "Pro renews {{date}}",
+    "endsOn": "Pro ends {{date}}",
     "boughtOnce": "Pro, bought once",
     "ended": "Pro ended",
     "manage": "Manage subscription",
     "stillSubscribed": "Your subscription still runs. Cancel it so you are not billed again.",
     "instead": "Buy once instead",
+    "insteadBilled": "This does not cancel your subscription. Cancel it too, or you pay for both.",
     "onWeek": "Let’s fit your plan to this week.",
     "onPlain": "Make as many programs as you like.",
     "onFor": {
@@ -3387,6 +3390,7 @@
       "try_other": "Try {{count}} days free",
       "then": "Then {{price}}, from {{date}}. Cancel at least a day before and you pay nothing.",
       "until": "Free trial until {{date}}",
+      "costs": "Then {{price}}.",
       "runs": "Then your plan begins.",
       "cancelled": "Cancelled. You pay nothing."
     }

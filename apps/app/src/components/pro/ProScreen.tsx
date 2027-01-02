@@ -18,7 +18,7 @@ import { partsOf } from './parts'
 import { BuyPlan, PlanPicker, usePlans } from './Prices'
 import { CORAL, CORAL_LIGHT, INK } from './colors'
 import { useScenes } from './useScenes'
-import { proLine, stillBilled, subscribed, trialThen } from './words'
+import { billedBeside, proLine, stillBilled, subscribed, trialThen } from './words'
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -139,7 +139,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
         // It is paid for already: a restore that fails does not say that nothing was charged.
         if (!purchase.record) return bringBack('unsure').catch((error) => { throw error instanceof StoreError ? error : new StoreError('unsure') })
         answered(purchase.record)
-        return setDone({ how: 'back', stillSubscribed: purchase.record.status === 'on' && !!purchase.record.renews })
+        return setDone({ how: 'back', stillSubscribed: billedBeside(purchase.record) })
       }
       if (purchase.outcome !== 'bought') return
       const bought = purchase.record
@@ -152,7 +152,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
   const bringBack = async (none: Note) => {
     const found = await store.restore()
     answered(found)
-    if (found.status === 'on') setDone({ how: 'back', stillSubscribed: !!found.renews })
+    if (found.status === 'on') setDone({ how: 'back', stillSubscribed: billedBeside(found) })
     else setNote(none)
   }
   const restore = () => { void run('restore', 'noAnswer', () => bringBack('nothing')) }
@@ -205,7 +205,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
   )
   // On a small phone the button alone stays, and the plans scroll with the page.
   const picker = has || noStore ? null : <PlanPicker plans={plans} busy={busy} />
-  const then = trialThen(t, record)
+  const then = trialThen(t, record, products)
 
   return (
     <Page color={CORAL} circle={CORAL_LIGHT} onClose={close} footer={has ? null : (
@@ -220,6 +220,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
           ) : (
             <>
               {tight ? null : picker}
+              {onceInstead && stillBilled(record) ? <Alert variant="info">{t('pro.insteadBilled')}</Alert> : null}
               <BuyPlan plans={plans} busy={busy} onBuy={(id) => buy(id)} />
             </>
           )}

@@ -56,7 +56,7 @@ const TRIAL_DAYS = 7
 
 /** What a purchase of each kind looks like from today. */
 export const fakeRecord = (plan: ProPlan): ProRecord =>
-  ({ status: 'on', plan, until: plan === 'once' ? null : addDays(todayStr(), plan === 'yearly' ? 365 : 30) })
+  ({ status: 'on', plan, ...(plan === 'once' ? { until: null } : { until: addDays(todayStr(), plan === 'yearly' ? 365 : 30), renews: true }) })
 
 /** The free week, as it runs or after it was cancelled. */
 export const fakeTrial = (trial: 'runs' | 'cancelled'): ProRecord => ({ status: 'on', plan: 'yearly', until: addDays(todayStr(), TRIAL_DAYS), trial })
