@@ -18,12 +18,10 @@ A new version of Lyftr brings the newer list. Updating the server is all you do.
 
 Versions up to 1.1 downloaded the library, with photos and long written steps. After an update:
 
-- Everything your server already has stays: the exercises, the written steps, and the small
-  pictures it made.
+- Everything your server already has stays: the exercises and the written steps, in both languages.
 - Four exercises have a new name: Rope Waves, Sled Sprint, Stair Climber and Half-Ball Cable Crunch
   With Side Bends. Your workouts stay with them.
-- The full photos were never on your server. The browser still asks for one where there is no figure
-  to show. If it is gone, you see the equipment instead.
+- The photos are no longer shown. Each exercise has a moving figure or a picture of its muscles.
 
 ## A catalog of your own
 

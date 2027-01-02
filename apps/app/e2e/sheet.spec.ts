@@ -187,7 +187,7 @@ test.describe('a short window', () => {
 
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport()
-    // Its foot button, which says how many it will show.
-    await expect(dialog.getByRole('button', { name: /^Show \d+/ })).toBeInViewport()
+    // Its foot button; the whole catalogue is more than the page it can count.
+    await expect(dialog.getByRole('button', { name: 'Show results', exact: true })).toBeInViewport()
   })
 })
