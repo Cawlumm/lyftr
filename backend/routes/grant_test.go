@@ -2,6 +2,7 @@ package routes
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -137,5 +138,36 @@ func TestAClosedShop(t *testing.T) {
 	config.C.PhonesOnly = false
 	if closed() != nil || len(grant(early)) != 0 {
 		t.Fatal("own server:", closed(), grant(early))
+	}
+}
+
+// Pro is never this server's to say: the app asks the payment company, which has the account by its
+// shop_id whichever store was paid. So the two phones of one account must be told the same one, and
+// nothing that depends on a store.
+func TestBothPhonesOfAnAccountAreTheSameBuyer(t *testing.T) {
+	a := newPhonesAPI(t)
+	config.C.Shop, config.C.Free = true, freeForTest()
+	token, _ := a.register("a@example.com")
+
+	said := map[string]string{}
+	for _, phone := range []string{"Lyftr/1 CFNetwork/1568.100.1 Darwin/24.0.0", "okhttp/4.12.0"} {
+		req := httptest.NewRequest("GET", "/api/v1/me/grant", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("User-Agent", phone)
+		w := httptest.NewRecorder()
+		a.r.ServeHTTP(w, req)
+		var body struct {
+			Data map[string]any `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); w.Code != 200 || err != nil {
+			t.Fatalf("%s: %d %v", phone, w.Code, err)
+		}
+		if len(body.Data) != 2 || body.Data["shop_id"] == nil || body.Data["free_limits"] == nil {
+			t.Errorf("%s: %v, want a shop_id and the free limits alone", phone, body.Data)
+		}
+		said[w.Body.String()] = phone
+	}
+	if len(said) != 1 {
+		t.Errorf("the phones are told different things: %v", said)
 	}
 }

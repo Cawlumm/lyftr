@@ -62,7 +62,8 @@
         "needsOk": "Lyftr necesita tu permiso para esto.",
         "blockedTitle": "Las notificaciones de Lyftr están desactivadas",
         "blockedText": "Actívalas en los Ajustes del teléfono para sentir el final de un descanso.",
-        "late": "Android puede entregarlo con retraso."
+        "late": "Android puede entregarlo con retraso.",
+        "exactText": "Para recibirlo a tiempo, permite «Alarmas y recordatorios» para Lyftr en los ajustes del teléfono."
       },
       "restTimer": {
         "label": "Temporizador de descanso",
@@ -3329,6 +3330,20 @@
     "sledPush": "Despeja el camino delante del trineo. Agarra los postes, inclínate hacia delante y mantén la espalda recta.\nEmpuja el trineo con pasos cortos y fuertes.\nEmpieza con poco peso. Usa calzado que no resbale."
   },
   "pro": {
+    "there": {
+      "apple": "Te suscribiste en un iPhone. Cámbiala o cancélala allí: Ajustes, tu nombre, Suscripciones.",
+      "google": "Te suscribiste en Google Play. Cámbiala o cancélala allí."
+    },
+    "google": {
+      "nothing": "No hay ninguna compra en esta cuenta de Google.",
+      "waiting": "Esperando a que se complete el pago. Pro empieza entonces.",
+      "againText": "Hay una compra esperando el pago. Si se completan las dos, pagas las dos.",
+      "deleteBilled": "Eliminar tu cuenta no detiene los pagos a Google. Cancela antes la suscripción.",
+      "deleteNeutral": "Si te suscribiste en Google Play o a través de Apple, cancela la suscripción allí.",
+      "trial": {
+        "then": "Después, {{price}}, desde el {{date}}. Cancela en Google Play un día antes y no pagas nada."
+      }
+    },
     "name": "Lyftr Pro",
     "headline": "Ve más lejos\ncon Pro",
     "yearly": "{{price}} al año",

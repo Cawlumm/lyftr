@@ -31,6 +31,14 @@ it.each([['production', 'production'], ['testflight', 'test']])('%s loads fixes 
   expect(runtimeVersion).toEqual({ policy: 'fingerprint' })
 })
 
+it('the Google Play build loads them like the App Store\'s, and a fix for it takes its profile', () => {
+  // Without the profile's values a fix would have no shop, and another runtime version.
+  expect(envOf('play')).toEqual({ ...envOf('production'), EXPO_PUBLIC_PLAY_STORE: '1' })
+  const workflow = codeOf('../../.github/workflows/send-fix.yml')
+  expect(workflow.match(/inputs\.platform == 'android' && 'play' \|\| 'production'/g)).toHaveLength(2)
+  expect(workflow).toContain('options: [ios, android]')
+})
+
 it('the APK on GitHub, Expo Go, development and the web have it switched off', () => {
   expect(eas.build.preview.channel).toBeUndefined()
   for (const env of [{ ...envOf('preview'), EAS_BUILD_PROFILE: 'preview' }, {}]) {

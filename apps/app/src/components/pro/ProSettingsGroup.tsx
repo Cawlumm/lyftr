@@ -3,7 +3,8 @@ import { useTranslation } from '@lyftr/shared'
 import { SettingsGroup, SettingsRow } from '../ui'
 import { shop, useAccess } from '../../shop'
 import { useWarmPro } from '../../shop/warmPro'
-import { proLine, stillBilled, subscribed, trialThen } from './words'
+import { storeElsewhere } from '../../shop/shop'
+import { byStore, proLine, stillBilled, subscribed, trialThen } from './words'
 
 /** The one place in Settings that speaks of Pro. Nothing where there is no shop. */
 export function ProSettingsGroup() {
@@ -16,12 +17,13 @@ export function ProSettingsGroup() {
     <SettingsGroup title={t('pro.name')}>
       <SettingsRow
         label={(closed && !offered ? t('pro.restore') : proLine(t, record) ?? t('pro.cta'))}
-        description={waiting ? t('pro.waiting') : trialThen(t, record) ?? undefined}
+        description={waiting ? t(byStore('waiting')) : trialThen(t, record) ?? undefined}
         chevron
         href="/pro"
         onPress={() => router.push('/pro' as Href)}
       />
-      {subscribed(record) || stillBilled(record) ? (
+      {/* One of the other phone's store: the Pro page says where it is. */}
+      {(subscribed(record) || stillBilled(record)) && !storeElsewhere(record) ? (
         <SettingsRow label={t('pro.manage')} divider chevron onPress={() => { shop?.manage().catch(() => {}) }} />
       ) : null}
     </SettingsGroup>

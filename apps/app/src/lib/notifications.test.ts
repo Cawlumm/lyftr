@@ -1,4 +1,5 @@
 import * as library from 'expo-notifications'
+import { Platform } from 'react-native'
 import { phoneNotifications } from './notifications'
 
 jest.mock('expo-notifications', () => ({
@@ -6,6 +7,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: jest.fn(async () => null),
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  getExactAlarmPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => 'id'),
   SchedulableTriggerInputTypes: { CALENDAR: 'calendar', DATE: 'date' },
   AndroidImportance: { LOW: 2 },
@@ -36,4 +38,17 @@ it('asks the phone only while it has not been answered, for the sound too', asyn
   lib.getPermissionsAsync.mockResolvedValueOnce(answer(false, 'undetermined'))
   expect(await phoneNotifications.ask(channel)).toBe(true)
   expect(lib.requestPermissionsAsync).toHaveBeenCalledWith({ ios: { allowAlert: true, allowSound: true, allowBadge: false } })
+})
+
+it.each([
+  ['it is granted', true, true, true],
+  ['it can be asked for', false, true, false],
+  ['the build does not declare it', false, false, null],
+])('knows of the exact moment on Android: %s', async (_, granted, canAskAgain, said) => {
+  const os = Platform.OS
+  expect(await phoneNotifications.exact()).toBeNull()
+  Platform.OS = 'android'
+  lib.getExactAlarmPermissionsAsync.mockResolvedValueOnce({ granted, canAskAgain } as never)
+  expect(await phoneNotifications.exact()).toBe(said)
+  Platform.OS = os
 })

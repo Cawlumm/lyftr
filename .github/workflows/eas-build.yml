@@ -210,8 +210,8 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "name=lyftr-v$V.apk" >> "$GITHUB_OUTPUT"
 
-      # `preview` profile: distribution:internal → a signed, installable APK (production
-      # builds an AAB store bundle, which isn't directly side-loadable). --local keeps the
+      # `preview` profile: distribution:internal → a signed, installable APK (the store
+      # profiles build what a store takes, which isn't directly side-loadable). --local keeps the
       # build on this runner; credentials are still fetched from EAS, so the signing key
       # is the same one previous releases used.
       # Both values arrive through env rather than ${{ }} interpolation: they derive from a
@@ -256,6 +256,11 @@ jobs:
           # would catch it. Fail the release here instead.
           "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -q networkSecurityConfig \
             || { echo "::error::APK has no networkSecurityConfig — see issue #79"; exit 1; }
+          # This APK sells nothing: Google's billing library is for the Play build alone.
+          PERMISSIONS="$("$AAPT" dump permissions "$APK")"
+          if echo "$PERMISSIONS" | grep -qF com.android.vending.BILLING; then
+            echo "::error::APK has Google's billing library (apps/app/react-native.config.js)"; exit 1
+          fi
 
       # Always keep a copy on the run itself: it's the only artifact a dry run produces,
       # and on a real release it's a fallback if the upload below fails.

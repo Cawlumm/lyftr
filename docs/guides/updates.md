@@ -44,6 +44,8 @@ Once, before the first fix: create the environment `store-fixes` on GitHub with 
 4. **Everybody.** `cd apps/app && eas update:edit`, choose the update, 100 percent.
 5. **Put the fix on `main`** as well, or the next store version brings the fault back.
 
+**Google Play:** choose `android`; the workflow then takes the `play` profile's values. No Android build listens to the channel `test` yet, so step 2 is not possible there: start at a low percentage.
+
 Another fix cannot start on `production` while one is at less than 100 percent.
 
 ## Taking it back
@@ -62,21 +64,22 @@ Try sending and taking back once on channel `test` before the first launch.
 
 ## Values to set at Expo
 
-On expo.dev, project, Environment variables, environment `production`. The `production` and `testflight` profiles both read it, and so does a fix. Names only here: this repository is public. An iPhone build with the `production` profile stops and names every value it is missing.
+On expo.dev, project, Environment variables, environment `production`. The `production`, `play` and `testflight` profiles all read it, and so does a fix. Names only here: this repository is public. An iPhone build with the `production` profile and an Android build with the `play` profile stop and name every value they are missing.
 
 | Name | What it is | Missing |
 |---|---|---|
-| `LYFTR_VERSION` | the version people see, three plain numbers | both profiles stop |
+| `LYFTR_VERSION` | the version people see, three plain numbers | every store profile stops |
 | `EXPO_PUBLIC_PHONE` | `1`: the app that keeps its data on the phone | stops |
 | `EXPO_PUBLIC_CLOUD_SERVER_URL` | https address of the hosted server | stops |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Google sign-in, the iPhone client made for `com.yellowstapler.workout` | stops |
 | `EXPO_PUBLIC_APPLE_SIGN_IN` | `1`: Apple's button and its entitlement | stops |
 | `EXPO_PUBLIC_REVENUECAT_IOS_KEY` | the shop's public key for the Apple app | stops, unless `LYFTR_WITHOUT_PRO=1` |
+| `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | the shop's public key for the Play Store app | `play` stops, always |
 | `LYFTR_TIME_SENSITIVE` | `1`: the rest alert gets through a Focus; the signing profile must allow it | an ordinary alert |
 
-All as plain text or sensitive, never secret. `LYFTR_UPDATES` comes from `eas.json`. Leave the `LYFTR_ACTIVITY_*` experiments and the test switches (`TEST_SWITCHES` in `app.config.js`) out: `testflight` has its own in `eas.json`. The app's number in App Store Connect is asked for by `eas submit`; do not write it into `eas.json`.
+All as plain text or sensitive, never secret. `LYFTR_UPDATES` and `EXPO_PUBLIC_PLAY_STORE` come from `eas.json`. Leave the `LYFTR_ACTIVITY_*` experiments and the test switches (`TEST_SWITCHES` in `app.config.js`) out: `testflight` has its own in `eas.json`. The app's number in App Store Connect is asked for by `eas submit`; do not write it into `eas.json`.
 
-The iPhone's id is `com.yellowstapler.workout`, permanent after the first upload. Android still has the placeholder `local.lyftr.app` ([Google Play](../GOOGLE_PLAY.md)).
+The iPhone's id is `com.yellowstapler.workout`, permanent after the first upload. Android still has the placeholder `local.lyftr.app`; the one place to change it is `android.package` in `apps/app/app.json` ([Google Play](../GOOGLE_PLAY.md)).
 
 ## What the stores and the privacy policy say
 

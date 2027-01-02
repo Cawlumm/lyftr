@@ -32,7 +32,7 @@ Pushing the tag triggers two workflows:
   It builds the same APK and leaves it as a workflow artifact, touching no Release.
 
 Google Play is separate and manual: **`play-submit.yml`** (Actions → "Google Play
-(internal draft)" → enter the version) builds the production AAB on the runner and
+(internal draft)" → enter the version) builds the `play` profile's AAB on the runner and
 uploads it to Play's internal track as a draft. Nothing reaches users until it is
 rolled out in Play Console. Console answers, listing text and assets:
 [docs/GOOGLE_PLAY.md](docs/GOOGLE_PLAY.md).

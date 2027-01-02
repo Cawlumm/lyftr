@@ -1,5 +1,5 @@
 // The real store with the library stood in for: each answer a store can give.
-import { Linking } from 'react-native'
+import { Linking, Platform } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -633,5 +633,82 @@ describe('with a server of one\'s own in between, where nobody is a buyer', () =
     signedIn = 'SHOP-A'
     mockSdk.getCustomerInfo.mockResolvedValue(YEARLY)
     expect(await shop.current()).toMatchObject({ status: 'on' })
+  })
+})
+
+describe('Google Play', () => {
+  const os = Platform.OS
+  beforeEach(() => { Platform.OS = 'android' })
+  afterEach(() => { Platform.OS = os })
+
+  const WEEK = { price: 0, priceString: '$0', cycles: 1, period: 'P1W', periodUnit: 'DAY', periodNumberOfUnits: 7 }
+  const named = (id: string, price: string, introPrice: object | null = null) => ({ identifier: `$rc_${id}`, product: { identifier: id, priceString: price, introPrice } })
+  const google = (introPrice: object | null = WEEK) => [named('pro_yearly:yearly', '$30', introPrice), named('pro_monthly:monthly', '$5'), named('pro_once', '$75')]
+  const offers = (packages: object[]) => mockSdk.getOfferings.mockResolvedValue({ current: { availablePackages: packages }, all: {} })
+  // As its SDK gives them: active ones with the base plan, their details and the entitlement without.
+  const held = (active: object, subs: Record<string, object> = {}) => ({
+    ...info({ willRenew: true, periodType: 'NORMAL', store: 'PLAY_STORE', ...active }),
+    activeSubscriptions: Object.keys(subs),
+    subscriptionsByProductIdentifier: Object.fromEntries(Object.entries(subs).map(([id, sub]) => [id.split(':')[0], { willRenew: true, isActive: true, ...sub }])),
+  }) as unknown as Info
+  const YEAR = held({ productIdentifier: 'pro_yearly', productPlanIdentifier: 'yearly', expirationDate: '2027-06-15T12:00:00Z' }, { 'pro_yearly:yearly': { store: 'PLAY_STORE' } })
+  const FROM_IPHONE = held({ productIdentifier: 'pro_yearly', store: 'APP_STORE', expirationDate: '2027-06-15T12:00:00Z' }, { pro_yearly: { store: 'APP_STORE', managementURL: 'https://apple.example/subs' } })
+
+  it('finds the plans by their product, and the free week by the offer: the question is never answered there', async () => {
+    offers(google())
+    mockSdk.checkTrialOrIntroductoryPriceEligibility.mockResolvedValue({ pro_yearly: { status: 0 } })
+    expect(await store().products()).toEqual([{ id: 'pro_yearly', price: '$30', trialDays: 7 }, { id: 'pro_monthly', price: '$5' }, { id: 'pro_once', price: '$75' }])
+    // Google leaves the offer out for who had it.
+    offers(google(null))
+    expect((await store().products())[0]).toEqual({ id: 'pro_yearly', price: '$30' })
+  })
+
+  it('buys the package whose price was shown, and its note goes when it arrives', async () => {
+    const packages = google()
+    offers(packages)
+    mockSdk.purchasePackage.mockResolvedValue({ customerInfo: YEAR })
+    expect(await store().buy('pro_yearly')).toEqual({ outcome: 'bought', record: { status: 'on', plan: 'yearly', until: '2027-06-15', store: 'google' } })
+    expect(mockSdk.purchasePackage).toHaveBeenCalledWith(packages[0])
+  })
+
+  it('notes a payment that is not through, and ends the note when the plan is there', async () => {
+    offers(google())
+    const shop = store()
+    mockSdk.purchasePackage.mockRejectedValue(fails(CODE.PAYMENT_PENDING_ERROR))
+    expect(await shop.buy('pro_yearly')).toEqual({ outcome: 'waiting' })
+    expect(await shop.open!()).toMatchObject([{ product: 'pro_yearly', state: 'waiting' }])
+    expect(await shop.buy('pro_monthly')).toEqual({ outcome: 'alreadyWaiting' })
+    // Bought once meanwhile: the year is among the active ones only, by its long name.
+    mockSdk.getCustomerInfo.mockResolvedValue(held({ productIdentifier: 'pro_once', expirationDate: null }, { 'pro_yearly:yearly': { store: 'PLAY_STORE' } }))
+    await shop.current()
+    expect(await shop.open!()).toEqual([])
+  })
+
+  it('sees a subscription that still renews beside what was bought once', () => {
+    expect(recordOf(held({ productIdentifier: 'pro_once', expirationDate: null }, { 'pro_yearly:yearly': { store: 'PLAY_STORE' } }))).toMatchObject({ plan: 'once', renews: true, store: 'google' })
+  })
+
+  it('never sells beside a subscription of the other store, not even once', async () => {
+    offers(google())
+    mockSdk.getCustomerInfo.mockResolvedValue(FROM_IPHONE)
+    for (const id of ['pro_yearly', 'pro_monthly', 'pro_once'] as const) {
+      expect(await store().buy(id, { again: true, instead: true })).toMatchObject({ outcome: 'owned', record: { status: 'on', store: 'apple' } })
+    }
+    expect(mockSdk.purchasePackage).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['its own', 'android', () => YEAR, 'https://store.example/manage'],
+    ['Apple\'s on Android', 'android', () => FROM_IPHONE, 'https://apple.example/subs'],
+    ['Google\'s on an iPhone', 'ios', () => YEAR, 'https://store.example/manage'],
+  ] as const)('opens the page of the store that holds it: %s', async (_, phone, customer, page) => {
+    Platform.OS = phone
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined)
+    // The library refuses this on Android.
+    if (phone === 'android') mockSdk.showManageSubscriptions.mockRejectedValue(new Error('unsupported'))
+    mockSdk.getCustomerInfo.mockResolvedValue(customer())
+    await store().manage()
+    expect(open).toHaveBeenCalledWith(page)
+    if (phone === 'ios') expect(mockSdk.showManageSubscriptions).not.toHaveBeenCalled()
   })
 })

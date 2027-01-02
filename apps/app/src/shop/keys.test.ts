@@ -10,7 +10,7 @@ const appConfig = require('../../app.config.js') as (args: { config: object }) =
 
 const dev = (on: boolean) => { (globalThis as unknown as { __DEV__: boolean }).__DEV__ = on }
 const set = (env: Record<string, string>) => Object.assign(process.env, env)
-const NAMES = ['EXPO_PUBLIC_REVENUECAT_IOS_KEY', 'EXPO_PUBLIC_REVENUECAT_TEST_KEY', 'EAS_BUILD_PROFILE', 'LYFTR_VERSION', 'LYFTR_DEV_SLUG', 'EXPO_PUBLIC_TRY_GOALS']
+const NAMES = ['EXPO_PUBLIC_REVENUECAT_IOS_KEY', 'EXPO_PUBLIC_REVENUECAT_ANDROID_KEY', 'EXPO_PUBLIC_PLAY_STORE', 'EXPO_PUBLIC_PHONE', 'EXPO_PUBLIC_CLOUD_SERVER_URL', 'EXPO_PUBLIC_REVENUECAT_TEST_KEY', 'EAS_BUILD_PROFILE', 'LYFTR_VERSION', 'LYFTR_DEV_SLUG', 'EXPO_PUBLIC_TRY_GOALS']
 const os = Platform.OS
 
 beforeEach(() => {
@@ -50,6 +50,23 @@ it('takes only the Apple key in a release build, and refuses a test key under it
   expect(storeKey()).toBeNull()
 })
 
+it('takes Google\'s key in the build for Google Play only, and refuses a test key under its name', () => {
+  dev(false)
+  Platform.OS = 'android'
+  set({ EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'goog_madeup', EXPO_PUBLIC_REVENUECAT_IOS_KEY: 'appl_madeup' })
+  expect(storeKey()).toBeNull()
+  set({ EXPO_PUBLIC_PLAY_STORE: '1' })
+  expect(storeKey()).toBe('goog_madeup')
+  mockEnvironment = 'storeClient'
+  expect(storeKey()).toBeNull()
+  mockEnvironment = 'bare'
+  Platform.OS = 'ios'
+  expect(storeKey()).toBe('appl_madeup')
+  Platform.OS = 'android'
+  set({ EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'test_madeup' })
+  expect(storeKey()).toBeNull()
+})
+
 it('has no store on the web', () => {
   set({ EXPO_PUBLIC_REVENUECAT_TEST_KEY: 'test_madeup' })
   Platform.OS = 'web'
@@ -67,6 +84,22 @@ it('stops a production build that holds a test or a secret key, without saying i
     expect(build).toThrow(name)
     expect(build).not.toThrow('hush')
   }
+})
+
+const PLAY = { EAS_BUILD_PROFILE: 'play', LYFTR_VERSION: '1.0.0', EXPO_PUBLIC_PLAY_STORE: '1', EXPO_PUBLIC_PHONE: '1', EXPO_PUBLIC_CLOUD_SERVER_URL: 'https://cloud.lyftr.local', EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'goog_madeup' }
+
+it('makes no build for Google Play without its key, or with another kind of key, and never says it', () => {
+  const build = () => appConfig({ config: { version: '1.0.0' } })
+  set(PLAY)
+  expect(build).not.toThrow()
+  for (const key of ['', 'test_hush', 'sk_hush', 'appl_hush']) {
+    set({ EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: key })
+    expect(build).toThrow('EXPO_PUBLIC_REVENUECAT_ANDROID_KEY')
+    expect(build).not.toThrow('hush')
+  }
+  set({ ...PLAY, EXPO_PUBLIC_REVENUECAT_TEST_KEY: 'test_hush' })
+  expect(build).toThrow('EXPO_PUBLIC_REVENUECAT_TEST_KEY')
+  expect(build).not.toThrow('hush')
 })
 
 it('gives a test server\'s run its own place in Expo Go, and no build ever', () => {

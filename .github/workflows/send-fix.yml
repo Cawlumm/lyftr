@@ -30,7 +30,7 @@ on:
       platform:
         type: choice
         default: ios
-        options: [ios, android, all]
+        options: [ios, android]
       message:
         description: 'What is fixed, in one line'
         required: true
@@ -78,8 +78,13 @@ jobs:
         id: share
         env:
           CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform }}
           PERCENT: ${{ inputs.percent }}
         run: |
+          # The channel test is the iPhone's testflight build. Android has no such build yet.
+          if [ "$CHANNEL" = "test" ] && [ "$PLATFORM" = "android" ]; then
+            echo "::error::No Android build listens to the channel test"; exit 1
+          fi
           if [ "$CHANNEL" = "test" ]; then PERCENT=100; fi
           if ! echo "$PERCENT" | grep -qE '^([1-9][0-9]?|100)$'; then
             echo "::error::'$PERCENT' is not a whole number from 1 to 100"; exit 1
@@ -103,7 +108,7 @@ jobs:
       - name: Take the build profile's values
         working-directory: apps/app
         env:
-          PROFILE: ${{ inputs.channel == 'test' && 'testflight' || 'production' }}
+          PROFILE: ${{ inputs.channel == 'test' && 'testflight' || inputs.platform == 'android' && 'play' || 'production' }}
         run: node scripts/profile-env.mjs "$PROFILE" >> "$GITHUB_ENV"
       - name: Send
         working-directory: apps/app
@@ -116,7 +121,7 @@ jobs:
           # A fix brings its own app config: without the version Settings would say "Development version".
           # With the profile the checks of a store build in app.config.js hold for a fix too.
           LYFTR_VERSION: ${{ inputs.version }}
-          EAS_BUILD_PROFILE: ${{ inputs.channel == 'test' && 'testflight' || 'production' }}
+          EAS_BUILD_PROFILE: ${{ inputs.channel == 'test' && 'testflight' || inputs.platform == 'android' && 'play' || 'production' }}
         run: |
           if ! echo "$LYFTR_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::'$LYFTR_VERSION' is not a version like 1.0.0"; exit 1

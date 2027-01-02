@@ -320,12 +320,15 @@ the app runs. A rest that runs out with the app away leaves its alert to arrive.
   it is made, and from then on it is the person's to change in the phone's settings.
 - A notification with neither `sound` nor `vibrate` in its content is marked silent by the library
   whatever the channel says, so both are set on the content too.
-- **It may be late.** The app declares no exact-alarm permission, so the library uses
+- **It may be late.** Without the exact-alarm permission the library uses
   `setAndAllowWhileIdle`: never early, and Android 12 and newer promise only "within one hour",
-  more under battery saver or Doze. Settings says so. Exact delivery needs `SCHEDULE_EXACT_ALARM`
-  (the person switches it on under "Alarms & reminders"; not granted on a fresh install from
-  Android 14) or `USE_EXACT_ALARM` (granted by itself, but Play allows it to alarm, timer and
-  calendar apps). Neither is added without the owner's yes.
+  more under battery saver or Doze. Settings says so.
+- **On time, in the Google Play build:** it declares `SCHEDULE_EXACT_ALARM` (`app.config.js`), which
+  Google leaves open to any app with a precisely timed feature that the person grants. On Android 14
+  and newer it starts switched off; the row in Settings then leads to the phone's "Alarms &
+  reminders" page, and the library sets an exact alarm once it is allowed. `USE_EXACT_ALARM` needs no
+  asking, but Play takes it only from apps whose core is an alarm, a timer or a calendar, and turns
+  others away: never add it. The APK on GitHub declares neither.
   https://developer.android.com/develop/background-work/services/alarms
   https://support.google.com/googleplay/android-developer/answer/16558241
 

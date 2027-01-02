@@ -14,6 +14,8 @@ export const phoneNotifications: PhoneNotifications = {
     if (answer === 'undetermined') answer = 'granted'
     return answer === 'granted'
   },
+  exact: async () => null,
+  askExact: async () => {},
   schedule: async (one) => { held.set(one.id, one) },
   cancel: async (id) => { held.delete(id) },
   dismiss: async () => {},

@@ -15,7 +15,11 @@ const IOS_VALUES = {
   EXPO_PUBLIC_PHONE: '1', EXPO_PUBLIC_CLOUD_SERVER_URL: 'https://cloud.lyftr.local', EXPO_PUBLIC_APPLE_SIGN_IN: '1',
   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 'madeup.apps.googleusercontent.com',
 }
-const SET = [...TEST_SWITCHES, ...Object.keys(IOS_VALUES), 'EXPO_PUBLIC_REVENUECAT_IOS_KEY', 'LYFTR_WITHOUT_PRO', 'EAS_BUILD_PLATFORM', 'EAS_BUILD_PROFILE', 'LYFTR_VERSION', 'LYFTR_PHONE_WITHOUT_ACCOUNTS']
+const PLAY_VALUES = {
+  EXPO_PUBLIC_PLAY_STORE: '1', EXPO_PUBLIC_PHONE: '1', EXPO_PUBLIC_CLOUD_SERVER_URL: 'https://cloud.lyftr.local',
+  EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'goog_madeup',
+}
+const SET = [...TEST_SWITCHES, ...Object.keys(IOS_VALUES), ...Object.keys(PLAY_VALUES), 'EXPO_PUBLIC_REVENUECAT_IOS_KEY', 'LYFTR_WITHOUT_PRO', 'EAS_BUILD_PLATFORM', 'EAS_BUILD_PROFILE', 'LYFTR_VERSION', 'LYFTR_PHONE_WITHOUT_ACCOUNTS']
 // Put back key by key: babel reads EXPO_PUBLIC_ values from the object it first saw.
 const before = SET.map((key) => [key, process.env[key]] as const)
 afterEach(() => { for (const [key, value] of before) { if (value === undefined) delete process.env[key]; else process.env[key] = value } })
@@ -43,23 +47,51 @@ it.each(Object.keys(IOS_VALUES))('names %s when an App Store build goes without 
   expect(build(all)).not.toThrow()
   expect(build({ ...all, [name]: '' })).toThrow(name)
 })
-it('names all that an App Store build is missing at once, the shop key too, and asks none of it for Android', () => {
+it('names all that an App Store build is missing at once, the shop key too', () => {
   expect(build({ EAS_BUILD_PLATFORM: 'ios' })).toThrow(/PHONE=1, .*SERVER_URL, .*GOOGLE_IOS_CLIENT_ID, .*APPLE_SIGN_IN=1, .*REVENUECAT_IOS_KEY/)
   expect(build({ ...IOS_VALUES, EAS_BUILD_PLATFORM: 'ios' })).toThrow('EXPO_PUBLIC_REVENUECAT_IOS_KEY')
   expect(build({ EAS_BUILD_PLATFORM: 'ios', EXPO_PUBLIC_PHONE: '1', LYFTR_PHONE_WITHOUT_ACCOUNTS: '1' })).not.toThrow()
-  expect(build({ EAS_BUILD_PLATFORM: 'android' })).not.toThrow()
 })
-it.each(['production', 'testflight'])('stops a %s build without a version', (profile) => {
+
+const play = (env: Record<string, string> = {}) => build({ EAS_BUILD_PROFILE: 'play', EAS_BUILD_PLATFORM: 'android', ...PLAY_VALUES, ...env })
+it.each(Object.keys(PLAY_VALUES))('names %s when a Google Play build goes without it', (name) => {
+  expect(play()).not.toThrow()
+  expect(play({ [name]: '' })).toThrow(name)
+})
+it('lets no Google Play build out as the app for a server of one\'s own, or without its shop', () => {
+  expect(build({ EAS_BUILD_PROFILE: 'play' })).toThrow(/PLAY_STORE=1, .*PHONE=1, .*SERVER_URL.*, .*REVENUECAT_ANDROID_KEY/)
+  expect(play({ EXPO_PUBLIC_CLOUD_SERVER_URL: 'http://cloud.lyftr.local' })).toThrow('EXPO_PUBLIC_CLOUD_SERVER_URL')
+  expect(play({ EXPO_PUBLIC_PHONE: '', LYFTR_PHONE_WITHOUT_ACCOUNTS: '1', LYFTR_WITHOUT_PRO: '1' })).toThrow('EXPO_PUBLIC_PHONE')
+  // The store build before there were two kinds.
+  expect(build({ EAS_BUILD_PLATFORM: 'android' })).toThrow('use play')
+  expect(play({ EAS_BUILD_PLATFORM: 'ios' })).toThrow('use production')
+})
+it.each(['preview', 'production', 'testflight'])('gives no %s build the switch of Google Play', (profile) => {
+  expect(build({ EAS_BUILD_PROFILE: profile, EXPO_PUBLIC_PLAY_STORE: '1' })).toThrow('EXPO_PUBLIC_PLAY_STORE')
+})
+it('asks for the exact alarm, and for a start that keeps a purchase, in the Google Play build alone', () => {
+  type Config = { android?: { permissions?: string[] }; plugins: unknown[] }
+  const of = (make: () => object) => make() as Config
+  const exact = 'android.permission.SCHEDULE_EXACT_ALARM'
+  expect(of(play()).android?.permissions).toEqual([exact])
+  expect(of(play()).plugins).toContain('./plugins/withPlayPurchases')
+  const github = of(build({ EAS_BUILD_PROFILE: 'preview' }))
+  expect(JSON.stringify(github)).not.toMatch(/EXACT_ALARM|withPlayPurchases/)
+  // Google keeps this one for alarm, timer and calendar apps.
+  expect(codeOf('app.json') + JSON.stringify(of(play()))).not.toContain('USE_EXACT_ALARM')
+})
+it.each(['production', 'testflight', 'play'])('stops a %s build without a version', (profile) => {
   expect(build({ EAS_BUILD_PROFILE: profile, LYFTR_VERSION: '' })).toThrow('LYFTR_VERSION')
 })
 // Apple holds the iPhone id for good after the first upload. The repo is public: values live at Expo.
 it('has the iPhone\'s id, and no address, client id or store number in the build files', () => {
   expect(app.expo.ios.bundleIdentifier).toBe('com.yellowstapler.workout')
-  expect(JSON.stringify(eas)).not.toMatch(/https?:|googleusercontent|\d{6,}|appl_/)
+  expect(JSON.stringify(eas)).not.toMatch(/https?:|googleusercontent|\d{6,}|appl_|goog_/)
 })
 
 it.each(TEST_SWITCHES)('keeps the test switch %s out of a production build, and lets a test build have it', (name) => {
   expect(build({ [name]: '1' })).toThrow(name)
+  expect(play({ [name]: '1' })).toThrow(name)
   expect(build({ [name]: '1', EAS_BUILD_PROFILE: 'testflight' })).not.toThrow()
 })
 
@@ -68,9 +100,9 @@ it('knows every public value the app reads', () => {
   const read = [...sourcesIn('src'), ...sourcesIn('app')].filter((p) => !p.startsWith('src/testing/'))
     .flatMap((p) => [...codeOf(p).matchAll(/\bEXPO_PUBLIC_[A-Z_]+/g)].map((m) => m[0]))
   expect([...new Set([...read, 'EXPO_PUBLIC_ASSISTANT_TEST'])].sort()).toEqual([
-    'EXPO_PUBLIC_APPLE_SIGN_IN', 'EXPO_PUBLIC_CLOUD_SERVER_URL', 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID', 'EXPO_PUBLIC_PHONE',
+    'EXPO_PUBLIC_APPLE_SIGN_IN', 'EXPO_PUBLIC_CLOUD_SERVER_URL', 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID', 'EXPO_PUBLIC_PHONE', 'EXPO_PUBLIC_PLAY_STORE',
     // The test key has a rule of its own (shop/keys.test.ts).
-    'EXPO_PUBLIC_REVENUECAT_IOS_KEY', 'EXPO_PUBLIC_REVENUECAT_TEST_KEY',
+    'EXPO_PUBLIC_REVENUECAT_ANDROID_KEY', 'EXPO_PUBLIC_REVENUECAT_IOS_KEY', 'EXPO_PUBLIC_REVENUECAT_TEST_KEY',
     ...TEST_SWITCHES,
   ].sort())
 })

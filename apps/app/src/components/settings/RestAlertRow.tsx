@@ -1,6 +1,6 @@
 import { Linking, Platform, View } from 'react-native'
 import { restAlertInForce, useTranslation, type RestAlertMode } from '@lyftr/shared'
-import { restAlertPhone, useAlertPermission, useRestAlert } from '../../lib/restAlert'
+import { restAlertPhone, useAlertPermission, useExactAlert, useRestAlert } from '../../lib/restAlert'
 import { Button } from '../ui/Button'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { AppText } from '../ui/Typography'
@@ -14,6 +14,7 @@ export function RestAlertRow() {
   // Off until the person has chosen.
   const mode = useRestAlert(restAlertInForce)
   const setMode = useRestAlert((s) => s.setMode)
+  const { exact, ask: askExact } = useExactAlert()
   if (!supported) return null
   const wanted = mode !== 'off'
   return (
@@ -22,7 +23,7 @@ export function RestAlertRow() {
         <AppText variant="bodySemibold">{t('settings.workout.restAlert.label')}</AppText>
         <AppText variant="caption" color="secondary">{t('settings.workout.restAlert.description')}</AppText>
         {/* Without the exact-alarm permission Android delivers when it chooses to. */}
-        {Platform.OS === 'android' ? <AppText variant="caption" color="secondary">{t('settings.workout.restAlert.late')}</AppText> : null}
+        {Platform.OS === 'android' && exact !== true ? <AppText variant="caption" color="secondary">{t('settings.workout.restAlert.late')}</AppText> : null}
       </View>
       <SegmentedControl<RestAlertMode>
         value={mode}
@@ -33,6 +34,13 @@ export function RestAlertRow() {
           { value: 'off', label: t('settings.workout.restAlert.off') },
         ]}
       />
+      {/* Only the build for Google Play can ask (app.config.js). */}
+      {wanted && permission === 'granted' && exact === false ? (
+        <View className="gap-2 pt-1">
+          <AppText variant="caption" color="secondary">{t('settings.workout.restAlert.exactText')}</AppText>
+          <Button title={t('workouts.activity.openSettings')} variant="secondary" onPress={askExact} />
+        </View>
+      ) : null}
       {wanted && permission === 'denied' ? (
         <View className="gap-2 pt-1">
           <AppText variant="bodySemibold">{t('settings.workout.restAlert.blockedTitle')}</AppText>

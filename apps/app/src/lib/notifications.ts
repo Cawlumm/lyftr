@@ -61,6 +61,13 @@ export const phoneNotifications: PhoneNotifications = {
     // Sound is asked for too: there is one question per app, and the rest alert needs the sound.
     return read(await n.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } })) === 'granted'
   },
+  async exact() {
+    if (Platform.OS !== 'android') return null
+    const { granted, canAskAgain } = await lib().getExactAlarmPermissionsAsync()
+    // "No" and not to be asked for: the build does not declare it (the APK on GitHub).
+    return granted || (canAskAgain ? false : null)
+  },
+  askExact: async () => { await lib().requestExactAlarmPermissionsAsync() },
   async schedule(one) {
     const n = lib()
     if (Platform.OS === 'android') await makeChannel(one.channel)

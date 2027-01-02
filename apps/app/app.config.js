@@ -18,7 +18,7 @@ const path = require('path')
 // the right answer differs by profile, and getting it wrong costs either download size or
 // devices:
 //
-//   production  omit entirely. It builds an AAB, and Play generates per-device APKs from
+//   play        omit entirely. It builds an AAB, and Play generates per-device APKs from
 //               it — "only the code and resources that are needed for a specific device
 //               are downloaded". Restricting ABIs here buys nothing and only removes
 //               devices you could otherwise serve. Play's 64-bit rule is ADDITIVE: every
@@ -70,6 +70,11 @@ const TEST_SWITCHES = [
   'EXPO_PUBLIC_REMINDER_PREVIEW',
 ]
 
+// The two kinds of Android build: with EXPO_PUBLIC_PLAY_STORE=1, from the "play" profile alone, the app for
+// Google Play, which sells Pro through Google. Without it the APK on GitHub, which holds no billing library
+// (react-native.config.js, src/shop/store.android.ts).
+const STORE_PROFILES = ['production', 'play']
+
 // Small fixes over the air (docs/guides/updates.md): LYFTR_UPDATES=1 comes from the store profiles in
 // eas.json. Everything else (the GitHub APK, Expo Go, development, the web) has the tool switched off
 // and never asks Expo's servers. Not read from EAS_BUILD_PROFILE: `eas update` has no profile, and its
@@ -89,11 +94,14 @@ const updatesConfig = (projectId) => (on('LYFTR_UPDATES')
   : { updates: { enabled: false } })
 
 module.exports = ({ config }) => {
-  const archs = BUILD_ARCHS[process.env.EAS_BUILD_PROFILE]
+  const profile = process.env.EAS_BUILD_PROFILE
+  const store = STORE_PROFILES.includes(profile)
+  const play = on('EXPO_PUBLIC_PLAY_STORE')
+  const archs = BUILD_ARCHS[profile]
   const version = process.env.LYFTR_VERSION || config.version
-  // The App Store takes three plain numbers and nothing else, and a store build must not go out
-  // as the placeholder.
-  if (['production', 'testflight'].includes(process.env.EAS_BUILD_PROFILE) && !/^\d+\.\d+\.\d+$/.test(version)) {
+  // The App Store takes three plain numbers and nothing else, and Google is given the same. A store build
+  // must not go out as the placeholder.
+  if ((store || profile === 'testflight') && !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error(`A ${process.env.EAS_BUILD_PROFILE} build needs LYFTR_VERSION as three plain numbers, for example 1.0.0 (got ${version}).`)
   }
   // The app on the phone is the hosted one: without the service's address nobody can make an account
@@ -117,6 +125,26 @@ module.exports = ({ config }) => {
       throw new Error(`An App Store build is missing: ${missing.join(', ')}. Set them in the EAS environment "production" on expo.dev.`)
     }
   }
+  // The same for Google Play. Without these it would go out as the app for a server of one's own, selling
+  // nothing, and nothing on screen would say that it was a mistake.
+  if (profile === 'play') {
+    const missing = [
+      !play && 'EXPO_PUBLIC_PLAY_STORE=1',
+      !on('EXPO_PUBLIC_PHONE') && 'EXPO_PUBLIC_PHONE=1',
+      !/^https:\/\/[^/\s]+/.test(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL ?? '') && 'EXPO_PUBLIC_CLOUD_SERVER_URL as an https address',
+      !process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY && 'EXPO_PUBLIC_REVENUECAT_ANDROID_KEY',
+    ].filter(Boolean)
+    if (missing.length) {
+      throw new Error(`A Google Play build is missing: ${missing.join(', ')}. Set them in the EAS environment "production" on expo.dev.`)
+    }
+    if (process.env.EAS_BUILD_PLATFORM === 'ios') throw new Error('The play profile is for Android. For the App Store use production.')
+  }
+  if (profile && profile !== 'play' && play) {
+    throw new Error(`Only the play profile may have EXPO_PUBLIC_PLAY_STORE set (this is ${profile}): every other Android build is without Google's billing library.`)
+  }
+  if (profile === 'production' && process.env.EAS_BUILD_PLATFORM === 'android') {
+    throw new Error('The production profile is for the App Store. For Google Play use play.')
+  }
   // The APK on GitHub is updated by GitHub alone.
   if (process.env.EAS_BUILD_PROFILE === 'preview' && on('LYFTR_UPDATES')) {
     throw new Error('The preview build must not have LYFTR_UPDATES set: only store builds load fixes from Expo.')
@@ -128,29 +156,33 @@ module.exports = ({ config }) => {
     throw new Error(`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID must end in .apps.googleusercontent.com (got ${google}).`)
   }
   const testing = TEST_SWITCHES.filter((name) => process.env[name])
-  if (process.env.EAS_BUILD_PROFILE === 'production' && testing.length) {
-    throw new Error(`A production build must not have a test switch set: ${testing.join(', ')}.`)
+  if (store && testing.length) {
+    throw new Error(`A ${profile} build must not have a test switch set: ${testing.join(', ')}.`)
   }
-  // A store build holds the Apple app's public key or none. The Test Store's key makes the SDK end a
+  // A store build holds its own app's public key, or on the iPhone none. The Test Store's key makes the SDK end a
   // release build at launch, and a secret key belongs on the server. Neither value is ever printed.
-  if (process.env.EAS_BUILD_PROFILE === 'production') {
+  if (store) {
     if (process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY) {
-      throw new Error('A production build must not have EXPO_PUBLIC_REVENUECAT_TEST_KEY set.')
+      throw new Error('A store build must not have EXPO_PUBLIC_REVENUECAT_TEST_KEY set.')
     }
     if (/^(test|sk)_/.test(process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '')) {
       throw new Error('EXPO_PUBLIC_REVENUECAT_IOS_KEY holds a Test Store or a secret key. A production build takes the Apple app\'s public SDK key.')
     }
+    if (/^(test|sk|appl)_/.test(process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '')) {
+      throw new Error('EXPO_PUBLIC_REVENUECAT_ANDROID_KEY holds a Test Store, a secret or the Apple app\'s key. A Google Play build takes the Play Store app\'s public SDK key.')
+    }
   }
-  // With the Apple key the Pro page sells. No build sells a Pro that is not in it.
-  if (process.env.EAS_BUILD_PROFILE && process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY) {
+  // With its key the Pro page sells. No build sells a Pro that is not in it.
+  const key = ['EXPO_PUBLIC_REVENUECAT_IOS_KEY', play && 'EXPO_PUBLIC_REVENUECAT_ANDROID_KEY'].find((name) => name && process.env[name])
+  if (profile && key) {
     const shut = shutDoors()
     if (shut.length) {
-      throw new Error(`A build with EXPO_PUBLIC_REVENUECAT_IOS_KEY would sell Pro without its contents: ${shut.join(', ')} still keep them out. Open those doors to every build, or leave the key out.`)
+      throw new Error(`A build with ${key} would sell Pro without its contents: ${shut.join(', ')} still keep them out. Open those doors to every build, or leave the key out.`)
     }
   }
   // The test switch opens the goal plans and all of Pro with nothing to buy: never beside a real shop.
-  if (process.env.EAS_BUILD_PROFILE && process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY && process.env.EXPO_PUBLIC_TRY_GOALS) {
-    throw new Error('A build with EXPO_PUBLIC_REVENUECAT_IOS_KEY sells Pro, and EXPO_PUBLIC_TRY_GOALS gives it away with goal plans that are not for sale. Leave one of them out.')
+  if (profile && key && process.env.EXPO_PUBLIC_TRY_GOALS) {
+    throw new Error(`A build with ${key} sells Pro, and EXPO_PUBLIC_TRY_GOALS gives it away with goal plans that are not for sale. Leave one of them out.`)
   }
   const apple = process.env.EXPO_PUBLIC_APPLE_SIGN_IN === '1'
   // A run against a test server on this computer (scripts/run-shop-test.sh) is another app to Expo Go,
@@ -174,11 +206,20 @@ module.exports = ({ config }) => {
         ...(on('LYFTR_TIME_SENSITIVE') && { 'com.apple.developer.usernotifications.time-sensitive': true }),
       },
     },
+    ...(play && {
+      android: {
+        ...config.android,
+        // For the alert at the end of a rest. The person switches it on; USE_EXACT_ALARM needs no asking, but
+        // Google keeps that one for alarm, timer and calendar apps (docs/guides/live-activity.md).
+        permissions: [...(config.android?.permissions ?? []), 'android.permission.SCHEDULE_EXACT_ALARM'],
+      },
+    }),
     version,
     ...updatesConfig(config.extra?.eas?.projectId),
     plugins: [
       ...(config.plugins ?? []),
       ...(apple ? [] : ['./plugins/withoutAppleSignIn']),
+      ...(play ? ['./plugins/withPlayPurchases'] : []),
       ...(archs ? [['expo-build-properties', { android: { buildArchs: archs } }]] : []),
     ],
   }

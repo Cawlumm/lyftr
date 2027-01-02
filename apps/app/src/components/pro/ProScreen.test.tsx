@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -846,5 +847,32 @@ describe('the shop closed by the service', () => {
     expect(await screen.findByText('Manage subscription')).toBeTruthy()
     expect(screen.queryByText(CLOSED)).toBeNull()
     nothingToBuy()
+  })
+})
+
+describe('on Android, where Google is paid', () => {
+  const os = Platform.OS
+  beforeEach(() => { Platform.OS = 'android' })
+  afterEach(() => { Platform.OS = os })
+
+  it('says what Google will charge after the free week, and where it is cancelled', async () => {
+    await setFake({ trial: true })
+    await render(<ProScreen />)
+    const day = formatDayInYear(addDays(todayStr(), 7))
+    expect(await screen.findByText(`Then $29.99 a year, from ${day}. Cancel in Google Play a day before and you pay nothing.`)).toBeTruthy()
+  })
+
+  it('speaks of a Google account where there is nothing to restore', async () => {
+    await show()
+    await fireEvent.press(screen.getByText('Restore purchase'))
+    expect(await screen.findByText('No purchase on this Google account.')).toBeTruthy()
+  })
+
+  it('sells nothing to somebody who subscribed on the iPhone, and says where that is changed', async () => {
+    await setFake({ holds: { status: 'on', plan: 'yearly', until: '2027-06-15', store: 'apple' } })
+    await render(<ProScreen />)
+    expect(await screen.findByText(/^You subscribed on an iPhone/)).toBeTruthy()
+    for (const gone of ['Manage subscription', 'Buy once instead']) expect(screen.queryByText(gone)).toBeNull()
+    expect(screen.queryByTestId('buy')).toBeNull()
   })
 })

@@ -17,9 +17,9 @@ import { loadTrySettings, useTrySettings } from './trySettings'
 export type { Product, ProductId, Purchase, Shop } from './shop'
 export { StoreError } from './shop'
 
-// With a key (keys.ts) the real store: it sells to a hosted account. Android has none yet (noStore.ts). Without one the pretend store in development, and in a
-// release build no shop at all: nothing of Pro is offered. Metro folds __DEV__ to false there and
-// leaves that require out.
+// With a key (keys.ts) the real store: it sells to a hosted account. Which builds have one: store.ts and its
+// twins. Without one the pretend store in development, and in a release build no shop at all: nothing of Pro
+// is offered. Metro folds __DEV__ to false there and leaves that require out.
 const key = storeKey()
 // A server of one's own is known by its address alone, never by an answer or by the lack of one: not the
 // phone (the hosted account), not our service or demo typed in by hand. A browser's own server has no
@@ -41,7 +41,7 @@ export const useOwnServer = (): boolean => {
 const signedIn = () => (shopOwner() && phoneAccount?.use.getState().session === 'in' ? shopIdNow() ?? null : null)
 const real: Shop | null = key
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  ? (require('./revenuecat') as typeof import('./revenuecat')).revenueCat({ apiKey: key, who: signedIn })
+  ? (require('./store') as typeof import('./store')).revenueCat({ apiKey: key, who: signedIn })
   : null
 export const shop: Shop | null = real ?? (__DEV__
   // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -5,12 +5,16 @@ import { MAP_SPANS, type FreeLimits, type MapSpan } from '../types'
 
 export type ProPlan = 'yearly' | 'monthly' | 'once'
 
+/** Who takes the money for a subscription. */
+export type ProStore = 'apple' | 'google'
+
 /** What the store said about this account the last time it said anything. */
 export type ProRecord =
   // `until` is a calendar day: the renewal or end day of a subscription. Null for bought once.
   // `renews`: bought once while a subscription still runs and will be billed again.
   // `trial`: until then it is free. 'runs' is paid from that day on, 'cancelled' ends on it.
-  | { status: 'on'; plan: ProPlan; until: string | null; renews?: boolean; trial?: 'runs' | 'cancelled' }
+  // `store`: who holds the subscription, where that is known. Pro follows the account to the other phone.
+  | { status: 'on'; plan: ProPlan; until: string | null; renews?: boolean; trial?: 'runs' | 'cancelled'; store?: ProStore }
   | { status: 'ended'; until: string | null }
   | { status: 'none' }
 

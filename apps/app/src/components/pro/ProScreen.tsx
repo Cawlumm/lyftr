@@ -8,8 +8,10 @@ import { noteGoalPro } from '../../lib/asked'
 import { PRIVACY_URL, TERMS_URL } from '../../lib/siteLinks'
 import { goals } from '../../shop/goals'
 import { answered, askShopClosed, askPrices, openPurchasesHere, setWaiting, shop, shopAccount, StoreError, useAccess, useKnownPrices, useSentLimits, type ProductId } from '../../shop'
+import { storeElsewhere } from '../../shop/shop'
 import { CompareTable } from './CompareTable'
 import { Done, goesBack, useProgramToChange } from './Done'
+import { ManageSubscription } from './Manage'
 import { Mascot } from './Mascot'
 import { Page, usePageTop } from './Page'
 import { Headline, Preview } from './Preview'
@@ -18,7 +20,7 @@ import { partsOf } from './parts'
 import { BuyPlan, PlanPicker, usePlans } from './Prices'
 import { CORAL, CORAL_LIGHT, INK } from './colors'
 import { useScenes } from './useScenes'
-import { proLine, stillBilled, subscribed, trialThen } from './words'
+import { byStore, proLine, stillBilled, subscribed, trialThen } from './words'
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -162,7 +164,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
   const has = record?.status === 'on' && !(onceInstead && selling)
 
   if (done) {
-    return <Done how={done.how} stillSubscribed={done.stillSubscribed} program={fromGoal || goesBack(from) ? null : program} limited={limited.current} climb={fromGoal} from={from} failed={note !== null} onManage={manage} onClose={close} />
+    return <Done how={done.how} stillSubscribed={done.stillSubscribed} other={storeElsewhere(record)} program={fromGoal || goesBack(from) ? null : program} limited={limited.current} climb={fromGoal} from={from} failed={note !== null} onManage={manage} onClose={close} />
   }
 
   if (!has && !selling) {
@@ -173,13 +175,13 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
         </View>
         {short ? <View className="grow pt-4" /> : <Mascot pose="mascotFlex" behind={BEHIND} />}
         <View className="gap-2.5 rounded-t-[34px] bg-surface-raised px-5 pt-5" style={{ paddingBottom: Math.max(bottom, 8) }}>
-          {waiting ? <Alert variant="info">{t('pro.waiting')}</Alert> : null}
+          {waiting ? <Alert variant="info">{t(byStore('waiting'))}</Alert> : null}
           {note && note !== 'nothing' ? <Alert variant="error">{t(NOTES[note])}</Alert> : null}
           <AppText variant="subheading" role="none">{t('pro.closed')}</AppText>
           <AppText variant="body">{t('pro.closedSays')}</AppText>
           <Button size="pill" title={t('pro.restore')} onPress={restore} loading={busy === 'restore'} />
-          {stillBilled(record) ? <Button title={t('pro.manage')} variant="secondary" onPress={manage} /> : null}
-          {note === 'nothing' ? <Alert variant="info">{t('pro.nothing')}</Alert> : null}
+          {stillBilled(record) ? <ManageSubscription record={record} onManage={manage} /> : null}
+          {note === 'nothing' ? <Alert variant="info">{t(byStore('nothing'))}</Alert> : null}
           <View className="flex-row flex-wrap items-center justify-center gap-x-2">
             <TextLink title={t('pro.terms')} href={TERMS_URL} onPress={openPage(TERMS_URL)} />
             <TextLink title={t('pro.privacy')} href={PRIVACY_URL} onPress={openPage(PRIVACY_URL)} />
@@ -199,7 +201,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
   // What was asked of the store is answered beside the button, wherever the page is scrolled to.
   const notes = (
     <>
-      {waiting ? <Alert variant="info">{t('pro.waiting')}</Alert> : null}
+      {waiting ? <Alert variant="info">{t(byStore('waiting'))}</Alert> : null}
       {note && note !== 'nothing' ? <Alert variant="error">{t(NOTES[note])}</Alert> : null}
     </>
   )
@@ -243,13 +245,13 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
             <View className="pb-2.5"><CompareTable sent={sent} /></View>
             {subscribed(record) ? (
               <View className="gap-1">
-                <Button title={t('pro.manage')} variant="secondary" onPress={manage} />
-                {selling ? <TextLink title={t('pro.instead')} onPress={() => setOnceInstead(true)} /> : null}
+                <ManageSubscription record={record} onManage={manage} />
+                {selling && !storeElsewhere(record) ? <TextLink title={t('pro.instead')} onPress={() => setOnceInstead(true)} /> : null}
               </View>
             ) : stillBilled(record) ? (
               <View className="gap-1">
                 <AppText variant="bodySemibold" className="text-center">{t('pro.stillSubscribed')}</AppText>
-                <Button title={t('pro.manage')} variant="secondary" onPress={manage} />
+                <ManageSubscription record={record} onManage={manage} />
               </View>
             ) : null}
           </>
@@ -263,7 +265,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
             {tight ? picker : null}
           </>
         )}
-        {note === 'nothing' ? <Alert variant="info">{t('pro.nothing')}</Alert> : null}
+        {note === 'nothing' ? <Alert variant="info">{t(byStore('nothing'))}</Alert> : null}
         <View className="flex-row flex-wrap items-center justify-center gap-x-2">
           <TextLink title={t('pro.restore')} onPress={restore} disabled={!!busy} busy={busy === 'restore'} />
           {/* The two that are read wrap together, so neither is left alone on a line. */}
@@ -280,7 +282,7 @@ export function ProScreen({ onDone: close = goBack }: { onDone?: () => void }) {
       <ConfirmSheet
         open={!!again && selling}
         title={t('pro.againTitle')}
-        message={t('pro.againText')}
+        message={t(byStore('againText'))}
         confirmLabel={t('pro.againConfirm')}
         onConfirm={() => { const id = again; setAgain(null); if (id) buy(id, true) }}
         onCancel={() => setAgain(null)}
