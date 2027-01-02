@@ -11,11 +11,15 @@ jest.mock('../../shop', () => ({ shopOwner: () => 'u@s', useAccess: () => ({ pro
 const phone = phoneNotifications as jest.Mocked<typeof phoneNotifications>
 const asked = { signedIn: true, pro: true, t: i18n.t.bind(i18n), pending: [] }
 
+// A clock of its own: in the last minute of a real day the 23:59 reminder is rightly not set any more.
 beforeEach(() => {
+  jest.useFakeTimers({ now: new Date(2027, 0, 15, 12), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   jest.clearAllMocks()
   jest.spyOn(store, 'loadGoals').mockResolvedValue()
   useGoalStore.setState({ ready: true, owner: 'u@s', current: 'pushups', remind: true, remindAt: '23:59', remindSince: { day: todayStr(), time: '00:00' }, states: { pushups: { goal: 'pushups', began: todayStr(), start: 1, moves: [], sessions: [] } } })
 })
+
+afterEach(() => { jest.useRealTimers() })
 
 it('takes both off before it sets the new ones, by its own two names only', async () => {
   await replan(asked)
