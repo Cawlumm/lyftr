@@ -2,7 +2,7 @@
 
 One small server program on Google Cloud Run and one Firestore database behind it. The program holds nothing: it sleeps when nobody asks, up to two of it run at once, and it can be thrown away at any time. Everything that matters is in the database.
 
-**Nothing here has run on Google yet.** The scripts were tried against stand-ins only. What is marked *to check* is taken from Google's documentation and must be seen to be true the first time.
+The setup and the deploys have run on Google since 2026-12-27. Not every section has: what is marked *to check* is taken from documentation and must be seen to be true the first time, and [Selling Pro](#selling-pro) and [When somebody asks for their data](#when-somebody-asks-for-their-data) were tried against stand-ins and the Firestore emulator only.
 
 This repository is public. The names of the project, its number, the addresses of the service and the accounts do not belong in it, in an issue or in a log.
 
@@ -13,8 +13,9 @@ This repository is public. The names of the project, its number, the addresses o
 | Service | `phones` | Private until `setup.sh open`. At most 2 running, none kept awake |
 | Database | `(default)`, or another name after a restore | The server's account only, and the owner of the project. Rules turn every phone and browser away |
 | Secret | `phones-jwt-secret` | The server's account only |
+| More secrets, each only where it is used | `phones-apple-key`, `phones-smtp-password`, `phones-revenuecat-key`, `phones-firebase-key` | The server's account only |
 | Images | `phones` | The deploy account writes. The five newest are kept |
-| Server's account | `phones-run` | One role, on this one database, and to read its secret |
+| Server's account | `phones-run` | One role, on this one database, and to read its secrets |
 | Deploy account | `phones-deploy` | To store an image, deploy this service and ask it. It cannot make the service public, read the database or see the secret |
 
 No account has a key file. GitHub vouches for the deploy workflow, and Google accepts that only for this repository, the branch `main` and the environment `phones`.
@@ -37,6 +38,7 @@ Numbers a day, as variables; unset is the number here, `0` turns one off ([what 
 | `PHONES_SIGNUP_NETWORK_DAILY_LIMIT` | 20 | new accounts from one network |
 | `PHONES_SYNC_READ_DAILY_LIMIT` | 6000 | parcels read for the phones of one account |
 | `PHONES_EXPORT_DAILY_LIMIT` | 6 | exports of one account |
+| `PHONES_PHOTO_UPLOAD_DAILY_LIMIT` | 60 | photos one account puts there, only with [Photos](#photos) on |
 
 A parcel is what one visit of a phone stored, and older ones are put together into parcels of 64 KB. Reading a whole account of a heavy user (about 15,000 entries, 8 MB) takes at most about 330: 128 put together and up to 200 not yet. So 6000 lets such a person read all of it 9 times at once and 18 times in a day, and the largest account the server holds (about 1200) twice at once. A reinstall and three new phones are about 1300; a day of training, read by three other phones, a few hundred. One account that reads all it may costs about an eighth of Firestore's free reads of a day. Only an account that was made counts against the first two.
 
@@ -77,6 +79,85 @@ Off until these are there: the app then has no "Forgot password". [The guide](..
 ### Terms and privacy policy
 
 `PHONES_TERMS_URL` and `PHONES_PRIVACY_URL`, as variables, both or neither, `https://`. From the next deploy sign-up asks for agreement and refuses without it. Put the pages online first.
+
+### Selling Pro
+
+Off until `PHONES_SHOP` is `1`, and a deploy without it is as before. [The guide](../docs/guides/demo-and-registration.md#pro-the-routine-limit-and-the-shop) has the rules. Three things are switched on here: the shop itself (without it the server tells the apps that it is closed), every account gets the random id that the payment company, RevenueCat, knows it by (`shop_id`), and the apps are told what is free without Pro. Accounts made from a day you name keep at most three programs and seven exercises of their own; the other free limits are for every account without Pro. The prices and products are not here: they are in App Store Connect and RevenueCat.
+
+In this order. The key comes before the project id: a deploy that names a secret without a value is refused by Google, and the old version goes on.
+
+1. **Make the place for the key.** `./cloudrun/setup.sh shop` makes the secret `phones-revenuecat-key`, empty, and lets only the server read it. `DRY_RUN=1` in front shows it first.
+2. **Make the key at RevenueCat** (*to check*: the names on its screens). In the project, *API keys*, a new **secret** key of **version 2**. Give it one permission, to read and write customers (`customer_information:customers:read_write`), and nothing else. It is for deleting the customer of a deleted account. It is not the public key that goes into the app.
+3. **Type the key in yourself.** This asks for it and shows nothing, on screen or in the shell's history:
+
+   ```bash
+   read -rsp 'RevenueCat key: ' P && printf %s "$P" | gcloud secrets versions add phones-revenuecat-key --project="$PROJECT" --data-file=- ; unset P
+   ```
+
+4. **In the GitHub environment `phones`:** the secret `PHONES_REVENUECAT_PROJECT_ID` (at RevenueCat, *Project settings*); the variables `PHONES_SHOP=1` and `PHONES_ROUTINE_LIMIT_FROM`, the day of the launch such as `2030-01-31`. It begins at midnight UTC. Accounts made before it never get a limit; without the variable nobody does. The key itself never goes to GitHub.
+   Only to change a limit: the variables below. Nothing needs to be set for the usual ones.
+
+   | Variable | Free without it |
+   |---|---|
+   | `PHONES_FREE_PROGRAMS` | 3 programs of their own |
+   | `PHONES_FREE_EXERCISES` | 7 exercises of their own |
+   | `PHONES_FREE_SCANS_A_DAY` | 3 barcodes a day |
+   | `PHONES_FREE_CHART_MONTHS` | 3 months of charts |
+   | `PHONES_FREE_SUGGESTIONS` | 3 suggested weights in all |
+   | `PHONES_FREE_CHANGED_WEEKS` | 2 changed weeks in all |
+   | `PHONES_FREE_MUSCLE_MAP` | `week`; may be `month` |
+
+   Each is a number from 1 to 1000, or `none` for no limit. The app needs no update: a phone hears the new ones when it next renews its session, within about an hour of use, and keeps the last answer while it is offline. Change the limits that the site and the App Store text name at the same time.
+5. **Deploy.** The script prints the names `SHOP`, `ROUTINE_LIMIT_FROM` and `REVENUECAT_PROJECT_ID`. `WARNING: SHOP without REVENUECAT_PROJECT_ID` means that step 4 is not done.
+6. **See that it is right,** with an account of your own made after the launch day: the app stops at a fourth routine and shows the Pro page. Then delete that account and read the log. A line that ends in `its customer to be forgotten later:` and a reason means that the key, its permission or the project id is wrong; it is tried again at every start and about every hour while the server is in use. Without such a line the customer goes from RevenueCat, which may take a while.
+
+**A new key:** make it at RevenueCat, do step 3, deploy, and only then take the old one away.
+
+**Switch it off again:** set `PHONES_SHOP=0` and deploy. The other settings may stay. That closes the shop:
+
+- `/info` then says `"shop_closed": true`. See it: `curl -s https://app.example.com/api/v1/info`. A phone asks when the app is opened or comes back to the front (at most every 10 minutes) and each time the Pro page opens.
+- The app then shows no price, nothing to buy and no offer of Pro, and nobody has a limit. The Pro page says that Pro is not on sale.
+- Who has Pro keeps it, with *Manage subscription*. *Restore purchase* stays for everybody. A goal or a changed week that was begun goes on, also without Pro. A purchase that is running finishes.
+- **A phone that hears nothing keeps the last answer.** One without a network sells on until it hears from us, and an app from before this switch never listens. To be sure that nobody can buy, also take the products off sale in App Store Connect.
+- Phones on a server of one's own do not ask us and are not touched. Their sales end only in App Store Connect.
+- **Opened again** (`PHONES_SHOP=1`), phones hear it in the same way. An account made while it was closed then asks for its `shop_id` by itself.
+- **Going back to an image from before the switch (`322d8c71`) does not open it.** That server says nothing of the shop, so phones that heard "closed" stay closed until a newer one says "open".
+- It cancels no subscription and pays nothing back. People cancel at Apple.
+- Leave the project id and the key where they are. While they are there, whoever deletes their account is still deleted at RevenueCat; without them that waits.
+
+### Photos
+
+**UNTRIED on Google.** Tried against the Firestore emulator and stand-ins only.
+
+The photos people put on their own exercises go with their account, so that a new phone has them. Off until `PHONES_PHOTOS` is `1`, and a deploy without it is as before. Each photo is two documents under the account, a small one and one of at most 900 KB; an account holds at most 200.
+
+In this order, and the order matters:
+
+1. **Set the database's fields again:** `DRY_RUN=1 ./cloudrun/setup.sh base`, read it, then without `DRY_RUN`. The new fields need no index. Wait until `gcloud firestore operations list` shows them done. It goes first: an indexed field holds at most 1500 bytes, and a photo written before is refused or costs an index.
+2. **Deploy this version with photos off.** Nothing is set for it.
+3. **Then set the variable `PHONES_PHOTOS=1` in the environment `phones` and deploy again.** `curl -s https://app.example.com/api/v1/info` then says `"phone_photos": true`.
+
+**Why two deploys:** the version before does not know the photos. An account deleted by it would leave its photos behind, and nothing would ever remove them. After step 2, going back from step 3 lands on a version that does know them. **Once photos are on, never go back past this version.** To stop them, set `PHONES_PHOTOS=0` and deploy: no new photo is taken, and those there are can still be read and removed.
+
+**Deleting an account** removes its photos with everything else; one that stops halfway is finished at the next start or hourly round. `delete-account --dry-run` names how many there are, and the export holds them.
+
+**Copies keep them longer.** With `setup.sh protect`, a photo that was removed, or whose account was deleted, is still in point-in-time recovery for 7 days and in the daily copies for 14.
+
+**After a restore** every phone gets a new epoch, cleans up what no entry of its names any more and sends again what it holds. A photo that is on no phone and was added after the copy is gone.
+
+**Costs:**
+
+An estimate from the price pages of January 2027, not a bill. Taken for an account: 5 photos of 400 KB in both sizes, so 2 MB, and each photo fetched once a month.
+
+| | 1,000 accounts (2 GB) | 10,000 accounts (20 GB) |
+|---|---|---|
+| Stored, $0.15 a GiB and month | $0.30 | $3.00 |
+| Point-in-time recovery, at most as much again | $0.30 | $3.00 |
+| 14 daily copies, $0.03 a GiB and month each | $0.84 | $8.40 |
+| Sent to phones, $0.12 a GiB | $0.24 | $2.40 |
+| **A month, about** | **$1.70** | **$17** |
+
+Reads and writes are cents. An account filled to the limit (200 photos of 900 KB, 180 MB) costs about $0.13 a month to keep. The same 20 GB in a Cloud Storage bucket is about $0.40 a month, but needs its own rights, its own deletion and its own copies; worth it from some tens of thousands of accounts. Prices: [Firestore](https://cloud.google.com/firestore/pricing), [Cloud Run](https://cloud.google.com/run/pricing), [Cloud Storage](https://cloud.google.com/storage/pricing).
 
 ## Set it up
 
@@ -211,9 +292,69 @@ gcloud run services logs read phones --region="$REGION" --project="$PROJECT" --l
 - **`the shared part of MAIL_DAILY_LIMIT is nearly used`** (with Firebase): soon only a place an account has signed in from gets a code. Many of these mean somebody is asking on purpose, or the limit is too low.
 - **`Google takes no more sign-ins for an address`:** Google has locked an address after many wrong passwords. Its owner is told the password is wrong until that ends.
 - **`SIGNUP_DAILY_LIMIT is reached`** (or `SIGNUP_NETWORK_…`, `SYNC_READ_…`): see [What a day may cost](#what-a-day-may-cost). Many of the first mean somebody is making accounts on purpose.
-- **`finishing deletions`:** a deletion stopped halfway and failed again. It is tried at every start. The person already cannot be found.
+- **`finishing deletions`:** a deletion stopped halfway and failed again, or a deleted account's customer could not be deleted at RevenueCat (then it says how many). It is tried at every start and every hour. The person already cannot be found.
 - **Every caller has the same address in the log:** `TRUSTED_PROXIES` is wrong and all people share one limit ([Whose address](#whose-address)). *To check* at the first deploy: ask once from a phone network and once from home, and see both addresses.
 - **A new signing secret** signs everybody out, voids every reset code and forgets every limit. Add a version to `phones-jwt-secret` and deploy.
+
+## When somebody asks for their data
+
+For "send me my data" and "delete my account" from somebody who cannot get into the app. Who can, does both in *Settings*, *Account*; say so first.
+
+**They do not know the address?** Who signed in with Apple and hid theirs has one that ends in `@privaterelay.appleid.com`. They find it in the app under *Settings*, *Account*, or on their iPhone in *Settings*, their name, *Sign in with Apple*, Lyftr. A mail from their own address does not come from it, so the rule below cannot be met: ask them to do it in the app, signed in with Apple. That needs no address.
+
+**Is it them?** Act only on a mail that comes from the address of the account, and answer only to that address. A sender can be forged, so for a deletion write to the address first and wait for the answer from it. If they no longer have that address, there is no way to know: do not do it.
+
+Once, on your own machine, in the repository at the version that is deployed:
+
+```bash
+(cd backend && TAGS=firestore sh build.sh)
+gcloud auth application-default login
+: "${PROJECT:?}" "${REGION:?}"
+gcloud run services describe phones --region="$REGION" --project="$PROJECT" --format=json \
+  | jq -r '.spec.template.spec.containers[0].env[] | select(.name == "FIRESTORE_DATABASE" or .name == "ACCOUNT_LOGIN") | "\(.name)=\(.value)"'
+```
+
+The last one prints what the running server uses. `FIRESTORE_DATABASE` is another name after a restore. If `ACCOUNT_LOGIN` is not there, it is `own`. Put in those two values:
+
+```bash
+: "${PROJECT:?}"
+export FIRESTORE_PROJECT="$PROJECT" FIRESTORE_DATABASE='(default)' ACCOUNT_LOGIN=firebase
+```
+
+The commands refuse to guess any of the three. An account that signs in with Apple or Google is not deleted with `own`: were that the wrong word, its user at Google would stay there.
+
+**Look.** The first line names the database that was read: it must be the one the server uses, or "no account found" means nothing. Then the account, how much it holds and what a deletion would do. Changes nothing:
+
+```bash
+./backend/lyftr-api delete-account --dry-run person@example.com
+```
+
+**Send the data.** The same file that the app's export gives. It never writes over a file:
+
+```bash
+./backend/lyftr-api export --email person@example.com --out lyftr-export.json
+```
+
+It begins with the address, the day the account was made and, where it is known, when its owner agreed to our terms. It ends with everything their phones sent; what never left a phone is only there. If the file has a `shop_id`, look the customer up by it in RevenueCat and add what was bought and when. Then delete the file from your machine.
+
+**Delete the account.** Offer them the data first. This shows the same as the look, and deletes only after the address is typed exactly as it shows it:
+
+```bash
+./backend/lyftr-api delete-account person@example.com
+```
+
+- The account, its entries and its sign-ins are gone at once. Its users at Google's sign-in and its customer at RevenueCat are deleted by the server, since only the server may: when it next starts, or at the hourly round. The server only works while somebody asks it something, so a round that is due waits for the next request. `curl -s https://app.example.com/api/v1/info` is one.
+- See it finished: the log says `finished deleting account NUMBER`.
+
+  ```bash
+  gcloud logging read 'resource.labels.service_name="phones" AND textPayload:"deleting account"' --project="$PROJECT" --freshness=1d --format='value(textPayload)'
+  ```
+
+- If the line is not there after an hour, ask `/info` again and look once more a minute later. Still not: look for a line with `finishing deletions`, which says why it failed. A deploy starts the server anew, and with that the deletion.
+- **Keep the number and the day** for 14 days, not the address. If the database is put back from an older copy, this account must be deleted again (step 4 there).
+- Tell the person: a subscription goes on until they cancel it at Apple; what is on their phone stays until they remove the app; who signed in with Apple can take Lyftr away under *Sign in with Apple* in their Apple Account; copies are gone after 14 days.
+
+When done: `gcloud auth application-default revoke`, and `unset FIRESTORE_PROJECT FIRESTORE_DATABASE ACCOUNT_LOGIN`.
 
 ## Put the database back
 
@@ -236,8 +377,10 @@ A restore never writes over a database. It makes a new one beside it, and the se
 
    ```bash
    gcloud logging read 'resource.labels.service_name="phones" AND textPayload:"deleted account"' \
-     --project="$PROJECT" --freshness=15d --format='value(textPayload)' | grep -o '[0-9]*$' | sort -u > /tmp/left
+     --project="$PROJECT" --freshness=15d --format='value(textPayload)' | grep -oE 'deleted account [0-9]+' | grep -oE '[0-9]+' | sort -u > /tmp/left
    ```
+
+   Add the numbers you kept from [deletions by hand](#when-somebody-asks-for-their-data).
 
 5. **Tell the phones.** What was sent after the copy was made is on the phones and not on the server. This deletes the people of step 4 and makes every phone offer all it has at its next visit. It writes once for each account:
 

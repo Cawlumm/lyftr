@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Lyftr usa la cámara para escanear códigos de barras de alimentos y para hacer una foto de un ejercicio que creaste.",
+    "NSPhotoLibraryAddUsageDescription": "Lyftr guarda una imagen en tus fotos cuando eliges Guardar imagen al compartir tu entrenamiento.",
+    "NSLocalNetworkUsageDescription": "Lyftr se conecta a tu propio servidor de Lyftr en tu red local."
+  }
+}

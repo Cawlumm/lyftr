@@ -3,10 +3,11 @@
 import './marker'
 import { create } from 'zustand'
 import type { AccountDeps, AccountStart, Phone, AccountPerson, PhoneAccount, PhoneAccountState, SyncAnswer } from '../backend'
-import { createClient } from '../client'
+import { createClient, testServerConnection, type LyftrClient } from '../client'
 import { STORAGE_KEYS, type StorageAdapter } from '../storage'
-import type { AuthResponse } from '../types'
+import type { AuthResponse, Grant } from '../types'
 import { outboxBackoffMs } from '../stores/workoutOutbox'
+import { underWay } from '../utils/underWay'
 import { OtherAccountError } from './sync'
 
 /** The account's own keys, so that its session is never a server person's. */
@@ -31,7 +32,22 @@ const refusedDeletion = (error: any, askedBefore: boolean) => {
   return !askedBefore || !SESSION_GONE.includes(code)
 }
 
-export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>, { storage, url, inUse, isForeground, onReceived }: AccountDeps): PhoneAccount {
+const GRANT = 'grant'
+/** What the service last said of photos, and how long that is not asked again. */
+const PHOTOS = 'photos'
+const ASK_PHOTOS_MS = 10 * 60_000
+/** A photo over a slow line. */
+const PHOTO_TIMEOUT_MS = 60_000
+
+const parsed = (text: string): Grant | null => {
+  try {
+    return JSON.parse(text) as Grant
+  } catch {
+    return null
+  }
+}
+
+export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find' | 'photos'>, { storage, url, inUse, isForeground, onReceived }: AccountDeps): PhoneAccount {
   // Counts the sign-ins and sign-outs, so that a visit begun before one changes nothing after it.
   let turn = 0
 
@@ -47,6 +63,7 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
       defaultServerUrl: url,
       // Who it was stays: the screen asks this same person to sign in again.
       onAuthFailure: () => { if (mine === turn && note) { stop(); useAccount.setState({ session: 'ended' }) } },
+      onSession: (said) => { if (mine === turn && note) void keepGrant(said).catch(() => {}) },
     })
     return { own, client }
   }
@@ -58,12 +75,21 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     cut.abort()
     cut = new AbortController()
     stop()
+    stopPhotos()
     ;({ own, client } = session())
   }
 
   const useAccount = create<PhoneAccountState>(() => ({
-    session: 'none', email: null, deleting: false, isHydrated: false, at: null, waiting: 0, refused: 0, problem: null,
+    session: 'none', email: null, deleting: false, isHydrated: false, at: null, waiting: 0, refused: 0, photos: 0, photosRefused: 0, photosOn: false, problem: null, grant: null,
   }))
+
+  // The limits are what the last answer says, and none when it says none. A shop_id is the account's for
+  // good, so an answer without one does not take it.
+  const keepGrant = async ({ free_limits, shop_id = useAccount.getState().grant?.shop_id }: Grant) => {
+    const grant: Grant = { ...(free_limits && { free_limits }), ...(shop_id && { shop_id }) }
+    useAccount.setState({ grant })
+    await own.set(GRANT, JSON.stringify(grant))
+  }
 
   // The server's answer to a provider's proof, which works there once.
   let taken: { id_token: string; answer: AuthResponse } | null = null
@@ -91,17 +117,111 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
 
   const look = async () => {
     const { at, waiting, refused } = await phone.sync.state()
-    useAccount.setState({ at, waiting, refused })
+    const photos = await phone.photos.waiting()
+    useAccount.setState({ at, waiting: waiting + photos.waiting, refused: refused + photos.refused, photos: photos.waiting + photos.refused, photosRefused: photos.refused })
+  }
+
+  // Ends with the turn, also while the client is getting a new token first, which the signal does not reach.
+  const untilLeft = async <T>(ask: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+    const { signal } = cut
+    let left = () => {}
+    try {
+      return await Promise.race([ask(signal), new Promise<never>((_, reject) => {
+        left = () => reject(new Error('the account was left'))
+        signal.addEventListener('abort', left)
+      })])
+    } finally { signal.removeEventListener('abort', left) }
+  }
+
+  // With the session of this turn, and nothing of it after the turn.
+  const withSession = async <T>(ask: (api: LyftrClient['api'], signal: AbortSignal) => Promise<T>): Promise<T> => {
+    const mine = turn
+    if (!note || useAccount.getState().session !== 'in') throw new Error('nobody is signed in')
+    const answer = await untilLeft((signal) => ask(client.api, signal))
+    if (mine !== turn) throw new Error('the account was left')
+    return answer
+  }
+  phone.photos.connect({
+    list: () => withSession(async (api, signal) => {
+      const { data } = await api.get<{ data: { ids: string[] } }>('/phone-photos', { signal })
+      // A gate of a hotel's network answers 200 too.
+      if (!Array.isArray(data?.data?.ids)) throw new Error('not an answer of the server')
+      return data.data.ids
+    }),
+    send: (id, part) => withSession(async (api, signal) => {
+      const form = new FormData()
+      form.append('photo', part as Blob)
+      // As exerciseAPI.uploadPhoto.
+      const { data } = await api.put<{ data: { id: string } }>(`/phone-photos/${id}`, form, { signal, timeout: PHOTO_TIMEOUT_MS, headers: { 'Content-Type': 'multipart/form-data' } })
+      if (data?.data?.id !== id) throw new Error('not an answer of the server')
+    }),
+    get: (id, size) => withSession(async (api, signal) => {
+      const { data, headers } = await api.get<Blob>(`/phone-photos/${id}`, { signal, params: { size }, responseType: 'blob', timeout: PHOTO_TIMEOUT_MS })
+      if (!String(headers['content-type']).startsWith('image/')) throw new Error('not a picture')
+      return data
+    }),
+    remove: (id) => withSession((api, signal) => api.delete(`/phone-photos/${id}`, { signal })),
+  })
+
+  let photosAsked = 0
+  const askPhotos = async () => {
+    if (Date.now() - photosAsked < ASK_PHOTOS_MS && Date.now() >= photosAsked) return
+    const mine = turn
+    const answer = await untilLeft(() => testServerConnection(url))
+    if (!answer.ok || mine !== turn) return
+    photosAsked = Date.now()
+    const on = answer.info.phone_photos === true
+    allowPhotos(on)
+    await own.set(PHOTOS, on ? '1' : '0')
+  }
+  const allowPhotos = (on: boolean) => {
+    phone.photos.allow(on)
+    useAccount.setState({ photosOn: phone.photos.allowed() })
+  }
+
+  // The photos have a run, a pause and a count of failures of their own, so that one that cannot go keeps
+  // no workout from its account.
+  let photoing: Promise<void> | null = null
+  let photoFailures = 0
+  // A visit ended while they were going: what it was about may not be among them.
+  let photosAgain = false
+  let photoTimer: ReturnType<typeof setTimeout> | undefined
+  const stopPhotos = () => { clearTimeout(photoTimer); photoTimer = undefined }
+  const photosLater = (ms: number) => { stopPhotos(); photoTimer = setTimeout(() => { photoTimer = undefined; void sendPhotos() }, ms) }
+
+  // A visit begun after this call, and everything in it taken: what photos may be removed by.
+  const fullVisit = async () => {
+    while (running) await running
+    if (!(await visit()) || useAccount.getState().problem) throw new Error('not everything is in the account')
+  }
+
+  const photosNow = async (pressed: boolean) => {
+    const mine = turn
+    stopPhotos()
+    photosAgain = false
+    try {
+      await askPhotos().catch(() => {})
+      await phone.photos.step(fullVisit, pressed)
+      photoFailures = 0
+      if (photosAgain && mine === turn) photosLater(AFTER_EDIT_MS)
+    } catch {
+      if (mine === turn && useAccount.getState().session === 'in') photosLater(outboxBackoffMs(photoFailures++))
+    } finally {
+      if (mine === turn) await look().catch(() => {})
+    }
+  }
+
+  const sendPhotos = (pressed = false): Promise<void> => {
+    if (!note || useAccount.getState().session !== 'in' || !inUse()) return Promise.resolve()
+    if (!isForeground() && photoFailures > 0) return Promise.resolve()
+    if (photoing) photosAgain = true
+    photoing ??= underWay(photosNow(pressed)).finally(() => { photoing = null })
+    return photoing
   }
 
   const send = (mine: number) => async (request: object): Promise<SyncAnswer | null> => {
     if (mine !== turn) throw new Error('the account was left')
-    const { signal } = cut
-    const answer = await Promise.race([
-      client.api.post<{ data: SyncAnswer } | ''>('/sync', request, { timeout: VISIT_TIMEOUT_MS, signal }),
-      // Also while the client is getting a new token first, which the signal does not reach.
-      new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('the account was left')))),
-    ])
+    const answer = await untilLeft((signal) => client.api.post<{ data: SyncAnswer } | ''>('/sync', request, { timeout: VISIT_TIMEOUT_MS, signal }))
     if (mine !== turn) throw new Error('the account was left')
     if (answer.status === 204) return null
     const data = answer.data && answer.data.data
@@ -118,10 +238,14 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     try {
       const { trouble } = await phone.sync.run(keyOf(note!), send(mine), onReceived, pressed)
       if (mine !== turn) return false
-      failures = 0
       useAccount.setState({ problem: trouble })
       // It answers to this session, so it is there. A deletion asked for meanwhile is another matter.
       if (asked === deletions && !deletingNow) await markDeleting(false).catch(() => {})
+      if (trouble) { failures = 0; return true }
+      failures = 0
+      // Nobody waits at the sign-in for photos, and a pause after a failure stands.
+      if (joining) photosLater(AFTER_EDIT_MS)
+      else if (pressed || !photoTimer) void sendPhotos(pressed)
       return true
     } catch (error) {
       if (mine !== turn) return false
@@ -141,7 +265,7 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
   const visit = (pressed = false): Promise<boolean> => {
     if (!note || useAccount.getState().session !== 'in' || !(inUse() || joining)) return Promise.resolve(false)
     if (!isForeground() && failures > 0) return Promise.resolve(false)
-    running ??= visitNow(pressed).finally(() => { running = null })
+    running ??= underWay(visitNow(pressed)).finally(() => { running = null })
     return running
   }
   let joining = false
@@ -153,8 +277,11 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     nextTurn()
     note = null
     failures = 0
-    useAccount.setState({ session: 'none', email: null, deleting: false, problem: null })
-    await Promise.all([STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user].map((key) => own.remove(key)))
+    photoFailures = 0
+    photosAsked = 0
+    allowPhotos(false)
+    useAccount.setState({ session: 'none', email: null, deleting: false, problem: null, grant: null })
+    await Promise.all([STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user, GRANT, PHOTOS].map((key) => own.remove(key)))
     if (refresh) void old.authAPI.logout(refresh).catch(() => {})
     // Nobody here to note it with: there is nothing to forget either.
     await phone.sync.setPerson(null).catch(() => {})
@@ -172,13 +299,16 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     await leave()
     // The visit of an account left just now must be over before the data is anyone else's.
     await running?.catch(() => {})
+    await photoing
     if (others) await phone.sync.forget()
     await phone.start()
     await phone.sync.setPerson(next)
     await own.set(STORAGE_KEYS.access, data.token)
     await own.set(STORAGE_KEYS.refresh, data.refresh_token)
     note = next
+    await keepGrant(data)
     useAccount.setState({ session: 'in', email: note.email })
+    void askPhotos().catch(() => {})
     return join()
   }
 
@@ -217,7 +347,13 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
         note = person
         if (note) await look()
         const token = await own.get(STORAGE_KEYS.access)
+        const grant = note ? await own.get(GRANT) : null
+        const photosOn = await own.get(PHOTOS)
         if (mine !== turn) return
+        if (!photosAsked) allowPhotos(photosOn === '1')
+        // Whether a photo waits or is here alone depends on it.
+        if (note) await look()
+        if (grant) useAccount.setState({ grant: parsed(grant) })
         useAccount.setState({ session: note ? (token ? 'in' : 'ended') : 'none', email: note?.email ?? null, deleting: !!note?.deleting, isHydrated: true })
       } catch {}
     },
@@ -247,6 +383,15 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     },
 
     signInMethods: () => client.userAPI.signInMethods(),
+    askGrant: async () => {
+      if (!note || useAccount.getState().session !== 'in') return
+      const mine = turn
+      try {
+        const said = await client.userAPI.grant()
+        // A gate of a hotel's network answers 200 too.
+        if (mine === turn && note && typeof said?.shop_id === 'string') await keepGrant(said)
+      } catch {}
+    },
     setPassword: (next, proof) => client.userAPI.changePassword({ ...proof, new_password: next }),
     changeEmail: async (email, current_password) => {
       const mine = turn
@@ -283,12 +428,18 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
       return answer.apple_revoked !== false
     },
 
-    now: () => { failures = 0; return visit(true) },
+    now: async () => {
+      failures = 0
+      photoFailures = 0
+      const answered = await visit(true)
+      await photoing
+      return answered
+    },
 
     opened: () => {
       const { waiting, problem } = useAccount.getState()
       const urgent = !refusedAll(problem) && (waiting > 0 || problem !== null)
-      if (urgent || Date.now() - triedAt > FRESH_MS || Date.now() < triedAt) { failures = 0; void visit() }
+      if (urgent || Date.now() - triedAt > FRESH_MS || Date.now() < triedAt) { failures = 0; photoFailures = 0; stopPhotos(); void visit() }
     },
 
     // The app may be stopped at any moment from here, so what was edited goes now.

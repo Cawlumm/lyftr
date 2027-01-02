@@ -20,7 +20,7 @@ export function ActionRow({ acts, wrap, plain }: { acts: Act[]; wrap: boolean; p
   const { isDark, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   return (
-    <View testID="gym-action-row" className={`min-h-[46px] flex-row items-center justify-between ${wrap ? 'flex-wrap' : ''}`}>
+    <View testID="gym-action-row" className={`min-h-[46px] flex-row flex-wrap items-center justify-between ${wrap ? '' : 'gap-x-3'}`}>
       {acts.map(({ id, label, say, icon: Icon, disabled, selected, onPress }) => (
         <Pressable
           key={id}

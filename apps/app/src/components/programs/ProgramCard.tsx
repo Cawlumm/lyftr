@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { Edit2, MoreHorizontal, Play, Trash2 } from '../ui/icons'
+import { Check, Edit2, MoreHorizontal, Play, Trash2 } from '../ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { useAsyncAction,
   dayLabel, isDayStartable, programExerciseCount,
@@ -18,6 +18,10 @@ interface Props {
   onPress: () => void
   /** Called after a successful server delete — the screen reloads the list (web parity). */
   onDeleted: (id: number) => void
+  /** Makes it the current program; absent when it is, or has nothing to do. */
+  onMakeCurrent?: () => void
+  /** The program as this week reads it, which is what Start starts. */
+  week?: Program
 }
 
 // Active-session routes live in the workouts stack (start / active); cast to Href the
@@ -28,7 +32,7 @@ const activeHref = '/workouts/active' as unknown as Href
 // A program that is not today's, as a line: its name and what it holds, a filled Play button (the
 // primary Start action), and Edit and Delete in the kebab (hover buttons on the web). Delete routes
 // through the shared ConfirmSheet.
-export function ProgramCard({ program, onPress, onDeleted }: Props) {
+export function ProgramCard({ program, week = program, onPress, onDeleted, onMakeCurrent }: Props) {
   const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -36,7 +40,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
 
   const exCount = programExerciseCount(program)
   const dayCount = program.days?.length ?? 0
-  const today = todaysDay(program)
+  const today = todaysDay(week)
   const summary = [
     t('train.days', { count: dayCount }),
     t('common.count.exercises', { count: exCount }),
@@ -44,7 +48,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   ].filter(Boolean).join(', ')
 
   const beginSession = (day: ProgramDay) => {
-    startProgramDay(program, day)
+    startProgramDay(week, day)
     setDayPickFor(null)
     router.navigate(activeHref)
   }
@@ -63,7 +67,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
     // Today's slot is a rest day (or unknown) — let them pick a day explicitly
     // instead of silently starting nothing. A program with zero workout days has
     // nothing to pick either, so fall back to the program detail page (web parity).
-    pickProgramDay(program, (_p, day) => beginSession(day), setDayPickFor, () => router.push(`/programs/${program.id}`))
+    pickProgramDay(week, (_p, day) => beginSession(day), setDayPickFor, () => router.push(`/programs/${program.id}`))
   }
 
   // The catch here just put the card back - "a failed delete quietly restores the
@@ -121,6 +125,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
                 label={t('programs.card.optionsNamed', { name: program.name })}
                 disabled={remove.busy}
                 items={[
+                  ...(onMakeCurrent ? [{ label: t('programs.current.make'), namedLabel: t('programs.current.makeNamed', { name: program.name }), icon: Check, onSelect: onMakeCurrent }] : []),
                   { label: t('common.edit'), namedLabel: t('programs.card.editNamed', { name: program.name }), icon: Edit2, onSelect: () => router.push(`/programs/${program.id}`) },
                   { label: t('common.delete'), namedLabel: t('programs.card.deleteNamed', { name: program.name }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
                 ]}
@@ -163,6 +168,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
           </View>
         }
         actions={[
+          ...(onMakeCurrent ? [{ label: t('programs.current.make'), icon: Check, onPress: onMakeCurrent }] : []),
           editAction(() => router.push(`/programs/${program.id}`)),
           deleteAction(() => setConfirming(true)),
         ]}

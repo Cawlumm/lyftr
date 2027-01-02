@@ -51,6 +51,8 @@ export interface ProgramDoc {
    * another of the person's.
    */
   gone_client_ids: string[]
+  /** A starter plan, which the routine limit does not count. */
+  starter?: boolean
 }
 
 /** The last removed first, which is the order removals are undone in. */

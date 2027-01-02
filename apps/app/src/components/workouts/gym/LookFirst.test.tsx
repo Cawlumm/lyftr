@@ -127,9 +127,9 @@ it('a hold says when its time is reached, and goes on until it is stopped', asyn
   await press()
   await press()
   await wait(5_000)
-  expect(main()).toHaveTextContent('Stop at 0:05')
+  expect(main()).toHaveTextContent('Stop, 0:05')
   await wait(17_000)
-  expect(main()).toHaveTextContent('Done! Stop at 0:22')
+  expect(main()).toHaveTextContent('Done! Stop, 0:22')
 })
 
 it('says on the card that it is one half of a superset', async () => {

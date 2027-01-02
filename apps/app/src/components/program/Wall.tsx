@@ -50,9 +50,10 @@ export function Wall({ program, rounds, picked, onPick }: {
         <AppText variant="caption" numberOfLines={1} color={current ? 'primary' : 'secondary'} className={current ? 'font-sans-heavy' : ''}>{label}</AppText>
       </View>
       {days.map((d, i) => (
-        <View key={d.key} {...HIDDEN} style={{ width: column }} className={`items-center justify-center self-stretch ${d.key === picked ? 'bg-surface-muted' : ''}`}>
+        // Its name above is the button that is read out; this only takes the same press.
+        <Pressable key={d.key} {...HIDDEN} accessible={false} tabIndex={-1} testID={`${key}:${i}`} onPress={() => onPick(d.key)} style={{ width: column }} className={`items-center justify-center self-stretch ${d.key === picked ? 'bg-surface-muted' : ''}`}>
           {cell(i)}
-        </View>
+        </Pressable>
       ))}
     </View>
   )
@@ -93,7 +94,7 @@ export function Wall({ program, rounds, picked, onPick }: {
       </View>
       {current}
       {shown.map((r, k) => {
-        const trained = new Set(r.workouts.map((w) => w.program_day_id))
+        const trained = new Set(r.workouts.flatMap((w) => w.covered_day_ids ?? [w.program_day_id]))
         const day = r.began
         const list = names.filter((_, i) => trained.has(days[i].id!)).join(', ')
         return row(`${day}:${k}`, date(day), list ? t('programs.page.roundOf', { date: date(day), days: list }) : t('programs.page.roundOfNone', { date: date(day) }),

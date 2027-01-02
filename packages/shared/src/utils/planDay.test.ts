@@ -24,3 +24,13 @@ it('offers one amount when every lift goes up by it, and takes it on the day', (
 it('offers nothing when nothing waits', () => {
   expect(dayOffer({ ...day, exercises: [day.exercises[2]] })).toBeNull()
 })
+
+it('carries the lasting id of a catalogue exercise only, and does without the exercise', () => {
+  const [bench, press, fly] = activeSessionExercisesForDay(day)
+  const lifts = plannedLifts([
+    { ...bench, exercise: { ...bench.exercise, uid: 'a' } },
+    { ...press, exercise: { ...press.exercise, uid: 'b', is_custom: true } },
+    { ...fly, exercise: undefined as unknown as typeof fly.exercise },
+  ])
+  expect(lifts.map((l) => l.uid)).toEqual(['a', undefined, undefined])
+})

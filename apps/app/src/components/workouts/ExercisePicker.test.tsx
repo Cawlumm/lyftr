@@ -16,7 +16,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
 
-import { client } from '../../lib/lyftr'
+import { client, useAuthStore } from '../../lib/lyftr'
 import { useMyExercises } from '../../hooks/useMyExercises'
 import { resolveExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { ExercisePicker } from './ExercisePicker'
@@ -315,15 +315,69 @@ describe('ExercisePicker (mobile)', () => {
 
 describe('ExercisePicker: How to from the picture', () => {
   it('opens over the list, and takes the exercise from its foot', async () => {
-    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([{ ...bench, instructions: ['Lie back. Hold on.'] }] as never)
+    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([{ ...bench, catalog_name: 'Barbell Bench Press - Medium Grip' }] as never)
     const onSelect = jest.fn()
     await render(<ExercisePicker selectedIds={[]} onSelect={onSelect} onClose={jest.fn()} howToAction="Swap to this one" />)
     await fireEvent.press(await screen.findByLabelText('How to, Bench Press'))
-    expect(screen.getByText('Lie back.')).toBeTruthy()
+    expect(screen.getAllByTestId('how-to-step')).toHaveLength(3)
     expect(onSelect).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByText('Swap to this one'))
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
     expect(screen.queryByTestId('how-to-sheet')).toBeNull()
+  })
+})
+
+describe('ExercisePicker: left for the create page', () => {
+  const press = { ...bench, id: 2, name: 'Leg Press' }
+  const open = (onSelectMany: jest.Mock, place = 'day 1') => render(<ExercisePicker place={place} selectedIds={[]} onSelect={jest.fn()} onSelectMany={onSelectMany} onClose={jest.fn()} />)
+  const leave = async (onSelectMany: jest.Mock) => {
+    mineState()
+    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench, press] as never)
+    const { unmount } = await open(onSelectMany)
+    await fireEvent.press(await screen.findByLabelText('Add Leg Press with others'))
+    await fireEvent.changeText(screen.getByLabelText('Search exercises…'), 'Soleus Slouch')
+    await fireEvent.press(screen.getByLabelText('Create a custom exercise named Soleus Slouch'))
+    await unmount()
+  }
+
+  it('opened again from the same place it has its search and its ticks, once', async () => {
+    await leave(jest.fn())
+    const again = await open(jest.fn())
+    expect(screen.getByLabelText('Search exercises…').props.value).toBe('Soleus Slouch')
+    expect(await screen.findByText('Add 1 exercise')).toBeTruthy()
+    await again.unmount()
+    await open(jest.fn())
+    expect(screen.getByLabelText('Search exercises…').props.value).toBe('')
+  })
+
+  it('opened from another place it starts empty', async () => {
+    await leave(jest.fn())
+    mockPathname = '/programs/7'
+    await open(jest.fn())
+    expect(screen.getByLabelText('Search exercises…').props.value).toBe('')
+  })
+
+  it('opened for another day of the same page it starts empty', async () => {
+    await leave(jest.fn())
+    await open(jest.fn(), 'day 2')
+    expect(screen.getByLabelText('Search exercises…').props.value).toBe('')
+  })
+
+  it('is gone once somebody signed out', async () => {
+    useAuthStore.setState({ isAuthenticated: true })
+    await leave(jest.fn())
+    await act(async () => { useAuthStore.setState({ isAuthenticated: false }) })
+    await act(async () => { useAuthStore.setState({ isAuthenticated: true }) })
+    await open(jest.fn())
+    expect(screen.getByLabelText('Search exercises…').props.value).toBe('')
+  })
+
+  it('an exercise made there is added with the ones ticked before', async () => {
+    const many = jest.fn()
+    await leave(many)
+    const made = { ...bench, id: 901, name: 'Soleus Slouch' }
+    expect(resolveExerciseCreate(mockPush.mock.calls[0][0].params.request, made)).toBe(true)
+    expect(many).toHaveBeenCalledWith([expect.objectContaining({ id: 2 }), made])
   })
 })
 

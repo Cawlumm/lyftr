@@ -19,19 +19,23 @@ export function BackupScreen() {
 
   useEffect(() => { read().catch(() => {}) }, [read, files.loaded])
 
+  // No line of text stands above the first row.
+  const bare = !!account && !lastSaved && !account.photosOn
+
   return (
     <SettingsPage title={t('settings.phone.backupPage')}>
       <SettingsGroup>
         {account && !lastSaved ? null : <AppText variant="caption" color="muted" className="mb-1">
           {lastSaved ? t(lastSaved.here ? 'settings.phone.lastSavedHere' : 'settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved.at), 'monthDayYear') }) : t('settings.phone.neverSaved')}
         </AppText>}
+        {account?.photosOn ? <AppText variant="caption" color="muted" className="mb-1">{t('settings.phone.noPhotos')}</AppText> : null}
         {backupFiles!.saveHere ? (
           <View testID="backup-save-here" collapsable={false}>
-            <SettingsRow label={t('settings.phone.saveHere')} description={t('settings.phone.saveHereSub')} divider={!!account && !lastSaved} chevron onPress={() => { void save(true) }} />
+            <SettingsRow label={t('settings.phone.saveHere')} description={t('settings.phone.saveHereSub')} divider={bare} chevron onPress={() => { void save(true) }} />
           </View>
         ) : null}
         <View testID="backup-save" collapsable={false}>
-          <SettingsRow label={t('settings.phone.save')} description={t('settings.phone.saveSub')} divider={!!backupFiles!.saveHere || (!!account && !lastSaved)} chevron onPress={() => { void save() }} />
+          <SettingsRow label={t('settings.phone.save')} description={t('settings.phone.saveSub')} divider={!!backupFiles!.saveHere || bare} chevron onPress={() => { void save() }} />
         </View>
         <View testID="backup-load" collapsable={false}>
           <SettingsRow label={t('settings.phone.load')} description={t('settings.phone.loadSub')} divider chevron onPress={() => { void files.start() }} />

@@ -102,7 +102,49 @@ for name in GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS APPLE_TEAM_ID APPLE_KEY_ID \
   SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM MAIL_DAILY_LIMIT TERMS_URL PRIVACY_URL INVITE_CODE REALLY_OPEN; do
   if [ -n "${!name:-}" ]; then settings+=("$name=${!name}"); fi
 done
+# Selling Pro (RUNBOOK.md, "Selling Pro"), off unless SHOP says so. One switch turns it off again: a launch
+# date without a shop, which the server refuses, is then left out and not an error.
+FREE_LIMITS="FREE_PROGRAMS FREE_EXERCISES FREE_SCANS_A_DAY FREE_CHART_MONTHS FREE_SUGGESTIONS FREE_CHANGED_WEEKS FREE_MUSCLE_MAP"
+case ${SHOP:-} in
+  1 | true)
+    settings+=(SHOP=true)
+    if [ -n "${ROUTINE_LIMIT_FROM:-}" ]; then
+      [[ $ROUTINE_LIMIT_FROM =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+(Z|[+-][0-9:]+))?$ ]] ||
+        die "ROUTINE_LIMIT_FROM must be a date such as 2030-01-31: look at the variable PHONES_ROUTINE_LIMIT_FROM"
+      settings+=("ROUTINE_LIMIT_FROM=$ROUTINE_LIMIT_FROM")
+    fi
+    # What is free, each only where it differs from the server's own number.
+    for name in $FREE_LIMITS; do
+      [ -n "${!name:-}" ] || continue
+      if [ "$name" = FREE_MUSCLE_MAP ]; then may='^(week|month|none)$'; else may='^([1-9][0-9]{0,2}|1000|none)$'; fi
+      [[ ${!name} =~ $may ]] ||
+        die "$name must be a number from 1 to 1000 (FREE_MUSCLE_MAP: week or month), or none for no limit: look at the variable PHONES_$name"
+      settings+=("$name=${!name}")
+    done
+    [ -n "${REVENUECAT_PROJECT_ID:-}" ] ||
+      echo "WARNING: SHOP without REVENUECAT_PROJECT_ID: the payment customers of deleted accounts are only noted, not deleted (RUNBOOK.md)"
+    ;;
+  '' | 0 | false)
+    if [ -n "${ROUTINE_LIMIT_FROM:-}" ]; then echo "SHOP is off, so ROUTINE_LIMIT_FROM is left out"; fi
+    for name in $FREE_LIMITS; do
+      if [ -n "${!name:-}" ]; then echo "SHOP is off, so $name is left out"; fi
+    done
+    ;;
+  *) die "SHOP is 1 or 0: look at the variable PHONES_SHOP" ;;
+esac
+# Photos of own exercises on the account (RUNBOOK.md, "Photos"), off unless PHOTOS says so. Off stops new
+# photos only: those there are can still be read and removed.
+case ${PHOTOS:-} in
+  1 | true) settings+=(PHONE_PHOTOS=true "PHOTO_UPLOAD_DAILY_LIMIT=${PHOTO_UPLOAD_DAILY_LIMIT:-60}") ;;
+  '' | 0 | false) ;;
+  *) die "PHOTOS is 1 or 0: look at the variable PHONES_PHOTOS" ;;
+esac
 secrets="JWT_SECRET=$SECRET:latest"
+# Not only while SHOP is on: who deletes their account after that is still to be forgotten there.
+if [ -n "${REVENUECAT_PROJECT_ID:-}" ]; then
+  settings+=("REVENUECAT_PROJECT_ID=$REVENUECAT_PROJECT_ID")
+  secrets+=",REVENUECAT_SECRET_KEY=$SHOP_SECRET:latest"
+fi
 if [ -n "${APPLE_CLIENT_IDS:-}" ]; then secrets+=",APPLE_PRIVATE_KEY=$APPLE_SECRET:latest"; fi
 if [ -n "${SMTP_HOST:-}" ]; then secrets+=",SMTP_PASSWORD=$MAIL_SECRET:latest"; fi
 # Only where Google refused a call without a key: then a key that is in no mail and no app.

@@ -38,14 +38,15 @@ function useClock(format: (seconds: number) => string) {
   const { t } = useTranslation()
   const elapsed = useElapsedSeconds(useClockStart())
   const { active, paused, done, left } = useRestTimer()
-  if (!active) return { resting: false, clock: format(elapsed), word: null }
+  if (!active) return { resting: false, clock: format(elapsed), word: null, short: null }
   const word = done ? t('workouts.rest.label.over') : paused ? t('workouts.rest.label.paused') : t('nav.session.rest')
-  return { resting: true, clock: done ? format(elapsed) : fmtClock(left), word }
+  // `short`: what goes on the small plate.
+  return { resting: true, clock: done ? format(elapsed) : fmtClock(left), word, short: done ? t('nav.session.over') : word }
 }
 
 function Plate({ name, open }: { name: string; open: () => void }) {
   const { t } = useTranslation()
-  const { resting, clock, word } = useClock(formatElapsedShort)
+  const { resting, clock, word, short } = useClock(formatElapsedShort)
   const look = resting ? 'resting' : 'running'
   return (
     <Pressable
@@ -58,7 +59,7 @@ function Plate({ name, open }: { name: string; open: () => void }) {
     >
       <Image source={PLATE[look]} style={{ position: 'absolute', width: BAR.plate, height: BAR.plate }} />
       <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ color: INK[look], fontSize: 19, lineHeight: 21, fontVariant: ['tabular-nums'] }}>{clock}</Text>
-      <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-sans-bold" style={{ color: INK[look], fontSize: 10.5, lineHeight: 13, maxWidth: BAR.plate - 14 }}>{word ?? name}</Text>
+      <Text maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="font-sans-bold" style={{ color: INK[look], fontSize: 10.5, lineHeight: 13, maxWidth: BAR.plate - 10 }}>{short ?? t('nav.session.plate')}</Text>
     </Pressable>
   )
 }

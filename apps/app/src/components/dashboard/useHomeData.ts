@@ -7,7 +7,9 @@ import {
   type WeeksHeld,
 } from '@lyftr/shared'
 import { client, phoneData, useAuthStore, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
+import { useOnNewDay } from '../../lib/newDay'
 import { useOnReceived } from '../../lib/received'
+import { whenBack } from '../../lib/whenBack'
 import { WEEK_WORKOUTS } from './week'
 
 const DEFAULT_FOOD: DailyStats = {
@@ -110,6 +112,11 @@ export function useHomeData() {
     }, [load])
   )
   useOnReceived(useCallback(() => { load().catch(() => {}) }, [load]))
+  useOnNewDay(useCallback(() => { load().catch(() => {}) }, [load]))
+
+  // Tried again quietly: the page stays what it is until something came.
+  const failed = error !== null
+  useEffect(() => (failed ? whenBack(() => { load().catch(() => {}) }) : undefined), [failed, load])
 
   const retry = useCallback(() => {
     setError(null)

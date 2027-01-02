@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"regexp"
 	"time"
 )
@@ -14,6 +15,8 @@ type User struct {
 	Password string `json:"-" db:"password_hash"`
 	// TokenVersion is a server-side detail; like the hash it must never reach a client.
 	TokenVersion int `json:"-" db:"token_version"`
+	// ConsentAt is when the person agreed to the terms, nil where none were asked. For the export.
+	ConsentAt *time.Time `json:"-" db:"consent_at"`
 	// IsAdmin gates the /admin routes. Computed by the store so the demo account is never
 	// reported as one whatever its row says.
 	IsAdmin   bool      `json:"is_admin" db:"is_admin"`
@@ -151,6 +154,11 @@ type CreateExerciseRequest struct {
 
 // MergeExerciseRequest is the body of POST /exercises/:id/merge.
 // SetTrackingTypeRequest is the body of PUT /exercises/:id/tracking-type.
+// KeptRequest is what PUT /kept takes (stores.KeptDocument, read unbound so that the store checks it).
+type KeptRequest struct {
+	Documents []json.RawMessage `json:"documents"`
+}
+
 type SetTrackingTypeRequest struct {
 	TrackingType string `json:"tracking_type"`
 }
@@ -417,6 +425,38 @@ type AuthResponse struct {
 	Token        string `json:"token"`
 	RefreshToken string `json:"refresh_token"`
 	User         User   `json:"user"`
+	Grant
+}
+
+// Grant is what a hosted service says about an account with each session. A server of one's own says
+// nothing, and nothing means no limit.
+type Grant struct {
+	// FreeLimits is what the person may do before Pro. Absent: no limits.
+	FreeLimits *FreeLimits `json:"free_limits,omitempty"`
+	// ShopID is the account's name at the payment company (accounts.Store.ShopID).
+	ShopID string `json:"shop_id,omitempty"`
+}
+
+// FreeLimits are the limits without Pro where it is sold. An absent one is no limit.
+type FreeLimits struct {
+	// Programs and Exercises are those of their own.
+	Programs  *int `json:"programs,omitempty"`
+	Exercises *int `json:"exercises,omitempty"`
+	ScansADay *int `json:"scans_a_day,omitempty"`
+	// ChartMonths is how far back the charts go.
+	ChartMonths *int `json:"chart_months,omitempty"`
+	// Suggestions is how many suggested weights can be taken, ever; ChangedWeeks the same for weeks changed.
+	Suggestions  *int `json:"suggestions,omitempty"`
+	ChangedWeeks *int `json:"changed_weeks,omitempty"`
+	// MuscleMap is the longest stretch of the muscle map: week or month.
+	MuscleMap string `json:"muscle_map,omitempty"`
+}
+
+// TokenPair is a session without its user: a refresh, and a new password.
+type TokenPair struct {
+	Token        string `json:"token"`
+	RefreshToken string `json:"refresh_token"`
+	Grant
 }
 
 type RefreshRequest struct {
@@ -499,6 +539,9 @@ type CreateWorkoutRequest struct {
 	// tracker (ProgramStore.currentDayIndex). nil when not from a routine, or from
 	// an older client that predates day tracking.
 	ProgramDayID *int64 `json:"program_day_id"`
+	// CoveredDayIDs is every day the workout stands for when it was made of several, its own the
+	// last (stores/covered_days.go). Only POST reads it.
+	CoveredDayIDs []int64 `json:"covered_day_ids,omitempty" validate:"max=100"`
 	// Exercises/Sets each cap at max=500 as an outer sanity bound, but that bounds
 	// each dimension independently, not their product — see MaxWorkoutSets above for
 	// the cap that actually matters.
@@ -657,11 +700,14 @@ type StarterProgramRequest struct {
 
 type Program struct {
 	ID        int64        `json:"id"`
+	UID       string       `json:"uid,omitempty"`
 	UserID    int64        `json:"user_id,omitempty"`
 	Name      string       `json:"name"`
 	Notes     string       `json:"notes"`
 	CreatedAt time.Time    `json:"created_at"`
 	Days      []ProgramDay `json:"days"`
+	// Starter marks a starter plan, which does not count against the limit on routines.
+	Starter bool `json:"starter,omitempty"`
 	// CurrentDayIndex is which entry of Days is due today — computed, never
 	// persisted, from WHICH day the most recent program workout was logged against
 	// (workouts.program_day_id): the next workout day after it in cycle order,
@@ -680,6 +726,8 @@ type Program struct {
 // own ordered Exercises/Sets) or a rest day (Exercises always empty). Days repeat in
 // OrderIndex order once the sequence is exhausted — see Program.CurrentDayIndex.
 type ProgramDay struct {
+	// UID means this row on every phone of the account.
+	UID        string            `json:"uid,omitempty"`
 	ID         int64             `json:"id,omitempty"`
 	ProgramID  int64             `json:"program_id,omitempty"`
 	OrderIndex int               `json:"order_index"`
@@ -691,6 +739,7 @@ type ProgramDay struct {
 }
 
 type ProgramExercise struct {
+	UID          string `json:"uid,omitempty"`
 	ID           int64  `json:"id,omitempty"`
 	ProgramDayID int64  `json:"program_day_id,omitempty"`
 	ExerciseID   int64  `json:"exercise_id"`
@@ -706,6 +755,7 @@ type ProgramExercise struct {
 }
 
 type ProgramSet struct {
+	UID               string  `json:"uid,omitempty"`
 	ID                int64   `json:"id,omitempty"`
 	ProgramExerciseID int64   `json:"program_exercise_id,omitempty"`
 	SetNumber         int     `json:"set_number"`

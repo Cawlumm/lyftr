@@ -1,7 +1,8 @@
 import type { Workout } from '../types'
 import { workoutSummaries } from '../phone/summaries'
 import { addDays } from './dateUtils'
-import { bestsFromWorkouts, compareLifts, looksBack, newBests, rackLifts as rack, movedIn, trainingSummary, type Range } from './training'
+import { weekStartOf } from './weekPlan'
+import { bestsFromWorkouts, compareLifts, looksBack, newBests, rackLifts as rack, movedIn, muscleSets, trainingSummary, type Range } from './training'
 
 const TODAY = '2026-12-22'
 let id = 0
@@ -90,9 +91,18 @@ describe('newBests and trainingSummary', () => {
     expect(newBests(list).map((b) => [b.workoutId, b.exerciseId, b.set.weight, b.set.reps])).toEqual(counted)
   })
 
-  it('sums sets by muscle and averages over the weeks trained in', () => {
+  it('sums sets by muscle, for this week, the last 30 and 365 days, and ever', () => {
+    const old = wo(400, [ex(3, 'barbell', [[50, 5]], { muscle_group: 'legs' })])
+    expect(muscleSets([...list, old], TODAY, 'month')).toEqual([{ muscle: 'chest', sets: 3 }, { muscle: 'back', sets: 1 }])
+    expect(muscleSets([...list, old], TODAY, 'year')).toEqual([{ muscle: 'chest', sets: 4 }, { muscle: 'back', sets: 1 }])
+    expect(muscleSets([...list, old], TODAY, 'all')).toHaveLength(3)
+    const since = [...Array(7).keys()].find((n) => addDays(TODAY, -n) === weekStartOf(TODAY))!
+    const edge = [wo(since, [ex(1, 'barbell', [[100, 8]])]), wo(since + 1, [ex(2, 'barbell', [[100, 8]], { muscle_group: 'back' })])]
+    expect(muscleSets(edge, TODAY, 'week')).toEqual([{ muscle: 'chest', sets: 1 }])
+  })
+
+  it('averages over the weeks trained in', () => {
     const s = trainingSummary(list, TODAY, 't')
-    expect(s.muscles).toEqual([{ muscle: 'chest', sets: 4 }, { muscle: 'back', sets: 1 }])
     expect(s.exercises).toBe(2)
     expect(s.perWeek).toBe(0.9)
   })

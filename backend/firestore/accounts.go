@@ -14,6 +14,7 @@ import (
 	fs "cloud.google.com/go/firestore"
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -24,7 +25,7 @@ type Accounts struct{ *DB }
 var _ accounts.Store = Accounts{}
 
 func (p person) user(id int64) models.User {
-	return models.User{ID: id, Email: p.Email, Password: p.Password, TokenVersion: p.Version, CreatedAt: p.Created, UpdatedAt: p.Updated}
+	return models.User{ID: id, Email: p.Email, Password: p.Password, TokenVersion: p.Version, ConsentAt: p.Consent, CreatedAt: p.Created, UpdatedAt: p.Updated}
 }
 
 type address struct {
@@ -262,8 +263,21 @@ func (a Accounts) EndSessions(ctx context.Context, id int64) error {
 }
 
 func (a Accounts) Delete(ctx context.Context, id int64) error {
-	err := a.remove(ctx, id)
+	p, err := readPerson(a.person(id).Get(ctx))
+	if err != nil && !errors.Is(err, accounts.ErrNone) {
+		return err
+	}
+	// Asked for anew only to know whom to tell: remove notes it by what it reads itself.
+	err = a.remove(ctx, id)
+	if p.ShopID != "" && (err == nil || errors.Is(err, errOutside)) {
+		if err := a.forgetNotes(context.WithoutCancel(ctx), []accounts.Gone{{ShopID: p.ShopID}}); err != nil {
+			log.Printf("deleted account %d, its customer to be forgotten later: %v", id, err)
+		}
+	}
 	if errors.Is(err, errOutside) {
+		if errors.Is(err, accounts.ErrLater) {
+			return nil // as asked (the program's delete-account): the server does it
+		}
 		log.Printf("deleted account %d, finishing later: %v", id, err)
 		return nil
 	}
@@ -271,6 +285,52 @@ func (a Accounts) Delete(ctx context.Context, id int64) error {
 }
 
 func (a Accounts) OnDelete(outside accounts.Outside) { a.outside = outside }
+
+func (a Accounts) OnForgetCustomer(forget accounts.Forget) { a.forget = forget }
+
+func (a Accounts) ShopID(ctx context.Context, id int64) (shopID string, err error) {
+	p, err := readPerson(a.person(id).Get(ctx))
+	if err != nil || p.ShopID != "" {
+		return p.ShopID, err
+	}
+	err = a.change(ctx, id, func(_ *fs.Transaction, p *person) error {
+		if p.ShopID == "" {
+			p.ShopID = uuid.NewString()
+		}
+		shopID = p.ShopID
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return shopID, nil
+}
+
+func (a Accounts) HeldShopID(ctx context.Context, id int64) (string, error) {
+	p, err := readPerson(a.person(id).Get(ctx))
+	return p.ShopID, changed(err, nil)
+}
+
+// Held is what an account holds, for whoever is about to delete it.
+type Held struct {
+	// Documents and Bytes are of the log of its phones, where one document can be there more than once.
+	Documents, Bytes int64
+	Sessions         int
+	Photos           int
+}
+
+func (a Accounts) Held(ctx context.Context, id int64) (Held, error) {
+	p, err := readPerson(a.person(id).Get(ctx))
+	if err != nil {
+		return Held{}, err
+	}
+	found, err := a.c.Collection("sessions").Where("person", "==", id).Select().Documents(ctx).GetAll()
+	if err != nil {
+		return Held{}, err
+	}
+	photos, err := Photos{a.DB}.IDs(ctx, id)
+	return Held{p.Sync.Docs, p.Sync.Bytes, len(found), len(photos)}, err
+}
 
 func (a Accounts) KeepSession(ctx context.Context, jti, after string, id int64, _, expires time.Time) error {
 	err := a.do(ctx, func(tx *fs.Transaction) error {

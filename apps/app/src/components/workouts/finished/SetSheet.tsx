@@ -4,7 +4,7 @@ import { shortExerciseName,
   formatRpe, liftKindOf, platesFor, semanticInk, trackingTypeOf, useTranslation,
   type EditExercise, type EditSet, type SetPatch,
 } from '@lyftr/shared'
-import { Sheet, SheetHead } from '../../ui'
+import { AppText, Sheet, SheetHead } from '../../ui'
 import { Icon } from '../../ui/Icon'
 import { Trash2 } from '../../ui/icons'
 import { interactive } from '../../ui/interaction'
@@ -121,7 +121,7 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
                 <View className="flex-row flex-wrap items-center gap-2">
                   <SheetPill label={t('workouts.page.addSet')} onPress={add} />
                   <SheetPill label={t('workouts.page.warmup')} selected={warmup} onPress={() => setWarmup((w) => !w)} />
-                  <SheetPill label={rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : t('workouts.set.rpe')} onPress={() => setEffort((e) => !e)} />
+                  <SheetPill label={rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : t('gym.menu.effort')} onPress={() => setEffort((e) => !e)} />
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('workouts.page.removeSet', { number: target.number })}
@@ -131,7 +131,12 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
                     <Icon icon={Trash2} size="lg" color={danger} />
                   </Pressable>
                 </View>
-                {effort ? <RpeChips value={rpe || undefined} onChange={(v) => setRpe(v ?? 0)} /> : null}
+                {effort ? (
+                  <View className="gap-1">
+                    <AppText variant="caption" color="secondary">{t('workouts.set.rpeHint')}</AppText>
+                    <RpeChips value={rpe || undefined} onChange={(v) => setRpe(v ?? 0)} />
+                  </View>
+                ) : null}
               </View>
             )}
           </PadScroll>

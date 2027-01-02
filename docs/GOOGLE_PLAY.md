@@ -75,11 +75,14 @@ user's own server or user-initiated.
 | App activity → Other user-generated content | Yes | No | Yes | App functionality | notes, saved foods |
 | App activity → In-app search history | Yes | No | Yes | App functionality | food searches go to the server, which asks Open Food Facts |
 | App info and performance → Diagnostics | Yes | No | Yes | Analytics | Google ML Kit, only when the barcode scanner runs ([ML Kit disclosure](https://developers.google.com/ml-kit/android-data-disclosure)) |
-| Device or other IDs | Yes | No | Yes | Analytics | ML Kit per-installation id, same condition |
-| Photos and videos → Photos | Yes | No | Yes | App functionality | pictures attached to custom exercises, uploaded to the user's server; camera frames of the barcode scanner are processed on device only |
+| App info and performance → Crash logs | Yes | No | No | Analytics | Expo's update service in the store build: the error text of a fix that failed to start ([Expo's answers for this form](https://docs.expo.dev/eas-update/store-privacy-declarations/)) |
+| Device or other IDs | Yes | No | No | App functionality, Analytics | the random installation id sent to Expo with each question for a fix; also ML Kit's per-installation id when the barcode scanner runs |
+| Photos and videos → Photos | Yes | No | Yes | App functionality | pictures attached to custom exercises, uploaded to the user's server, or to ours with an account there once photos are on; camera frames of the barcode scanner are processed on device only |
 | Files and docs | Yes | No | Yes | App functionality | a workout history file you choose to import |
 | Location, Contacts, Financial, Messages, Audio, Calendar, Web browsing | No | | | | |
 
+- **Required, not optional,** for Expo's two rows, although Settings has a switch: it is on from the
+  start, so the app sends them before anybody chooses. That is also how Expo fills the form.
 - **Encrypted in transit:** owner decision. ML Kit uses HTTPS; app↔server traffic is HTTPS
   only when the user's server is `https://`, and the app allows `http://` for LAN servers.
   The strictly true answer is **No**.
@@ -119,7 +122,8 @@ user's own server or user-initiated.
 - **Exercise photos and instructions:** no right to publish the catalogue's can be shown
   ([free-exercise-db](https://github.com/yuhonas/free-exercise-db),
   [exercises.json](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images)).
-  Settle this before an upload, and keep them out of every store picture.
+  The phone apps load and show none of its photos (`cataloguePhoto.ts`); the instructions, which come
+  from the person's own server, are still open. Keep both out of every store picture.
 
 ## App access (reviewer instructions)
 
@@ -168,7 +172,7 @@ running for the whole review and closed test.
 > • Last time's numbers beside the set you are on, a mark for a new best, a rest timer
 > • Your week fills up with plates, one for every working set
 > • A new account answers four questions and gets a first plan; build your own programs
-> • Exercise library of 800+ exercises with images and the muscles they work, and your own
+> • Exercise library of 800+ exercises with drawings and the muscles they work, and your own
 >
 > NUMBERS
 > • History with a calendar, and every time you did an exercise
@@ -181,7 +185,7 @@ running for the whole review and closed test.
 >
 > YOUR DATA, YOUR SERVER
 > • Everything is stored on the server you connect to, not with us
-> • No ads, no tracking. Free with your own server
+> • No ads. Free with your own server
 > • Delete your account and everything in it from Settings at any time
 > • Same account in the browser: your server also serves the web app
 >
@@ -191,8 +195,7 @@ running for the whole review and closed test.
 > Lyftr is not a medical device and does not diagnose, treat, cure, or prevent any medical
 > condition. Ask a doctor or another health professional for medical advice.
 
-  (Every bullet should be re-checked against the release being submitted. "with images" goes
-  if the catalogue photos go. Do not write "no tracking" or "no analytics": see Data safety.)
+  (Every bullet should be re-checked against the release being submitted. Do not write "no tracking" or "no analytics": see Data safety.)
 - **Release notes** (first release): `First Google Play release. Log workouts, programs, food and bodyweight on your own Lyftr server.`
 
 ## Assets (`apps/app/store/android/`)

@@ -4,13 +4,14 @@
 import './marker'
 import type { BackupContents, FileDoc } from './backupFile'
 import { derivedUid } from './backupFile'
+import { photoUid } from './photos'
 import { retire, retired, retireProgramRows } from './retired'
 import { only } from './singles'
 import type { Doc, Kind, Reader, Writer } from './store'
 import { numbered, relink, unnumbered } from './syncText'
 
 // Not `week_number`: a phone that has only answered the first questions is empty.
-const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'own_food', 'exercise', 'pause']
+const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'own_food', 'exercise', 'pause', 'photo']
 
 /** Removed or replaced on this phone, under its uid or the id it was saved by. */
 const wasRetired = async (tx: Reader, uid: string, body: any) =>
@@ -114,6 +115,12 @@ export async function loadBackup(
   for (const doc of of('exercise')) await write(doc)
   for (const doc of of('tracking')) await write({ ...doc, body: { ...doc.body, exercise: exercise(doc.body.exercise) } })
 
+  // The file names the photo, and holds no picture: that comes from the account, if it is still there.
+  for (const doc of of('photo')) {
+    const of = exercise(doc.body.exercise)
+    await write({ ...doc, uid: photoUid(of), body: { ...doc.body, exercise: of } })
+  }
+
   for (const doc of of('program')) {
     await write(doc, (body) => {
       for (const day of [...body.days, ...body.removed_days]) {
@@ -130,7 +137,7 @@ export async function loadBackup(
     })
   }
 
-  const done = new Set<Kind>(['exercise', 'tracking', 'program', 'workout', 'settings'])
+  const done = new Set<Kind>(['exercise', 'tracking', 'photo', 'program', 'workout', 'settings'])
   for (const doc of file.docs.filter((d) => !done.has(d.kind))) await write(doc)
 
   for (const doc of of('settings')) await write(doc)

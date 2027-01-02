@@ -44,7 +44,7 @@ func TestOnlyAFewVisitsAtOnce(t *testing.T) {
 	config.C = &config.Config{}
 	t.Cleanup(func() { config.C = before })
 	slow := &slowLog{release: make(chan struct{})}
-	h := NewPhones(nil, slow)
+	h := NewPhones(nil, slow, nil)
 	r := gin.New()
 	r.POST("/sync/:uid", func(c *gin.Context) {
 		uid, _ := strconv.ParseInt(c.Param("uid"), 10, 64)
@@ -91,7 +91,7 @@ func TestOneVisitAtOnceForAnAccount(t *testing.T) {
 	config.C = &config.Config{}
 	t.Cleanup(func() { config.C = before })
 	slow := &slowLog{release: make(chan struct{})}
-	h := NewPhones(nil, slow)
+	h := NewPhones(nil, slow, nil)
 	r := gin.New()
 	r.POST("/sync", func(c *gin.Context) { c.Set(middleware.UserIDKey, int64(1)); h.Sync(c) })
 	visit := func() *httptest.ResponseRecorder {

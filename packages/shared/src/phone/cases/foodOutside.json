@@ -2486,6 +2486,120 @@
      "source":"off"
     }
    }
+  },
+  {
+   "name": "more energy than pure fat has is left out of a search",
+   "input": {
+    "kind": "search",
+    "q": "tortilla",
+    "lang": "en",
+    "status": 200,
+    "body": {
+     "hits": [
+      {
+       "code": "4000000000017",
+       "product_name": "Extra Large Tortillas",
+       "brands": "Grain Co",
+       "nutriments": {
+        "energy-kcal_100g": 2926,
+        "fat_100g": 8
+       }
+      },
+      {
+       "code": "4000000000017",
+       "product_name": "In Kilojoules",
+       "brands": "Grain Co",
+       "nutriments": {
+        "energy-kj_100g": 12242
+       }
+      },
+      {
+       "code": "4000000000017",
+       "product_name": "By The Serving",
+       "brands": "Grain Co",
+       "nutriments": {
+        "energy-kcal_100g": 2926,
+        "energy-kcal_serving": 210
+       },
+       "serving_size": "1 tortilla"
+      },
+      {
+       "code": "4000000000017",
+       "product_name": "Made Up Oil",
+       "brands": "Grain Co",
+       "nutriments": {
+        "energy-kcal_100g": 928,
+        "fat_100g": 100
+       }
+      }
+     ]
+    }
+   },
+   "answer": {
+    "url": "https://search.openfoodfacts.org/search?q=tortilla&langs=en&page_size=20&page=1&fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
+    "agent": "Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status": 200,
+    "data": [
+     {
+      "barcode": "4000000000017",
+      "brand": "Grain Co",
+      "calories": 928,
+      "carbs": 0,
+      "fat": 100,
+      "fiber": 0,
+      "name": "Made Up Oil",
+      "protein": 0,
+      "serving_quantity": 100,
+      "serving_size": "100 g",
+      "serving_unit": "g",
+      "source": "off"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a scanned packet with more energy than pure fat has opens without numbers",
+   "input": {
+    "kind": "barcode",
+    "code": "4000000000017",
+    "lang": "en",
+    "status": 200,
+    "body": {
+     "status": "success",
+     "product": {
+      "code": "4000000000017",
+      "product_name": "Made Up Muesli",
+      "brands": "Grain Co",
+      "nutriments": {
+       "energy-kcal_100g": 2926,
+       "fat_100g": 8,
+       "energy-kcal_serving": 210
+      },
+      "serving_size": "1 tortilla",
+      "serving_quantity": 7
+     }
+    }
+   },
+   "answer": {
+    "url": "https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent": "Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status": 200,
+    "data": {
+     "barcode": "4000000000017",
+     "brand": "Grain Co",
+     "calories": 0,
+     "carbs": 0,
+     "fat": 0,
+     "fiber": 0,
+     "name": "Made Up Muesli",
+     "no_numbers": true,
+     "protein": 0,
+     "serving_quantity": 100,
+     "serving_size": "100 g",
+     "serving_unit": "g",
+     "source": "off"
+    }
+   }
   }
  ]
 }

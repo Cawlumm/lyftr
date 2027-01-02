@@ -2,6 +2,10 @@
   "phoneWordsMarker": "lyftr-phone-only",
   "settings": {
     "phone": {
+      "smallFixes": {
+        "label": "Recibir pequeñas correcciones automáticamente",
+        "description": "Se descargan en segundo plano y se usan la próxima vez que se abre Lyftr. Si está desactivado, Lyftr no las pide."
+      },
       "backupPage": "Exportar y restaurar",
       "replayDetail": "Responde otra vez las primeras preguntas. Tus respuestas guardadas se sobrescriben al terminar.",
       "since": "En este teléfono desde {{when}}",
@@ -11,8 +15,9 @@
       "keptSaveCopy": "Se guarda en tu teléfono. Guarda una copia para ir sobre seguro.",
       "save": "Guardar un archivo de copia",
       "saveSub": "Un archivo con todo lo que has anotado",
+      "noPhotos": "Un archivo de copia no incluye las fotos de tus ejercicios.",
       "load": "Cargar un archivo de copia",
-      "loadSub": "Añade lo que falta. No se borra nada",
+      "loadSub": "Agrega lo que falta. No se borra nada",
       "connect": "Conectar mi propio servidor",
       "connectSub": "Para quienes tienen Lyftr en su casa.",
       "connectTitle": "¿Conectar tu propio servidor?",
@@ -38,7 +43,18 @@
       },
       "notBackedUp_one": "No se pudo guardar copia de {{count}} entrada. Sigue en este teléfono.",
       "notBackedUp_many": "No se pudo guardar copia de {{count}} entradas. Siguen en este teléfono.",
-      "notBackedUp_other": "No se pudo guardar copia de {{count}} entradas. Siguen en este teléfono."
+      "notBackedUp_other": "No se pudo guardar copia de {{count}} entradas. Siguen en este teléfono.",
+      "photosNotBackedUp_one": "No se pudo guardar copia de {{count}} foto de un ejercicio. Puede que en tu cuenta no quepan más: quita una que ya no necesites. Sigue en este teléfono.",
+      "photosNotBackedUp_many": "No se pudo guardar copia de {{count}} fotos de ejercicios. Puede que en tu cuenta no quepan más: quita las que ya no necesites. Siguen en este teléfono.",
+      "photosNotBackedUp_other": "No se pudo guardar copia de {{count}} fotos de ejercicios. Puede que en tu cuenta no quepan más: quita las que ya no necesites. Siguen en este teléfono.",
+      "photosWaiting_one": "{{count}} foto va de camino a tu cuenta.",
+      "photosWaiting_many": "{{count}} fotos van de camino a tu cuenta.",
+      "photosWaiting_other": "{{count}} fotos van de camino a tu cuenta."
+    },
+    "credits": {
+      "exercises": {
+        "onPhone": "Los nombres, los músculos y el equipo de los ejercicios vienen de open-exercise-db. Las indicaciones y las figuras en movimiento son nuestras."
+      }
     }
   },
   "errors": {
@@ -107,7 +123,12 @@
     "onPhone": "En este teléfono",
     "editsNotSaved": "Aún sin guardar. Se volverá a intentar con lo que cambiaste.",
     "editsAtRisk": "Aún sin guardar. Deja la app abierta hasta que se guarde.",
-    "editRefused": "No se ha guardado. No se ha cambiado nada."
+    "editRefused": "No se ha guardado. No se ha cambiado nada.",
+    "photoPending": "Foto lista. Se guarda con el ejercicio.",
+    "photoFailed": "No se pudo guardar la foto.",
+    "photoNotSaved": "El ejercicio se guardó, pero su foto no.",
+    "photoNotUp": "La última no se guardó",
+    "photoMissing": "Esta foto aún no está en este teléfono."
   },
   "onboarding": {
     "plan": {
@@ -124,6 +145,12 @@
       "suggest": "Un peso que el plan aún no tenía entra en él la primera vez que lo levantas. Después de un entreno de tu plan, las series en las que levantaste más de lo previsto, o el mismo peso con más repeticiones, se proponen para la próxima vez.",
       "accept": "Salvo un primer peso, tu plan solo cambia cuando aceptas una propuesta o lo cambias tú. Una propuesta nunca lo baja.",
       "lastTime": "Si el plan no indica peso, la serie empieza con lo que levantaste la última vez.",
+      "fromTitle": "De dónde salen los números",
+      "fromSets": "Las series, las repeticiones y el descanso parten de las pautas del Colegio Americano de Medicina del Deporte (ACSM): al menos dos series por ejercicio, de 8 a 12 repeticiones si empiezas, de uno a dos minutos de descanso para ganar músculo y unos tres tras las series más pesadas. Los números exactos para tus respuestas los elegimos nosotros.",
+      "fromMax": "Tu 1RM estimado usa la fórmula de Epley: peso × (1 + repeticiones ÷ 30), en series de hasta 12 repeticiones. Es una estimación, no un máximo probado.",
+      "fromFood": "La app no calcula objetivos de comida: los pones tú. Al sumar un día, un gramo de proteína o de carbohidratos cuenta 4 kcal y uno de grasa, 9.",
+      "fromBreak": "Después de una pausa, los pesos más bajos y lo rápido que suben son una elección prudente nuestra, igual que «para cuando aún podrías hacer tres más». No encontramos ningún estudio que dé un número para cada semana.",
+      "fromGoals": "Los pasos de un objetivo y cuándo llega el siguiente también son una elección prudente nuestra.",
       "goodTitle": "Conviene saber",
       "advice": "Es información general, no consejo médico. Si algo te duele, para y consulta a un médico o a un entrenador."
     }
@@ -151,7 +178,7 @@
     "from": "{{what}}, del {{date}}.",
     "loadTitle": "¿Cargar este archivo?",
     "allHere": "Todo lo que contiene ya está en este teléfono. Cargarlo no cambia nada.",
-    "loadMessage": "Añade lo que falta. No se borra nada de este teléfono.",
+    "loadMessage": "Agrega lo que falta. No se borra nada de este teléfono.",
     "load": "Cargar",
     "leftOut_one": "{{count}} registro del archivo no se puede leer y se omite.",
     "leftOut_many": "{{count}} registros del archivo no se pueden leer y se omiten.",
@@ -197,7 +224,7 @@
     "deleteNeedsSignIn": "Para eliminar la cuenta, primero vuelve a iniciar sesión.",
     "signIn": {
       "sub": "Tus entrenamientos llegan a este teléfono.",
-      "addsSub": "Lo que hay en este teléfono se añade a tu cuenta.",
+      "addsSub": "Lo que hay en este teléfono se agrega a tu cuenta.",
       "again": "Vuelve a iniciar sesión",
       "againSub": "Todo sigue en este teléfono. Inicia sesión para seguir guardando la copia.",
       "busy": "Trayendo tus entrenamientos"
@@ -253,7 +280,10 @@
       "waitingNow": "Esperando la copia. Se cierra la sesión en cuanto todo esté en tu cuenta.",
       "unreadText": "No se pudo leer tu sesión, así que Lyftr no sabe si todo está en tu cuenta. Al cerrar sesión se borra este teléfono; guarda antes un archivo.",
       "stuckText": "Ahora no se puede guardar copia de esto. Al cerrar sesión se vacía este teléfono, así que guarda antes un archivo.",
-      "lose": "Cerrar sesión igualmente"
+      "lose": "Cerrar sesión igualmente",
+      "photos_one": "{{count}} foto de un ejercicio no está en tu cuenta, y un archivo de copia no incluye fotos. Al cerrar sesión se borra.",
+      "photos_many": "{{count}} fotos de ejercicios no están en tu cuenta, y un archivo de copia no incluye fotos. Al cerrar sesión se borran.",
+      "photos_other": "{{count}} fotos de ejercicios no están en tu cuenta, y un archivo de copia no incluye fotos. Al cerrar sesión se borran."
     },
     "offline": "Sin conexión. La necesitas para entrar. Después, Lyftr funciona sin ella.",
     "keepLine": "Lo que anotaste sigue en este teléfono. Crea una cuenta para seguir.",

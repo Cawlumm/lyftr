@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
-import { SetPlate, plateFields } from './SetPlate'
+import { SetPlate, numberSize, plateFields } from './SetPlate'
 import { PadContext } from '../../ui/Pad'
 import { createPad } from '../../ui/padState'
 import type { SetField } from '../SetFields'
@@ -134,12 +134,20 @@ describe('SetPlate', () => {
     expect(onStep.mock.calls.length).toBe(15)
   })
 
+  // The number is one dumbbell's: the plate says so, or two of them are anyone's guess.
+  it('says that a dumbbell weight is per dumbbell', async () => {
+    await render(plate({ value: { weight: 22.5, reps: 10 }, each: true }))
+    expect(screen.getByText('kg per dumbbell')).toBeTruthy()
+  })
+
   it('counts a running hold from the time already on the set, without grips, and buzzes at the target', async () => {
     jest.useFakeTimers()
     const buzz = jest.spyOn(haptic, 'success').mockImplementation(() => {})
     await render(plate({ type: 'time', value: { duration: 30 }, runningSince: Date.now(), targetSeconds: 32 }))
     expect(screen.getByTestId('gym-running-clock').props.children).toBe('0:30')
     expect(screen.queryByLabelText('Increase time')).toBeNull()
+    // The goal stays in sight beside the clock.
+    expect(screen.getByText('Goal 0:32')).toBeTruthy()
     expect(buzz).not.toHaveBeenCalled()
     await act(async () => { jest.advanceTimersByTime(3000) })
     expect(screen.getByTestId('gym-running-clock').props.children).toBe('0:33')
@@ -197,4 +205,17 @@ it('leaves room for a descender between the unit and the typed number, at both t
     expect(79 - 56 - (top + 16 * 1.26 * fontScale)).toBeGreaterThanOrEqual(6)
   }
   mockScreen = { ...mockScreen, fontScale: 1 }
+})
+
+// Widths of Outfit 700 with tabular figures, in ems, read from the font file.
+const ADVANCE: Record<string, number> = { '.': 0.3, ',': 0.283, ':': 0.29, '+': 0.563 }
+const width = (text: string) => [...text].reduce((sum, c) => sum + (ADVANCE[c] ?? 0.59), 0)
+
+it.each(['8', '182,5', '182.5', '1002,5', '2204,6', '+22,5', '+102,5', '12,34', '10:00', '1:00:00'])('fits %s in the room between the grips', (text) => {
+  // One number on the plate, the upper of two and the lower: the room is the plate less both sides.
+  for (const [one, lower, room] of [[true, false, 212], [false, false, 180], [false, true, 180]] as const) {
+    expect(numberSize(text, one, lower) * width(text)).toBeLessThanOrEqual(room)
+    // Drawn by our keys, its pocket takes 11 on each side.
+    expect(numberSize(text, one, lower, 22) * width(text)).toBeLessThanOrEqual(room - 22)
+  }
 })

@@ -1,4 +1,4 @@
-import { createRestAlertStore, restAlertOfferAfter, restAlertOfferDue, type AlertPermission, type RestAlertOffer } from './restAlert'
+import { createRestAlertStore, restAlertInForce, restAlertOfferAfter, restAlertOfferDue, type AlertPermission, type RestAlertOffer } from './restAlert'
 import { createMemoryStorage } from '../testing/memoryStorage'
 
 const due = (place: 'setup' | 'first_rest', offer: RestAlertOffer, permission: AlertPermission = 'undetermined', supported = true) =>
@@ -37,12 +37,47 @@ describe('the offers of the buzz at the end of a rest', () => {
     }
   })
 
-  it('never asks once the system question was answered, nor where there is no alert', () => {
+  it('offers it to someone who never chose even where the permission is already there', () => {
+    for (const place of ['setup', 'first_rest'] as const) expect(due(place, 'none', 'granted')).toBe(true)
+  })
+
+  it('never asks someone who chose and has the permission, after a no, nor where there is no alert', () => {
     for (const place of ['setup', 'first_rest'] as const) {
-      expect(due(place, 'none', 'granted')).toBe(false)
+      expect(restAlertOfferDue(place, { supported: true, permission: 'granted', offer: 'none', chosen: true })).toBe(false)
       expect(due(place, 'none', 'denied')).toBe(false)
       expect(due(place, 'none', 'undetermined', false)).toBe(false)
     }
+  })
+})
+
+describe('who has chosen the alert', () => {
+  const hydrated = async (storage = createMemoryStorage(), used?: () => Promise<boolean>) => {
+    const store = createRestAlertStore(storage, used)
+    await store.getState().hydrate()
+    return store
+  }
+
+  it('is nobody until they turn it on or pick one, and nothing alerts till then', async () => {
+    const store = await hydrated()
+    expect(restAlertInForce(store.getState())).toBe('off')
+    await store.getState().setMode('vibrate')
+    expect(restAlertInForce(store.getState())).toBe('vibrate')
+  })
+
+  it('is whoever used it before choices were kept, unchanged', async () => {
+    const storage = createMemoryStorage()
+    expect(restAlertInForce((await hydrated(storage, async () => true)).getState())).toBe('vibrate')
+    expect(restAlertInForce((await hydrated(storage, async () => false)).getState())).toBe('vibrate')
+  })
+
+  it('is looked for once: a permission given later is not this choice', async () => {
+    const storage = createMemoryStorage()
+    await hydrated(storage, async () => false)
+    expect(restAlertInForce((await hydrated(storage, async () => true)).getState())).toBe('off')
+  })
+
+  it('stays unknown when the phone will not say', async () => {
+    expect((await hydrated(createMemoryStorage(), async () => { throw new Error('no') })).getState().modeKnown).toBe(false)
   })
 })
 

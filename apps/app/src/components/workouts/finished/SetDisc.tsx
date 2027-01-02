@@ -17,13 +17,15 @@ const FULL_SIZE_TEXT = 72
 /** A plate with a number over its hub and one under it: a set, wherever sets are drawn as plates. */
 export function DiscFace({ best, size, top, bottom }: { best: boolean; size: number; top: string; bottom: string }) {
   const k = Math.min(1, size / FULL_SIZE_TEXT)
+  // Five characters and more (182.5) are set smaller, inside the rim.
+  const fit = Math.min(1, 4 / top.length)
   const word = { color: INK, fontVariant: ['tabular-nums' as const] }
   return (
     <View style={{ width: size, height: size }}>
       <Image source={best ? NUM_BEST : NUM} style={{ position: 'absolute', width: size, height: size }} />
       {/* More room below than above: the lower line stood against the rim. */}
       <View className="flex-1 items-center justify-between" style={{ paddingTop: size * 0.1, paddingBottom: size * 0.14 }}>
-        <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold" style={[word, { fontSize: 16 * k, lineHeight: 19 * k }]}>{top}</AppText>
+        <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold" style={[word, { fontSize: 16 * k * fit, lineHeight: 19 * k }]}>{top}</AppText>
         <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold" style={[word, { fontSize: 13 * k, lineHeight: 16 * k }]}>{bottom}</AppText>
       </View>
     </View>
@@ -51,13 +53,15 @@ export function useSetWords(unit: string) {
 
 // One set as the plate it was: the number above the hub, the reps or the time below it. A run is a
 // distance, which no plate shows.
-export function SetDisc({ set, type, unit, number, best, onPress }: {
+export function SetDisc({ set, type, unit, number, best, onFoot, onPress }: {
   set: EditSet
   type: TrackingType
   unit: string
   /** Its place among the working sets, or among the warm-ups. */
   number: number
   best: boolean
+  /** A distance covered on foot: it gets the shoe. A bike's gets no picture. */
+  onFoot?: boolean
   onPress: () => void
 }) {
   const { t } = useTranslation()
@@ -90,7 +94,7 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
     >
       {run ? (
         <>
-          <Image source={OBJECT_IMAGES.shoe} style={{ width: 40, height: 40 }} resizeMode="contain" />
+          {onFoot ? <Image source={OBJECT_IMAGES.shoe} style={{ width: 40, height: 40 }} resizeMode="contain" /> : null}
           <AppText variant="numeric" className="text-[21px] leading-[26px]">{set.distance ? formatDistance(set.distance, unit) : '—'}</AppText>
           <AppText variant="body" color="secondary">{time}</AppText>
         </>
@@ -99,7 +103,7 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
           <DiscFace best={best} size={size} top={top} bottom={bottom} />
         </View>
       )}
-      {warmup ? <AppText variant="caption" color="secondary">{t('workouts.page.warmup')}</AppText> : null}
+      {warmup ? <AppText variant="caption" color="secondary">{t('workouts.page.warmupShort')}</AppText> : null}
       {rpe ? <AppText variant="caption" color="secondary">{rpe}</AppText> : null}
     </Pressable>
   )

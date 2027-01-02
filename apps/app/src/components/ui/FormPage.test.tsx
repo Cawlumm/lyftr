@@ -12,8 +12,9 @@ jest.mock('expo-router', () => ({
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
+let mockBottom = 0
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockBottom, left: 0, right: 0 }),
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
@@ -21,6 +22,7 @@ jest.mock('react-native-safe-area-context', () => ({
 import { FormField, FormPage, useDiscardGuard } from './FormPage'
 import { usePad } from './Pad'
 import { NumberBox } from './NumberBox'
+import { TabBarInsetContext } from '../shell/barLayout'
 
 function Page(props: { secondary?: { label: string; onPress: () => void }; dirty?: boolean; error?: string | null; onRetry?: () => void; onPress?: () => void; destructive?: object }) {
   const guard = useDiscardGuard(!!props.dirty)
@@ -39,6 +41,16 @@ function Page(props: { secondary?: { label: string; onPress: () => void }; dirty
 beforeEach(() => { Object.values(mockRouter).forEach((f) => f.mockClear()); mockDisable.mockClear(); mockRouter.canGoBack.mockReturnValue(true) })
 
 describe('FormPage', () => {
+  it('keeps its buttons off the phone\'s own strip outside the tabs, and off the bar inside them', async () => {
+    mockBottom = 24
+    const inTabs = (inset: number) => <TabBarInsetContext.Provider value={inset}><Page /></TabBarInsetContext.Provider>
+    const view = await render(inTabs(0))
+    expect(screen.getByTestId('form-foot').props.style).toMatchObject({ marginBottom: 24 })
+    await view.rerender(inTabs(90))
+    expect(screen.getByTestId('form-foot').props.style).toMatchObject({ marginBottom: 90 })
+    mockBottom = 0
+  })
+
   it('shows the title, subtitle and body, and presses the primary action', async () => {
     const onPress = jest.fn()
     await render(<Page onPress={onPress} />)

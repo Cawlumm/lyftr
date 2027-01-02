@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -27,12 +27,16 @@ import { Rack, rackSize } from '../dashboard/Rack'
 import { nextWhen, rackWeek, WEEK_WORKOUTS } from '../dashboard/week'
 import { filledWeek } from '../../lib/weekOnPhone'
 import { pendingAsWorkout } from '../../lib/pendingUploads'
+import { useSuggestionsLeft } from '../../shop/free'
 import { useGymMotion } from './gym/moments'
 import { reached } from '../stack/heights'
+import { spendJoke, takeJoke, type Play } from '../mascot'
 import { StackFigure } from '../stack/StackFigure'
 import { WeekRow } from '../stack/WeekRow'
 import { WeeksLine, weeksOf } from '../stack/WeeksLine'
 import { platesOf } from '../stack/useStack'
+import { useWeekDays } from '../../shop/fit'
+import { useFinishPopup, useHomeGear } from '../../shop/goals'
 
 // Plates stay plates down to here; a page still too long scrolls.
 const LEAST_STACK = 90
@@ -71,7 +75,8 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
   const queued = useWorkoutOutbox((s) => s.entries.some((e) => e.client_id === finish.clientId))
   const { exercises, sets, planned, minutes, share } = finish.recap
   const { picked, pick } = usePickedDay([finish.day], todayStr())
-  const next = picked || suggestNextDay(daysPerWeek, finish.day)
+  const thisWeek = useWeekDays([...(finish.trained ?? []), finish.day], daysPerWeek)
+  const next = picked || suggestNextDay(thisWeek, finish.day)
   const [picking, setPicking] = useState(false)
   // A workout left open for days ends in the past; its next one does not.
   const dayAfter = addDays(finish.day, 1)
@@ -81,6 +86,7 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
   const nextName = (newLifter && finish.nextDayNumber ? namedDay(t, finish.nextDayNumber, finish.nextDayName) : finish.nextDayName) || t('workouts.finished.nextWorkout')
   // Which of the pages after the first workout is up; none before Done.
   const [step, setStep] = useState(-1)
+  const pages = useAfterPages(after, finish.first)
   const { less } = useGymMotion()
   const { height, width: windowWidth } = useWindowDimensions()
   const { top: notch } = useSafeAreaInsets()
@@ -97,8 +103,9 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
     if (outcome.clientId === finish.clientId) useFinished.getState().answered(outcome)
     useWorkoutOutcome.getState().clear()
   }, [outcome, finish.clientId])
+  const tipsLeft = useSuggestionsLeft()
   // A first workout has its numbers filled in next time anyway: nothing to check yet.
-  const review = !first && finish.progression && finish.progression.count > 0 ? finish.progression : null
+  const review = tipsLeft !== 0 && !first && finish.progression && finish.progression.count > 0 ? finish.progression : null
 
   // Rows under the fold are cut at the shelf, so the rack takes less height until the page fits.
   const full = rackSize({ wide: false, short: height < 700 })
@@ -129,13 +136,29 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
     return () => clearTimeout(timer)
   }, [less, ready, landed, stack])
   const [nod, setNod] = useState(0)
+  // After the cheer, and only where every set was done as asked: the visit's one joke.
+  const [told, setTold] = useState<Play | null>(null)
+  const missed = finish.recap.missed
+  useEffect(() => {
+    if (missed) spendJoke()
+    if (missed || !stack || !landed || less) return
+    const timer = setTimeout(() => {
+      const joke = takeJoke('mascotBuddy')
+      if (!joke) return
+      AccessibilityInfo.announceForAccessibility(t('mascot.joke'))
+      setTold({ ...CHEER, key: 'joke', joke })
+    }, AFTER_CHEER_MS)
+    return () => clearTimeout(timer)
+  }, [missed, stack, landed, less, t])
   const saidStyle = useAnimatedStyle(() => ({ opacity: withTiming(landed ? 1 : 0, { duration: STACK_MOTION.fadeMs, reduceMotion: FADE_ALWAYS }) }), [landed])
+  const gear = useHomeGear()
   const drive = useDrive()
   const falling = useFalling()
   const done = () => router.dismissTo('/')
+  const popup = useFinishPopup(finish, done)
   const onward = () => {
-    if (first && step + 1 < after.length) setStep(step + 1)
-    else done()
+    if (step + 1 < pages.settle().length) setStep(step + 1)
+    else if (!popup.ask()) done()
   }
   // Over Home, so Back from the plan lands there and not on this screen.
   const openReview = (programId: number) => {
@@ -143,8 +166,8 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
     router.navigate(`/programs/${programId}`)
   }
 
-  const After = after[step]?.Page
-  if (After) return <After onDone={onward} />
+  const up = pages.at(step)
+  if (up) return <up.Page key={up.key} onDone={onward} />
 
   return (
     <LayerContext.Provider value={OPENS}>
@@ -154,7 +177,7 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
         <ScrollView testID="finish-scroll" onLayout={(e) => { room.current = e.nativeEvent.layout.height }} onContentSizeChange={(_w, content) => fit(content)} className="flex-1" style={stack ? [edgeBleed.style, { marginTop: -notch }] : undefined} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: stack ? notch : 28, paddingHorizontal: stack ? edgeBleed.pad : 0, paddingBottom: 16 }}>
           {stack ? (
             <View className={short ? 'mb-1 items-center' : 'mb-4 items-center'} style={{ zIndex: 1 }}>
-              <StackFigure id="finish" both plates={stack.plates} box={{ width: heroW, height: heroH, cx: heroW * 0.45, most: short ? 90 : 132 }} pose="mascotBuddy" drop={stack.drops} still={less} nod={nod} onLand={() => setLanded(true)} label={t('stack.figure', { count: stack.plates })} />
+              <StackFigure id="finish" both plates={stack.plates} box={{ width: heroW, height: heroH, cx: heroW * 0.45, most: short ? 90 : 132 }} pose="mascotBuddy" gear={gear} drop={stack.drops} still={less} nod={nod} onLand={() => setLanded(true)} play={told ?? (landed ? CHEER : null)} label={t('stack.figure', { count: stack.plates })} />
             </View>
           ) : <MascotLift drive={drive} falling={falling} onUp={lifted} nod={nod} />}
           <Arrive at={0}><Driven drive={drive} share={1} swells>
@@ -217,7 +240,7 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
                     <AppText variant="bodySemibold" style={{ color: accent }}>{t('workouts.finished.change')}</AppText>
                   </Pressable>
                 </View>
-                {finish.weighted ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.filledIn')}</AppText> : null}
+                {finish.weighted ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.nextTime')}</AppText> : null}
               </View>
             ) : null}
             {review ? (
@@ -247,9 +270,29 @@ function Page({ finish, after }: { finish: Finished; after: readonly AfterFirstW
           <Button size="pill" title={t('common.done')} onPress={onward} />
         </View>
         <PickDaySheet open={picking} from={from} onPick={pick} onClose={() => setPicking(false)} />
+        {popup.sheet}
       </AuthFrame>
     </LayerContext.Provider>
   )
+}
+
+// The pages after a first workout. Those with `due` are asked while the finish page is up; `settle`, at
+// Done, fixes which there are, so a late yes puts no page in front of anybody.
+function useAfterPages(after: readonly AfterFirstWorkoutStep[], first: boolean) {
+  const yes = useRef(new Set<string>())
+  const [settled, setSettled] = useState<readonly AfterFirstWorkoutStep[] | null>(null)
+  useEffect(() => {
+    if (!first) return
+    for (const { key, due } of after) due?.().then((is) => { if (is) yes.current.add(key) }, () => {})
+    // Asked once for a finish page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first])
+  const settle = () => {
+    const pages = settled ?? (first ? after.filter((s) => !s.due || yes.current.has(s.key)) : [])
+    if (!settled) setSettled(pages)
+    return pages
+  }
+  return { settle, at: (step: number) => settled?.[step] }
 }
 
 // New bests: the phone's own count at once, and the server's once it has the workout (it compares
@@ -292,6 +335,10 @@ function useWholeWeek(finish: Finished) {
 
 // After every finished workout: what was done, the week with it on, and what comes next. All of it was
 // on the phone already, so it never waits for the server.
+const CHEER: Play = { move: 'cheer', key: 'finish' }
+/** The cheer and its turns are over by then, with a breath after. */
+const AFTER_CHEER_MS = 3000
+
 export function FinishScreen({ after = AFTER_FIRST_WORKOUT }: { after?: readonly AfterFirstWorkoutStep[] }) {
   const finish = useFinished((s) => s.finish)
   const clientId = finish?.clientId

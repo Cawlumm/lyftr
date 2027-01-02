@@ -4,7 +4,6 @@ import Animated, {
   Easing,
   cancelAnimation,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -13,6 +12,7 @@ import { Barcode } from '../ui/icons'
 import { eanModules, formatBarcode, useTranslation } from '@lyftr/shared'
 import { AppText, Card } from '../ui'
 import { useTheme } from '../../theme/useTheme'
+import { useMotion } from '../../lib/useMotion'
 
 // When a lookup has run this long, say so: the silence past this point is what made
 // people rescan (#164). Open Food Facts routinely takes a few seconds.
@@ -60,7 +60,7 @@ export function BarcodeLookup({ code }: { code: string }) {
   }, [])
 
   // The scanner's read line passing over the bars; still, mid-way, for reduced motion.
-  const reduceMotion = useReducedMotion()
+  const { reduced: reduceMotion } = useMotion()
   const sweep = useSharedValue(0.5)
   useEffect(() => {
     if (reduceMotion) return

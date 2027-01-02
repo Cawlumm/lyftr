@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
@@ -116,6 +117,9 @@ func TestOversizedBodyIsRefused(t *testing.T) {
 func TestLoginIsRateLimitedPerAccountAcrossAddresses(t *testing.T) {
 	a := newAPI(t)
 	a.register("victim@example.com")
+	// A clock that stands: one try comes back every 3s, and 20 password checks can take longer.
+	at := time.Now()
+	a.h.SetClock(func() time.Time { return at })
 	guess := `{"email":"Victim@Example.com","password":"wrong-password"}`
 	for i := range 20 {
 		// A different public address each time, so only the account ceiling can stop it.

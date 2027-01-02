@@ -19,7 +19,8 @@ jest.mock('../../../lib/lyftr', () => {
   return { ...actual, useServerInfo: () => mockInfo }
 })
 
-import { client } from '../../../lib/lyftr'
+import { client, useAuthStore, useServerStore } from '../../../lib/lyftr'
+import { freeAccount } from '../../../testing/freeAccount'
 import { HistorySection } from './HistorySection'
 
 const exercise: Exercise = {
@@ -242,6 +243,27 @@ describe('HistorySection', () => {
     it('opens on the smallest range that has two workouts', async () => {
       const { getProgress } = await setup(full({ range_counts: { '30': 1, '90': 1, '365': 5, all: 5 } }))
       await waitFor(() => expect(getProgress).toHaveBeenCalledWith(7, 365))
+    })
+  })
+
+  describe('without Pro', () => {
+    const before = useServerStore.getState().serverUrl
+    beforeEach(freeAccount)
+    afterEach(() => { useServerStore.setState({ serverUrl: before }); useAuthStore.setState({ user: null }) })
+
+    it('goes back three months: a longer look opens the Pro page', async () => {
+      const { getProgress } = await setup(full({ range_counts: { '30': 0, '90': 1, '365': 12, all: 12 } }))
+      // By itself it would open on the year.
+      expect(await screen.findByText('Only one workout in this range')).toBeTruthy()
+      expect(getProgress.mock.calls.every(([, days]) => days === 90)).toBe(true)
+      for (const name of ['Year, Pro', 'All, Pro', 'Show all, Pro']) {
+        mockPush.mockClear()
+        await fireEvent.press(screen.getByRole('button', { name }))
+        expect(mockPush).toHaveBeenCalledWith('/pro?from=chart')
+      }
+      expect(getProgress.mock.calls.every(([, days]) => days === 90)).toBe(true)
+      // Records are whole.
+      expect(screen.getAllByText(/140/).length).toBeGreaterThan(0)
     })
   })
 

@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import path from 'node:path'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
@@ -81,23 +81,31 @@ test('Back on the create page asks before discarding what was typed', async ({ p
 
 // The body maps: tapping a region on the first picks the main muscle; on the second (other
 // muscles) it toggles one, the main muscle is refused with a reason, and a chip removes one again.
-// Each figure is an SVG whose <path id> is the region, so the main picker's is the first match.
+// A tap is told by where on the picture it lands; the main picker's body is the first match.
+const PARTS = { chest: ['front', 0.4, 0.23], biceps: ['front', 0.24, 0.29], triceps: ['back', 0.24, 0.29] } as const
+const tapBody = async (page: Page, muscle: keyof typeof PARTS, which: 'first' | 'last') => {
+  const [side, x, y] = PARTS[muscle]
+  const body = page.getByTestId(`body-${side}-tap`)[which]()
+  await body.scrollIntoViewIfNeeded()
+  const box = (await body.boundingBox())!
+  await body.click({ position: { x: box.width * x, y: box.height * y } })
+}
 test('create a custom exercise by tapping the body maps', async ({ page }) => {
   const name = `Zz Body Map ${Date.now().toString(36).toUpperCase()}`
   await page.goto(`/workouts/exercise/new?name=${encodeURIComponent(name)}`)
   // The other muscles are with what can wait, and theirs waits, dimmed, until the main one is picked.
   await page.getByRole('button', { name: /^Equipment, tracking, photo, steps/ }).click()
   await expect(page.getByText('Pick the main muscle first, then tap any others it works')).toBeVisible()
-  await page.locator('#chest').first().click()
+  await tapBody(page, 'chest', 'first')
   // The heading over the first figure; the second figure says it again under itself.
   await expect(page.getByText('Main muscle: chest').first()).toBeVisible()
   await expect(page.getByText('Main muscle: chest')).toHaveCount(2)
   await expect(page.getByText('Tap any others it works, up to 10')).toBeVisible()
 
-  await page.locator('#chest').last().click()
+  await tapBody(page, 'chest', 'last')
   await expect(page.getByText('Chest is already the main muscle.')).toBeVisible()
-  await page.locator('#biceps').last().click()
-  await page.locator('#triceps').last().click()
+  await tapBody(page, 'biceps', 'last')
+  await tapBody(page, 'triceps', 'last')
   await expect(page.getByRole('button', { name: 'Remove Biceps' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove Triceps' }).click()
   await expect(page.getByRole('button', { name: 'Remove Triceps' })).toHaveCount(0)

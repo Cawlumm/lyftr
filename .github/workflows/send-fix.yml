@@ -1,0 +1,128 @@
+# Sends a small fix over the air to store builds. By hand only, and only with the founder's yes:
+# docs/guides/updates.md says when, in which order, and how a fix is taken back.
+#
+# One-time setup (owner; until it is done every run stops at the first step)
+#   1. Settings → Environments → `store-fixes`: turn on "Required reviewers" with the founder.
+#   2. In that environment, a secret EXPO_FIX_TOKEN (an Expo access token). Not a repository secret:
+#      only a run that was approved may have it.
+name: Send a fix to store builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'Commit or tag that the store build on the phones was made from'
+        required: true
+        type: string
+      version:
+        description: 'Version of that store build, e.g. 1.0.0 (Settings shows it)'
+        required: true
+        type: string
+      channel:
+        description: 'test = our own phones, production = everybody with the store version'
+        type: choice
+        default: test
+        options: [test, production]
+      percent:
+        description: 'Share of the phones on production, 1 to 100 (test always gets 100)'
+        type: string
+        default: '10'
+      platform:
+        type: choice
+        default: ios
+        options: [ios, android, all]
+      message:
+        description: 'What is fixed, in one line'
+        required: true
+        type: string
+
+concurrency:
+  group: send-fix
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Before anybody is asked for a yes.
+  guard:
+    name: May this go out over the air?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      # Typed text arrives through env, never inside the script.
+      - name: The phone's database is the build's
+        env:
+          BUILD: ${{ inputs.build }}
+        run: node apps/app/scripts/fix-guard.mjs "$BUILD"
+
+  send:
+    name: Send to ${{ inputs.channel }}
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: store-fixes
+    steps:
+      - name: Require EXPO_FIX_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_FIX_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_FIX_TOKEN is not set in the store-fixes environment. See this workflow's header."
+            exit 1
+          fi
+      - name: Read the percentage
+        id: share
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PERCENT: ${{ inputs.percent }}
+        run: |
+          if [ "$CHANNEL" = "test" ]; then PERCENT=100; fi
+          if ! echo "$PERCENT" | grep -qE '^([1-9][0-9]?|100)$'; then
+            echo "::error::'$PERCENT' is not a whole number from 1 to 100"; exit 1
+          fi
+          echo "percent=$PERCENT" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22' # eas-cli needs >= 22; see eas-build.yml
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+      # Same pinned commit as eas-build.yml.
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          eas-version: 27.9.0
+          token: ${{ secrets.EXPO_FIX_TOKEN }}
+      - run: npm ci
+      # `eas update` reads no build profile, so the profile's values are given to it here. The rest
+      # comes from the same EAS environment as the build's. A value that is missing or different gives
+      # another runtime version, and the fix then reaches no phone (fingerprint.config.js).
+      - name: Take the build profile's values
+        working-directory: apps/app
+        env:
+          PROFILE: ${{ inputs.channel == 'test' && 'testflight' || 'production' }}
+        run: node scripts/profile-env.mjs "$PROFILE" >> "$GITHUB_ENV"
+      - name: Send
+        working-directory: apps/app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_FIX_TOKEN }}
+          CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform }}
+          MESSAGE: ${{ inputs.message }}
+          PERCENT: ${{ steps.share.outputs.percent }}
+          # A fix brings its own app config: without the version Settings would say "Development version".
+          # With the profile the checks of a store build in app.config.js hold for a fix too.
+          LYFTR_VERSION: ${{ inputs.version }}
+          EAS_BUILD_PROFILE: ${{ inputs.channel == 'test' && 'testflight' || 'production' }}
+        run: |
+          if ! echo "$LYFTR_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$LYFTR_VERSION' is not a version like 1.0.0"; exit 1
+          fi
+          SHARE=()
+          if [ "$PERCENT" != "100" ]; then SHARE=(--rollout-percentage "$PERCENT"); fi
+          eas update --channel "$CHANNEL" --environment production --platform "$PLATFORM" \
+            --message "$MESSAGE" "${SHARE[@]}" --non-interactive
+          echo "Sent to $CHANNEL at $PERCENT %. Compare the runtime version in the log with the build's on expo.dev: only the same one reaches phones." >> "$GITHUB_STEP_SUMMARY"

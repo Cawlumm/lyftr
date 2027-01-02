@@ -12,6 +12,8 @@ export interface FinishRecap {
   minutes: number
   /** all: every set done. most: at least half. some: less, which the screen says as a start. */
   share: 'all' | 'most' | 'some'
+  /** A planned set left out, or done for fewer reps or less weight than asked. */
+  missed: boolean
 }
 
 // What the finish screen says about a session, counted from the sets that are really saved.
@@ -21,6 +23,7 @@ export function finishRecap(session: Pick<ActiveSession, 'exercises'>, elapsedSe
   let sets = 0
   let warmups = 0
   let planned = 0
+  let short = false
   for (const ex of session.exercises) {
     const saved = (ex.sets ?? []).filter((s) => isSetSaved(s, trackingTypeOf(ex.exercise)))
     const working = saved.filter((s) => !s.is_warmup).length
@@ -28,9 +31,10 @@ export function finishRecap(session: Pick<ActiveSession, 'exercises'>, elapsedSe
     sets += working
     warmups += saved.length - working
     planned += setProgress(ex.sets ?? []).total
+    short ||= saved.some((s) => !s.is_warmup && (s.actual_reps < (s.target_reps ?? 0) || s.actual_weight < (s.target_weight ?? 0)))
   }
   const share = planned === 0 || sets >= planned ? 'all' : sets * 2 >= planned ? 'most' : 'some'
-  return { exercises, sets: sets || warmups, planned, minutes: Math.round(Math.max(0, elapsedSeconds) / 60), share }
+  return { exercises, sets: sets || warmups, planned, minutes: Math.round(Math.max(0, elapsedSeconds) / 60), share, missed: short || sets < planned }
 }
 
 // A workout left open: past this since the last set was ticked, "now" is not when it ended.

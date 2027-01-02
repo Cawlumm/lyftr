@@ -66,7 +66,7 @@ function Day({ entry, today, since, arriving }: { entry: RackDay; today: string;
           ) : how === 'none' ? <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colors.txSecondary, opacity: 0.6 }} />
             : ring(now, colors)}
       </View>
-      <View className={`mt-0.5 items-center justify-center rounded-full ${now ? 'bg-cta' : ''}`} style={{ height: 26, width: 26 }}>
+      <View key={now ? 'today' : 'day'} className={`mt-0.5 items-center justify-center rounded-full ${now ? 'bg-cta' : ''}`} style={{ height: 26, width: 26 }}>
         <Text maxFontSizeMultiplier={1.3} className={`text-[13.5px] uppercase ${now ? 'font-sans-bold text-cta-ink' : 'font-sans-semibold text-tx-secondary'}`}>{formatDay(day, 'weekdayNarrow')}</Text>
       </View>
     </>

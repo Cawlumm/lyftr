@@ -2,7 +2,8 @@
 // and cases/starterPlan.json holds both to the same answers: change a rule there first.
 import './marker'
 import type { TrackingType } from '../utils/trackingType'
-import tables from './starterPlans.json'
+import type { RolePick as Pick, RoleSlot as Slot } from '../utils/roles'
+import tables from '../utils/starterPlans.json'
 
 /** A catalog exercise, with its tracking type as this person sees it. */
 export interface CatalogExercise {
@@ -41,25 +42,6 @@ export interface BuiltPlan {
   name: string
   notes: string
   days: { name: string; exercises: PlanExercise[] }[]
-}
-
-interface Pick {
-  name: string
-  equipment: string
-  /** What the equipment value does not say: a bench, or the rest of a gym. */
-  needs?: 'bench' | 'gym'
-  seasoned?: boolean
-  heavy?: boolean
-  max?: number
-  least?: number
-}
-
-interface Slot {
-  compound?: boolean
-  pull?: boolean
-  mixed?: boolean
-  trained: string[][]
-  novice?: string[][]
 }
 
 interface Day {

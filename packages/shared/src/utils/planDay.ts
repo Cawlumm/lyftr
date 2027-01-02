@@ -6,6 +6,8 @@ import { setInputs, trackingTypeOf, type TrackingType } from './trackingType'
 
 export interface PlannedLift {
   exerciseId: number
+  /** The catalogue's lasting id; absent for a person's own exercise. */
+  uid?: string
   name: string
   picture: LiftPicture
   tracking: TrackingType
@@ -31,6 +33,7 @@ export function plannedLifts(exercises: ActiveSessionExercise[], before?: Planne
     const s = sets[0]
     return {
       exerciseId: e.exercise_id,
+      ...(e.exercise?.uid && !e.exercise.is_custom ? { uid: e.exercise.uid } : {}),
       name: e.exercise?.name ?? '',
       picture: liftPictureOf(e.exercise),
       tracking: trackingTypeOf(e.exercise),

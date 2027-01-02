@@ -6,6 +6,7 @@
 #   ./setup.sh base                accounts, database, secret, image store, a private service, GitHub's sign-in
 #   ./setup.sh firebase            what ACCOUNT_LOGIN=firebase needs: the API and the server's role in it
 #   ./setup.sh mail                the empty secret for the mail service's password, which the server may read
+#   ./setup.sh shop                the empty secret for the payment company's key, which the server may read
 #   ./setup.sh protect             point-in-time recovery and a daily copy (these are never free)
 #   ./setup.sh check               look at what is there and say what is wrong
 #   ./setup.sh open                LETS EVERYBODY ON THE INTERNET REACH THE SERVER
@@ -112,12 +113,12 @@ secret() {
     --role=roles/secretmanager.secretAccessor --format=none
 }
 
-# mail_secret makes the place for the password of the mail service, and leaves it empty: a person puts it
-# there (RUNBOOK.md). A secret without a value costs nothing.
-mail_secret() {
-  there gcloud secrets describe "$MAIL_SECRET" --project="$PROJECT" ||
-    run gcloud secrets create "$MAIL_SECRET" --project="$PROJECT" --replication-policy=automatic
-  run gcloud secrets add-iam-policy-binding "$MAIL_SECRET" --project="$PROJECT" --member="serviceAccount:$RUN_AS" \
+# empty_secret makes the place for a password or key that another company gave us, and leaves it empty: a
+# person puts it there (RUNBOOK.md). A secret without a value costs nothing.
+empty_secret() { # NAME
+  there gcloud secrets describe "$1" --project="$PROJECT" ||
+    run gcloud secrets create "$1" --project="$PROJECT" --replication-policy=automatic
+  run gcloud secrets add-iam-policy-binding "$1" --project="$PROJECT" --member="serviceAccount:$RUN_AS" \
     --role=roles/secretmanager.secretAccessor --format=none
 }
 
@@ -257,11 +258,12 @@ case ${1:-} in
   database) database; rules ;;
   firebase) firebase; logs ;;
   logs) logs ;;
-  mail) mail_secret ;;
+  mail) empty_secret "$MAIL_SECRET" ;;
+  shop) empty_secret "$SHOP_SECRET" ;;
   protect) protect ;;
   check) check ;;
   open) open_service ;;
   close) close_service ;;
   back) back "${2:-}" ;;
-  *) die "usage: setup.sh base|database|firebase|logs|mail|protect|check|open|close|back" ;;
+  *) die "usage: setup.sh base|database|firebase|logs|mail|shop|protect|check|open|close|back" ;;
 esac

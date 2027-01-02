@@ -117,8 +117,8 @@ func (s *UserStore) GetByEmail(email string) (models.User, error) {
 func (s *UserStore) GetByID(uid int64) (models.User, error) {
 	var u models.User
 	err := s.db.QueryRow(
-		`SELECT id, email, password_hash, token_version, `+isAdminExpr+`, created_at, updated_at FROM users WHERE id = ?`, uid,
-	).Scan(&u.ID, &u.Email, &u.Password, &u.TokenVersion, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt)
+		`SELECT id, email, password_hash, token_version, `+isAdminExpr+`, consent_at, created_at, updated_at FROM users WHERE id = ?`, uid,
+	).Scan(&u.ID, &u.Email, &u.Password, &u.TokenVersion, &u.IsAdmin, &u.ConsentAt, &u.CreatedAt, &u.UpdatedAt)
 	return u, err
 }
 
@@ -543,7 +543,7 @@ func (s *UserStore) GetByExactEmail(email string) (models.User, []string, error)
 
 // AccountData is how much an account holds, for showing an operator what a delete takes.
 type AccountData struct {
-	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, OwnFoods, ActiveSessions, CustomExercises, SyncParcels int
+	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, OwnFoods, ActiveSessions, CustomExercises, SyncParcels, Kept, PhonePhotos int
 }
 
 // CountData counts the rows Delete will cascade through for one account. It mirrors the
@@ -563,8 +563,10 @@ func (s *UserStore) CountData(uid int64) (AccountData, error) {
 		(SELECT COUNT(*) FROM own_foods WHERE user_id = ?),
 		(SELECT COUNT(*) FROM active_sessions WHERE user_id = ?),
 		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?),
-		(SELECT COUNT(*) FROM sync_parcels WHERE user_id = ?)`,
-		uid, uid, uid, uid, uid, uid, uid, uid, uid, uid).
-		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.OwnFoods, &d.ActiveSessions, &d.CustomExercises, &d.SyncParcels)
+		(SELECT COUNT(*) FROM sync_parcels WHERE user_id = ?),
+		(SELECT COUNT(*) FROM kept_documents WHERE user_id = ?),
+		(SELECT COUNT(*) FROM phone_photos WHERE user_id = ?)`,
+		uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid).
+		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.OwnFoods, &d.ActiveSessions, &d.CustomExercises, &d.SyncParcels, &d.Kept, &d.PhonePhotos)
 	return d, err
 }

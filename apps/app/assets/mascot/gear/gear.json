@@ -1,0 +1,436 @@
+{
+ "order": [
+  "belt",
+  "bag",
+  "patch",
+  "medal",
+  "headband"
+ ],
+ "poses": {
+  "buddy": {
+   "belt": "buddy.belt.webp",
+   "bag": "buddy.bag.webp",
+   "patch": "buddy.patch.webp",
+   "medal": "buddy.medal.webp",
+   "headband": "buddy.headband.webp"
+  },
+  "lookup": {
+   "belt": "lookup.belt.webp",
+   "bag": "lookup.bag.webp",
+   "patch": "lookup.patch.webp",
+   "medal": "lookup.medal.webp",
+   "headband": "lookup.headband.webp"
+  },
+  "party": {
+   "belt": "party.belt.webp",
+   "bag": "party.bag.webp",
+   "patch": "party.patch.webp",
+   "medal": "party.medal.webp",
+   "headband": "party.headband.webp"
+  },
+  "rest": {
+   "belt": "rest.belt.webp",
+   "bag": "rest.bag.webp",
+   "patch": "rest.patch.webp",
+   "medal": "rest.medal.webp",
+   "headband": "rest.headband.webp"
+  },
+  "stand": {
+   "belt": "stand.belt.webp",
+   "bag": "stand.bag.webp",
+   "patch": "stand.patch.webp",
+   "medal": "stand.medal.webp",
+   "headband": "stand.headband.webp"
+  }
+ },
+ "moves": {
+  "turn": [
+   {
+    "belt": "turn-1.belt.webp",
+    "bag": "turn-1.bag.webp",
+    "patch": "turn-1.patch.webp",
+    "medal": "turn-1.medal.webp",
+    "headband": "turn-1.headband.webp"
+   },
+   {
+    "belt": "turn-2.belt.webp",
+    "bag": "turn-2.bag.webp",
+    "patch": "turn-2.patch.webp",
+    "medal": "turn-2.medal.webp",
+    "headband": "turn-2.headband.webp"
+   },
+   {
+    "belt": "turn-3.belt.webp",
+    "bag": "turn-3.bag.webp",
+    "patch": "turn-3.patch.webp",
+    "medal": "turn-3.medal.webp",
+    "headband": "turn-3.headband.webp"
+   },
+   {
+    "belt": "turn-4.belt.webp",
+    "bag": "turn-4.bag.webp",
+    "patch": "turn-4.patch.webp",
+    "medal": "turn-4.medal.webp",
+    "headband": "turn-4.headband.webp"
+   }
+  ],
+  "turn-buddy": [
+   {
+    "belt": "turn-buddy-1.belt.webp",
+    "bag": "turn-buddy-1.bag.webp",
+    "patch": "turn-buddy-1.patch.webp",
+    "medal": "turn-buddy-1.medal.webp",
+    "headband": "turn-buddy-1.headband.webp"
+   },
+   {
+    "belt": "turn-buddy-2.belt.webp",
+    "bag": "turn-buddy-2.bag.webp",
+    "patch": "turn-buddy-2.patch.webp",
+    "medal": "turn-buddy-2.medal.webp",
+    "headband": "turn-buddy-2.headband.webp"
+   }
+  ],
+  "cheer": [
+   {
+    "belt": "stand.belt.webp",
+    "bag": "stand.bag.webp",
+    "patch": "stand.patch.webp",
+    "medal": "stand.medal.webp",
+    "headband": "stand.headband.webp"
+   },
+   {
+    "belt": "cheer-2.belt.webp",
+    "bag": "cheer-2.bag.webp",
+    "patch": "cheer-2.patch.webp",
+    "medal": "cheer-2.medal.webp",
+    "headband": "cheer-2.headband.webp"
+   },
+   {
+    "belt": "cheer-3.belt.webp",
+    "bag": "cheer-3.bag.webp",
+    "patch": "cheer-3.patch.webp",
+    "medal": "cheer-3.medal.webp",
+    "headband": "cheer-3.headband.webp"
+   },
+   {
+    "belt": "cheer-4.belt.webp",
+    "bag": "cheer-4.bag.webp",
+    "patch": "cheer-4.patch.webp",
+    "medal": "cheer-4.medal.webp",
+    "headband": "cheer-4.headband.webp"
+   },
+   {
+    "belt": "cheer-5.belt.webp",
+    "bag": "cheer-5.bag.webp",
+    "patch": "cheer-5.patch.webp",
+    "medal": "cheer-5.medal.webp",
+    "headband": "cheer-5.headband.webp"
+   },
+   {
+    "belt": "cheer-6.belt.webp",
+    "bag": "cheer-6.bag.webp",
+    "patch": "cheer-6.patch.webp",
+    "medal": "cheer-6.medal.webp",
+    "headband": "cheer-6.headband.webp"
+   },
+   {
+    "belt": "cheer-7.belt.webp",
+    "bag": "cheer-7.bag.webp",
+    "patch": "cheer-7.patch.webp",
+    "medal": "cheer-7.medal.webp",
+    "headband": "cheer-7.headband.webp"
+   },
+   {
+    "belt": "cheer-8.belt.webp",
+    "bag": "cheer-8.bag.webp",
+    "patch": "cheer-8.patch.webp",
+    "medal": "cheer-8.medal.webp",
+    "headband": "cheer-8.headband.webp"
+   },
+   {
+    "belt": "cheer-9.belt.webp",
+    "bag": "cheer-9.bag.webp",
+    "patch": "cheer-9.patch.webp",
+    "medal": "cheer-9.medal.webp",
+    "headband": "cheer-9.headband.webp"
+   },
+   {
+    "belt": "cheer-10.belt.webp",
+    "bag": "cheer-10.bag.webp",
+    "patch": "cheer-10.patch.webp",
+    "medal": "cheer-10.medal.webp",
+    "headband": "cheer-10.headband.webp"
+   },
+   {
+    "belt": "cheer-11.belt.webp",
+    "bag": "cheer-11.bag.webp",
+    "patch": "cheer-11.patch.webp",
+    "medal": "cheer-11.medal.webp",
+    "headband": "cheer-11.headband.webp"
+   },
+   {
+    "belt": "cheer-12.belt.webp",
+    "bag": "cheer-12.bag.webp",
+    "patch": "cheer-12.patch.webp",
+    "medal": "cheer-12.medal.webp",
+    "headband": "cheer-12.headband.webp"
+   },
+   {
+    "belt": "cheer-13.belt.webp",
+    "bag": "cheer-13.bag.webp",
+    "patch": "cheer-13.patch.webp",
+    "medal": "cheer-13.medal.webp",
+    "headband": "cheer-13.headband.webp"
+   },
+   {
+    "belt": "cheer-14.belt.webp",
+    "bag": "cheer-14.bag.webp",
+    "patch": "cheer-14.patch.webp",
+    "medal": "cheer-14.medal.webp",
+    "headband": "cheer-14.headband.webp"
+   },
+   {
+    "belt": "cheer-15.belt.webp",
+    "bag": "cheer-15.bag.webp",
+    "patch": "cheer-15.patch.webp",
+    "medal": "cheer-15.medal.webp",
+    "headband": "cheer-15.headband.webp"
+   },
+   {
+    "belt": "stand.belt.webp",
+    "bag": "stand.bag.webp",
+    "patch": "stand.patch.webp",
+    "medal": "stand.medal.webp",
+    "headband": "stand.headband.webp"
+   }
+  ],
+  "wave": [
+   {
+    "belt": "stand.belt.webp",
+    "bag": "stand.bag.webp",
+    "patch": "stand.patch.webp",
+    "medal": "stand.medal.webp",
+    "headband": "stand.headband.webp"
+   },
+   {
+    "belt": "wave-2.belt.webp",
+    "bag": "wave-2.bag.webp",
+    "patch": "wave-2.patch.webp",
+    "medal": "wave-2.medal.webp",
+    "headband": "wave-2.headband.webp"
+   },
+   {
+    "belt": "wave-3.belt.webp",
+    "bag": "wave-3.bag.webp",
+    "patch": "wave-3.patch.webp",
+    "medal": "wave-3.medal.webp",
+    "headband": "wave-3.headband.webp"
+   },
+   {
+    "belt": "wave-4.belt.webp",
+    "bag": "wave-4.bag.webp",
+    "patch": "wave-4.patch.webp",
+    "medal": "wave-4.medal.webp",
+    "headband": "wave-4.headband.webp"
+   },
+   {
+    "belt": "wave-5.belt.webp",
+    "bag": "wave-5.bag.webp",
+    "patch": "wave-5.patch.webp",
+    "medal": "wave-5.medal.webp",
+    "headband": "wave-5.headband.webp"
+   },
+   {
+    "belt": "wave-6.belt.webp",
+    "bag": "wave-6.bag.webp",
+    "patch": "wave-6.patch.webp",
+    "medal": "wave-6.medal.webp",
+    "headband": "wave-6.headband.webp"
+   },
+   {
+    "belt": "wave-7.belt.webp",
+    "bag": "wave-7.bag.webp",
+    "patch": "wave-7.patch.webp",
+    "medal": "wave-7.medal.webp",
+    "headband": "wave-7.headband.webp"
+   },
+   {
+    "belt": "wave-8.belt.webp",
+    "bag": "wave-8.bag.webp",
+    "patch": "wave-8.patch.webp",
+    "medal": "wave-8.medal.webp",
+    "headband": "wave-8.headband.webp"
+   },
+   {
+    "belt": "wave-9.belt.webp",
+    "bag": "wave-9.bag.webp",
+    "patch": "wave-9.patch.webp",
+    "medal": "wave-9.medal.webp",
+    "headband": "wave-9.headband.webp"
+   },
+   {
+    "belt": "wave-10.belt.webp",
+    "bag": "wave-10.bag.webp",
+    "patch": "wave-10.patch.webp",
+    "medal": "wave-10.medal.webp",
+    "headband": "wave-10.headband.webp"
+   },
+   {
+    "belt": "wave-11.belt.webp",
+    "bag": "wave-11.bag.webp",
+    "patch": "wave-11.patch.webp",
+    "medal": "wave-11.medal.webp",
+    "headband": "wave-11.headband.webp"
+   },
+   {
+    "belt": "wave-12.belt.webp",
+    "bag": "wave-12.bag.webp",
+    "patch": "wave-12.patch.webp",
+    "medal": "wave-12.medal.webp",
+    "headband": "wave-12.headband.webp"
+   },
+   {
+    "belt": "wave-13.belt.webp",
+    "bag": "wave-13.bag.webp",
+    "patch": "wave-13.patch.webp",
+    "medal": "wave-13.medal.webp",
+    "headband": "wave-13.headband.webp"
+   },
+   {
+    "belt": "wave-14.belt.webp",
+    "bag": "wave-14.bag.webp",
+    "patch": "wave-14.patch.webp",
+    "medal": "wave-14.medal.webp",
+    "headband": "wave-14.headband.webp"
+   },
+   {
+    "belt": "wave-15.belt.webp",
+    "bag": "wave-15.bag.webp",
+    "patch": "wave-15.patch.webp",
+    "medal": "wave-15.medal.webp",
+    "headband": "wave-15.headband.webp"
+   },
+   {
+    "belt": "stand.belt.webp",
+    "bag": "stand.bag.webp",
+    "patch": "stand.patch.webp",
+    "medal": "stand.medal.webp",
+    "headband": "stand.headband.webp"
+   }
+  ],
+  "yawn": [
+   {
+    "belt": "stand.belt.webp",
+    "bag": "stand.bag.webp",
+    "patch": "stand.patch.webp",
+    "medal": "stand.medal.webp",
+    "headband": "stand.headband.webp"
+   },
+   {
+    "belt": "yawn-2.belt.webp",
+    "bag": "yawn-2.bag.webp",
+    "patch": "yawn-2.patch.webp",
+    "medal": "yawn-2.medal.webp",
+    "headband": "yawn-2.headband.webp"
+   },
+   {
+    "belt": "yawn-3.belt.webp",
+    "bag": "yawn-3.bag.webp",
+    "patch": "yawn-3.patch.webp",
+    "medal": "yawn-3.medal.webp",
+    "headband": "yawn-3.headband.webp"
+   },
+   {
+    "belt": "yawn-4.belt.webp",
+    "bag": "yawn-4.bag.webp",
+    "patch": "yawn-4.patch.webp",
+    "medal": "yawn-4.medal.webp",
+    "headband": "yawn-4.headband.webp"
+   },
+   {
+    "belt": "yawn-5.belt.webp",
+    "bag": "yawn-5.bag.webp",
+    "patch": "yawn-5.patch.webp",
+    "medal": "yawn-5.medal.webp",
+    "headband": "yawn-5.headband.webp"
+   },
+   {
+    "belt": "yawn-6.belt.webp",
+    "bag": "yawn-6.bag.webp",
+    "patch": "yawn-6.patch.webp",
+    "medal": "yawn-6.medal.webp",
+    "headband": "yawn-6.headband.webp"
+   },
+   {
+    "belt": "yawn-7.belt.webp",
+    "bag": "yawn-7.bag.webp",
+    "patch": "yawn-7.patch.webp",
+    "medal": "yawn-7.medal.webp",
+    "headband": "yawn-7.headband.webp"
+   },
+   {
+    "belt": "yawn-8.belt.webp",
+    "bag": "yawn-8.bag.webp",
+    "patch": "yawn-8.patch.webp",
+    "medal": "yawn-8.medal.webp",
+    "headband": "yawn-8.headband.webp"
+   },
+   {
+    "belt": "yawn-9.belt.webp",
+    "bag": "yawn-9.bag.webp",
+    "patch": "yawn-9.patch.webp",
+    "medal": "yawn-9.medal.webp",
+    "headband": "yawn-9.headband.webp"
+   },
+   {
+    "belt": "yawn-10.belt.webp",
+    "bag": "yawn-10.bag.webp",
+    "patch": "yawn-10.patch.webp",
+    "medal": "yawn-10.medal.webp",
+    "headband": "yawn-10.headband.webp"
+   },
+   {
+    "belt": "yawn-11.belt.webp",
+    "bag": "yawn-11.bag.webp",
+    "patch": "yawn-11.patch.webp",
+    "medal": "yawn-11.medal.webp",
+    "headband": "yawn-11.headband.webp"
+   },
+   {
+    "belt": "yawn-12.belt.webp",
+    "bag": "yawn-12.bag.webp",
+    "patch": "yawn-12.patch.webp",
+    "medal": "yawn-12.medal.webp",
+    "headband": "yawn-12.headband.webp"
+   },
+   {
+    "belt": "yawn-13.belt.webp",
+    "bag": "yawn-13.bag.webp",
+    "patch": "yawn-13.patch.webp",
+    "medal": "yawn-13.medal.webp",
+    "headband": "yawn-13.headband.webp"
+   },
+   {
+    "belt": "yawn-14.belt.webp",
+    "bag": "yawn-14.bag.webp",
+    "patch": "yawn-14.patch.webp",
+    "medal": "yawn-14.medal.webp",
+    "headband": "yawn-14.headband.webp"
+   },
+   {
+    "belt": "yawn-15.belt.webp",
+    "bag": "yawn-15.bag.webp",
+    "patch": "yawn-15.patch.webp",
+    "medal": "yawn-15.medal.webp",
+    "headband": "yawn-15.headband.webp"
+   },
+   {
+    "belt": "stand.belt.webp",
+    "bag": "stand.bag.webp",
+    "patch": "stand.patch.webp",
+    "medal": "stand.medal.webp",
+    "headband": "stand.headband.webp"
+   }
+  ]
+ }
+}

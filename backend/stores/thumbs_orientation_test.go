@@ -48,7 +48,7 @@ func TestRenderJPEG_AppliesEXIFOrientation(t *testing.T) {
 		{orient: 8, w: 20, h: 40, topIsRed: false, checkTop: true}, // 90° counter-clockwise: old right on top
 		{orient: 3, w: 40, h: 20, leftIsRed: false, checkLeft: true},
 	} {
-		out, err := renderJPEG(jpegWithOrientation(t, tc.orient), maxPhotoPixels, 0, 95, keep)
+		out, err := renderJPEG(jpegWithOrientation(t, tc.orient), maxPhotoPixels, 0, 95, 0, keep)
 		if err != nil {
 			t.Fatalf("orientation %d: %v", tc.orient, err)
 		}

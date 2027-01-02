@@ -72,6 +72,35 @@
       ]
     },
     {
+      "name": "a workout for days of two rounds",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\"},{\"name\":\"B\"},{\"name\":\"C\"},{\"name\":\"D\"}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":2,\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T03:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":3,\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T04:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"covered_day_ids\":[4,1],\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T05:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":3,\"covered_day_ids\":[2,3],\"exercises\":[]}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-04-01 now 1/1@04-01] | page2",
+        "p1 [2026-04-01 now 1/1@04-01 2/2@04-01] | page2",
+        "p1 [2026-04-01 now 1/1@04-01 2/2@04-01 3/3@04-01] | page2",
+        "p1 [2026-04-01 now 4/1@04-01] [2026-04-01 1/1@04-01 2/2@04-01 3/3@04-01] | page2 [2026-04-01 1/1@04-01 2/2@04-01 3/3@04-01]",
+        "p1 [2026-04-01 now 4/1@04-01 5/3@04-01] [2026-04-01 1/1@04-01 2/2@04-01 3/3@04-01] | page2 [2026-04-01 1/1@04-01 2/2@04-01 3/3@04-01]"
+      ]
+    },
+    {
       "name": "a workout without an offset is counted as UTC",
       "input": {
         "exercises": [
@@ -161,6 +190,33 @@
       ]
     },
     {
+      "name": "covers of a program that changed",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\"},{\"name\":\"B\"},{\"name\":\"C\"},{\"name\":\"D\"}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":3,\"covered_day_ids\":[1,2,3,99,3],\"exercises\":[]}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":2}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateDay\",\"dayId\":3,\"is_rest_day\":true}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":4,\"exercises\":[]}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-04-01 now 1/3@04-01] | page2",
+        "=",
+        "p1 [2026-04-01 1/3@04-01] | page2",
+        "p1 [2026-04-01 1/3@04-01 2/4@04-01] | page2"
+      ]
+    },
+    {
       "name": "one workout day",
       "input": {
         "exercises": [
@@ -183,6 +239,54 @@
         "p1 [2026-04-01 1/1@04-01] | page2",
         "p1 [2026-04-01 2/1@04-01] [2026-04-01 1/1@04-01] | page2 [2026-04-01 1/1@04-01]",
         "p1 [2026-04-01 3/1@04-01] [2026-04-01 2/1@04-01] [2026-04-01 1/1@04-01] | page2 [2026-04-01 2/1@04-01] more"
+      ]
+    },
+    {
+      "name": "one workout day that covers itself",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\"}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"covered_day_ids\":[1],\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"covered_day_ids\":[1],\"exercises\":[]}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-04-01 1/1@04-01] | page2",
+        "p1 [2026-04-01 2/1@04-01] [2026-04-01 1/1@04-01] | page2 [2026-04-01 1/1@04-01]"
+      ]
+    },
+    {
+      "name": "one workout for several days",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\"},{\"name\":\"B\"},{\"name\":\"C\"},{\"name\":\"D\"}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":2,\"covered_day_ids\":[1,2],\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":4,\"covered_day_ids\":[3,4],\"exercises\":[]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T03:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[]}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-04-01 now 1/2@04-01] | page2",
+        "p1 [2026-04-01 1/2@04-01 2/4@04-01] | page2",
+        "p1 [2026-04-01 now 3/1@04-01] [2026-04-01 1/2@04-01 2/4@04-01] | page2 [2026-04-01 1/2@04-01 2/4@04-01]"
       ]
     },
     {
@@ -220,250 +324,6 @@
     },
     {
       "name": "series 1",
-      "input": {
-        "exercises": [
-          "1|weight_reps",
-          "2|weight_reps",
-          "3|weight_reps",
-          "4|weight_reps",
-          "5|reps",
-          "6|time"
-        ],
-        "steps": [
-          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[],\"superset_group\":7},{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":6,\"target_weight\":55}],\"superset_group\":7},{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":52.5}]}],\"name\":\"A\"},{\"exercises\":[],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_reps\":9}],\"superset_group\":7},{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7},{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":50}]}],\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":3,\"rowId\":5}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateDay\",\"dayId\":1,\"is_rest_day\":false}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"replace\",\"program\":1,\"request\":{\"day_ids_known\":true,\"days\":[{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[],\"superset_group\":1},{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_duration\":0,\"target_reps\":6,\"target_weight\":55}],\"superset_group\":1},{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":7,\"target_weight\":52.5}],\"superset_group\":null}],\"id\":1,\"is_rest_day\":false,\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":9,\"target_weight\":0}],\"superset_group\":null},{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[{\"target_duration\":0,\"target_reps\":5,\"target_weight\":50}],\"superset_group\":null}],\"id\":3,\"is_rest_day\":false,\"name\":\"C\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderExercises\",\"dayId\":3,\"exercises\":[{\"id\":11,\"superset_group\":null},{\"id\":10,\"superset_group\":null}]}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderExercises\",\"dayId\":3,\"exercises\":[{\"id\":11,\"superset_group\":null},{\"id\":10,\"superset_group\":null}]}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addDay\",\"data\":{\"client_id\":\"00000000-0000-4000-8000-000000000006\",\"name\":\"Added\"}}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":-720}}"
-        ]
-      },
-      "answer": [
-        "p1 | page2",
-        "p1 [2026-03-05 now 1/1@03-05] | page2",
-        "p1 [2026-03-05 now 1/1@03-05 2/2@03-06] | page2",
-        "p1 [2026-03-05 now 1/1@03-05 2/2@03-06] [2026-03-05 3/3@03-05] | page2 [2026-03-05 3/3@03-05]",
-        "p1 [2026-03-06 now 2/2@03-06] [2026-03-05 1/1@03-05 4/3@03-05] [2026-03-05 3/3@03-05] | page2 [2026-03-05 1/1@03-05 4/3@03-05] more",
-        "=",
-        "p1 [2026-03-06 now 2/2@03-06] [2026-03-05 1/1@03-05 4/3@03-05] [2026-03-01 5/3@03-01 3/3@03-05] | page2 [2026-03-05 1/1@03-05 4/3@03-05] more",
-        "=",
-        "=",
-        "p1 [2026-03-06 now 2/2@03-06] [2026-03-05 1/1@03-05 4/3@03-05] [2026-03-01 5/3@03-01 7/-@03-02 3/3@03-05] | page2 [2026-03-05 1/1@03-05 4/3@03-05] more",
-        "p1 [2026-03-06 now 2/2@03-06] [2026-03-05 1/1@03-05 4/3@03-05] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02 3/3@03-05] | page2 [2026-03-05 1/1@03-05 4/3@03-05] more",
-        "p1 [2026-03-06 now 2/2@03-06] [2026-03-05 1/1@03-05 4/3@03-05 9/3@03-05] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02 3/3@03-05] | page2 [2026-03-05 1/1@03-05 4/3@03-05 9/3@03-05] more",
-        "p1 [2026-03-05 1/1@03-05 4/3@03-05 9/3@03-05 2/-@03-06] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02 3/3@03-05] | page2 [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02 3/3@03-05]",
-        "=",
-        "p1 [2026-03-05 1/1@03-05 4/3@03-05 9/3@03-05 2/-@03-06] [2026-03-02 10/1@03-02 3/3@03-05] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02] | page2 [2026-03-02 10/1@03-02 3/3@03-05] more",
-        "p1 [2026-03-04 11/1@03-04 1/1@03-05 4/3@03-05 9/3@03-05 2/-@03-06] [2026-03-02 10/1@03-02 3/3@03-05] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02] | page2 [2026-03-02 10/1@03-02 3/3@03-05] more",
-        "=",
-        "p1 [2026-03-04 11/1@03-04 1/1@03-05 4/3@03-05 9/3@03-05 13/-@03-06 2/-@03-06] [2026-03-02 10/1@03-02 3/3@03-05] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02] | page2 [2026-03-02 10/1@03-02 3/3@03-05] more",
-        "=",
-        "=",
-        "p1 [2026-03-04 11/1@03-04 1/1@03-05 14/1@03-04 4/3@03-05 9/3@03-05 13/-@03-06 2/-@03-06] [2026-03-02 10/1@03-02 3/3@03-05] [2026-03-01 5/3@03-01 8/-@03-01 7/-@03-02] | page2 [2026-03-02 10/1@03-02 3/3@03-05] more",
-        "="
-      ]
-    },
-    {
-      "name": "series 2",
-      "input": {
-        "exercises": [
-          "1|weight_reps",
-          "2|weight_reps",
-          "3|weight_reps",
-          "4|weight_reps",
-          "5|reps",
-          "6|time"
-        ],
-        "steps": [
-          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":52.5}]}],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_reps\":8,\"target_weight\":57.5}],\"superset_group\":7},{\"exercise_id\":6,\"rest_seconds\":60,\"sets\":[{\"target_duration\":30}],\"superset_group\":7}],\"name\":\"C\"},{\"is_rest_day\":true,\"name\":\"D\"}],\"name\":\"Plan 1\"}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderExercises\",\"dayId\":3,\"exercises\":[{\"id\":3,\"superset_group\":null},{\"id\":2,\"superset_group\":null}]}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-01T00:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":2}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderExercises\",\"dayId\":3,\"exercises\":[{\"id\":3,\"superset_group\":1},{\"id\":2,\"superset_group\":1}]}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderExercises\",\"dayId\":3,\"exercises\":[{\"id\":2,\"superset_group\":null},{\"id\":3,\"superset_group\":null}]}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-01T23:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":2,\"rowId\":1,\"data\":{\"sets\":[{\"id\":1,\"target_reps\":6}]}}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":2,\"rowId\":1}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"delete_workout\",\"workout\":10}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":-300}}"
-        ]
-      },
-      "answer": [
-        "p1 | page2",
-        "p1 [2026-03-01 1/3@03-01] | page2",
-        "=",
-        "p1 [2026-03-01 2/3@03-01 1/3@03-01] | page2",
-        "=",
-        "p1 [2026-03-03 now 3/2@03-03] [2026-03-01 2/3@03-01 1/3@03-01] | page2 [2026-03-01 2/3@03-01 1/3@03-01]",
-        "p1 [2026-03-03 3/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 1/3@03-01] | page2 [2026-03-01 2/3@03-01 1/3@03-01]",
-        "=",
-        "p1 [2026-03-03 3/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01]",
-        "p1 [2026-03-06 now 6/1@03-06] [2026-03-03 3/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-03 3/2@03-03 4/-@03-04] more",
-        "p1 [2026-03-06 now 6/1@03-06] [2026-03-03 3/2@03-03 7/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-03 3/2@03-03 7/2@03-03 4/-@03-04] more",
-        "=",
-        "p1 [2026-03-06 now 6/1@03-06 8/2@03-06] [2026-03-03 3/2@03-03 7/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-03 3/2@03-03 7/2@03-03 4/-@03-04] more",
-        "=",
-        "=",
-        "p1 [2026-03-06 now 6/1@03-06 8/2@03-06] [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] more",
-        "=",
-        "=",
-        "p1 [2026-03-05 now 12/1@03-05 6/1@03-06 8/2@03-06] [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] more",
-        "=",
-        "p1 [2026-03-05 12/1@03-05 6/1@03-06 8/2@03-06 13/3@03-07] [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] more",
-        "p1 [2026-03-06 now 14/1@03-06] [2026-03-05 12/1@03-05 6/1@03-06 8/2@03-06 13/3@03-07] [2026-03-02 11/1@03-02 3/2@03-03 7/2@03-03 4/-@03-04] [2026-03-01 2/3@03-01 5/-@03-01 1/3@03-01] | page2 [2026-03-05 12/1@03-05 6/1@03-06 8/2@03-06 13/3@03-07] more"
-      ]
-    },
-    {
-      "name": "series 3",
-      "input": {
-        "exercises": [
-          "1|weight_reps",
-          "2|weight_reps",
-          "3|weight_reps",
-          "4|weight_reps",
-          "5|reps",
-          "6|time"
-        ],
-        "steps": [
-          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[{\"target_duration\":30}]},{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[],\"superset_group\":7}],\"name\":\"B\"},{\"exercises\":[],\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":2,\"data\":{\"exercises\":[{\"client_id\":\"00000000-0000-4000-8000-000000000004\",\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":57.5}]},{\"client_id\":\"00000000-0000-4000-8000-000000000003\",\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_reps\":8,\"target_weight\":55},{\"target_reps\":5,\"target_weight\":57.5}]}],\"position\":1}}}",
-          "{\"op\":\"replace\",\"program\":1,\"request\":{\"day_ids_known\":true,\"days\":[{\"exercises\":[],\"id\":3,\"is_rest_day\":false,\"name\":\"C\"},{\"exercises\":[{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[],\"superset_group\":1},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[],\"superset_group\":1},{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":7,\"target_weight\":57.5}],\"superset_group\":null},{\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":8,\"target_weight\":55},{\"target_duration\":0,\"target_reps\":5,\"target_weight\":57.5}],\"superset_group\":null}],\"id\":2,\"is_rest_day\":false,\"name\":\"B\"},{\"exercises\":[],\"name\":\"New\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T23:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-01T00:30:00Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":60}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":0}}"
-        ]
-      },
-      "answer": [
-        "p1 | page2",
-        "=",
-        "=",
-        "p1 [2026-03-03 now 1/3@03-03] | page2",
-        "p1 [2026-03-03 now 1/3@03-03 2/-@03-07] | page2",
-        "p1 [2026-03-03 now 1/3@03-03 2/-@03-07 3/3@03-06] | page2",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 4/2@03-05 2/-@03-07] | page2 [2026-03-03 1/3@03-03 4/2@03-05 2/-@03-07]",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 4/2@03-05 2/-@03-07] [2026-03-01 5/2@03-01] | page2 [2026-03-03 1/3@03-03 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 4/2@03-05 2/-@03-07] [2026-03-01 5/2@03-01 6/-@03-02] | page2 [2026-03-03 1/3@03-03 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 4/2@03-05 2/-@03-07] [2026-03-01 5/2@03-01 6/-@03-02] | page2 [2026-03-03 1/3@03-03 7/2@03-03 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 4/2@03-05 2/-@03-07] [2026-03-01 8/3@03-01 5/2@03-01 6/-@03-02] | page2 [2026-03-03 1/3@03-03 7/2@03-03 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 4/2@03-05 2/-@03-07] [2026-03-01 8/3@03-01 5/2@03-01 6/-@03-02] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-01 8/3@03-01 5/2@03-01 6/-@03-02] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-01 8/3@03-01 5/2@03-01 6/-@03-02] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-02 12/3@03-02 6/-@03-02 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-01 8/3@03-01 5/2@03-01] | page2 [2026-03-02 12/3@03-02 6/-@03-02 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-02 12/3@03-02 13/4@03-02 6/-@03-02] [2026-03-01 8/3@03-01 5/2@03-01] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-02 12/3@03-02 13/4@03-02 6/-@03-02 14/4@03-03] [2026-03-01 8/3@03-01 5/2@03-01] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-02 12/3@03-02 13/4@03-02 6/-@03-02 14/4@03-03] [2026-03-01 8/3@03-01 5/2@03-01 15/2@03-01] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "=",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-02 12/3@03-02 13/4@03-02 6/-@03-02 14/4@03-03] [2026-03-01 8/3@03-01 5/2@03-01 17/2@03-01 15/2@03-01] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 18/-@03-04 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-02 12/3@03-02 13/4@03-02 6/-@03-02 14/4@03-03] [2026-03-01 8/3@03-01 5/2@03-01 17/2@03-01 15/2@03-01] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 18/-@03-04 10/2@03-05 4/2@03-05 2/-@03-07] more",
-        "p1 [2026-03-06 now 3/3@03-06 19/-@03-06] [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 18/-@03-04 10/2@03-05 4/2@03-05 2/-@03-07] [2026-03-02 12/3@03-02 13/4@03-02 6/-@03-02 14/4@03-03] [2026-03-01 8/3@03-01 5/2@03-01 17/2@03-01 15/2@03-01] | page2 [2026-03-03 1/3@03-03 7/2@03-03 9/2@03-03 11/-@03-05 18/-@03-04 10/2@03-05 4/2@03-05 2/-@03-07] more"
-      ]
-    },
-    {
-      "name": "series 4",
-      "input": {
-        "exercises": [
-          "1|weight_reps",
-          "2|weight_reps",
-          "3|weight_reps",
-          "4|weight_reps",
-          "5|reps",
-          "6|time"
-        ],
-        "steps": [
-          "{\"op\":\"create\",\"request\":{\"days\":[{\"is_rest_day\":true,\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":1,\"data\":{\"exercises\":[{\"client_id\":\"00000000-0000-4000-8000-000000000006\",\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[{\"target_reps\":9}]},{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[]}],\"position\":2}}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":999}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"delete_workout\",\"workout\":3}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T23:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":1,\"rowId\":999,\"data\":{\"sets\":[]}}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":999,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-720}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":1,\"rowId\":999}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":-300}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":840}}",
-          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
-          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":1,\"rowId\":999,\"data\":{}}}"
-        ]
-      },
-      "answer": [
-        "p1 | page2",
-        "p1 [2026-03-03 1/-@03-03] | page2",
-        "=",
-        "!VALIDATION_FAILED 422",
-        "p1 [2026-03-03 1/-@03-03 3/-@03-06] | page2",
-        "=",
-        "p1 [2026-03-02 4/-@03-02 1/-@03-03 3/-@03-06] | page2",
-        "p1 [2026-03-02 4/-@03-02 5/-@03-03 1/-@03-03 3/-@03-06] | page2",
-        "p1 [2026-03-02 4/-@03-02 5/-@03-03 1/-@03-03] | page2",
-        "p1 [2026-03-02 4/-@03-02 6/-@03-03 5/-@03-03 1/-@03-03] | page2",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 6/-@03-03 5/-@03-03 1/-@03-03] | page2",
-        "!ENTRY_NOT_FOUND 404",
-        "=",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 6/-@03-03 5/-@03-03 1/-@03-03] | page2",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 6/-@03-03 10/-@03-03 5/-@03-03 1/-@03-03] | page2",
-        "=",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 11/-@03-02 6/-@03-03 10/-@03-03 5/-@03-03 1/-@03-03] | page2",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 11/-@03-02 6/-@03-03 10/-@03-03 5/-@03-03 12/-@03-03 1/-@03-03] | page2",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 11/-@03-02 6/-@03-03 10/-@03-03 13/-@03-03 5/-@03-03 12/-@03-03 1/-@03-03] | page2",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 11/-@03-02 6/-@03-03 10/-@03-03 13/-@03-03 5/-@03-03 12/-@03-03 1/-@03-03 14/-@03-06] | page2",
-        "p1 [2026-03-01 7/-@03-01 4/-@03-02 9/-@03-02 11/-@03-02 6/-@03-03 10/-@03-03 13/-@03-03 5/-@03-03 12/-@03-03 1/-@03-03 15/-@03-04 14/-@03-06] | page2",
-        "!ENTRY_NOT_FOUND 404"
-      ]
-    },
-    {
-      "name": "series 5",
       "input": {
         "exercises": [
           "1|weight_reps",
@@ -524,7 +384,7 @@
       ]
     },
     {
-      "name": "series 6",
+      "name": "series 2",
       "input": {
         "exercises": [
           "1|weight_reps",
@@ -585,7 +445,7 @@
       ]
     },
     {
-      "name": "series 7",
+      "name": "series 3",
       "input": {
         "exercises": [
           "1|weight_reps",
@@ -646,7 +506,7 @@
       ]
     },
     {
-      "name": "series 8",
+      "name": "series 4",
       "input": {
         "exercises": [
           "1|weight_reps",
@@ -704,6 +564,250 @@
         "=",
         "p1 [2026-03-03 now 13/3@03-03 5/-@03-04 3/-@03-05 11/3@03-05 1/-@03-05 2/-@03-06 6/-@03-05 8/-@03-06 7/-@03-06 10/-@03-06] [2026-03-01 9/-@03-01 4/-@03-01] | page2 [2026-03-01 9/-@03-01 4/-@03-01]",
         "p1 [2026-03-03 now 13/3@03-03 5/-@03-04 2/-@03-04 3/-@03-05 11/3@03-05 1/-@03-05 6/-@03-05 8/-@03-06 7/-@03-06 10/-@03-06] [2026-03-01 9/-@03-01 4/-@03-01] | page2 [2026-03-01 9/-@03-01 4/-@03-01]"
+      ]
+    },
+    {
+      "name": "series 5",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[{\"target_duration\":30}]},{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_reps\":10}],\"superset_group\":7},{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7}],\"name\":\"B\"},{\"is_rest_day\":true,\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T23:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"delete_workout\",\"workout\":10}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"delete_workout\",\"workout\":11}",
+          "{\"op\":\"move\",\"workout\":6,\"request\":{\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T23:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-05T12:00:00Z\",\"tz_offset_minutes\":-300}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-03-06 1/-@03-06] | page2",
+        "p1 [2026-03-06 1/-@03-06 2/-@03-06] | page2",
+        "p1 [2026-03-02 3/-@03-02 1/-@03-06 2/-@03-06] | page2",
+        "p1 [2026-03-02 3/-@03-02 4/2@03-04 1/-@03-06 2/-@03-06] | page2",
+        "p1 [2026-03-02 3/-@03-02 4/2@03-04 5/2@03-05 1/-@03-06 2/-@03-06] | page2",
+        "p1 [2026-03-02 3/-@03-02 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05 2/-@03-06] | page2",
+        "p1 [2026-03-02 3/-@03-02 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05 2/-@03-06] | page2",
+        "=",
+        "p1 [2026-03-04 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05 2/-@03-06] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-02 3/-@03-02 9/2@03-02]",
+        "p1 [2026-03-04 7/1@03-04 4/2@03-04 10/-@03-05 5/2@03-05 1/-@03-06 6/2@03-05 2/-@03-06] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-02 3/-@03-02 9/2@03-02]",
+        "p1 [2026-03-04 7/1@03-04 4/2@03-04 10/-@03-05 5/2@03-05 1/-@03-06 6/2@03-05 2/-@03-06 11/2@03-06] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-02 3/-@03-02 9/2@03-02]",
+        "p1 [2026-03-04 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05 2/-@03-06 11/2@03-06] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-02 3/-@03-02 9/2@03-02]",
+        "p1 [2026-03-06 12/1@03-06 2/-@03-06 11/2@03-06] [2026-03-04 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05] more",
+        "p1 [2026-03-06 12/1@03-06 2/-@03-06] [2026-03-04 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 5/2@03-05 1/-@03-06 6/2@03-05] more",
+        "p1 [2026-03-06 12/1@03-06 2/-@03-06] [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] more",
+        "p1 [2026-03-06 now 12/1@03-06 2/-@03-06 13/1@03-06] [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] [2026-03-02 3/-@03-02 9/2@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] more",
+        "p1 [2026-03-06 now 12/1@03-06 2/-@03-06 13/1@03-06] [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] [2026-03-02 3/-@03-02 9/2@03-02 14/-@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] more",
+        "p1 [2026-03-06 now 12/1@03-06 2/-@03-06 13/1@03-06] [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] [2026-03-02 3/-@03-02 15/1@03-01 9/2@03-02 14/-@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] more",
+        "p1 [2026-03-06 now 12/1@03-06 2/-@03-06 13/1@03-06] [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] [2026-03-02 3/-@03-02 15/1@03-01 9/2@03-02 16/2@03-02 14/-@03-02] | page2 [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] more",
+        "p1 [2026-03-06 now 12/1@03-06 2/-@03-06 13/1@03-06] [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] [2026-03-02 3/-@03-02 15/1@03-01 9/2@03-02 16/2@03-02 14/-@03-02 17/-@03-03] | page2 [2026-03-04 7/1@03-04 4/2@03-04 6/2@03-05 5/2@03-05 1/-@03-06] more",
+        "="
+      ]
+    },
+    {
+      "name": "series 6",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"delete_workout\",\"workout\":2}",
+          "{\"op\":\"delete_workout\",\"workout\":1}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":1,\"rowId\":999}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"delete_workout\",\"workout\":3}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"delete_workout\",\"workout\":5}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":1}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateInfo\",\"name\":\"  \"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":1,\"data\":{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[]},{\"client_id\":\"00000000-0000-4000-8000-000000000001\",\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[{\"target_reps\":9}]}],\"position\":1}}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderDays\",\"ids\":[999]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":-720}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-03-04 1/1@03-04] | page2",
+        "p1 [2026-03-06 2/1@03-06] [2026-03-04 1/1@03-04] | page2 [2026-03-04 1/1@03-04]",
+        "p1 [2026-03-04 1/1@03-04] | page2",
+        "p1 | page2",
+        "=",
+        "p1 [2026-03-01 3/1@03-01] | page2",
+        "p1 | page2",
+        "p1 [2026-03-02 4/1@03-02] | page2",
+        "p1 [2026-03-04 5/1@03-04] [2026-03-02 4/1@03-02] | page2 [2026-03-02 4/1@03-02]",
+        "p1 [2026-03-04 6/1@03-04] [2026-03-04 5/1@03-04] [2026-03-02 4/1@03-02] | page2 [2026-03-04 5/1@03-04] more",
+        "p1 [2026-03-04 6/1@03-04] [2026-03-04 5/1@03-04] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] | page2 [2026-03-04 5/1@03-04] more",
+        "p1 [2026-03-04 6/1@03-04] [2026-03-04 5/1@03-04] [2026-03-04 8/1@03-04] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] | page2 [2026-03-04 5/1@03-04] more",
+        "p1 [2026-03-04 6/1@03-04] [2026-03-04 8/1@03-04] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] | page2 [2026-03-04 8/1@03-04] more",
+        "=",
+        "!REQUIRED 422 {\"field\":\"name\"}",
+        "p1 [2026-03-04 6/1@03-04] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] | page2 [2026-03-04 8/1@03-04] more",
+        "=",
+        "=",
+        "p1 [2026-03-06 10/1@03-06] [2026-03-04 6/1@03-04] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] | page2 [2026-03-04 6/1@03-04] more",
+        "p1 [2026-03-06 10/1@03-06] [2026-03-04 6/1@03-04] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] [2026-03-02 11/1@03-02] | page2 [2026-03-04 6/1@03-04] more",
+        "p1 [2026-03-06 10/1@03-06] [2026-03-04 6/1@03-04] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 7/1@03-02] [2026-03-02 4/1@03-02] [2026-03-02 11/1@03-02] [2026-03-01 12/1@03-01] | page2 [2026-03-04 6/1@03-04] more"
+      ]
+    },
+    {
+      "name": "series 7",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateInfo\",\"notes\":\"note\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"replace\",\"program\":1,\"request\":{\"day_ids_known\":true,\"days\":[{\"exercises\":[],\"id\":1,\"is_rest_day\":false,\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[{\"target_reps\":5,\"target_weight\":50}],\"superset_group\":7},{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7}],\"name\":\"New\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateInfo\",\"name\":\"  \",\"notes\":\"note\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T23:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateInfo\",\"notes\":\"note\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":0}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-03-02 1/1@03-02] | page2",
+        "p1 [2026-03-02 1/1@03-02] [2026-03-02 2/1@03-02] | page2 [2026-03-02 2/1@03-02]",
+        "p1 [2026-03-04 3/1@03-04] [2026-03-02 1/1@03-02] [2026-03-02 2/1@03-02] | page2 [2026-03-02 1/1@03-02] more",
+        "=",
+        "p1 [2026-03-06 4/1@03-06] [2026-03-04 3/1@03-04] [2026-03-02 1/1@03-02] [2026-03-02 2/1@03-02] | page2 [2026-03-04 3/1@03-04] more",
+        "p1 [2026-03-06 4/1@03-06] [2026-03-04 3/1@03-04] [2026-03-04 5/1@03-04] [2026-03-02 1/1@03-02] [2026-03-02 2/1@03-02] | page2 [2026-03-04 3/1@03-04] more",
+        "p1 [2026-03-02 now 2/1@03-02 1/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] | page2",
+        "p1 [2026-02-28 now 6/1@02-28 2/1@03-02 1/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] | page2",
+        "!REQUIRED 422 {\"field\":\"name\"}",
+        "p1 [2026-03-02 now 1/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01] | page2 [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01]",
+        "p1 [2026-03-02 now 1/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01]",
+        "p1 [2026-03-02 now 1/1@03-02 9/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01]",
+        "p1 [2026-03-02 now 9/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] [2026-03-02 1/1@03-02 10/2@03-01] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-02 1/1@03-02 10/2@03-01] more",
+        "p1 [2026-03-03 now 11/1@03-03 9/1@03-02 5/1@03-04 3/1@03-04 4/1@03-06] [2026-03-02 1/1@03-02 10/2@03-01] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-02 1/1@03-02 10/2@03-01] more",
+        "p1 [2026-03-03 now 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 4/1@03-06] [2026-03-02 1/1@03-02 10/2@03-01] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-02 1/1@03-02 10/2@03-01] more",
+        "p1 [2026-03-03 now 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 4/1@03-06] [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] more",
+        "p1 [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 4/1@03-06 14/2@03-07] [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] more",
+        "p1 [2026-03-06 4/1@03-06 14/2@03-07] [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 15/2@03-05] [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 15/2@03-05] more",
+        "p1 [2026-03-06 4/1@03-06 14/2@03-07] [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 16/1@03-04 15/2@03-05] [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 12/1@03-04 3/1@03-04 16/1@03-04 15/2@03-05] more",
+        "=",
+        "p1 [2026-03-06 4/1@03-06 14/2@03-07] [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 17/1@03-04 12/1@03-04 3/1@03-04 16/1@03-04 15/2@03-05] [2026-03-02 1/1@03-02 10/2@03-01 13/-@03-02] [2026-02-28 6/1@02-28 2/1@03-02 7/2@03-01 8/2@03-01] | page2 [2026-03-03 11/1@03-03 9/1@03-02 5/1@03-04 17/1@03-04 12/1@03-04 3/1@03-04 16/1@03-04 15/2@03-05] more"
+      ]
+    },
+    {
+      "name": "series 8",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7},{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[{\"target_reps\":6,\"target_weight\":50}],\"superset_group\":7}],\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreExercise\",\"dayId\":1,\"rowId\":2}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T23:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"delete_workout\",\"workout\":4}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderDays\",\"ids\":[1,999]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T23:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"move\",\"workout\":1,\"request\":{\"started_at\":\"2026-03-01T00:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"delete_workout\",\"workout\":1}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":999,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"replace\",\"program\":1,\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[],\"superset_group\":1},{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":6,\"target_weight\":50}],\"superset_group\":1}],\"is_rest_day\":false,\"name\":\"A\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"program_day_id\":1,\"program_id\":999,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":840}}"
+        ]
+      },
+      "answer": [
+        "p1 | page2",
+        "p1 [2026-03-01 1/1@03-01] | page2",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-01 1/1@03-01] | page2 [2026-03-01 1/1@03-01]",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-02 3/1@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-02 3/1@03-02] more",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 4/1@03-03] [2026-03-02 3/1@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 4/1@03-03] more",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-03 4/1@03-03] [2026-03-02 3/1@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 5/1@03-03] more",
+        "=",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-03 4/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 5/1@03-03] more",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 5/1@03-03] more",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 5/1@03-03] more",
+        "=",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 5/1@03-03] more",
+        "p1 [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-03 5/1@03-03] more",
+        "p1 [2026-03-05 10/1@03-05] [2026-03-04 2/1@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-04 2/1@03-04] more",
+        "p1 [2026-03-05 10/1@03-05] [2026-03-04 2/1@03-04 11/-@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-04 2/1@03-04 11/-@03-04] more",
+        "p1 [2026-03-05 10/1@03-05] [2026-03-06 12/1@03-06] [2026-03-04 2/1@03-04 11/-@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-03-01 1/1@03-01] | page2 [2026-03-06 12/1@03-06] more",
+        "p1 [2026-03-05 10/1@03-05] [2026-03-06 12/1@03-06] [2026-03-04 2/1@03-04 11/-@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] [2026-02-28 1/1@02-28] | page2 [2026-03-06 12/1@03-06] more",
+        "p1 [2026-03-05 10/1@03-05] [2026-03-06 12/1@03-06] [2026-03-04 2/1@03-04 11/-@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] | page2 [2026-03-06 12/1@03-06] more",
+        "p1 [2026-03-05 10/1@03-05] [2026-03-06 12/1@03-06] [2026-03-04 2/1@03-04 11/-@03-04] [2026-03-03 5/1@03-03] [2026-03-04 8/1@03-04] [2026-03-03 9/1@03-03] [2026-03-02 3/1@03-02] [2026-03-02 13/1@03-02] [2026-03-02 6/1@03-02 7/-@03-02] | page2 [2026-03-06 12/1@03-06] more",
+        "=",
+        "=",
+        "="
       ]
     }
   ]

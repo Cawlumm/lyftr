@@ -152,13 +152,13 @@ func (h *Handler) Register(c *gin.Context) {
 // registered answers for an account that was just made with a password.
 func (h *Handler) registered(c *gin.Context, user models.User) {
 	h.remember(c, user.Email)
-	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
+	access, refresh, grant, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
 	}
 
-	utils.Created(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
+	utils.Created(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user, Grant: grant})
 }
 
 func (h *Handler) Login(c *gin.Context) {
@@ -178,14 +178,14 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 	h.remember(c, user.Email)
 
-	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
+	access, refresh, grant, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
 	}
 
 	user.Password = ""
-	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
+	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user, Grant: grant})
 }
 
 // checkLogin gives the account of an address and its password, or answers for the request.
@@ -372,7 +372,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
+	access, refresh, grant, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		// The password did change — reporting a failure here would send the user off to
 		// retry with a password that no longer works. Say what happened instead.
@@ -380,7 +380,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	utils.OK(c, gin.H{"token": access, "refresh_token": refresh})
+	utils.OK(c, models.TokenPair{Token: access, RefreshToken: refresh, Grant: grant})
 }
 
 // ChangeEmail moves the signed-in caller to a new address and ends every other session,
@@ -440,26 +440,26 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 // this runs, so a minting failure says what happened rather than reporting a failure that
 // would send the user off to retry.
 func (h *Handler) respondWithSession(c *gin.Context, user models.User) {
-	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
+	access, refresh, grant, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.Fail(c, utils.CodeEmailChangedSignIn, nil)
 		return
 	}
-	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
+	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user, Grant: grant})
 }
 
 // mintSession mints a token pair whose refresh half is recorded server-side, which is what
 // lets it be rotated, revoked and recognised if replayed. after is the id of the refresh token it is
 // given for, "" when the person signed in.
-func (h *Handler) mintSession(ctx context.Context, user models.User, after string) (access, refresh string, err error) {
+func (h *Handler) mintSession(ctx context.Context, user models.User, after string) (access, refresh string, grant models.Grant, err error) {
 	t, err := utils.GenerateSession(user.ID, user.Email, user.TokenVersion)
 	if err != nil {
-		return "", "", err
+		return "", "", grant, err
 	}
 	if err := h.accounts.KeepSession(ctx, t.RefreshID, after, user.ID, time.Now(), t.RefreshExpires); err != nil {
-		return "", "", err
+		return "", "", grant, err
 	}
-	return t.Access, t.Refresh, nil
+	return t.Access, t.Refresh, h.grant(ctx, user), nil
 }
 
 // Logout ends the session of the refresh token it is given, so a copy of it, or of the one before,
@@ -561,7 +561,7 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		}
 	}
 
-	access, refresh, err := h.mintSession(c.Request.Context(), models.User{ID: claims.UserID, Email: claims.Email, TokenVersion: current}, claims.ID)
+	access, refresh, grant, err := h.mintSession(c.Request.Context(), models.User{ID: claims.UserID, Email: claims.Email, TokenVersion: current}, claims.ID)
 	if err != nil {
 		utils.InternalError(c)
 		return
@@ -569,5 +569,5 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 	// A phone that stays signed in never signs in again.
 	h.remember(c, claims.Email)
 
-	utils.OK(c, gin.H{"token": access, "refresh_token": refresh})
+	utils.OK(c, models.TokenPair{Token: access, RefreshToken: refresh, Grant: grant})
 }

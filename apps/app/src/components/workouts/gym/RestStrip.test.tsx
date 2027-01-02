@@ -26,3 +26,9 @@ it('keeps the clock centred while Skip has room, and spreads the row before the 
   expect(await skipSide('es', 1)).toBe('centred clock')
   expect(await skipSide('es', 1.3)).toBe('spread')
 })
+
+it('says that the countdown is a rest', async () => {
+  await i18n.changeLanguage('en')
+  await render(<RestStrip next={90} small={false} overWords="" announce={() => {}} />)
+  expect(screen.getByText('Rest')).toBeTruthy()
+})

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/google/uuid"
 	sqlite "modernc.org/sqlite"
 	sqlitelib "modernc.org/sqlite/lib"
 )
@@ -22,6 +23,7 @@ type AccountStore struct {
 	reset *ResetStore
 
 	outside accounts.Outside
+	forget  accounts.Forget
 }
 
 var _ accounts.Store = (*AccountStore)(nil)
@@ -98,8 +100,18 @@ func (s *AccountStore) EndSessions(_ context.Context, id int64) error {
 }
 
 func (s *AccountStore) Delete(ctx context.Context, id int64) error {
+	shopID, err := s.HeldShopID(ctx, id)
+	if err != nil {
+		return err
+	}
+	// The trigger of shopMigration notes the shop_id in the same step, however a user row goes.
 	if err := s.users.Delete(id); err != nil {
 		return err
+	}
+	if shopID != "" {
+		if err := s.forgetNotes(context.WithoutCancel(ctx), []accounts.Gone{{ShopID: shopID}}); err != nil {
+			log.Printf("deleted account %d, its customer to be forgotten later: %v", id, err)
+		}
 	}
 	// The account is gone, so this is no longer the person's to hear of or to wait for.
 	if err := s.removeGone(context.WithoutCancel(ctx), `WHERE user_id = ?`, id); err != nil {
@@ -113,7 +125,78 @@ func (s *AccountStore) OnDelete(outside accounts.Outside) {
 	s.users.HoldGoneIdentities()
 }
 
-func (s *AccountStore) FinishDeletes(ctx context.Context) error { return s.removeGone(ctx, "") }
+func (s *AccountStore) ShopID(ctx context.Context, id int64) (string, error) {
+	var shopID string
+	// One statement, so that two first needs get one answer.
+	err := s.db.QueryRowContext(ctx, `UPDATE users SET shop_id = COALESCE(shop_id, ?) WHERE id = ? RETURNING shop_id`, uuid.NewString(), id).Scan(&shopID)
+	return shopID, none(err)
+}
+
+func (s *AccountStore) HeldShopID(ctx context.Context, id int64) (shopID string, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(shop_id, '') FROM users WHERE id = ?`, id).Scan(&shopID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return shopID, err
+}
+
+func (s *AccountStore) OnForgetCustomer(forget accounts.Forget) { s.forget = forget }
+
+// The notes' dates are Unix seconds, and null or 0 is never.
+func unixOrNull(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t.Unix()
+}
+
+func atUnix(seconds int64) time.Time {
+	if seconds == 0 {
+		return time.Time{}
+	}
+	return time.Unix(seconds, 0)
+}
+
+// forget asks the payment company about these notes (accounts.ForgetAll).
+func (s *AccountStore) forgetNotes(ctx context.Context, notes []accounts.Gone) error {
+	return accounts.ForgetAll(ctx, s.forget, notes, func(n accounts.Gone) error {
+		_, err := s.db.ExecContext(ctx, `UPDATE gone_customers SET noted_at = ?, asked_at = ?, tried_at = ? WHERE shop_id = ?`, unixOrNull(n.First), unixOrNull(n.Asked), unixOrNull(n.Tried), n.ShopID)
+		return err
+	}, func(shopID string) error {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM gone_customers WHERE shop_id = ?`, shopID)
+		return err
+	})
+}
+
+func (s *AccountStore) FinishDeletes(ctx context.Context) error {
+	return errors.Join(s.removeGone(ctx, ""), s.forgetCustomers(ctx))
+}
+
+func (s *AccountStore) forgetCustomers(ctx context.Context) error {
+	if s.forget == nil {
+		return nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT shop_id, COALESCE(noted_at, 0), COALESCE(asked_at, 0), COALESCE(tried_at, 0) FROM gone_customers`)
+	if err != nil {
+		return err
+	}
+	var all []accounts.Gone
+	for rows.Next() {
+		var n accounts.Gone
+		var first, asked, tried int64
+		if err := rows.Scan(&n.ShopID, &first, &asked, &tried); err != nil {
+			rows.Close()
+			return err
+		}
+		n.First, n.Asked, n.Tried = atUnix(first), atUnix(asked), atUnix(tried)
+		all = append(all, n)
+	}
+	// Closed before the calls: the server has one connection.
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	return s.forgetNotes(ctx, all)
+}
 
 // removeGone hands the identities that were kept to Outside, and forgets those it has removed.
 func (s *AccountStore) removeGone(ctx context.Context, where string, args ...any) error {

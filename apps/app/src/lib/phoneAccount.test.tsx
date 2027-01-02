@@ -10,7 +10,7 @@ process.env.EXPO_PUBLIC_CLOUD_SERVER_URL = 'https://cloud.lyftr.local'
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: require('react-native').View }))
 jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useReducedMotion: () => true }))
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }))
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }))
 let mockDeps: AccountDeps
 const mockCalls: string[] = []
 jest.mock('../phone', () => {
@@ -35,6 +35,7 @@ const { useHistoryChanges } = require('./historyChanges') as typeof import('./hi
 const { backupFiles } = require('./backupFiles') as typeof import('./backupFiles')
 const { PhoneData } = require('../components/settings/PhoneData') as typeof import('../components/settings/PhoneData')
 const { BackupScreen } = require('../components/settings/BackupScreen') as typeof import('../components/settings/BackupScreen')
+const { BackupReminder } = require('../components/dashboard/BackupReminder') as typeof import('../components/dashboard/BackupReminder')
 
 const account = (more: Partial<PhoneAccountState>) => act(async () => { phoneAccount!.use.setState(more) })
 const leave = () => act(async () => { useAuthStore.setState({ isAuthenticated: false, place: null, user: null }) })
@@ -119,12 +120,24 @@ it('with an account signing out clears the phone, so there is no second way to d
   expect(screen.queryByText('Connect my own server')).toBeNull()
 })
 
-it.each([
+it.each<[string, Partial<PhoneAccountState>, boolean]>([
   ['all of it is in the account', {}, false],
   ['the server refused an entry', { refused: 1 }, true],
+  ['the account is still being read', { isHydrated: false, session: 'none', at: null }, false],
+  ['the first exchange is under way', { at: null }, false],
+  ['the first exchange failed', { at: null, problem: 'server' }, true],
+  ['nobody is signed in', { session: 'none', at: null }, true],
 ])('the reminder to save a file when %s', async (_name, more, due) => {
-  await account({ session: 'in', at: new Date().toISOString(), waiting: 0, refused: 0, problem: null, ...more })
+  await account({ session: 'in', at: new Date().toISOString(), waiting: 0, refused: 0, problem: null, isHydrated: true, ...more })
   expect(await backupFiles!.due()).toBe(due)
+})
+
+it('the reminder on Home goes as soon as the account says it has a copy', async () => {
+  await account({ session: 'in', at: null, refused: 0, problem: 'server', isHydrated: true })
+  await render(<BackupReminder />)
+  expect(await screen.findByText('Your workouts are only on this phone.')).toBeTruthy()
+  await account({ at: new Date().toISOString(), problem: null })
+  expect(screen.queryByText('Your workouts are only on this phone.')).toBeNull()
 })
 
 it('workouts that came from another phone count as a change of the history, settings alone do not', async () => {

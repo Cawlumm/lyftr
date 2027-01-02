@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { apiErrorMessage, useTranslation, type Program } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
+import { noteSuggestions } from '../../shop/free'
 
 /** How long "Undo" stands before the new targets are saved. */
 export const OFFER_UNDO_MS = 6000
 
-/** `sent`: the save is out, so there is nothing left to take back. */
-export interface Taken { programId: number; dayId: number; setIds: number[]; sent?: boolean }
+/** `lifts`: how many exercises get a new weight, which is how many suggestions are taken. `sent`: the save is out, so there is nothing left to take back. */
+export interface Taken { programId: number; dayId: number; setIds: number[]; lifts: number; sent?: boolean }
 
 // "Put on" shows the new weights at once and saves them when Undo has had its time: when the line
 // closes, when the workout starts or when the page is left. The server drops a suggestion it has
@@ -37,10 +38,10 @@ export function useOffer(onSaved: (program: Program) => void, send?: (taken: Tak
     clear()
     setTaken({ ...now, sent: true })
     // A page with its own order of changes sends it there.
-    if (sender.current) { sender.current(now); setTaken(null); return }
+    if (sender.current) { noteSuggestions(now.lifts); sender.current(now); setTaken(null); return }
     client.programAPI.resolveSuggestions(now.programId, { accept: now.setIds, dismiss: [] }).then(
       // Saved: the answer carries the new targets, so nothing on screen moves.
-      (program) => { saved.current(program); setTaken(null) },
+      (program) => { noteSuggestions(now.lifts); saved.current(program); setTaken(null) },
       (cause) => { setTaken(null); setError(apiErrorMessage(cause, t('train.putFailed'))) },
     )
   }, [t])

@@ -19,6 +19,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/stores"
+	"github.com/google/uuid"
 )
 
 // eachStore runs a test against every side of the Store contract.
@@ -602,6 +603,10 @@ type memory struct {
 
 	outside accounts.Outside
 	gone    []accounts.Identity // still to be handed to outside
+
+	shop      map[int64]string
+	customers map[string]accounts.Gone // of deleted accounts, still to be handed to forget
+	forget    accounts.Forget
 }
 
 type memorySession struct {
@@ -611,7 +616,7 @@ type memorySession struct {
 }
 
 func newMemory() *memory {
-	return &memory{users: map[int64]models.User{}, sessions: map[string]*memorySession{}, codes: map[int64]map[string]time.Time{}, social: map[int64]map[string]accounts.Identity{}, limits: map[string]time.Time{}}
+	return &memory{users: map[int64]models.User{}, sessions: map[string]*memorySession{}, codes: map[int64]map[string]time.Time{}, social: map[int64]map[string]accounts.Identity{}, limits: map[string]time.Time{}, shop: map[int64]string{}, customers: map[string]accounts.Gone{}}
 }
 
 func (m *memory) find(email string) (models.User, bool) {
@@ -682,6 +687,50 @@ func (m *memory) Join(_ context.Context, id int64, was string, with accounts.Ide
 	}
 	m.social[id][with.Provider] = with
 	return nil
+}
+
+func (m *memory) ShopID(_ context.Context, id int64) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.users[id]; !ok {
+		return "", accounts.ErrNone
+	}
+	if m.shop[id] == "" {
+		m.shop[id] = uuid.NewString()
+	}
+	return m.shop[id], nil
+}
+
+func (m *memory) HeldShopID(_ context.Context, id int64) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.users[id]; !ok {
+		return "", nil
+	}
+	return m.shop[id], nil
+}
+
+func (m *memory) OnForgetCustomer(forget accounts.Forget) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.forget = forget
+}
+
+func (m *memory) forgetCustomers(ctx context.Context) error {
+	m.mu.Lock()
+	all, forget := slices.Collect(maps.Values(m.customers)), m.forget
+	m.mu.Unlock()
+	return accounts.ForgetAll(ctx, forget, all, func(n accounts.Gone) error {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.customers[n.ShopID] = n
+		return nil
+	}, func(shopID string) error {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		delete(m.customers, shopID)
+		return nil
+	})
 }
 
 func (m *memory) ByEmail(_ context.Context, email string) (models.User, error) {
@@ -777,16 +826,21 @@ func (m *memory) FinishDeletes(ctx context.Context) error {
 			m.mu.Unlock()
 		}
 	}
-	return failed
+	return errors.Join(failed, m.forgetCustomers(ctx))
 }
 
 func (m *memory) Delete(ctx context.Context, id int64) error {
+	defer func() { _ = m.forgetCustomers(ctx) }()
 	m.mu.Lock()
 	if m.outside != nil {
 		m.gone = slices.AppendSeq(m.gone, maps.Values(m.social[id]))
 		defer func() { _ = m.FinishDeletes(ctx) }()
 	}
 	defer m.mu.Unlock()
+	if m.shop[id] != "" {
+		m.customers[m.shop[id]] = accounts.Gone{ShopID: m.shop[id]}
+		delete(m.shop, id)
+	}
 	delete(m.users, id)
 	delete(m.codes, id)
 	delete(m.social, id)

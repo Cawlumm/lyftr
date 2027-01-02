@@ -36,8 +36,12 @@ const found = async (tx: Reader, id: number): Promise<Doc<StoredProgram>> => {
   return doc
 }
 
-const view = (doc: Doc<StoredProgram>, book: ExerciseBook, workouts: PhoneWorkout[], offers: Offers): Program =>
-  programView(programOf(doc, book, offers), workouts, book.byNumber)
+// Only a starter request names the program it makes, so one from before the mark is known by that.
+const view = (doc: Doc<StoredProgram>, book: ExerciseBook, workouts: PhoneWorkout[], offers: Offers): Program => ({
+  ...programView(programOf(doc, book, offers), workouts, book.byNumber),
+  uid: doc.uid,
+  ...((doc.body.starter || !!doc.body.client_id) && { starter: true }),
+})
 
 /** Every other program, and one holding only what went with deleted ones. */
 async function others(tx: Reader, book: ExerciseBook, except?: string): Promise<ProgramDoc[]> {
@@ -61,7 +65,9 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
   // A new program, as POST /programs and a starter plan are saved.
   const add = async (tx: Writer, book: ExerciseBook, request: Parameters<typeof createProgram>[1], clientId?: string) => {
     // The store numbers the program as it writes it.
-    const program = createProgram(0, request, rules(tx, book, utcInstant(ctx.now().toISOString())))
+    const made = createProgram(0, request, rules(tx, book, utcInstant(ctx.now().toISOString())))
+    // A starter plan is the one that is asked for under a name.
+    const program = clientId ? { ...made, starter: true } : made
     return seen(tx, book, await saveProgram(tx, book, program, null, { clientId }))
   }
 

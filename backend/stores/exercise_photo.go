@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonephotos"
 )
 
 // A custom exercise has at most one photo: two JPEGs named by a random photo_id, kept beside
@@ -188,10 +189,40 @@ func newPhotoID() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
+// photoRules is what one kind of upload may be and become.
+type photoRules struct {
+	maxBytes  int   // of the upload
+	maxPixels int64 // of the picture it holds
+	maxSide   int
+	maxStored int // of the full JPEG that is kept, 0 for any
+	edge      int // the longest side it keeps, 0 for the upload's own
+}
+
+var exercisePhotoRules = photoRules{maxBytes: MaxPhotoBytes, maxPixels: maxPhotoPixels, maxSide: maxPhotoSide, edge: PhotoEdge}
+
+// The photos of an account's phones (phonephotos). The server that takes them has 256 MiB, and the phone
+// has made each one small before it sends it.
+const (
+	// MaxPhoneUpload is the largest request; the route's body cap is the same figure.
+	MaxPhoneUpload = 2 << 20
+	maxPhonePixels = 3_000_000
+	// maxPhoneSide refuses a long strip, whose thumbnail would be as long and take the memory of a large photo.
+	maxPhoneSide = 4096
+)
+
+// They keep the size they come with. Scaling one of 3 megapixels takes 80 MB for the working buffer.
+var phonePhotoRules = photoRules{maxBytes: MaxPhoneUpload, maxPixels: maxPhonePixels, maxSide: maxPhoneSide, maxStored: phonephotos.MaxStored}
+
+// PhonePhoto makes both renditions of a photo a phone sent, through the same pipeline, and the same one
+// decode at a time, as the photos of exercises on the server.
+func PhonePhoto(ctx context.Context, upload io.Reader) (full, thumb []byte, err error) {
+	return processPhoto(ctx, upload, phonePhotoRules)
+}
+
 // processPhoto re-encodes an upload as a JPEG of at most PhotoEdge on its long side, plus its
 // thumbnail. The format is decided by decoding, never by what the client claims. The upload is
 // read only once it has its turn, so the ones waiting hold no photo in memory.
-func processPhoto(ctx context.Context, upload io.Reader) (full, thumb []byte, err error) {
+func processPhoto(ctx context.Context, upload io.Reader, rules photoRules) (full, thumb []byte, err error) {
 	wait := time.NewTimer(photoWait)
 	defer wait.Stop()
 	select {
@@ -202,21 +233,20 @@ func processPhoto(ctx context.Context, upload io.Reader) (full, thumb []byte, er
 	case <-ctx.Done():
 		return nil, nil, ErrPhotoBusy
 	}
-	src, err := io.ReadAll(io.LimitReader(upload, MaxPhotoBytes+1))
+	src, err := io.ReadAll(io.LimitReader(upload, int64(rules.maxBytes)+1))
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %v", ErrPhotoInvalid, err)
 	}
-	if len(src) > MaxPhotoBytes {
+	if len(src) > rules.maxBytes {
 		return nil, nil, ErrPhotoTooLarge
 	}
 	// Hand the decode's memory back before the next upload takes its turn: left to the
 	// collector's own pace, one large photo's garbage is still there under the next one.
 	defer debug.FreeOSMemory()
-	maxPixels := int64(maxPhotoPixels)
-	full, err = renderJPEG(src, maxPixels/decodeCost(src), maxPhotoSide, photoQuality, func(w, h int) (int, int) {
+	full, err = renderJPEG(src, rules.maxPixels/decodeCost(src), rules.maxSide, photoQuality, rules.maxStored, func(w, h int) (int, int) {
 		long := max(w, h)
-		if long > PhotoEdge {
-			return w * PhotoEdge / long, h * PhotoEdge / long
+		if rules.edge > 0 && long > rules.edge {
+			return w * rules.edge / long, h * rules.edge / long
 		}
 		return w, h
 	})
@@ -302,7 +332,7 @@ func (s *ExerciseStore) SetPhoto(ctx context.Context, userID, id int64, upload i
 	if err := s.CheckOwned(userID, id); err != nil {
 		return models.Exercise{}, err
 	}
-	full, thumb, err := processPhoto(ctx, upload)
+	full, thumb, err := processPhoto(ctx, upload, exercisePhotoRules)
 	if err != nil {
 		return models.Exercise{}, err
 	}

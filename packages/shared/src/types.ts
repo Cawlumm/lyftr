@@ -61,6 +61,8 @@ export type UserSettingsPatch = Partial<UserSettings> & { onboarding_done?: bool
 
 export interface Exercise {
   id: number
+  /** The same everywhere: the catalogue's id, or a custom exercise's own. Absent on a row the catalogue no longer knows. */
+  uid?: string
   name: string
   // The English name, sent where `name` is a translation of it (absent from older servers).
   catalog_name?: string
@@ -296,6 +298,8 @@ export interface WeightStats {
 
 export interface ProgramSet {
   id?: number
+  /** The lasting id a server gives, for what is kept beside the program (pro/weekDoc.ts). */
+  uid?: string
   set_number: number
   target_reps: number
   target_weight: number
@@ -314,6 +318,8 @@ export interface ProgramSet {
 
 export interface ProgramExercise {
   id?: number
+  /** See ProgramSet. */
+  uid?: string
   program_day_id?: number
   exercise_id: number
   order_index?: number
@@ -332,6 +338,8 @@ export interface ProgramExercise {
 // (a 6-day cycle repeats every 6 days regardless of which weekday it lands on).
 export interface ProgramDay {
   id?: number
+  /** See ProgramSet. */
+  uid?: string
   program_id?: number
   order_index: number
   is_rest_day: boolean
@@ -342,6 +350,8 @@ export interface ProgramDay {
 
 export interface Program {
   id: number
+  /** See ProgramSet. */
+  uid?: string
   name: string
   notes?: string
   created_at: string
@@ -352,6 +362,8 @@ export interface Program {
   current_day_index: number
   // The days already trained in the current round. Absent from older servers.
   done_day_ids?: number[]
+  // A starter plan, which the routine limit does not count. Absent from older servers.
+  starter?: boolean
 }
 
 // What every one-part program request answers: the round as it stands and only the changed days.
@@ -478,6 +490,8 @@ export interface ActiveSessionExercise {
   rest_seconds?: number
   superset_group?: number | null
   sets: ActiveSessionSet[]
+  /** A changed day's exercise: its numbers are its own, and last time's are never laid over them. */
+  own_numbers?: boolean
 }
 
 // What the plan says about a session, copied when it starts so the workout and its finish screen
@@ -506,6 +520,8 @@ export interface ActiveSession {
   // the created workout so the server's due-day tracker follows what was actually
   // logged (not a blind count). Absent for freestyle sessions.
   program_day_id?: number
+  /** Every day this workout stands for when it was made of several, its own the last. */
+  covered_day_ids?: number[]
   name: string
   started_at: string
   /** UTC offset in minutes when the workout started, e.g. -240. Absent on pre-migration rows. */
@@ -573,7 +589,37 @@ export type OutboxEntry = WorkoutOutboxEntry
 
 export type AnyOutboxEntry = WorkoutOutboxEntry | WeightOutboxEntry | FoodOutboxEntry
 
-export interface AuthResponse {
+/** How long a stretch the muscle map shows, the shortest first. */
+export const MAP_SPANS = ['week', 'month', 'year', 'all'] as const
+export type MapSpan = typeof MAP_SPANS[number]
+
+/** The limits without Pro, as the hosted service sends them. An absent one is no limit. */
+export interface FreeLimits {
+  /** Of their own; only for accounts made from the launch date on. */
+  programs?: number
+  exercises?: number
+  /** Packets found by their barcode, in the person's own day. */
+  scans_a_day?: number
+  /** How far back the charts of a lift and of body weight go. */
+  chart_months?: number
+  /** Suggested weights taken, one an exercise, in all. */
+  suggestions?: number
+  /** Changed weeks, in all. */
+  changed_weeks?: number
+  /** The longest stretch of the muscle map. */
+  muscle_map?: MapSpan
+}
+
+/** What the hosted service says about an account with each session. A server of one's own says
+ *  nothing, and nothing means no limit. */
+export interface Grant {
+  /** What is free without Pro. */
+  free_limits?: FreeLimits
+  /** The account's name at the payment company. */
+  shop_id?: string
+}
+
+export interface AuthResponse extends Grant {
   token: string
   refresh_token: string
   user: User
@@ -717,7 +763,7 @@ export interface SignInMethods {
 export type AccountProof = { current_password: string } | { social: SocialProof }
 
 /** What /auth/refresh and /me/password return: credentials without a user body. */
-export interface TokenPair {
+export interface TokenPair extends Grant {
   token: string
   refresh_token: string
 }
@@ -1010,7 +1056,8 @@ export interface ProgramRounds {
     began: string
     current: boolean
     // Oldest first. `program_day_id` is null for a workout that names no day any more.
-    workouts: { workout_id: number; program_day_id: number | null; day: string }[]
+    // `covered_day_ids`: every day it stood for, when it was one of a changed week.
+    workouts: { workout_id: number; program_day_id: number | null; day: string; covered_day_ids?: number[] }[]
   }[]
   more: boolean
 }

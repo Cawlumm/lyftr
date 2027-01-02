@@ -8,7 +8,7 @@ import { PLAN_TILE } from '../ui/objects/hues'
 import { SoftEllipse } from '../ui/SoftEllipse'
 
 /** What an exercise is done with, on a small tile: it stands in where there is no picture of the movement. */
-export function EquipmentTile({ exercise, size }: { exercise: Exercise | undefined; size: number }) {
+export function EquipmentTile({ exercise, size }: { exercise: Partial<Pick<Exercise, 'equipment' | 'tracking_type'>> | undefined; size: number }) {
   const { isDark } = useTheme()
   const tile = PLAN_TILE[isDark ? 'dark' : 'light']
   return (

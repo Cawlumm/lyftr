@@ -4,6 +4,8 @@ import { daysAgoStr, i18n, todayStr, type WeightOutboxEntry } from '@lyftr/share
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore } from './lyftr'
 import Weight from '../../app/(tabs)/weight/index'
 import WeighInRoute from '../../app/(tabs)/weight/[id]'
+import { router } from 'expo-router'
+import { freeAccount } from '../testing/freeAccount'
 import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
 
 let mockParams: Record<string, string> = {}
@@ -216,4 +218,17 @@ it('another range picked between two pages is the one shown, and the first is re
   expect(screen.queryByText('150.0')).toBeNull()
   expect(list.mock.calls.map(([p]) => p?.offset)).toContain(1000)
   expect(list.mock.calls.map(([p]) => p?.offset)).not.toContain(2000)
+})
+
+it('without Pro the trend goes back three months, and the list holds every weigh-in', async () => {
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([held, { ...held, id: 6, logged_on: '2026-04-20' }] as never)
+  await freeAccount()
+  await render(<Weight />)
+  await act(async () => {})
+  await fireEvent.press(screen.getByRole('button', { name: 'Year, Pro' }))
+  expect(router.push).toHaveBeenCalledWith('/pro?from=chart')
+  expect(screen.getByRole('button', { name: '3 months', selected: true })).toBeTruthy()
+  const asked = (client.weightAPI.list as jest.Mock).mock.calls.map(([p]) => p)
+  expect(asked.some((p) => !('from' in p))).toBe(true)
+  expect(asked.filter((p) => 'from' in p).every((p) => p.from === daysAgoStr(96))).toBe(true)
 })

@@ -5,15 +5,16 @@ import {
   activeSessionExercisesForDay, applyProgramOp, dayLabel, dayOffer, formatDay, freshDay, isDayStartable,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, plannedLifts, programRequest, setInputs, shortExerciseName,
   trackingTypeOf, uiMessage, unlinkFromNext, useAsyncAction, useTranslation, uuidV4, weightShort,
+  type Program,
   type EditDay, type EditRow, type Exercise, type ProgramDay, type ProgramOp, type SetsDelta,
 } from '@lyftr/shared'
 import {
-  ActionSheet, Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, Toast, deleteConfirmProps,
+  ActionSheet, Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, PageHeader, Screen, SkeletonList, Toast, deleteConfirmProps,
   interactive, linkProps,
 } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
 import {
-  ArrowUpDown, BookOpen, Copy, Dumbbell, Edit2, FileText, Moon, MoreHorizontal, Play, Plus, Trash2,
+  ArrowUpDown, BookOpen, Check, Copy, Dumbbell, Edit2, FileText, Moon, MoreHorizontal, Play, Plus, Trash2,
 } from '../ui/icons'
 import { TextSheet } from '../ui/TextSheet'
 import { useTabBarInset } from '../shell/barLayout'
@@ -27,29 +28,37 @@ import { ExercisePicker } from '../workouts/ExercisePicker'
 import { ReorderExercisesSheet } from '../workouts/ReorderExercisesSheet'
 import { SupersetList } from '../workouts/SupersetReadOnly'
 import { client, lastTimesNow, useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { keepCurrent, makeCurrent } from '../../lib/currentProgram'
+import { useCurrentProgram } from '../../lib/useCurrentProgram'
 import { startProgramDay } from '../../lib/startProgramDay'
+import { startDay } from '../../lib/daySize'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { DayFromSheet } from './DayFromSheet'
 import { ExerciseSheet } from './ExerciseSheet'
+import { useSuggestionsLeft } from '../../shop/free'
 import { SuggestSheet } from './SuggestSheet'
 import { useDraftOrder } from '../../hooks/useDraftOrder'
 import { useProgramEdits } from './useProgramEdits'
 import { useRounds } from './useRounds'
 import { Wall } from './Wall'
+import { useRoutineGate } from '../../shop/useRoutineGate'
+import { fit } from '../../shop/fit'
+
+// Fixed for the life of the app, so the hooks keep their order.
+const useProgramWeek = fit ? fit.useProgramWeek : () => null
 
 /** How long Undo stands. */
 export const UNDO_MS = 6000
+// Start and the air round it. Undo stands above it: in its place, a late tap would start the workout.
+const START_BUTTON = 72
 const PLATE = require('../../../assets/lift/load-2.5.webp')
 // The plate of a best.
 
 type Menu = 'program' | 'day' | 'addDay'
 type Text = 'name' | 'notes' | 'dayName' | { note: string }
-
-// Past this the Start button wraps onto a second line, and the day is named above it anyway.
-const LONG_DAY_NAME = 20
 
 /** One program and everything that changes it, each change saved by itself. */
 export function ProgramPage({ id }: { id: number }) {
@@ -68,8 +77,13 @@ export function ProgramPage({ id }: { id: number }) {
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
   const { colors, accent } = useTheme()
+  const gate = useRoutineGate()
+  const current = useCurrentProgram()
+  const thisWeek = useProgramWeek(edits.doc as Program | null)
 
   const [picked, setPicked] = useState<string | null>(null)
+  // While a week is changed the page shows that; the plan itself is one tap away, to edit it.
+  const [ownPlan, setOwnPlan] = useState(false)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [text, setText] = useState<Text | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -83,10 +97,11 @@ export function ProgramPage({ id }: { id: number }) {
   useEffect(() => { void fetchSettings(); void syncBests() }, [fetchSettings, syncBests])
 
   const shown = edits.doc?.days
-  const orderDayList = shown?.find((d) => d.key === picked) ?? shown?.[edits.doc!.current_day_index] ?? shown?.[0]
+  const orderDayList = shown?.find((d) => d.key === picked) ?? shown?.[(thisWeek ? thisWeek.mark(edits.doc!) : edits.doc!).current_day_index] ?? shown?.[0]
   const rowOrder = useDraftOrder<EditRow>(orderDayList?.exercises ?? [], (next) => orderDayList && edits.change({ t: 'order', day: orderDayList.key, rows: next.map((r) => ({ key: r.key, group: r.superset_group ?? null })) }))
   const dayOrder = useDraftOrder<EditDay>(shown ?? [], (next) => edits.change({ t: 'dayOrder', days: next.map((d) => d.key) }))
 
+  const tipsLeft = useSuggestionsLeft()
   const offer = useOffer(() => {}, (taken) => {
     const doc = edits.doc
     if (doc) edits.change({ t: 'resolve', accept: keysOfSets(doc.days, taken.setIds), dismiss: [] }, false)
@@ -105,11 +120,19 @@ export function ProgramPage({ id }: { id: number }) {
   const copy = useAsyncAction(async () => {
     if (!edits.doc) return
     await edits.settled()
+    await keepCurrent(client)
     const made = await client.programAPI.create(programRequest({ ...edits.doc, name: t('programs.page.copyName', { name: edits.doc.name }) }))
     router.replace(`/programs/${made.id}` as Href)
   }, t('programs.page.copyFailed'))
 
-  if (edits.loading) return <Loading />
+  if (edits.loading) {
+    return (
+      <Screen maxWidth={wide ? 'wide' : 'medium'}>
+        <PageHeader back={{ onPress: goBack, label: t('common.back') }} />
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={t('common.loading')}><SkeletonList lines={2} /></View>
+      </Screen>
+    )
+  }
   if (!edits.doc) {
     return (
       <Screen maxWidth="medium">
@@ -127,7 +150,9 @@ export function ProgramPage({ id }: { id: number }) {
   }
 
   const doc = edits.doc
-  const program = offer.taken ? applyProgramOp(doc, { t: 'resolve', accept: keysOfSets(doc.days, offer.taken.setIds), dismiss: [] }) : doc
+  const planned = offer.taken ? applyProgramOp(doc, { t: 'resolve', accept: keysOfSets(doc.days, offer.taken.setIds), dismiss: [] }) : doc
+  // Days a changed workout covered read as done; the plan itself is not touched.
+  const program = thisWeek ? thisWeek.mark(planned) : planned
   const days = program.days
   const day: EditDay | undefined = days.find((d) => d.key === picked) ?? days[program.current_day_index] ?? days[0]
   const at = day ? days.indexOf(day) : 0
@@ -205,6 +230,10 @@ export function ProgramPage({ id }: { id: number }) {
     ? t('programs.page.since', { round: rounds!.rounds.length, workouts: t('programs.page.workouts', { count: workouts }), date: formatDay(since.began, 'monthDayLong') })
     : days.length ? t('programs.page.daysThen', { count: days.length, done: program.done_day_ids?.length ?? 0 }) : ''
 
+  // Another program is what Home and Train go by. One with nothing to do cannot take its place.
+  const notCurrent = !!current && current.id !== id && isDayStartable(days[program.current_day_index] as ProgramDay | undefined)
+  const makeIt = () => { haptic.commit(); void makeCurrent({ id }) }
+
   const startable = isDayStartable(day as ProgramDay | undefined)
   const start = () => {
     if (running) { router.navigate('/workouts/active'); return }
@@ -214,12 +243,15 @@ export function ProgramPage({ id }: { id: number }) {
     startProgramDay(program, day as ProgramDay)
     router.navigate('/workouts/active')
   }
-  const button = running || startable ? (
+  // While this week is changed, Start starts the changed workout that covers the day shown.
+  const changedDay = thisWeek?.day(day as ProgramDay | undefined) ?? null
+  const changedStart = running ? undefined : changedDay && ownPlan ? null : thisWeek?.start(day as ProgramDay | undefined)
+  const button = changedStart !== null && (running || startable || changedStart) ? (
     <Button
       size="pill" className="min-h-[56px]"
       icon={running ? undefined : Play}
-      title={running ? t('train.back') : name.length > LONG_DAY_NAME ? t('programs.page.startWorkout') : t('programs.page.start', { name })}
-      onPress={start}
+      title={running ? t('train.back') : changedStart?.title ?? startDay(t, name)}
+      onPress={changedStart?.onPress ?? start}
     />
   ) : null
 
@@ -251,6 +283,7 @@ export function ProgramPage({ id }: { id: number }) {
         >
           <LiftThing
             start
+            exercise={row.exercise}
             picture={lift.picture} lbs={lift.weight} unit={unit} settings={settings}
             heaviest={bests?.find((b) => b.exercise_id === row.exercise_id)?.heaviest ?? 0}
           />
@@ -280,6 +313,12 @@ export function ProgramPage({ id }: { id: number }) {
         <AppText variant="display" headingLevel={1} className="font-display text-[30px] leading-[36px]">{program.name}</AppText>
       </Pressable>
       {subtitle ? <AppText variant="body" color="secondary">{subtitle}</AppText> : null}
+      {notCurrent ? (
+        <View className="flex-row flex-wrap items-center gap-x-1">
+          <AppText variant="body" color="secondary">{t('programs.current.other', { name: current.name })}</AppText>
+          <View className="-ml-2"><TextLink title={t('programs.current.make')} onPress={makeIt} /></View>
+        </View>
+      ) : null}
       {program.notes ? (
         <Pressable
           accessibilityRole="button"
@@ -293,7 +332,7 @@ export function ProgramPage({ id }: { id: number }) {
       {days.length ? (
         <Wall program={program} rounds={rounds?.rounds ?? []} picked={day?.key} onPick={(key) => { haptic.select(); setPicked(key) }} />
       ) : null}
-      {waiting.length || offer.taken ? (
+      {(waiting.length && tipsLeft !== 0) || offer.taken ? (
         <View className="mt-3 min-h-[56px] flex-row items-center gap-3 rounded-full bg-surface-muted py-1 pl-4 pr-5">
           {waitingBest ? (
             <Image source={ART.discBest} accessible accessibilityLabel={t('programs.page.best')} alt={t('programs.page.best')} style={{ width: 32, height: 32 }} />
@@ -308,15 +347,16 @@ export function ProgramPage({ id }: { id: number }) {
               className={`min-h-11 min-w-0 flex-1 justify-center active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
             >
               <AppText variant="bodySemibold">{t('programs.page.ready', { count: waitingLifts })}</AppText>
-              <AppText variant="caption">{t('programs.page.seeEach')}</AppText>
+              <AppText variant="caption">{tipsLeft === null ? t('programs.page.seeEach') : t('pro.free.tips', { count: tipsLeft })}</AppText>
             </Pressable>
           )}
           <TextLink
             title={offer.taken ? t('common.undo') : t('programs.page.use')}
-            onPress={offer.taken ? offer.undo : () => { haptic.commit(); offer.put({ programId: id, dayId: 0, setIds: waiting }) }}
+            onPress={offer.taken ? offer.undo : () => { haptic.commit(); offer.put({ programId: id, dayId: 0, setIds: waiting, lifts: waitingLifts }) }}
           />
         </View>
       ) : null}
+      {thisWeek?.card}
       {wide && button ? <View className="mt-5 max-w-[380px]">{button}</View> : null}
     </View>
   )
@@ -327,8 +367,20 @@ export function ProgramPage({ id }: { id: number }) {
       <AppText variant="body" color="secondary">{t('programs.page.noDays')}</AppText>
       {soft(t('programs.page.addDay'), Plus, addDayMenu)}
     </View>
+  ) : changedDay && !ownPlan ? (
+    <View className="mt-4">
+      <AppText variant="heading" headingLevel={2} className="text-[23px] leading-[28px]">{changedDay.name}</AppText>
+      {changedDay.content}
+      <View className="-ml-2 mt-1 flex-row"><TextLink title={t('fit.editPlan')} onPress={() => setOwnPlan(true)} /></View>
+    </View>
   ) : (
     <View className="mt-4">
+      {changedDay ? (
+        <View className="mb-2">
+          <AppText variant="body" color="secondary">{t('fit.ownPlan')}</AppText>
+          <View className="-ml-2 flex-row"><TextLink title={t('fit.backToWeek')} onPress={() => setOwnPlan(false)} /></View>
+        </View>
+      ) : null}
       <View className="flex-row items-center justify-between gap-3">
         <Pressable
           accessibilityRole="button"
@@ -396,7 +448,7 @@ export function ProgramPage({ id }: { id: number }) {
           action={{ label: t('common.undo'), onPress: edits.takeBack }}
           onDismiss={edits.closeUndo}
           autoDismissMs={UNDO_MS}
-          className={wide ? '' : 'bottom-24'}
+          above={!wide && button ? START_BUTTON : 0}
         />
       ) : null}
 
@@ -409,7 +461,8 @@ export function ProgramPage({ id }: { id: number }) {
           { label: t('programs.page.description'), icon: FileText, onPress: editNotes },
           ...(days.length > 1 ? [{ label: t('programs.page.dayOrder'), icon: ArrowUpDown, onPress: orderDays }] : []),
           { label: t('programs.page.addDay'), icon: Plus, onPress: addDayMenu },
-          { label: t('programs.page.copy'), icon: Copy, onPress: () => { void copy.run() } },
+          ...(notCurrent ? [{ label: t('programs.current.make'), icon: Check, onPress: makeIt }] : []),
+          { label: t('programs.page.copy'), icon: Copy, onPress: () => gate(() => { void copy.run() }) },
           { label: t('programs.page.delete'), icon: Trash2, destructive: true, onPress: () => setConfirming(true) },
         ]}
       />
@@ -485,13 +538,14 @@ export function ProgramPage({ id }: { id: number }) {
       {adding && day ? (
         <ExercisePicker
           title={t('programs.page.addTo', { day: name })}
+          place={day.key}
           selectedIds={rows.map((r) => r.exercise_id)}
           onSelect={(exercise) => addRows([exercise])}
           onSelectMany={addRows}
           onClose={() => setAdding(false)}
         />
       ) : null}
-      {swapping ? <ExercisePicker selectedIds={rows.map((r) => r.exercise_id)} onSelect={swap} onClose={() => setSwapping(null)} /> : null}
+      {swapping ? <ExercisePicker place={swapping} selectedIds={rows.map((r) => r.exercise_id)} onSelect={swap} onClose={() => setSwapping(null)} /> : null}
 
       <ConfirmSheet
         {...deleteConfirmProps({ title: t('programs.deleteConfirmTitle'), name: program.name })}

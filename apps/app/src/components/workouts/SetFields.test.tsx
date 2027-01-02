@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { Platform } from 'react-native'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
 import { SetFields, setFieldColumns, type SetField, type SetFieldValues } from './SetFields'
 import { useSettingsStore } from '../../lib/lyftr'
+import { PadContext } from '../ui/Pad'
+import { createPad } from '../ui/padState'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -27,6 +30,37 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
   // Loaded, so the unit is the account's own and the fields take numbers.
   useSettingsStore.setState({ loaded: true, loadFailed: false })
+})
+
+describe('a real field for a weight', () => {
+  const onPad = async (value: SetFieldValues) => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    window.matchMedia = (() => ({ matches: true })) as never
+    const pad = createPad({ get: () => ({ rule: { mode: 'decimal', max: 907.2 }, value: '', set: () => {}, name: 'weight' }), next: () => null })
+    const onChange = jest.fn()
+    await render(<PadContext.Provider value={pad as never}><SetFields type="weight_reps" look="plate" padRow="0:0" unit="kg" value={value} onChange={onChange} labels={LABELS} /></PadContext.Provider>)
+    await fireEvent(screen.getByLabelText('W'), 'focus')
+    return onChange
+  }
+  afterEach(() => jest.restoreAllMocks())
+
+  it('takes nothing over the limit and says what the most is', async () => {
+    const onChange = await onPad({ weight: 70 })
+    await fireEvent.changeText(screen.getByLabelText('W'), '5070')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('W').props.value).toBe('70')
+    expect(screen.getByText('max 907.2 kg')).toBeTruthy()
+    await fireEvent.changeText(screen.getByLabelText('W'), '50')
+    expect(onChange).toHaveBeenCalledWith('weight', 50)
+    expect(screen.queryByText('max 907.2 kg')).toBeNull()
+  })
+
+  it('selects its number again on a tap while it has the focus', async () => {
+    await onPad({ weight: 70 })
+    const select = jest.fn()
+    screen.getByLabelText('W').props.onClick({ currentTarget: { select } })
+    expect(select).toHaveBeenCalled()
+  })
 })
 
 describe('SetFields', () => {

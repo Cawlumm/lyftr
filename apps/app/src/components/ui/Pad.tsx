@@ -31,6 +31,18 @@ export function usePadState<T>(pad: Pad | null | undefined, select: (s: PadState
 /** A real field our own keys type into: entering it brings no keyboard up. */
 export const NO_KEYBOARD = { inputMode: 'none' } as const
 
+/**
+ * For a real field on the web that starts over when it is tapped while it has the focus, as the first tap
+ * does: the browser would put the caret between the old digits. A phone's own field is a screen reader's,
+ * where a tap means moving the caret.
+ */
+export const startOver = (pad?: Pad | null, id?: string) => (Platform.OS !== 'web' ? undefined : {
+  onClick: (e: { currentTarget: unknown }) => {
+    (e.currentTarget as { select?: () => void }).select?.()
+    if (id != null && pad?.store.getState().at === id) pad.replace()
+  },
+})
+
 /** The text typed into this number, null while its own value stands. */
 export function usePadText(pad: Pad | null | undefined, id: string | undefined, value: string): string | null {
   return usePadState(pad, (s) => (id != null && s.at === id ? typedNow(s, value) : null))

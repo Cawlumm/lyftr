@@ -27,7 +27,7 @@ jest.mock('expo-file-system', () => {
   class Directory extends Entry {
     create() { fs.mkdirSync(this.path, { recursive: true }) }
   }
-  return { File, Directory, Paths: { get document() { return home() } } }
+  return { File, Directory, Paths: { get document() { return home() }, get cache() { return `${home()}/cache` } } }
 })
 
 jest.mock('expo-sqlite', () => {

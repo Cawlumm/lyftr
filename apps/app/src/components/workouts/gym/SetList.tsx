@@ -1,5 +1,6 @@
 import { Fragment, forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
 import { router, type Href } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 import { shortExerciseName,
@@ -22,7 +23,8 @@ import { SupersetBlock, SupersetConnector, SupersetRestFooter } from '../superse
 import { HowToCard, WeightTip } from '../HowToCard'
 import { ExerciseQueueRow } from '../ExerciseQueueRow'
 import { useRevealNext } from '../useRevealNext'
-import { useContextPad, useRevealTyped } from '../../ui/Pad'
+import { useKeyboardUp } from '../../ui/KeyboardAvoid'
+import { useContextPad, useOwnKeys, usePadState } from '../../ui/Pad'
 import { DISC } from './art'
 import { memberTag, plateColour, shownSet } from './model'
 import { useIsNewBest } from './moments'
@@ -104,6 +106,8 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const caption = [
     type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, unit) : '',
     set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : '',
+    // The clock stands where the goal was.
+    set.timer_started_at != null && planned.target_duration ? t('gym.timer.goal', { time: formatDuration(planned.target_duration) }) : '',
   ].filter(Boolean).join(' · ')
   const running = set.timer_started_at != null
 
@@ -252,13 +256,15 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
     <View testID={`gym-list-exercise-${exIdx}`} className="pb-1">
       <View ref={current ? headerRef : undefined} collapsable={false} className="min-h-11 flex-row items-center gap-2">
         {tag ? <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5"><Text className="font-sans-bold text-sm text-tx-inverse">{tag}</Text></View> : null}
-        <Pressable
-          {...(Platform.OS === 'web' ? linkProps(href, open) : { onPress: open, accessibilityRole: NAME_ROLE })}
-          className="min-h-11 min-w-0 flex-1 justify-center active:opacity-60"
-        >
-          <Text numberOfLines={2} maxFontSizeMultiplier={1.6} className="font-display text-lg text-tx-primary">{shortExerciseName(row.exercise.name)}</Text>
-        </Pressable>
-        {once ? <Text testID="last-time" numberOfLines={1} accessibilityLabel={t('gym.list.lastTime', { value: once })} className="shrink-0 font-sans text-[13px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{t('gym.list.lastTime', { value: once })}</Text> : null}
+        <View className="min-w-0 flex-1">
+          <Pressable
+            {...(Platform.OS === 'web' ? linkProps(href, open) : { onPress: open, accessibilityRole: NAME_ROLE })}
+            className="min-h-11 justify-center active:opacity-60"
+          >
+            <Text numberOfLines={2} maxFontSizeMultiplier={1.6} className="font-display text-lg text-tx-primary">{shortExerciseName(row.exercise.name)}</Text>
+          </Pressable>
+          {once ? <Text testID="last-time" numberOfLines={1} accessibilityLabel={t('gym.list.lastTime', { value: once })} className="pb-1 font-sans text-[13px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{t('gym.list.lastTime', { value: once })}</Text> : null}
+        </View>
         <Pressable
           onPress={() => actions.onHowTo(exIdx)}
           accessibilityRole={WEB_BUTTON}
@@ -299,6 +305,9 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
   )
 })
 
+// How far up the list fades out at its foot.
+const FADE = 24
+
 /** Every exercise with a plate for each set as its tick. */
 export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: SetListActions }>(function SetList({ unit, actions }, handle) {
   const { t } = useTranslation()
@@ -309,11 +318,25 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
   const stage = useSessionLifter()
   const tipFor = useWeightTip(stage)
   const scroll = useRef<ScrollViewInstance>(null)
-  const { nextRef, topRef, reveal } = useRevealNext(scroll, PINNED + 8)
+  const { nextRef, topRef, reveal } = useRevealNext(scroll, PINNED + 8, FADE + 4)
+  // The row being typed stays over our keys, moved only when they would hide it: also in a browser, which
+  // brings a field into sight before the keys are there. Measured from the list's own top, so a scroll
+  // still under way does not mislead it.
+  const own = useOwnKeys()
+  const typing = usePadState(useContextPad(), (s) => (own ? s.at : null))
   useEffect(() => { reveal() }, [cursor, reveal])
-  // The row being typed stays over the keys, moved only when they would hide it.
-  const offset = useRef(0)
-  useRevealTyped(useContextPad(), scroll, offset, () => nextRef.current)
+  useEffect(() => { if (typing != null) reveal() }, [typing, reveal])
+  // A screen reader types in a real field, with the phone's own keyboard: the row goes over that one, once
+  // it is up. It may get there by focus alone, so the row is made the one in hand first.
+  const keyboard = useKeyboardUp()
+  const real = usePadState(useContextPad(), (s) => (own || !keyboard ? null : s.at))
+  useEffect(() => {
+    if (real == null) return
+    const [exIdx, setIdx] = real.split(':').map(Number)
+    actions.onFocusSet(exIdx, setIdx)
+    const timer = setTimeout(reveal, 300)
+    return () => clearTimeout(timer)
+  }, [real, actions, reveal])
   // The name of the exercise in hand stays in sight once its own line has scrolled away.
   const headerRef = useRef<ViewRef | null>(null)
   const [away, setAway] = useState<'up' | 'down' | false>(false)
@@ -361,7 +384,7 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
 
   return (
     <View className="flex-1">
-    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; look() }} scrollEventThrottle={100}>
+    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={look} scrollEventThrottle={100}>
       <View ref={topRef} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }} />
       {stage.guided && ids.length > 0 ? <Text className="px-2 pb-1 font-sans text-sm text-tx-muted">{t('workouts.active.exerciseOf', { current: openIdx + 1, total: ids.length })}</Text> : null}
       {segments.map(({ start, end }) => {
@@ -419,6 +442,8 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
         <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
       </Pressable>
     </ScrollView>
+    {/* What scrolls out at the foot fades away: cut in half over the rest clock it read as broken. */}
+    <LinearGradient pointerEvents="none" colors={[`${colors.base}00`, colors.base]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE }} />
     {away ? (
       <Pressable
         testID="gym-pinned-name"

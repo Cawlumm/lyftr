@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { defaultRange, type ExerciseProgress, type ExerciseSummary, type RangeKey, type UiMessage } from '@lyftr/shared'
 import { client } from '../../../lib/lyftr'
+import { useFree } from '../../../shop/free'
 
 export const RANGE_DAYS: Record<RangeKey, number | undefined> = { '30': 30, '90': 90, '365': 365, all: undefined }
+/** The same as months, which the free limit is told in; null is all of them. */
+export const RANGE_MONTHS: Record<RangeKey, number | null> = { '30': 1, '90': 3, '365': 12, all: null }
+const LONGEST_FIRST: readonly RangeKey[] = ['all', '365', '90', '30']
 
 type Load<T> = { status: 'loading' } | { status: 'error'; error: UiMessage } | { status: 'ready'; data: T }
 
@@ -23,7 +27,10 @@ export interface ExerciseHistory {
 // refetches both without clearing what is shown.
 export function useExerciseHistory(exerciseId: number, enabled = true): ExerciseHistory {
   const [summary, setSummary] = useState<Load<ExerciseSummary>>({ status: 'loading' })
-  const [range, setRangeState] = useState<RangeKey>('90')
+  const [picked, setPicked] = useState<RangeKey>('90')
+  // What is asked for, or the longest stretch that is free.
+  const { reaches } = useFree()
+  const range = reaches(RANGE_MONTHS[picked]) ? picked : LONGEST_FIRST.find((k) => reaches(RANGE_MONTHS[k])) ?? '30'
   const [progressState, setProgress] = useState<{ id: number; range: RangeKey; load: Load<ExerciseProgress | null> }>({ id: exerciseId, range: '90', load: { status: 'loading' } })
   const [summaryKey, setSummaryKey] = useState(0)
   const [progressKey, setProgressKey] = useState(0)
@@ -46,7 +53,7 @@ export function useExerciseHistory(exerciseId: number, enabled = true): Exercise
       .getSummary(exerciseId)
       .then((data) => {
         if (cancelled) return
-        if (!refresh) setRangeState(defaultRange(data.range_counts))
+        if (!refresh) setPicked(defaultRange(data.range_counts))
         setSummary({ status: 'ready', data })
       })
       .catch((cause) => { if (!cancelled && !refresh) setSummary({ status: 'error', error: { key: 'exercises.history.loadFailed', cause } }) })
@@ -72,8 +79,7 @@ export function useExerciseHistory(exerciseId: number, enabled = true): Exercise
 
   // Data for another range never shows under this range's label.
   const progress: Load<ExerciseProgress | null> = progressState.id === exerciseId && progressState.range === range ? progressState.load : { status: 'loading' }
-  const setRange = setRangeState
   const retry = useCallback(() => setSummaryKey((k) => k + 1), [])
   const retryProgress = useCallback(() => setProgressKey((k) => k + 1), [])
-  return { summary, range, setRange, progress, retry, retryProgress }
+  return { summary, range, setRange: setPicked, progress, retry, retryProgress }
 }

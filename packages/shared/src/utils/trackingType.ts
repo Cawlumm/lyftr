@@ -5,6 +5,7 @@ import { displayWeight, weightShort } from './weight'
 import { metersToDisplay, distanceUnitLabel } from './distance'
 import { fmtClock } from './workoutSets'
 import { formatDuration } from './duration'
+import { isBodyWeightOther } from './catalogLoad'
 
 // What an exercise asks a set for. The exercise says what to ask for; the set says what it
 // is: inputs come from the resolved type, but how a logged set reads and whether it counts
@@ -41,8 +42,8 @@ export const setInputs = (type: TrackingType): SetInputs => INPUTS[type]
 
 // Whether a set of this exercise is normally done with a load, so a missing weight is worth asking
 // for. Some floor exercises are typed weight_reps: they show the field, and it may stay empty.
-export const needsWeight = (exercise?: { tracking_type?: string; equipment?: string } | null): boolean =>
-  setInputs(trackingTypeOf(exercise)).weight && !['body-only', 'none'].includes(exercise?.equipment ?? '')
+export const needsWeight = (exercise?: { tracking_type?: string; equipment?: string; name?: string; catalog_name?: string; is_custom?: boolean } | null): boolean =>
+  setInputs(trackingTypeOf(exercise)).weight && !['body-only', 'none'].includes(exercise?.equipment ?? '') && !isBodyWeightOther(exercise)
 
 export interface SetValues {
   reps?: number | null

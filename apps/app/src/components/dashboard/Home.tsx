@@ -27,18 +27,20 @@ import { usePickedDay } from '../../lib/pickedDay'
 import { keepDaysTrained, keepWeek } from '../../lib/weekOnPhone'
 import { useMotion } from '../../lib/useMotion'
 import { weekLine } from '../../lib/weekLine'
+import { openingDone } from '../../lib/opening'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { DashboardSkeleton } from './DashboardSkeleton'
 import { PickDaySheet } from './PickDaySheet'
 import { HomeHero, type HeroButton } from './HomeHero'
-import { FigureLine, MissingLine, TrackLine } from './HomeLines'
+import { FigureLine, MissingLine, TrackHalves, TrackLine } from './HomeLines'
 import { homeNext, type HomeNext } from './homeNext'
 import { QuickWeighInSheet } from './QuickWeighInSheet'
 import { LitLine } from '../ui/LitLine'
 import { useLineInSight } from '../../hooks/useLineInSight'
 import { reached } from '../stack/heights'
 import { heightFor } from '../stack/stage'
+import { IDLE, useGreeting } from '../mascot'
 import { StackFigure } from '../stack/StackFigure'
 import { WeekRow } from '../stack/WeekRow'
 import { WeeksLine, weeksOf } from '../stack/WeeksLine'
@@ -51,8 +53,14 @@ import { useArriving } from './useArriving'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, nextWhen, WEEK_WORKOUTS } from './week'
 import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
+import { fit } from '../../shop/fit'
+import { useHomeGear, useHomeGoal } from '../../shop/goals'
+import { useBackupDue } from './useBackupDue'
 import { BackupReminder } from './BackupReminder'
 import { SampleLine } from './SampleLine'
+
+// Fixed for the life of the app, so the hooks keep their order.
+const useHomeWeek = fit ? fit.useHomeWeek : (programs: Program[]) => ({ programs, note: null, perWeek: (stored: number | undefined) => stored })
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
 
@@ -83,7 +91,7 @@ function useLiveName(next: HomeNext, programs: Program[], fresh: boolean): strin
   if (next.kind !== 'live') return ''
   const program = fresh ? programs.find((p) => p.id === programId) : undefined
   const day = program?.days?.find((d) => d.id === dayId)
-  return program && day ? namedDay(t, dayNumber(program, day), next.name) : next.name
+  return program && day && !('covers' in day) ? namedDay(t, dayNumber(program, day), next.name) : next.name
 }
 
 type Acts = { build: ReturnType<typeof useBuildPlan>; liveName: string; picked: string; onPickDay: () => void }
@@ -181,11 +189,13 @@ export function Home() {
   const { accent, colors } = useTheme()
   const data = useHomeData()
   const chosen = useChosenTargets()
-  const { now, workouts, programs, food, ateLately, weightLogs, missing } = data
+  const { now, workouts, programs: plans, food, ateLately, weightLogs, missing } = data
+  const { programs, note: weekNote, perWeek } = useHomeWeek(plans)
   const barInset = useTabBarInset()
   const settings = useSettingsStore((s) => s.settings)
   const unit = useDisplayUnit()
   const wUnit = weightShort(unit)
+  const workingOut = useWorkoutSession((s) => !!s.session)
   const sessionName = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
   const plates = useWorkoutSession(livePlates)
   const serverUrl = useCurrentServerUrl()
@@ -195,6 +205,7 @@ export function Home() {
   const demo = useServerStore((s) => s.demo)
   const pendingFood = uploads.some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const yearReview = useYearReviewBanner()
+  const geared = useHomeGear()
   // An Undo of food added from here: the day's figures are read again.
   const taken = useFoodNotice((s) => s.changed)
   const seenTaken = useRef(taken)
@@ -221,15 +232,21 @@ export function Home() {
   const next = homeNext({ sessionName, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })
   const { picked, pick } = usePickedDay(trained, today)
   const [picking, setPicking] = useState(false)
+  const daysPerWeek = perWeek(settings.days_per_week)
   const liveName = useLiveName(next, programs, trained.length === 0)
-  const hero = useHero(next, trained, settings.days_per_week, { build, liveName, picked, onPickDay: () => { haptic.select(); setPicking(true) } })
+  const hero = useHero(next, trained, daysPerWeek, { build, liveName, picked, onPickDay: () => { haptic.select(); setPicking(true) } })
+  const backupDue = useBackupDue(onPhone)
+  // One extra thing at a time: these come before the goal plans' invitation.
+  const extra = yearReview.show || backupDue !== false || (Array.isArray(weekNote) ? weekNote.length > 0 : !!weekNote)
+  const goal = useHomeGoal({ dayOff: !!hero.buddy, busy: extra, rest: hero.sub })
+  const shownHero = goal.takeover ? { ...hero, ...goal.takeover, buddy: false, also: undefined, error: undefined } : hero
 
   const liveSets = plates === null ? null : {
     groups: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[0])),
     filled: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[1])),
   }
   const days = rackWeek({
-    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, picked, live: liveSets,
+    today, listed: workouts, queued: waiting, daysPerWeek, picked, live: liveSets,
     plan: asPlan(next),
   })
 
@@ -238,6 +255,8 @@ export function Home() {
   const knows = older !== null
   const everTrained = older ? [...trained, ...older] : trained
   const plateCount = platesOf(everTrained, today)
+  // The first open of a day: he wakes, or waves after a long gap. Not before the past is known.
+  const hello = useGreeting(today, knows && loaded ? everTrained.reduce<string | null>((latest, d) => (!latest || d > latest ? d : latest), null) : undefined)
   // A workout finished since this page was last seen: the numbers are the new ones from the first
   // frame, its plate drops onto its day, and he hops as it lands.
   const [hop, setHop] = useState(0)
@@ -259,12 +278,15 @@ export function Home() {
   // For the page after a workout, which may have no signal to ask again.
   // A running workout is left out of what is kept: the rest of the week still belongs there.
   const week = !loaded || data.error ? '' : JSON.stringify(!liveSets ? days : rackWeek({
-    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, picked,
+    today, listed: workouts, queued: waiting, daysPerWeek, picked,
     plan: asPlan(homeNext({ sessionName: null, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })),
   }))
   useEffect(() => {
     if (week && userId !== undefined) void keepWeek({ user_id: userId, server_url: serverUrl }, JSON.parse(week))
   }, [week, userId, serverUrl])
+
+  const failed = !data.loading && !!data.error
+  useEffect(() => { if (failed) openingDone() }, [failed])
 
   if (data.loading || yearReview.pending) return <DashboardSkeleton />
 
@@ -277,7 +299,9 @@ export function Home() {
           title={t('home.loadFailed')}
           message={uiMessage(data.error)}
           onRetry={data.retry}
-          secondary={onPhone || hosted ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
+          // The plate in the tab bar is not on Home, so without this a running workout has no way back.
+          secondary={workingOut ? <Button variant="secondary" title={t('workouts.page.backToRunning')} onPress={() => router.navigate('/workouts/active')} />
+            : onPhone || hosted ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
         />
       </Screen>
     )
@@ -300,10 +324,14 @@ export function Home() {
   const weightNote = weekLine(weightLogs, unit, t) ?? undefined
 
   const logFood = () => open('/nutrition/log')
+  const weigh = () => { haptic.select(); setSheetOpen(true) }
+  // Under the goal strip the two ways to start tracking share one row, so the button keeps its place.
+  const halves = !!goal.strip && !foodHidden && !weightHidden && !missing.food && !tracksFood && !missing.weight && !tracksWeight
   const lines = (
     <View>
       {missing.programs ? <MissingLine text={t('home.missing.programs')} retry={t('common.tryAgain')} onRetry={data.onRefresh} /> : null}
-      {foodHidden ? null : missing.food ? <MissingLine text={t('home.missing.food')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
+      {halves ? <TrackHalves items={[{ icon: Apple, title: t('home.track.food'), onPress: logFood }, { icon: Scale, title: t('home.track.weight'), onPress: weigh }]} /> : null}
+      {foodHidden || halves ? null : missing.food ? <MissingLine text={t('home.missing.food')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
         : tracksFood ? (
           <FigureLine
             value={calories}
@@ -315,7 +343,7 @@ export function Home() {
             add={{ label: t('home.track.logFood'), onPress: logFood }}
           />
         ) : <TrackLine icon={Apple} title={t('home.track.food')} onPress={logFood} />}
-      {weightHidden ? null : missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
+      {halves || weightHidden ? null : missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
         : tracksWeight ? (
           <View ref={weighLine.lineRef} collapsable={false}>
             <LitLine active={sheetOpen}>
@@ -330,42 +358,49 @@ export function Home() {
               />
   </LitLine>
           </View>
-        ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
+        ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={weigh} />}
       {onPhone ? <BackupReminder /> : null}
     </View>
   )
 
-  const low = windowHeight < 700
+  // The year's banner takes a phone's height from the button, so with it more phones count as short.
+  const low = windowHeight < (yearReview.show ? 800 : 700)
+  // The smallest phones: what comes next on the climb would push the button under the tab bar.
+  const tiny = windowHeight < 600
   const towerW = low ? 130 : 176
   // With no plan and no workout there is nothing to climb yet: he stands there himself, and whole.
   const alone = plateCount === 0 && next.kind !== 'plan' && next.kind !== 'live'
-  const most = alone ? (low ? 100 : 140) : low ? 80 : 104
+  const most = alone ? (low ? 100 : 140) : tiny ? 60 : low ? 80 : 104
   const { next: upNext, more } = reached(plateCount)
   // He rests on a day off and waves on a day that is done.
-  const pose = hero.buddy ? 'mascotRest' : next.kind === 'plan' && hero.main.outline ? 'mascotBuddy' : 'mascotLookup'
+  const pose = shownHero.buddy ? 'mascotRest' : next.kind === 'plan' && shownHero.main.outline ? 'mascotBuddy' : 'mascotLookup'
   const tower = {
     low,
     alone,
     line: plateCount && older ? t('stack.count', { count: plateCount }) : '',
-    ahead: !upNext || !older ? undefined : upNext.key === 'step' ? t('stack.nextStep', { count: more }) : t('stack.next', { count: more, thing: t(`stack.things.${upNext.key}`) }),
+    ahead: !upNext || !older || tiny ? undefined : upNext.key === 'step' ? t('stack.nextStep', { count: more }) : t('stack.next', { count: more, thing: t(`stack.things.${upNext.key}`) }),
     node: older ? (
       <StackFigure
-        id="home" plates={plateCount} alone={alone} box={{ width: towerW, height: heightFor(plateCount, { most, max: low ? 164 : 270, alone }), cx: alone ? towerW / 2 : low ? 46 : 58, most }}
-        pose={pose} hop={pose === 'mascotRest' ? 0 : hop} still={reduced} label={t('stack.figure', { count: plateCount })}
+        id="home" plates={plateCount} alone={alone} box={{ width: towerW, height: heightFor(plateCount, { most, max: tiny ? 120 : low ? 164 : 270, alone }), cx: alone ? towerW / 2 : low ? 46 : 58, most }}
+        pose={pose} gear={geared} hop={pose === 'mascotRest' ? 0 : hop} still={reduced} idle={pose === 'mascotRest' ? IDLE.asleep : IDLE.home} play={hello} jokes={!workingOut} label={t('stack.figure', { count: plateCount })}
+        onReady={openingDone}
       />
     ) : null,
   }
-  // On a short phone the button comes first: the line would push it under the tab bar.
+  // On a short phone the button comes first: these would push it under the tab bar.
   const weeksLine = <WeeksLine weeks={knows ? weeksOf(data.weeksHeld, everTrained, today, settings.days_per_week) : null} />
+  const banner = <YearReviewBanner state={yearReview} />
   const top = (
     <>
-      <YearReviewBanner state={yearReview} />
-      <HomeHero {...hero} buddy={false} tower={tower} wide={wide} rack={<>{low ? null : weeksLine}<WeekRow
+      {low ? null : banner}
+      <HomeHero {...shownHero} buddy={false} tower={tower} wide={wide} rack={<>{low ? null : weeksLine}<WeekRow
         days={days} today={today} arriving={arriving}
         // Rest days are those after the first workout ever. With older ones still unread, all are.
         since={knows ? everTrained.reduce<string | undefined>((a, d) => (a && a < d ? a : d), undefined) : ''}
       /></>} />
-      {low ? weeksLine : null}
+      {low ? <>{banner}{weeksLine}</> : null}
+      {weekNote}
+      {goal.strip}
     </>
   )
   const last = workouts[0]
@@ -405,7 +440,7 @@ export function Home() {
                 onDeleted={() => { data.load().catch(() => {}) }}
               />
               <View className="mt-6">
-                <HomeLifts unit={unit} figures={!hero.buddy} />
+                <HomeLifts unit={unit} figures={!shownHero.buddy} />
               </View>
             </View>
           </View>

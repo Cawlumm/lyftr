@@ -1,15 +1,15 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useReducer, useRef, useState } from 'react'
 import { Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import {
-  distanceUnitLabel, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
-  useTranslation, formatDuration, type TrackingType,
+  distanceUnitLabel, maxWeight, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
+  useTranslation, formatDuration, formatNumber, type TrackingType,
 } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { useUnitKnown } from '../../lib/useUnitKnown'
 import { useDurationText } from '../ui/useDurationText'
 import { NO_KEYBOARD } from '../ui/Pad'
-import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../ui/Pad'
-import { decimalMark, numberRule } from '../ui/numberRule'
+import { startOver, useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../ui/Pad'
+import { inMark, numberRule } from '../ui/numberRule'
 import { WEB_BUTTON } from '../ui/interaction'
 import { UnitLock } from '../settings/UnitQuestion'
 import { semanticInk } from '../../theme/theme'
@@ -130,6 +130,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
   const context = useContextPad()
   const pad = padRow ? context : null
   const own = useOwnKeys()
+  const over = usePadState(pad, (s) => !!s.over && s.at === `${padRow}:weight`)
   // A finished set reads at full contrast, still not editable: no fill, no border, no fade.
   const skin = disabled ? 'border-transparent bg-transparent' : 'border-surface-border/60 bg-surface-overlay'
   return (
@@ -153,10 +154,11 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           returnNext: !!advance,
           onFocus: pad ? () => pad.open(`${padRow}:${field}`) : undefined,
           noKeyboard: !!pad && own && Platform.OS === 'web',
+          again: startOver(pad, `${padRow}:${field}`),
           typedOn: pad && own && Platform.OS === 'web' ? { pad, id: `${padRow}:${field}` } : undefined,
         }
         const suffix = !look || field === 'duration' ? '' : field === 'reps' ? t('gym.list.reps')
-          : field === 'weight' ? unit : unit ? distanceUnitLabel(unit) : ''
+          : field === 'weight' ? (over ? t('gym.list.most', { max: formatNumber(maxWeight(unit)), unit }) : unit) : unit ? distanceUnitLabel(unit) : ''
         return (
           <View key={field} className={`min-w-0 ${look ? 'flex-row items-center' : single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
             <UnitLock locked={locked} className={look ? 'min-w-0 flex-1' : 'w-full'}>
@@ -171,11 +173,17 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                   decimals={FIELD_DECIMALS[field]}
                   text={valueText(field, value, unit)}
                   tolerance={field === 'distance' ? DISTANCE_TOLERANCE : 0}
-                  onChange={(text) => onChange(field, parseField(field, text, unit))}
+                  onChange={(text) => {
+                    const n = parseField(field, text, unit)
+                    const most = field === 'weight' && !!unit && n > maxWeight(unit)
+                    pad?.refuse(most)
+                    if (most) return false
+                    onChange(field, n)
+                  }}
                 />
               )}
             </UnitLock>
-            {suffix ? <Text maxFontSizeMultiplier={1.4} className="font-sans-semibold text-[13px] text-tx-secondary">{suffix}</Text> : null}
+            {suffix ? <Text maxFontSizeMultiplier={1.4} accessibilityLiveRegion={field === 'weight' ? 'polite' : undefined} className={`font-sans-semibold text-[13px] text-tx-secondary ${field === 'weight' && over ? 'max-w-[54px]' : ''}`}>{suffix}</Text> : null}
           </View>
         )
       })}
@@ -197,6 +205,7 @@ interface CellProps {
   returnNext: boolean
   onFocus?: () => void
   noKeyboard: boolean
+  again?: object
   onPress?: () => void
   /** A web phone types into this field on our keys. */
   typedOn?: { pad: Pad; id: string }
@@ -207,8 +216,8 @@ function DrawnCell({ pad, id, text, clock, placeholder, placeholderColor, access
   const { colors, accent } = useTheme()
   const at = usePadState(pad, (s) => s.at === id)
   const typed = usePadText(pad, id, held)
-  const words = (typed == null || clock ? text : typed).replace('.', decimalMark())
-  const shown = typed === '' ? '' : words || (at && !/\d/.test(placeholder) ? '' : placeholder)
+  const words = inMark(typed == null || clock ? text : typed)
+  const shown = typed === '' ? '' : words || (at && !/\d/.test(placeholder) ? '' : inMark(placeholder))
   return (
     <Pressable
       accessibilityRole={WEB_BUTTON}
@@ -229,6 +238,7 @@ function cellProps(p: CellProps) {
     ref: p.inputRef,
     editable: p.editable,
     onPressIn: p.onPress,
+    ...p.again,
     // The browser's: react-native-web's TextInput has no onPressIn.
     ...(Platform.OS === 'web' && { onPointerDown: p.onPress }),
     returnKeyType: p.returnNext ? ('next' as const) : ('done' as const),
@@ -236,7 +246,7 @@ function cellProps(p: CellProps) {
     onFocus: p.onFocus,
     onSubmitEditing: p.onNext,
     selectTextOnFocus: p.selectOnFocus,
-    placeholder: p.placeholder,
+    placeholder: inMark(p.placeholder),
     placeholderTextColor: p.placeholderColor,
     accessibilityLabel: p.accessibilityLabel,
     accessibilityHint: p.accessibilityHint,
@@ -267,20 +277,23 @@ function NumberCell({ text, mode, decimals, tolerance, onChange, ...cell }: Cell
   mode: 'numeric' | 'decimal'
   decimals: number
   tolerance: number
-  onChange: (next: string) => void
+  /** Return false to refuse: the field keeps what it showed. */
+  onChange: (next: string) => unknown
 }) {
   const [buffer, setBuffer] = useToleratedText(text, tolerance)
+  // A refused key changes nothing in state, and the field would keep it.
+  const [, resync] = useReducer((n: number) => n + 1, 0)
   // A separator just typed is not yet in the stored number.
   const typed = usePadText(cell.typedOn?.pad, cell.typedOn?.id, text)
   return (
     <TextInput
       {...cellProps(cell)}
-      value={cell.typedOn ? (typed ?? buffer).replace('.', decimalMark()) : buffer}
+      value={inMark(cell.typedOn ? typed ?? buffer : buffer)}
       {...(cell.noKeyboard ? NO_KEYBOARD : { keyboardType: mode === 'numeric' ? 'number-pad' as const : 'decimal-pad' as const })}
       onChangeText={(raw) => {
         const v = sanitizeNumericInput(raw, mode, decimals)
-        setBuffer(v)
-        onChange(v)
+        if (onChange(v) === false) resync()
+        else setBuffer(v)
       }}
     />
   )

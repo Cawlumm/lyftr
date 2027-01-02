@@ -13,6 +13,10 @@
     { "collectionGroup": "parcels", "fieldPath": "text", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "docs", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "tidy", "indexes": [] },
+    { "collectionGroup": "photos", "fieldPath": "thumb", "indexes": [] },
+    { "collectionGroup": "photos", "fieldPath": "bytes", "indexes": [] },
+    { "collectionGroup": "photos", "fieldPath": "created", "indexes": [] },
+    { "collectionGroup": "photo_files", "fieldPath": "body", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "email", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "password", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "version", "indexes": [] },
@@ -22,6 +26,7 @@
     { "collectionGroup": "people", "fieldPath": "change", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "codes", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "social", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "shop_id", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "sync", "indexes": [] }
   ]
 }

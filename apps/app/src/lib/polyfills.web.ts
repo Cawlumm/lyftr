@@ -1,4 +1,4 @@
-// Web entry for polyfills.ts. Browsers ship Intl.PluralRules, so the intl-pluralrules
-// polyfill (a Hermes-only gap) is left out of the web bundle. So is the URL one: browsers have a whole
-// `URL`, and the polyfill replaced it with a smaller one of some 20 KB.
-import 'react-native-gesture-handler'
+// Web entry for polyfills.ts: nothing is needed. Browsers ship Intl.PluralRules (a gap of Hermes) and a whole
+// `URL`, which the polyfill replaced with a smaller one of some 20 KB. gesture-handler is for the phone's
+// navigation: no page of ours uses its gestures, and in the export it was 56 KB that nothing called.
+export {}

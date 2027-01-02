@@ -51,6 +51,6 @@ it('the finish page', async () => {
   useWorkoutOutbox.setState({ entries: [{ client_id: 'cid', server_url: '', user_id: 1, state: 'pending', payload: {}, session: { exercises: [] }, queued_at: '2026-12-21T17:10:00Z' } as never] })
   useFinished.getState().set(finishedOf(session as never, Date.parse(session.started_at) + 600_000, { week: [], first: true, bests: null }))
   await render(<FinishScreen />)
-  expect(screen.getByText('Saved on this phone. It will upload when your server is reachable.')).toBeTruthy()
+  expect(screen.getByText('Saved on this phone. It will upload when there is a connection.')).toBeTruthy()
   await act(async () => { useFinished.getState().clear() })
 })

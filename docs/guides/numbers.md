@@ -13,6 +13,8 @@ In `packages/shared/src/utils/number.ts`, imported from `@lyftr/shared`: **`sani
 
 **`formatNumber(n, { decimals, grouped })`** — the display half, stored number → the app language's notation (`12.5` / `12,5`), in the same module. A screen that needs a number for a reader calls it; a screen that writes its own is a second copy.
 
+Spanish has two notations, so there the phone's region picks one: `62,5` in Spain, `62.5` in Mexico. `setNumberRegion` takes the region once, in `app/_layout.tsx`; nothing else asks for it.
+
 ## Gotchas
 
 - **Numbers not for reading stay canonical** — SVG path data, keys, ids, query params. `ExerciseHistoryChart.tsx` builds its path from plain numbers in `monotonePath`; localise them and the parser reads the comma as a coordinate separator and the chart collapses.

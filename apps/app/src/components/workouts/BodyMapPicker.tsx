@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Platform, Pressable, View } from 'react-native'
-import Body, { type Slug } from 'react-native-body-highlighter'
 import { useTranslation } from '@lyftr/shared'
 import { Check, X } from '../ui/icons'
 import { AppText } from '../ui/Typography'
@@ -9,9 +8,10 @@ import { IconTileGroup } from '../ui/IconTileGroup'
 import { CollapsibleChips } from '../ui/CollapsibleChips'
 import { interactive, TOUCH_MIN } from '../ui/interaction'
 import { Swatch } from '../ui/Swatch'
-import { bodyFigure, withRest } from './bodyFigure'
+import { BodySide } from '../figures/ExerciseFigure'
+import { useBodyTone } from '../figures/tone'
 import { useTheme } from '../../theme/useTheme'
-import { bodySlugToMuscle, muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
+import { muscleChipLabel } from '../../utils/exerciseUtils'
 
 export interface MuscleGroup {
   key: string
@@ -30,7 +30,7 @@ type Props = {
     mode?: 'single'
     value: string | null
     onChange: (muscle: string) => void
-    /** Others worked, drawn in the darker colour. Not selectable here. */
+    /** Others worked, drawn in the lighter orange. Not selectable here. */
     secondary?: readonly string[]
     /** A muscle is required and none is picked: the "nothing picked" line gives way to the message. */
     invalid?: boolean
@@ -40,50 +40,33 @@ type Props = {
     mode: 'multi'
     value: readonly string[]
     onChange: (muscles: string[]) => void
-    /** Drawn in the brighter colour and named, but not toggled from here. */
+    /** Drawn in the full orange and named, but not toggled from here. */
     main?: string | null
     /** At most this many; past it a tap says why instead of adding. */
     max?: number
   }
 )
 
-// Regions that are not a muscle group (they would only swallow taps near the real ones). Not handed
-// to the figure as disabledParts: it paints those near white, over the resting colour.
-const INERT: Slug[] = ['head', 'hair', 'hands', 'feet', 'knees', 'ankles']
 const SIDES = ['front', 'back'] as const
-const FIGURE_W = 200
 const FIGURE_GAP = 16
 const WIDE_CARD = 480
-const MAX_WIDE_SCALE = 0.6
+const TALLEST = 360
+const TALLEST_WIDE = 260
 
 function Figures({ main, others, onPick, width, dim, plain }: { main: string | null; others: readonly string[]; onPick: (muscle: string) => void; width: number; dim?: boolean; plain?: boolean }) {
   const { t } = useTranslation()
-  const { isDark } = useTheme()
-  const mainSlugs = main ? muscleToBodySlugs(main) : []
-  const otherSlugs = others.flatMap((m) => muscleToBodySlugs(m)).filter((s) => !mainSlugs.includes(s))
-  const data = [
-    ...mainSlugs.map((slug) => ({ slug: slug as Slug, intensity: 2 })),
-    ...otherSlugs.map((slug) => ({ slug: slug as Slug, intensity: 1 })),
-  ]
-  const pick = (slug: string) => {
-    if ((INERT as readonly string[]).includes(slug)) return
-    const m = bodySlugToMuscle(slug)
-    if (m) onPick(m)
-  }
+  const worked = { main: main ? [main] : [], also: others.filter((m) => m !== main) }
   // Capped on a wide card so the pair stays as tall as the sections around it.
-  const scale = Math.min(plain || width > WIDE_CARD ? MAX_WIDE_SCALE : 0.95, Math.max(0.5, (width - FIGURE_GAP) / 2 / FIGURE_W))
+  const height = Math.min(plain || width > WIDE_CARD ? TALLEST_WIDE : TALLEST, Math.max(200, width - FIGURE_GAP))
   // The figures are decorative for a screen reader: the List view holds the same choice as
   // labelled controls.
   const hidden = Platform.OS === 'web' ? { 'aria-hidden': true } : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
   return (
-    <View {...hidden} {...webRegionClick(pick)} className="flex-row items-start justify-center" style={{ gap: FIGURE_GAP }}>
+    <View {...hidden} className="flex-row items-start justify-center" style={{ gap: FIGURE_GAP }}>
       {SIDES.map((side) => (
         <View key={side} className="items-center gap-1">
           <View style={dim ? { opacity: 0.35 } : undefined}>
-            <Body
-              data={withRest(data, bodyFigure(isDark).rest)} side={side} scale={scale} colors={bodyFigure(isDark).colors} defaultFill={bodyFigure(isDark).rest} border="none"
-              onBodyPartPress={(part) => { if (part.slug) pick(part.slug) }}
-            />
+            <BodySide side={side} height={height} worked={worked} onPick={onPick} />
           </View>
           {plain ? null : <AppText variant="caption" color="muted">{t(side === 'front' ? 'bodyMap.front' : 'bodyMap.back')}</AppText>}
         </View>
@@ -92,28 +75,15 @@ function Figures({ main, others, onPick, width, dim, plain }: { main: string | n
   )
 }
 
-// On web the figure's regions carry no handler (patches/react-native-body-highlighter: a press
-// handler there leaks responder props onto the DOM); the click is read here from the <path id>,
-// which the library sets to the region's slug.
-function webRegionClick(pick: (slug: string) => void): object {
-  if (Platform.OS !== 'web') return {}
-  return {
-    onClick: (e: { target: unknown }) => {
-      const path = (e.target as Element | null)?.closest?.('path[id]')
-      if (path?.id) pick(path.id)
-    },
-  }
-}
-
 // Pick by tapping the body, or from a list. Both write the same value; the list is the precise
-// one (the map cannot tell lats from middle back) and the one a screen reader gets, so it is
+// one and the one a screen reader gets, so it is
 // where the picker opens while one is running. Single picks the main muscle; multi toggles the
 // others, with the main drawn and named but left to its own picker.
 export function BodyMapPicker(props: Props) {
   const { groups } = props
   const { t } = useTranslation()
-  const { accent, colors, isDark } = useTheme()
-  const figure = bodyFigure(isDark)
+  const { accent, colors } = useTheme()
+  const tone = useBodyTone()
   const [view, setView] = useState<'map' | 'list'>('map')
   const [width, setWidth] = useState(280)
   const [note, setNote] = useState('')
@@ -165,7 +135,7 @@ export function BodyMapPicker(props: Props) {
           multiple
           max={props.max}
           label={g.label}
-          options={g.muscles.map((o) => (o.value === main ? { ...o, label: t('bodyMap.mainOption', { muscle: o.label }), locked: { swatch: figure.main } } : o))}
+          options={g.muscles.map((o) => (o.value === main ? { ...o, label: t('bodyMap.mainOption', { muscle: o.label }), locked: { swatch: tone.main } } : o))}
           value={props.value}
           onChange={(v) => { setNote(''); props.onChange(v) }}
         />
@@ -181,7 +151,7 @@ export function BodyMapPicker(props: Props) {
     <View className="gap-2">
       {main ? (
         <View className="flex-row items-center gap-2">
-          <Swatch color={figure.main} />
+          <Swatch color={tone.main} />
           <AppText variant="caption" color="muted">{t('bodyMap.mainIs', { muscle: muscleChipLabel(main) })}</AppText>
         </View>
       ) : null}
@@ -199,7 +169,7 @@ export function BodyMapPicker(props: Props) {
                 style={{ minHeight: TOUCH_MIN }}
                 className={`flex-row items-center gap-1.5 rounded-full border border-surface-border bg-surface-muted pl-3 pr-2.5 active:opacity-70 ${interactive('hover:bg-surface-border')}`}
               >
-                <Swatch color={figure.also} />
+                <Swatch color={tone.also} />
                 <AppText variant="bodySemibold" className="text-[13px]">{muscleChipLabel(m)}</AppText>
                 <X size={14} color={colors.txMuted} strokeWidth={2.5} />
               </Pressable>

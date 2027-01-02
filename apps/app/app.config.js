@@ -10,6 +10,10 @@
 // LYFTR_VERSION is set by .github/workflows/eas-build.yml from the tag being built.
 // Unset (local dev, a dry run, `npx expo start`) falls back to app.json's placeholder,
 // which is deliberately not a real release number.
+/* global __dirname */
+const fs = require('fs')
+const path = require('path')
+
 // Which CPU architectures to compile, per build profile. This has to be dynamic because
 // the right answer differs by profile, and getting it wrong costs either download size or
 // devices:
@@ -46,13 +50,51 @@ const BUILD_ARCHS = {
 //                                 then waits out its limit at every step (the simulator job).
 const on = (name) => process.env[name] === '1'
 
+// What Pro is sold as, and the one door each part is behind (src/shop). Open means required in every
+// build: anything else, a __DEV__ or a test switch, counts as shut. The goal plans (src/shop/goals.ts) are
+// not in the first store version and not sold: shut, that door leaves no word of them in the app
+// (src/shop/goalsHidden.test.tsx), so it may be shut here. Add it to the list when it opens.
+const PRO_DOORS = { fit: 'src/shop/fit.ts' }
+const shutDoors = () => Object.entries(PRO_DOORS)
+  .filter(([name, file]) => !new RegExp(`^export const ${name}\\b[^=\\n]*=\\s*require\\(`, 'm').test(fs.readFileSync(path.join(__dirname, file), 'utf8')))
+  .map(([, file]) => file)
+
+// Test doors and stand-ins: they open what is not for sale yet, sign in to the demo or show a made-up
+// phone. Our own test builds may have them, a production build never.
+const TEST_SWITCHES = [
+  'EXPO_PUBLIC_TRY_GOALS',
+  'EXPO_PUBLIC_ASSISTANT_TEST',
+  'EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE',
+  'EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER',
+  'EXPO_PUBLIC_REST_ALERT_PREVIEW',
+  'EXPO_PUBLIC_REMINDER_PREVIEW',
+]
+
+// Small fixes over the air (docs/guides/updates.md): LYFTR_UPDATES=1 comes from the store profiles in
+// eas.json. Everything else (the GitHub APK, Expo Go, development, the web) has the tool switched off
+// and never asks Expo's servers. Not read from EAS_BUILD_PROFILE: `eas update` has no profile, and its
+// config has to come out the same as the build's or the fix fits no phone.
+const updatesConfig = (projectId) => (on('LYFTR_UPDATES')
+  ? {
+      runtimeVersion: { policy: 'fingerprint' },
+      updates: {
+        enabled: true,
+        url: `https://u.expo.dev/${projectId}`,
+        // The app asks by itself, so that its switch can end it (src/lib/smallFixes.ts).
+        checkAutomatically: 'NEVER',
+        // The start never waits for a download.
+        fallbackToCacheTimeout: 0,
+      },
+    }
+  : { updates: { enabled: false } })
+
 module.exports = ({ config }) => {
   const archs = BUILD_ARCHS[process.env.EAS_BUILD_PROFILE]
   const version = process.env.LYFTR_VERSION || config.version
   // The App Store takes three plain numbers and nothing else, and a store build must not go out
   // as the placeholder.
-  if (process.env.EAS_BUILD_PROFILE === 'production' && !/^\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error(`A production build needs LYFTR_VERSION as three plain numbers, for example 1.0.0 (got ${version}).`)
+  if (['production', 'testflight'].includes(process.env.EAS_BUILD_PROFILE) && !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`A ${process.env.EAS_BUILD_PROFILE} build needs LYFTR_VERSION as three plain numbers, for example 1.0.0 (got ${version}).`)
   }
   // The app on the phone is the hosted one: without the service's address nobody can make an account
   // and nothing is backed up. A build with no accounts on purpose says so.
@@ -60,15 +102,64 @@ module.exports = ({ config }) => {
     && !/^https:\/\/[^/\s]+/.test(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL ?? '')) {
     throw new Error(`A production build with EXPO_PUBLIC_PHONE=1 needs EXPO_PUBLIC_CLOUD_SERVER_URL as an https address (got ${process.env.EXPO_PUBLIC_CLOUD_SERVER_URL || 'nothing'}). For a phone-only build without accounts, set LYFTR_PHONE_WITHOUT_ACCOUNTS=1.`)
   }
+  // For the App Store every value is there, or the build says which one it goes without on purpose. The
+  // values live at Expo, never here (docs/guides/updates.md lists them).
+  if (process.env.EAS_BUILD_PROFILE === 'production' && process.env.EAS_BUILD_PLATFORM === 'ios') {
+    const accounts = !on('LYFTR_PHONE_WITHOUT_ACCOUNTS')
+    const missing = [
+      !on('EXPO_PUBLIC_PHONE') && 'EXPO_PUBLIC_PHONE=1',
+      accounts && !process.env.EXPO_PUBLIC_CLOUD_SERVER_URL && 'EXPO_PUBLIC_CLOUD_SERVER_URL',
+      accounts && !process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID && 'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID',
+      accounts && !on('EXPO_PUBLIC_APPLE_SIGN_IN') && 'EXPO_PUBLIC_APPLE_SIGN_IN=1',
+      accounts && !on('LYFTR_WITHOUT_PRO') && !process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY && 'EXPO_PUBLIC_REVENUECAT_IOS_KEY (or LYFTR_WITHOUT_PRO=1 to sell nothing)',
+    ].filter(Boolean)
+    if (missing.length) {
+      throw new Error(`An App Store build is missing: ${missing.join(', ')}. Set them in the EAS environment "production" on expo.dev.`)
+    }
+  }
+  // The APK on GitHub is updated by GitHub alone.
+  if (process.env.EAS_BUILD_PROFILE === 'preview' && on('LYFTR_UPDATES')) {
+    throw new Error('The preview build must not have LYFTR_UPDATES set: only store builds load fixes from Expo.')
+  }
   // What the app's own buttons go by (src/lib/socialSignIn.ios.ts). The entitlement and the button come
   // from one setting, so neither is ever there without the other.
   const google = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
   if (google && !google.endsWith('.apps.googleusercontent.com')) {
     throw new Error(`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID must end in .apps.googleusercontent.com (got ${google}).`)
   }
+  const testing = TEST_SWITCHES.filter((name) => process.env[name])
+  if (process.env.EAS_BUILD_PROFILE === 'production' && testing.length) {
+    throw new Error(`A production build must not have a test switch set: ${testing.join(', ')}.`)
+  }
+  // A store build holds the Apple app's public key or none. The Test Store's key makes the SDK end a
+  // release build at launch, and a secret key belongs on the server. Neither value is ever printed.
+  if (process.env.EAS_BUILD_PROFILE === 'production') {
+    if (process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY) {
+      throw new Error('A production build must not have EXPO_PUBLIC_REVENUECAT_TEST_KEY set.')
+    }
+    if (/^(test|sk)_/.test(process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '')) {
+      throw new Error('EXPO_PUBLIC_REVENUECAT_IOS_KEY holds a Test Store or a secret key. A production build takes the Apple app\'s public SDK key.')
+    }
+  }
+  // With the Apple key the Pro page sells. No build sells a Pro that is not in it.
+  if (process.env.EAS_BUILD_PROFILE && process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY) {
+    const shut = shutDoors()
+    if (shut.length) {
+      throw new Error(`A build with EXPO_PUBLIC_REVENUECAT_IOS_KEY would sell Pro without its contents: ${shut.join(', ')} still keep them out. Open those doors to every build, or leave the key out.`)
+    }
+  }
+  // The test switch opens the goal plans and all of Pro with nothing to buy: never beside a real shop.
+  if (process.env.EAS_BUILD_PROFILE && process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY && process.env.EXPO_PUBLIC_TRY_GOALS) {
+    throw new Error('A build with EXPO_PUBLIC_REVENUECAT_IOS_KEY sells Pro, and EXPO_PUBLIC_TRY_GOALS gives it away with goal plans that are not for sale. Leave one of them out.')
+  }
   const apple = process.env.EXPO_PUBLIC_APPLE_SIGN_IN === '1'
+  // A run against a test server on this computer (scripts/run-shop-test.sh) is another app to Expo Go,
+  // so that it does not share what is stored with the usual one. A build never is: EAS names a profile.
+  const devSlug = !process.env.EAS_BUILD_PROFILE && process.env.LYFTR_DEV_SLUG
   return {
     ...config,
+    // Without the project id and the owner: with them Expo Go goes by the project, not by the slug.
+    ...(devSlug && { slug: devSlug, owner: undefined, extra: { ...config.extra, eas: undefined } }),
     ios: {
       ...config.ios,
       ...(apple && { usesAppleSignIn: true }),
@@ -84,6 +175,7 @@ module.exports = ({ config }) => {
       },
     },
     version,
+    ...updatesConfig(config.extra?.eas?.projectId),
     plugins: [
       ...(config.plugins ?? []),
       ...(apple ? [] : ['./plugins/withoutAppleSignIn']),

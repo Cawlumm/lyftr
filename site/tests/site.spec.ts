@@ -7,7 +7,7 @@ const repo = (path: string) => readFileSync(resolve(import.meta.dirname, '../..'
 const WIDTHS = [320, 390, 768, 1280];
 const THEMES = ['light', 'dark'] as const;
 const DOCS = ['/getting-started/', '/self-hosting/', '/configuration/', '/faq/', '/mobile/', '/support/'];
-const PAGES = ['/', ...DOCS, '/https/', '/backups/', '/troubleshooting/', '/exercise-library/', '/privacy/', '/terms/', '/delete-account/'];
+const PAGES = ['/', ...DOCS, '/https/', '/backups/', '/troubleshooting/', '/exercise-library/', '/privacy/', '/terms/', '/delete-account/', '/help/'];
 const FIRST_SCREEN_BYTES = 450 * 1024;
 
 /** Scrolls to the foot in steps, so everything that waits to be seen has been seen. */

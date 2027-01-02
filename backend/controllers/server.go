@@ -55,6 +55,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 			"workout_summaries",
 			"program_rounds",
 			"account_restore",
+			"kept_documents",
 		} {
 			info[can] = true
 		}
@@ -69,6 +70,14 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 	}
 	if config.C.PhoneSync {
 		info["phone_sync"] = true
+	}
+	// Absent while off, as the rest: then the app sends no photo.
+	if config.C.PhonePhotos {
+		info["phone_photos"] = true
+	}
+	// Said both ways where Pro can be sold at all: an app that hears nothing keeps the last word it had.
+	if config.C.PhonesOnly {
+		info["shop_closed"] = !config.C.Shop
 	}
 	if config.C.InviteCode != "" {
 		info["invite_required"] = true

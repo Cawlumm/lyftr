@@ -11,6 +11,7 @@ import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H } from './ui/brand'
 import { scrollBleed } from './ui/ContentColumn'
 import { HIDDEN } from './ui/hidden'
 import { BackButton } from './ui/BackButton'
+import { Mascot } from './mascot'
 import { KeyboardAvoid } from './ui/KeyboardAvoid'
 import { AppText } from './ui/Typography'
 
@@ -45,7 +46,7 @@ function CornerBuddy() {
           <Image source={BRAND_IMAGES.mascotBuddy} style={{ width: BUDDY, height: BUDDY }} resizeMode="contain" />
         </Animated.View>
         <Animated.View style={[{ position: 'absolute', left: KEY_LEFT, top: KEY_TOP }, key]}>
-          <Image testID="corner-key" source={BRAND_IMAGES.mascotKey} fadeDuration={0} style={{ width: BUDDY, height: BUDDY }} resizeMode="contain" />
+          <Mascot testID="corner-key" pose="mascotKey" size={BUDDY} follow />
         </Animated.View>
       </Animated.View>
     </View>

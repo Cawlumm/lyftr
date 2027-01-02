@@ -1,4 +1,5 @@
 import '../testing/phoneSwitchOn'
+import { Linking } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { apiErrorMessage, i18n } from '@lyftr/shared'
@@ -16,6 +17,7 @@ import { finishedOf, useFinished } from './finished'
 import { ExerciseImage } from '../components/workouts/ExerciseImage'
 import { FinishScreen } from '../components/workouts/FinishScreen'
 import { HowItWorks } from '../components/onboarding/HowItWorks'
+import { NUMBERS } from '../components/onboarding/numbersFrom'
 import Settings from '../../app/(tabs)/settings/index'
 import ServerPage from '../../app/(tabs)/settings/server'
 
@@ -154,6 +156,20 @@ it('How it works is a plain page', async () => {
   await render(<HowItWorks />)
   expect(screen.getByText('How Lyftr works things out')).toBeTruthy()
   expect(screen.getByText('The plan has no weights. You choose them.')).toBeTruthy()
+})
+
+it('How it works names its sources, and each opens outside the app', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockImplementation(async () => {})
+  await render(<HowItWorks />)
+  expect(screen.getByText('Where the numbers come from')).toBeTruthy()
+  for (const { line, links } of NUMBERS) {
+    expect(screen.getByText(i18n.t(line))).toBeTruthy()
+    for (const [name, url] of links) {
+      expect(url).toMatch(/^https:/)
+      await fireEvent.press(screen.getByText(name))
+      expect(open).toHaveBeenLastCalledWith(url)
+    }
+  }
 })
 
 it('no picture is asked of the phone as if it were a server', async () => {

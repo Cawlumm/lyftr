@@ -1,9 +1,13 @@
 import { View } from 'react-native'
-import { lbsToDisplay, plateLoad, platesFor, type LiftPicture, type UserSettings } from '@lyftr/shared'
+import { lbsToDisplay, plateLoad, platesFor, type LiftPicture, type Exercise, type UserSettings } from '@lyftr/shared'
+import { FigureStill } from '../figures/ExerciseFigure'
+import { useFigure } from '../figures/useFigure'
 import { Shapes } from '../progress/Shapes'
 import { barPlates, barScale, barShapes, pictureShapes, ROW, sized, stillShapes, type Shape } from '../progress/liftLayout'
 
 export const THING = { w: 136, h: 62 } as const
+// A figure is square, and as tall as its row.
+const ROW_FIGURE = 68
 const BAR_SIZE = { box: THING.h, line: THING.h / 2, z: 0.37 }
 // The rack's own dumbbells, smaller.
 const SMALL = THING.h / ROW.tall.box
@@ -18,7 +22,9 @@ export const thingHeight = (picture: LiftPicture, scale: number, row: boolean) =
   THING.h * scale * (row && TALL.includes(picture) ? TALLER : 1)
 
 /** A lift as the thing it is done with, loaded as planned: decoration, the line beside it says it. */
-export function LiftThing({ picture, lbs, unit, settings, heaviest, scale = 1, start = false, row = start }: {
+export function LiftThing({ exercise, picture, lbs, unit, settings, heaviest, scale = 1, start = false, row = start }: {
+  /** In a plan's row: a catalogue exercise with a figure shows that, still. */
+  exercise?: Pick<Exercise, 'uid' | 'is_custom'>
   picture: LiftPicture
   /** How many times THING's size it is drawn. */
   scale?: number
@@ -33,6 +39,7 @@ export function LiftThing({ picture, lbs, unit, settings, heaviest, scale = 1, s
   /** The heaviest ever used there, which a stack is measured against. */
   heaviest: number
 }) {
+  const { figure, onFigureError } = useFigure(exercise)
   const width = THING.w * scale
   const height = thingHeight(picture, scale, row)
   const shapes = (): Shape[] => {
@@ -52,6 +59,13 @@ export function LiftThing({ picture, lbs, unit, settings, heaviest, scale = 1, s
     }
     const left = start ? Math.min(...drawn.map((s) => s.x)) : 0
     return left > 0 ? drawn.map((s) => ({ ...s, x: s.x - left })) : drawn
+  }
+  if (figure) {
+    return (
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="items-center" style={{ width, pointerEvents: 'none' }}>
+        <FigureStill name={figure} size={ROW_FIGURE} onError={onFigureError} />
+      </View>
+    )
   }
   return (
     <View

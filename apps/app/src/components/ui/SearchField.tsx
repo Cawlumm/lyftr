@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, View, type TextInputProps } from 'react-native'
+import type { ReactNode, Ref } from 'react'
+import { ActivityIndicator, Pressable, View, type TextInputInstance, type TextInputProps } from 'react-native'
 import { Search, X } from './icons'
 import { useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
@@ -14,6 +14,7 @@ interface Props extends Omit<TextInputProps, 'value' | 'onChangeText'> {
   placeholder?: string
   /** A control of the list's own at the right end of the field (its filters). */
   trailing?: ReactNode
+  ref?: Ref<TextInputInstance>
 }
 
 // What the clear button's 44 box has beyond its 18 cross, on each side: taken back, so the cross

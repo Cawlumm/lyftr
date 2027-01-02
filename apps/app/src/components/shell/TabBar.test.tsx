@@ -105,6 +105,9 @@ it('shows a running workout as a plate, everywhere but Home', async () => {
   expect(screen.queryByTestId('live-workout')).toBeNull()
   mockPath = '/nutrition'
   await view.rerender(bar('nutrition'))
+  // The round plate holds a few letters: a word that fits, not a name cut off.
+  expect(screen.getByText('Workout')).toBeTruthy()
+  expect(screen.queryByText('Push A')).toBeNull()
   await fireEvent.press(screen.getByRole('button', { name: /^Back to Push A, \d/ }))
   expect(router.navigate).toHaveBeenLastCalledWith('/workouts/active')
 })

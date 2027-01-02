@@ -9,7 +9,7 @@ jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-nativ
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
 
 const state = (more: Partial<PhoneAccountState> = {}): PhoneAccountState => ({
-  session: 'in', email: 'a@lyftr.local', deleting: false, isHydrated: true, at: null, waiting: 0, refused: 0, problem: null, ...more,
+  session: 'in', email: 'a@lyftr.local', deleting: false, isHydrated: true, at: null, waiting: 0, refused: 0, photos: 0, photosRefused: 0, photosOn: false, problem: null, ...more,
 })
 const text = (more: Partial<PhoneAccountState>) => backedUpText(i18n.t as never, state(more))
 
@@ -45,4 +45,11 @@ it('has words for every reason, in both languages', async () => {
 it('names what could not be backed up', async () => {
   await render(<BackedUpLine account={state({ at: today, refused: 2 })} />)
   expect(screen.getByText('2 entries could not be backed up. They are still on this phone.')).toBeTruthy()
+})
+
+it('tells photos apart: on their way, and the ones the account would not take', async () => {
+  await render(<BackedUpLine account={state({ at: today, waiting: 1, refused: 3, photos: 3, photosRefused: 2 })} />)
+  expect(screen.getByText('1 photo is on its way to your account.')).toBeTruthy()
+  expect(screen.getByText('1 entry could not be backed up. It is still on this phone.')).toBeTruthy()
+  expect(screen.getByText(/^2 photos of exercises could not be backed up\. Your account may have no room/)).toBeTruthy()
 })

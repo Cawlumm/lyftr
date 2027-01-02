@@ -74,7 +74,8 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   return 'queued'
 }
 
-export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
+/** `waitMs` 0: kept on the phone and uploaded behind, for a page that must not wait. */
+export async function finishWorkout(endedAt?: number, waitMs?: number): Promise<FinishResult> {
   const { session } = useWorkoutSession.getState()
   const finishedAt = endedAt ?? Date.now()
   // The larger of the two: the count on the session is from when it started.
@@ -94,6 +95,7 @@ export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
     identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
     setOutcome: useWorkoutOutcome.getState().setOutcome,
     endedAt,
+    waitMs,
   })
   useTrainingHistory.getState().noteFinished()
   if (session) {

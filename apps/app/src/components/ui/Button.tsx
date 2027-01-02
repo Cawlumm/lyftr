@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef } from 'react'
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native'
 import { semanticInk, type SemanticTone } from '@lyftr/shared'
+import { palettes } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 import type { LucideIcon } from './icons'
 import { Icon } from './Icon'
@@ -36,6 +37,8 @@ interface Props {
   accessibilityLabel?: string
   /** A ghost button on the sky, where muted text is too faint to read. */
   onSky?: boolean
+  /** The pill on a page that is dark in both themes: the light theme's dark fill is lost there. */
+  onNight?: boolean
   /** A small button at the right margin of a page: its label ends there. The look moves, the tap area stays
    *  inside the parent, where Android still delivers touches. */
   flushEnd?: boolean
@@ -80,11 +83,13 @@ export function Button({
   link,
   accessibilityLabel,
   onSky = false,
+  onNight = false,
   flushEnd = false,
   className = '',
 }: Props) {
   const { accent, isDark, colors } = useTheme()
   const v = VARIANT[variant]
+  const fill = onNight ? palettes.dark : colors
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
   const small = size === 'sm'
@@ -97,7 +102,7 @@ export function Button({
   const hit = touchTarget(44, 36, { disabled: isDisabled })
   // Kept waiting on the sky, the muted surface is lost: onboarding's quiet fill.
   const quietFill = QUIET_PILL[isDark ? 'dark' : 'light']
-  const labelColor = quiet ? colors.txSecondary : toneColor ?? (main ? colors.ctaInk : variant === 'ghost' ? colors.txSecondary : colors.txPrimary)
+  const labelColor = quiet ? colors.txSecondary : toneColor ?? (main ? fill.ctaInk : variant === 'ghost' ? colors.txSecondary : colors.txPrimary)
   const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[14px]' : pill ? 'text-[17px]' : 'text-[16px]'} ${quiet ? '' : v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
@@ -150,7 +155,7 @@ export function Button({
       // centred button with none had its text touching both edges.
       // The small pill stretches across its pressable (no items-center), so a button given flex-1
       // or a width shows that width; one that sizes to its label is the pill's width anyway.
-      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: colors.cta } : quiet ? { backgroundColor: quietFill } : undefined}
+      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: fill.cta } : quiet ? { backgroundColor: quietFill } : undefined}
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`

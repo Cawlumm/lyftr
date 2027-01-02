@@ -182,6 +182,19 @@ func TestDeleteAccountWrongConfirmationDeletesNothing(t *testing.T) {
 	}
 }
 
+func TestDeleteAccountDryRunOnlyShows(t *testing.T) {
+	setupDeleteDB(t, "open")
+	uid := seedFullAccount(t, "a@x.com")
+	// The address on stdin would confirm it.
+	code, out, errOut := runDelete(t, "a@x.com\n", "--dry-run", "a@x.com")
+	if code != 0 || !strings.Contains(out, "This deletes a@x.com") || !strings.Contains(out, nothingDeleted) || strings.Contains(out, "to confirm") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	if userCount(t) != 1 || dataOf(t, uid).Workouts != 1 {
+		t.Error("something was deleted")
+	}
+}
+
 func TestDeleteAccountUnknownAddress(t *testing.T) {
 	setupDeleteDB(t, "open")
 	seedFullAccount(t, "a@x.com")
@@ -195,7 +208,7 @@ func TestDeleteAccountUnknownAddress(t *testing.T) {
 }
 
 func TestDeleteAccountUsage(t *testing.T) {
-	for _, args := range [][]string{nil, {"a@x.com", "b@x.com"}, {"--yes"}, {"  "}} {
+	for _, args := range [][]string{nil, {"a@x.com", "b@x.com"}, {"--yes"}, {"--dry-run"}, {"a@x.com", "--dry-run"}, {"  "}} {
 		origErr := os.Stderr
 		r, w, _ := os.Pipe()
 		os.Stderr = w
@@ -254,5 +267,30 @@ func TestDeleteAccountWarnsOnLastAccount(t *testing.T) {
 	prompt := strings.Index(out, "to confirm:")
 	if warn < 0 || prompt < 0 || warn > prompt {
 		t.Errorf("warning should precede the prompt: %q", out)
+	}
+}
+
+// With a variable that came out empty, or a wrong path, every address would be nobody's.
+func TestCommandsNeverMakeADatabase(t *testing.T) {
+	setupDeleteDB(t, "open")
+	seedFullAccount(t, "ann@example.com")
+	code, out, _ := runDelete(t, "", "--dry-run", "ann@example.com")
+	if want := "Database: " + os.Getenv("DB_PATH") + " (SQLite)\n"; code != 0 || !strings.HasPrefix(out, want) {
+		t.Fatalf("%d %q, want it to begin with %q", code, out, want)
+	}
+	for _, args := range [][]string{{"delete-account", "ann@example.com"}, {"export", "--email", "ann@example.com"}} {
+		t.Setenv("FIRESTORE_PROJECT", "")
+		if code := dispatchSubcommand(append([]string{"lyftr-api"}, args...)); code != 2 {
+			t.Error("an empty FIRESTORE_PROJECT", args, code)
+		}
+		os.Unsetenv("FIRESTORE_PROJECT")
+		none := filepath.Join(t.TempDir(), "none.db")
+		t.Setenv("DB_PATH", none)
+		if code := dispatchSubcommand(append([]string{"lyftr-api"}, args...)); code != 1 {
+			t.Error("no database", args, code)
+		}
+		if _, err := os.Stat(none); err == nil {
+			t.Error("a database was made", args)
+		}
 	}
 }

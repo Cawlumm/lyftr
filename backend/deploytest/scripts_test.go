@@ -438,6 +438,31 @@ func TestDeploySetsTheDailyLimits(t *testing.T) {
 	}
 }
 
+// Photos are off until somebody says so, and a word that cannot be read deploys nothing.
+func TestDeployTurnsPhotosOnOnlyWhereItSaysSo(t *testing.T) {
+	needs(t, "bash", "jq")
+	for _, c := range []struct {
+		env, want []string
+		deploys   bool
+	}{
+		{nil, nil, true},
+		{[]string{"PHOTOS=0", "PHOTO_UPLOAD_DAILY_LIMIT=9"}, nil, true},
+		{[]string{"PHOTOS=1"}, []string{"|PHONE_PHOTOS=true|", "|PHOTO_UPLOAD_DAILY_LIMIT=60 "}, true},
+		{[]string{"PHOTOS=true", "PHOTO_UPLOAD_DAILY_LIMIT=9"}, []string{"|PHOTO_UPLOAD_DAILY_LIMIT=9 "}, true},
+		{[]string{"PHOTOS=yes"}, nil, false},
+	} {
+		asked, printed := deployed(t, ownVersion, append(c.env, "INVITE_CODE="+code)...)
+		if strings.Contains(asked, "gcloud run deploy") != c.deploys || (c.want == nil && strings.Contains(asked, "PHOTO")) {
+			t.Error(c.env, asked, printed)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(asked, w) {
+				t.Error(w, "not in", asked, printed)
+			}
+		}
+	}
+}
+
 // Open to anybody and nothing to agree to is not a thing to get by leaving two settings out.
 func TestDeployAsksForTermsWhereAnybodyMayRegister(t *testing.T) {
 	needs(t, "bash", "jq")
@@ -518,5 +543,81 @@ func TestCheckSaysAnOpenServerAnybodyMayJoinIsWrong(t *testing.T) {
 		if said := strings.Contains(printed, "WRONG: phones-"); said != (c.wrong != "") || !strings.Contains(printed, c.wrong) || strings.Contains(printed, code) {
 			t.Error(c.name, printed)
 		}
+	}
+}
+
+// Pro is sold only where it was said, and one switch turns it off again.
+func TestDeployCarriesTheShop(t *testing.T) {
+	needs(t, "bash", "jq")
+	const project, key = "proj_abc123", "REVENUECAT_SECRET_KEY=phones-revenuecat-key:latest"
+	all := []string{"SHOP=1", "ROUTINE_LIMIT_FROM=2030-01-31", "REVENUECAT_PROJECT_ID=" + project}
+	for _, c := range []struct {
+		name      string
+		env       []string
+		want, not []string
+		says      string
+	}{
+		{"nothing said", nil, nil, []string{"SHOP", "ROUTINE_LIMIT_FROM", "REVENUECAT"}, ""},
+		{"all of it", all, []string{"|SHOP=true|", "|ROUTINE_LIMIT_FROM=2030-01-31|", "|REVENUECAT_PROJECT_ID=" + project, key}, nil, ""},
+		{"a moment", []string{"SHOP=true", "ROUTINE_LIMIT_FROM=2030-01-31T08:00:00+02:00"}, []string{"|ROUTINE_LIMIT_FROM=2030-01-31T08:00:00+02:00"}, []string{"REVENUECAT"}, "WARNING: SHOP without REVENUECAT_PROJECT_ID"},
+		{"other free limits", []string{"SHOP=1", "FREE_SCANS_A_DAY=5", "FREE_CHART_MONTHS=none", "FREE_MUSCLE_MAP=month"}, []string{"|FREE_SCANS_A_DAY=5", "|FREE_CHART_MONTHS=none", "|FREE_MUSCLE_MAP=month"}, []string{"FREE_PROGRAMS"}, ""},
+		{"limits without the shop", []string{"SHOP=0", "FREE_SCANS_A_DAY=5"}, nil, []string{"FREE_"}, "FREE_SCANS_A_DAY is left out"},
+		// Accounts that are deleted later still have a customer there.
+		{"switched off by the one switch", append(all[1:], "SHOP=0"), []string{"|REVENUECAT_PROJECT_ID=" + project, key}, []string{"SHOP=", "ROUTINE_LIMIT_FROM"}, "ROUTINE_LIMIT_FROM is left out"},
+	} {
+		asked, printed := deployed(t, ownVersion, append(c.env, "INVITE_CODE="+code)...)
+		if !strings.Contains(asked, "gcloud run deploy") || !strings.Contains(printed, c.says) || strings.Contains(printed, project) {
+			t.Error(c.name, asked, printed)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(asked, w) {
+				t.Error(c.name, "asked without", w, asked)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(asked, n) {
+				t.Error(c.name, "asked with", n, asked)
+			}
+		}
+	}
+	for _, bad := range [][]string{{"SHOP=yes please"}, {"SHOP=1", "ROUTINE_LIMIT_FROM=31.01.2030"}, {"SHOP=1", "ROUTINE_LIMIT_FROM=2030-01-31|REALLY_OPEN=1"},
+		{"SHOP=1", "FREE_PROGRAMS=0"}, {"SHOP=1", "FREE_PROGRAMS=3|REALLY_OPEN=1"}, {"SHOP=1", "FREE_MUSCLE_MAP=3"}} {
+		if asked, printed := deployed(t, ownVersion, append(bad, "INVITE_CODE="+code)...); asked != "" || !strings.Contains(printed, "PHONES_") {
+			t.Error(bad, asked, printed)
+		}
+	}
+}
+
+// The scripts make the place for a key and never ask for the key or see it.
+func TestSetupMakesTheEmptySecrets(t *testing.T) {
+	needs(t, "bash", "jq")
+	for step, name := range map[string]string{"mail": "phones-smtp-password", "shop": "phones-revenuecat-key"} {
+		fakes := map[string]string{"gcloud": `case "$*" in "secrets describe"*) exit 1 ;; *) echo "gcloud $*" >>"$DONE" ;; esac
+`}
+		did, printed, err := setup(t, fakes, step)
+		if err != nil || !strings.Contains(did, "gcloud secrets create "+name+" ") || strings.Contains(did, "versions add") || strings.Contains(did, "data-file") ||
+			!strings.Contains(did, "add-iam-policy-binding "+name+" --project=the-project --member=serviceAccount:phones-run@the-project.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor") {
+			t.Error(step, err, did, printed)
+		}
+	}
+}
+
+// The payment company's key is typed into Google's secrets by a person; the workflow does not know it.
+func TestWorkflowNamesTheShopAndNotItsKey(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root, ".github/workflows/deploy-phones.yml"))
+	if err != nil {
+		t.Skip("NOT TESTED: no workflow beside the backend")
+	}
+	for _, line := range []string{"SHOP: ${{ vars.PHONES_SHOP }}", "ROUTINE_LIMIT_FROM: ${{ vars.PHONES_ROUTINE_LIMIT_FROM }}",
+		"FREE_PROGRAMS: ${{ vars.PHONES_FREE_PROGRAMS }}", "FREE_EXERCISES: ${{ vars.PHONES_FREE_EXERCISES }}", "FREE_SCANS_A_DAY: ${{ vars.PHONES_FREE_SCANS_A_DAY }}",
+		"FREE_CHART_MONTHS: ${{ vars.PHONES_FREE_CHART_MONTHS }}", "FREE_SUGGESTIONS: ${{ vars.PHONES_FREE_SUGGESTIONS }}",
+		"FREE_CHANGED_WEEKS: ${{ vars.PHONES_FREE_CHANGED_WEEKS }}", "FREE_MUSCLE_MAP: ${{ vars.PHONES_FREE_MUSCLE_MAP }}",
+		"REVENUECAT_PROJECT_ID: ${{ secrets.PHONES_REVENUECAT_PROJECT_ID }}"} {
+		if !strings.Contains(string(b), " "+line+"\n") {
+			t.Error("no line", line)
+		}
+	}
+	if strings.Contains(string(b), "REVENUECAT_SECRET_KEY") {
+		t.Error("the workflow names the key")
 	}
 }

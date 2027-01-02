@@ -23,6 +23,8 @@ type Stores struct {
 	Export        *ExportStore
 	Restore       *RestoreStore
 	Sync          *SyncStore
+	PhonePhotos   *PhonePhotoStore
+	Kept          *KeptStore
 	Reset         *ResetStore
 	Accounts      *AccountStore
 	// Thumbs is wired by main (it needs the data directory and oedb origin); nil in tests that do not use it.
@@ -52,6 +54,8 @@ func New(db *sql.DB) *Stores {
 		Export:        NewExportStore(db),
 		Restore:       &RestoreStore{db: db, catalogueLoading: ex.FirstSyncRunning},
 		Sync:          NewSyncStore(db),
+		PhonePhotos:   NewPhonePhotoStore(db),
+		Kept:          NewKeptStore(db),
 		Reset:         reset,
 		Accounts:      &AccountStore{db: db, users: us, fresh: refresh, reset: reset},
 		db:            db,

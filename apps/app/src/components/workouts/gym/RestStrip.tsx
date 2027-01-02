@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } 
 import { fmtClock, useTranslation } from '@lyftr/shared'
 import { useWorkoutSession } from '../../../lib/lyftr'
 import { useRestTimer } from '../../../hooks/useRestTimer'
+import { RestBuddy } from './RestBuddy'
 import { WEB_BUTTON } from '../../ui/interaction'
 import { useTheme } from '../../../theme/useTheme'
 import { semanticInk } from '../../../theme/theme'
@@ -22,9 +23,11 @@ export interface Then { text: string; label: string }
 
 // The running rest, "Rest is over", or the quiet line. Its own leaf: the once-a-second tick
 // re-renders these few lines and nothing else.
-export function RestStrip({ next, small, off, onLength, then, upNext, overWords, announce }: {
+export function RestStrip({ next, small, big, off, onLength, then, upNext, overWords, announce }: {
   next: number
   small: boolean
+  /** The clock is the page's one number: larger, and what cuts the rest short is the page's own button. */
+  big?: boolean
   /** This exercise has no rest; the line still says so, or it could not be given one. */
   off?: boolean
   /** While no rest runs, the line is the way to this exercise's rest. */
@@ -81,7 +84,7 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
           <View className={`flex-row items-center ${spread ? 'justify-between' : ''}`}>
             {/* The clock stands in the middle of the page, over the main button: both ends take the same.
                 The narrowest phones have no room for that: at large text Skip ran into +15. */}
-            {spread ? null : <View className="flex-1" />}
+            {spread ? null : <View className="flex-1">{upNext ? null : <RestBuddy left={left} />}</View>}
             {button(t('workouts.rest.shorten'), '−15', () => adjustRest(-15), ink.quiet)}
             <Pressable
               onPress={paused ? resumeRest : pauseRest}
@@ -90,17 +93,22 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
               accessibilityValue={{ text: fmtClock(left) }}
               className={`min-h-[44px] items-center justify-center active:opacity-60 ${spread ? 'min-w-[96px]' : 'min-w-[122px]'}`}
             >
-              <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small || upNext ? 36 : 46, color: !paused && left <= 10 ? semanticInk[isDark ? 'dark' : 'light'].warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
+              <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: big ? 80 : small || upNext ? 36 : 42, color: !paused && left <= 10 ? semanticInk[isDark ? 'dark' : 'light'].warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
                 {fmtClock(left)}
               </Text>
             </Pressable>
             {button(t('workouts.rest.extend'), '+15', () => adjustRest(15), ink.quiet)}
-            <View testID="gym-rest-skip" className={`flex-row justify-end ${spread ? 'shrink-0' : 'flex-1'}`}>{button(skip, skip, clearRest, accent, true)}</View>
+            {big ? (spread ? null : <View className="flex-1" />) : <View testID="gym-rest-skip" className={`flex-row justify-end ${spread ? 'shrink-0' : 'flex-1'}`}>{button(skip, skip, clearRest, accent, true)}</View>}
           </View>
-          {upNext ? <Text testID="gym-rest-next" numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-center font-sans-semibold text-sm" style={{ color: ink.quiet }}>{upNext}</Text> : null}
+          {/* A countdown alone does not say what it counts. */}
+          <View className="flex-row justify-center gap-2">
+            <Text maxFontSizeMultiplier={1.4} className="font-sans-bold text-sm" style={{ color: ink.quiet }}>{t('gym.plate.resting')}</Text>
+            {upNext ? <Text testID="gym-rest-next" numberOfLines={1} maxFontSizeMultiplier={1.4} className="shrink font-sans-semibold text-sm" style={{ color: ink.quiet }}>{upNext}</Text> : null}
+          </View>
         </>
       ) : done ? (
         <View testID="gym-rest-over" className="items-center">
+          {spread ? null : <RestBuddy left={0} done />}
           <Text maxFontSizeMultiplier={1.2} className={`text-center font-display ${narrow ? 'text-xl' : 'text-2xl'}`} style={{ color: ink.text }}>{t('gym.plate.restOver')}</Text>
           {overWords ? <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet }}>{overWords}</Text> : null}
         </View>

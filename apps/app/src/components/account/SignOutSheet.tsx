@@ -5,6 +5,7 @@ import { useAsyncAction, useTranslation } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { leavePhone, useStillSaving, useWorkoutRunning } from '../../lib/leavePhone'
 import { phoneAccount } from '../../lib/phoneAccount'
+import { PurchaseStillOpen } from '../pro/BillingNotes'
 import { Alert, AppText, Sheet, SheetButton, SheetHead } from '../ui'
 
 const ASK_AGAIN_MS = 4_000
@@ -14,7 +15,7 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
   const { t } = useTranslation()
   const titleId = useId()
   const messageId = useId()
-  const { session, waiting, refused, problem, deleting } = phoneAccount!.use()
+  const { session, waiting, refused, photos, photosOn, problem, deleting } = phoneAccount!.use()
   const saving = useStillSaving()
   const running = useWorkoutRunning()
   const unsent = waiting + refused + saving
@@ -24,6 +25,9 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
   const ended = session === 'ended'
   // Asking again changes nothing about these: a file is the only other copy.
   const stuck = problem === 'lapsed' || problem === 'full' || problem === 'clock' || (refused > 0 && !waiting && !saving)
+  // A file holds no photos, so it is no way out when nothing else waits.
+  const onlyPhotos = stuck && photos > 0 && photos === unsent
+  const photoText = photos ? t('account.signOut.photos', { count: photos }) : ''
   const [backingUp, setBackingUp] = useState(false)
   // What is done once the sheet has gone: leaving changes the screen under it.
   const then = useRef<(() => void) | null>(null)
@@ -49,7 +53,8 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
     : unread ? t('account.signOut.unreadText')
     : backingUp ? t('account.signOut.waitingNow')
       : !unsent ? t(deleting || ended ? 'account.maybeGone.clearText' : 'account.signOut.text')
-        : t(stuck ? 'account.signOut.stuckText' : 'account.signOut.waitingText')
+        : onlyPhotos ? photoText : t(stuck ? 'account.signOut.stuckText' : 'account.signOut.waitingText')
+  const aboutPhotos = !(stuck || unread || ended) || message === photoText ? '' : photoText || (photosOn && ended ? t('settings.phone.noPhotos') : '')
   return (
     <Sheet
       open={open}
@@ -65,7 +70,9 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
         <View nativeID={messageId} className="mb-5" accessibilityLiveRegion="polite">
           {running ? <AppText variant="bodySemibold" className="mb-1">{t('account.signOut.workout')}</AppText> : null}
           {unsent ? <AppText variant="bodySemibold" className="mb-1">{t('account.signOut.waiting', { count: unsent })}</AppText> : null}
+          <PurchaseStillOpen asked={open} />
           <AppText variant="body" color="secondary">{message}</AppText>
+          {aboutPhotos ? <AppText variant="body" color="secondary" className="mt-2">{aboutPhotos}</AppText> : null}
         </View>
         {save.error ? <Alert variant="error" size="compact" className="mb-4">{save.error}</Alert> : null}
         <View className="gap-1.5">
@@ -73,6 +80,7 @@ export function SignOutSheet({ open, onClose }: { open: boolean; onClose: () => 
             : unread ? <SheetButton variant="primary" label={t('settings.phone.save')} disabled={save.busy} onPress={() => { void save.run() }} />
             : !unsent ? <SheetButton variant="primary" label={t('account.signOut.title')} onPress={leave} />
               : session !== 'in' ? <SheetButton variant="primary" label={t('account.signIn.again')} onPress={() => close(() => router.push('/settings/account/sign-in'))} />
+                : onlyPhotos ? null
                 : stuck ? <SheetButton variant="primary" label={t('settings.phone.save')} disabled={save.busy} onPress={() => { void save.run() }} />
                   : backingUp ? null
                     : <SheetButton variant="primary" label={t('account.signOut.backUp')} onPress={() => { setBackingUp(true); void phoneAccount!.now() }} />}

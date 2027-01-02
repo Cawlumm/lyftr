@@ -15,6 +15,7 @@ import (
 	fs "cloud.google.com/go/firestore"
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonephotos"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"google.golang.org/api/option"
 	"google.golang.org/grpc"
@@ -59,6 +60,13 @@ func TestADeletionThatStoppedHalfwayIsFinished(t *testing.T) {
 	if _, _, err := s.Append(ctx, u.ID, "p", body("x")); err != nil {
 		t.Fatal(err)
 	}
+	// More full photos than one step deletes.
+	p := Photos{d}
+	for n := range 25 {
+		if _, err := p.Put(ctx, u.ID, phonephotos.Photo{ID: fmt.Sprintf("%032x", n), Full: make([]byte, phonephotos.MaxStored), Thumb: []byte("t")}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := d.person(u.ID).Set(ctx, person{Gone: true}); err != nil { // the first step, and no more
 		t.Fatal(err)
 	}
@@ -68,8 +76,16 @@ func TestADeletionThatStoppedHalfwayIsFinished(t *testing.T) {
 	if _, _, err := s.Append(ctx, u.ID, "q", body("y")); !errors.Is(err, phonesync.ErrNobody) {
 		t.Fatal(err)
 	}
+	if _, err := p.Put(ctx, u.ID, phonephotos.Photo{ID: fmt.Sprintf("%032x", 99), Full: []byte("f"), Thumb: []byte("t")}); !errors.Is(err, phonephotos.ErrNobody) {
+		t.Fatal(err)
+	}
 	if err := d.FinishDeletes(ctx); err != nil {
 		t.Fatal(err)
+	}
+	for _, c := range []*fs.CollectionRef{d.photos(u.ID), d.photoFiles(u.ID)} {
+		if left, err := c.Documents(ctx).GetAll(); err != nil || len(left) != 0 {
+			t.Fatal("its photos are still there:", c.ID, len(left), err)
+		}
 	}
 	if _, err := d.person(u.ID).Get(ctx); !missing(err) {
 		t.Fatal("the account is still there:", err)

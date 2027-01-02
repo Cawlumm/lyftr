@@ -15,3 +15,6 @@ export function useOnReceived(read: () => unknown) {
     read()
   }, [count, read])
 }
+
+/** For what keeps itself in step whatever page is up. */
+export const onReceived = (tell: () => void) => useCount.subscribe(tell)

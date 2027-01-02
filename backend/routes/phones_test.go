@@ -19,7 +19,7 @@ func newPhonesAPI(t *testing.T) *api {
 	config.C.Mail, config.C.MailDailyLimit = mail.Config{Host: "mail.invalid", Port: "587", From: "a@example.com", Security: mail.StartTLS}, 200
 	st := stores.New(db.DB)
 	a.r = gin.New()
-	Setup(a.r, controllers.NewPhones(st.Accounts, st.Sync))
+	Setup(a.r, controllers.NewPhones(st.Accounts, st.Sync, st.PhonePhotos))
 	return a
 }
 
@@ -30,8 +30,9 @@ func TestAServerForPhonesOnlyHasTheseRoutes(t *testing.T) {
 		"GET /health", "GET /api/v1/info",
 		"POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/refresh", "POST /api/v1/auth/logout",
 		"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
-		"PUT /api/v1/me/password", "PUT /api/v1/me/email", "DELETE /api/v1/me", "DELETE /api/v1/me/sessions", "GET /api/v1/me/sign-in",
+		"PUT /api/v1/me/password", "PUT /api/v1/me/email", "DELETE /api/v1/me", "DELETE /api/v1/me/sessions", "GET /api/v1/me/sign-in", "GET /api/v1/me/grant",
 		"POST /api/v1/sync", "GET /api/v1/export",
+		"GET /api/v1/phone-photos", "GET /api/v1/phone-photos/:id", "DELETE /api/v1/phone-photos/:id",
 	} {
 		want[r] = true
 	}

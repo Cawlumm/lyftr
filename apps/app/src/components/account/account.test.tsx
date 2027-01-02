@@ -58,7 +58,7 @@ const { SignIn, CreateAccount, ForgotPassword, Account, SetPassword } = require(
 const ChangeAccountEmail = require('../../../app/(tabs)/settings/account/change-email').default as () => React.JSX.Element
 const ChangeAccountPassword = require('../../../app/(tabs)/settings/account/change-password').default as () => React.JSX.Element
 
-const NONE = { session: 'none', email: null, deleting: false, isHydrated: true, at: null, waiting: 0, refused: 0, problem: null }
+const NONE = { session: 'none', email: null, deleting: false, isHydrated: true, at: null, waiting: 0, refused: 0, photos: 0, photosRefused: 0, photosOn: false, problem: null }
 const account = (more: object = {}) => phoneAccount!.use.setState({ ...NONE, ...more } as never)
 const refusal = (status: number, code: string) => Object.assign(new Error(code), { isAxiosError: true, response: { status, data: { error: code, code } } })
 const other = () => Object.assign(new Error('other'), { name: 'OtherAccountError' })
@@ -467,6 +467,26 @@ describe('the account page', () => {
     await press('Save a copy')
     expect(mockSaveFile).toHaveBeenCalledTimes(1)
     expect(mockErase).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['only a photo is left', { session: 'in', refused: 1, photos: 1, photosRefused: 1 }, false],
+    ['other changes are left too', { session: 'in', refused: 2, photos: 1, photosRefused: 1 }, true],
+    ['the session ended', { session: 'ended', waiting: 1, photos: 1 }, true],
+  ])('sign out says that a photo is lost when %s, and offers a file only for what it holds', async (_why, state, file) => {
+    account({ email: 'a@lyftr.local', photosOn: true, ...state })
+    await render(<Account />)
+    await press(/^Sign out/)
+    expect(screen.getAllByText(i18n.t('account.signOut.photos', { count: 1 }))).toHaveLength(1)
+    expect(!!screen.queryByRole('button', { name: 'Save a copy' })).toBe(file)
+    expect(screen.getByRole('button', { name: 'Sign out anyway' })).toBeTruthy()
+  })
+
+  it('a photo the account would not take can be sent again', async () => {
+    account({ session: 'in', email: 'a@lyftr.local', refused: 1, photos: 1, photosRefused: 1, photosOn: true })
+    await render(<Account />)
+    await press('Back up now')
+    expect(mockAccount.now).toHaveBeenCalled()
   })
 
   it('promises nothing and warns while the sign-in could not be read', async () => {

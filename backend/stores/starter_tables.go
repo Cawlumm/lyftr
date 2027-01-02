@@ -6,7 +6,7 @@ import (
 )
 
 // starter_plans.json holds what the builder chooses from: exercises, slots, days, splits, schemes and
-// names. packages/shared/src/phone/starterPlans.json is a copy of it for the app; a test there fails
+// names. packages/shared/src/utils/starterPlans.json is a copy of it for the app; a test there fails
 // when the two differ.
 //
 //go:embed starter_plans.json
