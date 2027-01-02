@@ -25,8 +25,8 @@ describe('shared helper copy in es', () => {
 
   it('weight errors keep the number and the unit', () => {
     expect(weightError(0, 'lbs')).toBe('Ingresa un peso válido')
-    expect(weightError(3000, 'lbs')).toBe('El peso debe ser menor de 2000 lb')
-    expect(weightError(1000, 'kg')).toBe('El peso debe ser menor de 907 kg')
+    expect(weightError(3000, 'lbs')).toBe('El peso debe ser menor que 2000 lb')
+    expect(weightError(1000, 'kg')).toBe('El peso debe ser menor que 907 kg')
   })
 
   it('a target with no weight says so in es, a loaded one keeps its unit', () => {
