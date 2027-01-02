@@ -62,7 +62,8 @@
         "needsOk": "Lyftr needs your permission for this.",
         "blockedTitle": "Notifications are off for Lyftr",
         "blockedText": "Turn them on in your phone's Settings to feel the end of a rest.",
-        "late": "Android may deliver it late."
+        "late": "Android may deliver it late.",
+        "exactText": "To get it on time, allow \"Alarms & reminders\" for Lyftr in your phone's settings."
       },
       "restTimer": {
         "label": "Rest timer",
@@ -3203,6 +3204,20 @@
     "sledPush": "Clear the way in front of the sled. Hold the posts, lean forward and keep your back flat.\nPush the sled with short, strong steps.\nStart light. Wear shoes that do not slip."
   },
   "pro": {
+    "there": {
+      "apple": "You subscribed on an iPhone. Change or cancel it there: Settings, your name, Subscriptions.",
+      "google": "You subscribed in Google Play. Change or cancel it there."
+    },
+    "google": {
+      "nothing": "No purchase on this Google account.",
+      "waiting": "Waiting for your payment to go through. Pro starts then.",
+      "againText": "A purchase is still waiting for its payment. If both go through, you pay for both.",
+      "deleteBilled": "Deleting your account does not stop the payments to Google. Cancel the subscription first.",
+      "deleteNeutral": "If you subscribed in Google Play or with Apple, cancel it there.",
+      "trial": {
+        "then": "Then {{price}}, from {{date}}. Cancel in Google Play a day before and you pay nothing."
+      }
+    },
     "name": "Lyftr Pro",
     "headline": "Go further\nwith Pro",
     "yearly": "{{price}} a year",

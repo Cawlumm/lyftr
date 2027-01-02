@@ -1,4 +1,5 @@
-import { Platform } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { AppState, Platform } from 'react-native'
 import { createRestAlertStore, restAlertOfferDue, type AlertPermission } from '@lyftr/shared'
 import { WorkoutActivity } from '../../modules/workout-activity'
 import { readPermission, useNotificationPermission } from './notificationPermission'
@@ -52,6 +53,19 @@ export const restAlertPhone = {
     }
     return module.askAlertPermission().catch(() => false)
   },
+}
+
+/** Whether the alert comes at the very moment (notifications.types.ts), read again on coming back. */
+export function useExactAlert(): { exact: boolean | null; ask: () => void } {
+  const [exact, setExact] = useState<boolean | null>(null)
+  const read = useCallback(() => { phoneNotifications.exact().then(setExact, () => {}) }, [])
+  useEffect(() => {
+    if (!android()) return
+    read()
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') read() })
+    return () => sub.remove()
+  }, [read])
+  return { exact, ask: () => { phoneNotifications.askExact().then(read, () => {}) } }
 }
 
 /** Whether the offer is due at this place, as the phone stands now. */

@@ -22,6 +22,10 @@ export interface PhoneNotifications {
   permission: () => Promise<AlertPermission>
   /** The phone's question, shown only while it has not been answered. True when the answer is yes. */
   ask: (channel: Channel) => Promise<boolean>
+  /** Whether one arrives at its very moment. Null: this build cannot ask for that, or it is no Android phone. */
+  exact: () => Promise<boolean | null>
+  /** Opens the phone's own page for it. Done when the person comes back. */
+  askExact: () => Promise<void>
   schedule: (notification: PhoneNotification) => Promise<void>
   cancel: (id: string) => Promise<void>
   /** Takes a delivered one off the screen. */

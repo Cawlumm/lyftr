@@ -1,3 +1,5 @@
+import { execFileSync } from 'child_process'
+import { join } from 'path'
 import { codeOf, offenders, sourcesIn } from '../testing/sourceScan'
 
 // The try page and the pretend store are for development. A release build has neither: each is
@@ -82,8 +84,12 @@ it('reads the store keys in one place, the test one only behind __DEV__', () => 
 
 it('knows the store library in one place, and loads it only with a key', () => {
   expect(offenders([/from\s+['"]react-native-purchases['"]/, /require\(['"]react-native-purchases['"]\)/])).toEqual(['src/shop/revenuecat.ts'])
-  expect(offenders([/from\s+['"][^'"]*\/revenuecat['"]/])).toEqual([])
-  expect(codeOf('src/shop/index.ts')).toMatch(/key\s*\?\s*\([^\n]*require\('\.\/revenuecat'\)/)
+  // store.ts is the door to it, and nothing asks for that door without a key.
+  expect(offenders([/from\s+['"][^'"]*\/revenuecat['"]/])).toEqual(['src/shop/store.ts'])
+  expect(offenders([/from\s+['"][^'"]*\/shop\/store['"]/])).toEqual([])
+  expect(offenders([/from\s+['"]\.\/store['"]/], new Set(), ['src/shop'])).toEqual([])
+  expect(offenders([/require\(['"]\.\/store['"]\)/])).toEqual(['src/shop/index.ts'])
+  expect(codeOf('src/shop/index.ts')).toMatch(/key\s*\?\s*\([^\n]*require\('\.\/store'\)/)
   expect(codeOf('package.json')).not.toContain('react-native-purchases-ui')
 })
 
@@ -93,12 +99,37 @@ it('tells the store the shop_id and nothing else about anybody', () => {
   expect(offenders([/Purchases\.(setAttributes|setEmail|setPhoneNumber|setDisplayName|setPushToken|collectDeviceIdentifiers|enableAdServicesAttributionTokenCollection|set\w+ID)\b/])).toEqual([])
 })
 
-it('links the store library into no Android build, and bundles none there or on the web', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const native = require('../../react-native.config.js') as { dependencies: Record<string, { platforms: Record<string, unknown> }> }
-  expect(native.dependencies['react-native-purchases'].platforms).toEqual({ android: null })
-  for (const file of ['src/shop/revenuecat.android.ts', 'src/shop/revenuecat.web.ts']) {
-    expect(codeOf(file).trim()).toBe("export { revenueCat } from './noStore'")
-  }
-  expect(codeOf('src/shop/noStore.ts')).not.toContain('import')
+// Two kinds of Android build, told apart when they are made: Google Play's and the APK on GitHub.
+describe('the two Android builds', () => {
+  const appDir = join(__dirname, '..', '..')
+  // What Gradle is given, by the same command it runs.
+  const linked = (play: string) => Object.keys((JSON.parse(execFileSync('node', [require.resolve('expo-modules-autolinking/bin/expo-modules-autolinking.js'), 'react-native-config', '--platform', 'android', '--json'],
+    { cwd: appDir, env: { ...process.env, EXPO_PUBLIC_PLAY_STORE: play }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { dependencies: object }).dependencies)
+  const eas = JSON.parse(codeOf('eas.json')) as { build: Record<string, { env?: Record<string, string>; extends?: string; android?: { buildType?: string } }> }
+
+  it('link Google\'s billing library for Google Play alone', () => {
+    const github = linked('')
+    // The rest is there: an empty answer would prove nothing.
+    expect(github).toContain('react-native-screens')
+    expect(github).not.toContain('react-native-purchases')
+    expect(linked('1').filter((name) => !github.includes(name))).toEqual(['react-native-purchases'])
+  }, 60_000)
+
+  it('take the JavaScript half by the same setting, and the web takes none', () => {
+    expect(codeOf('src/shop/store.android.ts')).toMatch(/process\.env\.EXPO_PUBLIC_PLAY_STORE === '1'\s*\?\s*\(require\('\.\/revenuecat'\)/)
+    expect(codeOf('src/shop/store.web.ts').trim()).toBe("export { revenueCat } from './noStore'")
+    expect(codeOf('src/shop/noStore.ts')).not.toContain('import')
+    expect(offenders([/['"]\.\/revenuecat['"]/])).toEqual(['src/shop/store.android.ts', 'src/shop/store.ts'])
+  })
+
+  it('are two profiles: the setting is in one of them', () => {
+    expect(Object.entries(eas.build).filter(([, p]) => p.env?.EXPO_PUBLIC_PLAY_STORE).map(([name]) => name)).toEqual(['play'])
+    expect(eas.build.play).toMatchObject({ extends: 'production', android: { buildType: 'app-bundle' } })
+    expect(eas.build.preview.android).toEqual({ buildType: 'apk' })
+  })
+
+  it('are looked at once they are made: the APK must not ask for billing, the bundle must', () => {
+    expect(codeOf('../../.github/workflows/eas-build.yml')).toMatch(/if echo "\$PERMISSIONS" \| grep -qF com\.android\.vending\.BILLING; then/)
+    expect(codeOf('../../.github/workflows/play-submit.yml')).toMatch(/grep -aqF com\.android\.vending\.BILLING/)
+  })
 })

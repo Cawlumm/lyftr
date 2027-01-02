@@ -18,6 +18,12 @@
       "autoIncrement": true,
       "env": {
         "LYFTR_UPDATES": "1"
+      }
+    },
+    "play": {
+      "extends": "production",
+      "env": {
+        "EXPO_PUBLIC_PLAY_STORE": "1"
       },
       "android": {
         "buildType": "app-bundle"
@@ -34,7 +40,7 @@
     }
   },
   "submit": {
-    "production": {
+    "play": {
       "android": {
         "track": "internal",
         "releaseStatus": "draft"

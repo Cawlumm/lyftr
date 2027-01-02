@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -60,4 +61,30 @@ it('warns at sign-out of a purchase still open', async () => {
   mockOpen = [{ state: 'waiting' }]
   await render(<PurchaseStillOpen asked />)
   await waitFor(() => expect(screen.getByText(OPEN)).toBeTruthy())
+})
+
+describe('by the store that is paid', () => {
+  const os = Platform.OS
+  afterEach(() => { Platform.OS = os })
+  const GOOGLE = 'Deleting your account does not stop the payments to Google. Cancel the subscription first.'
+  const YEAR = { status: 'on', plan: 'yearly', until: '2027-01-01' }
+
+  it.each([
+    ['android', undefined, GOOGLE, true], ['android', 'google', GOOGLE, true], ['android', 'apple', BILLED, false],
+    ['ios', 'apple', BILLED, true], ['ios', 'google', GOOGLE, true],
+  ] as const)('on %s, held by %s', async (phone, store, text, button) => {
+    Platform.OS = phone
+    mockRecord = { ...YEAR, ...(store && { store }) }
+    await render(<StillBilled />)
+    expect(screen.getByText(text)).toBeTruthy()
+    // Apple's page is no use on an Android phone: it is said where to go.
+    expect(!!screen.queryByText('Manage subscription')).toBe(button)
+    expect(!!screen.queryByText(/^You subscribed (on an iPhone|in Google Play)/)).toBe(!!store && (store === 'google') !== (phone === 'android'))
+  })
+
+  it('names both stores on Android where it cannot know', async () => {
+    Platform.OS = 'android'
+    await render(<StillBilled />)
+    expect(screen.getByText('If you subscribed in Google Play or with Apple, cancel it there.')).toBeTruthy()
+  })
 })

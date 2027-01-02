@@ -1,4 +1,9 @@
-import { formatDayInYear, type ProRecord, type Translate } from '@lyftr/shared'
+import { formatDayInYear, type ProRecord, type ProStore, type Translate } from '@lyftr/shared'
+import { storeHere } from '../../shop/shop'
+
+/** What is said otherwise where Google takes the money: of this phone's store, or of the one that holds the subscription. */
+type ByStore = 'nothing' | 'waiting' | 'againText' | 'deleteBilled' | 'deleteNeutral' | 'trial.then'
+export const byStore = <K extends ByStore>(key: K, store: ProStore = storeHere()) => (store === 'google' ? `pro.google.${key}` as const : `pro.${key}` as const)
 
 /** What the Settings row and the Pro page say of an account that has had Pro. */
 export function proLine(t: Translate, record: ProRecord | null): string | null {

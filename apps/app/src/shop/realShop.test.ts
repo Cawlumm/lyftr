@@ -28,6 +28,7 @@ jest.mock('../lib/lyftr', () => {
   }
 })
 
+import { Platform } from 'react-native'
 import { PHONE_OWNER, type Grant } from '@lyftr/shared'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { phoneAccount } from '../lib/phoneAccount'
@@ -228,4 +229,15 @@ it.each([
   arrange()
   const { result } = await renderHook(() => useProShown())
   expect(result.current).toBe(shown)
+})
+
+it('shows Pro from the iPhone on an Android phone that has a shop, and all that is in it', async () => {
+  const os = Platform.OS
+  Platform.OS = 'android'
+  mockStore.current.mockResolvedValue({ ...YEARLY, store: 'apple' })
+  const { result } = await renderHook(() => ({ access: useAccess(), shown: useProShown() }))
+  // "Change this week" goes by these two (components/fit).
+  await waitFor(() => expect(result.current).toMatchObject({ shown: true, access: { shop: true, pro: true, record: { store: 'apple' } } }))
+  expect(await mayMakeNewRoutine()).toBe(true)
+  Platform.OS = os
 })

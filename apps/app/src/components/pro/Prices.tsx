@@ -13,6 +13,7 @@ import { PRO_MOTION } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import type { Product, ProductId } from '../../shop'
 import { INK, YELLOW } from './colors'
+import { byStore } from './words'
 
 const PLANS = [
   { id: 'pro_yearly', name: 'pro.plans.yearly', line: 'pro.yearly', after: 'pro.renewsYearly' },
@@ -67,7 +68,7 @@ export function BuyPlan({ plans: { plans, plan }, busy, onBuy }: { plans: Plans;
   if (!plan) return null
   const days = plan.trialDays
   const line = days ? t('pro.trial.try', { count: days }) : t(plan.line, { price: plan.price })
-  const after = days ? t('pro.trial.then', { price: t(plan.line, { price: plan.price }), date: formatDayInYear(addDays(todayStr(), days)) }) : t(plan.after)
+  const after = days ? t(byStore('trial.then'), { price: t(plan.line, { price: plan.price }), date: formatDayInYear(addDays(todayStr(), days)) }) : t(plan.after)
   // The plan with free days has more to say: its room is held, so that no plan moves under the finger.
   const roomy = plans.some((p) => p.trialDays)
   return (

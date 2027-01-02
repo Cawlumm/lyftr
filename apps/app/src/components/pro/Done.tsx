@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { useTranslation } from '@lyftr/shared'
+import { useTranslation, type ProStore } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { PRESS, interactive } from '../ui/interaction'
 import { client } from '../../lib/lyftr'
@@ -54,6 +54,8 @@ export const goesBack = (from?: string): boolean => from === 'limit' || CAME_FOR
 interface Props {
   how: 'on' | 'back'
   stillSubscribed: boolean
+  /** The other phone's store, where that one holds the subscription. */
+  other?: ProStore | null
   /** The program the button goes to; null closes the page. */
   program: number | null
   /** The account had a limit on routines, which is gone now. */
@@ -68,7 +70,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Done({ how, stillSubscribed, program, limited, climb, from, failed, onManage, onClose }: Props) {
+export function Done({ how, stillSubscribed, other, program, limited, climb, from, failed, onManage, onClose }: Props) {
   const { t } = useTranslation()
   const { height } = useWindowDimensions()
   const top = usePageTop()
@@ -96,7 +98,8 @@ export function Done({ how, stillSubscribed, program, limited, climb, from, fail
             {stillSubscribed ? (
               <>
                 <AppText variant="bodySemibold" className="text-center" style={ink}>{t('pro.stillSubscribed')}</AppText>
-                <InkButton title={t('pro.manage')} onPress={onManage} outline />
+                {other ? <AppText variant="body" className="text-center" style={ink}>{t(`pro.there.${other}`)}</AppText> : null}
+                {other === 'apple' ? null : <InkButton title={t('pro.manage')} onPress={onManage} outline />}
               </>
             ) : null}
             {failed ? <AppText accessibilityRole="alert" variant="bodySemibold" className="text-center" style={ink}>{t('pro.noPrices')}</AppText> : null}

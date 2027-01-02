@@ -3,12 +3,12 @@
 //
 // Only custom ids are used: the SDK is configured with one and switched with logIn, never logOut, so
 // it makes no anonymous customer (revenuecat.com/docs/customers/identifying-customers).
-import { Linking } from 'react-native'
+import { Linking, Platform } from 'react-native'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
 import Purchases, { INTRO_ELIGIBILITY_STATUS, LOG_LEVEL, PURCHASES_ERROR_CODE, type CustomerInfo, type PurchasesIntroPrice, type PurchasesPackage } from 'react-native-purchases'
-import { instantToDay, type ProPlan, type ProRecord } from '@lyftr/shared'
+import { instantToDay, type ProPlan, type ProRecord, type ProStore } from '@lyftr/shared'
 import { dropOpen, keepOpen, openPurchases, standing } from './openPurchase'
-import { StoreError, type Product, type ProductId, type Purchase, type Shop, type Told } from './shop'
+import { storeElsewhere, StoreError, type Product, type ProductId, type Purchase, type Shop, type Told } from './shop'
 
 /** How long each kind of call may take. A purchase and a restore wait on a person at the store's sheet. */
 export const LIMITS = { quick: 8_000, prices: 15_000, trial: 4_000, restore: 120_000, buy: 600_000 }
@@ -18,6 +18,12 @@ const PLANS: Record<ProductId, ProPlan> = { pro_yearly: 'yearly', pro_monthly: '
 /** The only one with free days. */
 const WITH_TRIAL: ProductId = 'pro_yearly'
 const IDS = Object.keys(PLANS) as ProductId[]
+
+// Google's subscriptions are named `product:base plan` in an offering and among the active ones, and by the
+// product alone elsewhere (purchases-android, CustomerInfoFactory.kt).
+const bare = (id: string) => id.split(':')[0]
+const STORES: Partial<Record<string, ProStore>> = { APP_STORE: 'apple', MAC_APP_STORE: 'apple', PLAY_STORE: 'google' }
+const heldBy = (store: string | undefined) => { const at = STORES[store ?? '']; return at ? { store: at } : null }
 
 // The store said no before any money could move. A configuration or an invalid-purchase error is not
 // among these: the SDK also gives them for what its server answers after the charge
@@ -36,6 +42,8 @@ function within<T>(ms: number, job: Promise<T>): Promise<T> {
   return Promise.race([job, late]).finally(() => clearTimeout(timer))
 }
 
+const subscriptionOf = (info: CustomerInfo, id: string) => info.subscriptionsByProductIdentifier[id] ?? info.subscriptionsByProductIdentifier[bare(id)]
+
 /**
  * What the store's answer says, or null where it says nothing: the SDK calls an entitlement expired by
  * the phone's clock once its kept copy is three days old (purchases-ios, CustomerInfo+ActiveDates.swift),
@@ -53,12 +61,12 @@ export function recordOf(info: CustomerInfo): ProRecord | null {
   }
   // Bought once is the only one without an end.
   if (!active.expirationDate) {
-    const renews = info.activeSubscriptions.some((id) => info.subscriptionsByProductIdentifier[id]?.willRenew)
-    return { status: 'on', plan: 'once', until: null, renews }
+    const billed = info.activeSubscriptions.map((id) => subscriptionOf(info, id)).find((sub) => sub?.willRenew)
+    return { status: 'on', plan: 'once', until: null, renews: !!billed, ...heldBy(billed?.store) }
   }
-  const plan = PLANS[active.productIdentifier as ProductId] ?? 'yearly'
+  const plan = PLANS[bare(active.productIdentifier) as ProductId] ?? 'yearly'
   const trial = active.periodType === 'TRIAL' ? { trial: active.willRenew ? 'runs' as const : 'cancelled' as const } : null
-  return { status: 'on', plan, until: day(active.expirationDate), ...trial }
+  return { status: 'on', plan, until: day(active.expirationDate), ...trial, ...heldBy(active.store) }
 }
 
 const DAYS: Record<string, number | undefined> = { DAY: 1, WEEK: 7 }
@@ -77,7 +85,7 @@ const known = (info: CustomerInfo): ProRecord => {
 
 // The product itself, not Pro by another one: bought once does not end a year that waits.
 const arrived = (info: CustomerInfo, product: ProductId) =>
-  info.entitlements.active[ENTITLEMENT]?.productIdentifier === product || info.activeSubscriptions.includes(product)
+  [info.entitlements.active[ENTITLEMENT]?.productIdentifier ?? '', ...info.activeSubscriptions].some((id) => bare(id) === product)
 
 /**
  * Takes this account's answer to its open purchases: one is over once its product is there, or once its
@@ -196,14 +204,16 @@ export function revenueCat({ apiKey, who }: { apiKey: string; who: () => string 
   const packages = async (): Promise<Map<string, PurchasesPackage>> => {
     const offerings = await Purchases.getOfferings()
     const offering = offerings.current ?? offerings.all.default
-    return new Map((offering?.availablePackages ?? []).map((p) => [p.product.identifier, p]))
+    return new Map((offering?.availablePackages ?? []).map((p) => [bare(p.product.identifier), p]))
   }
 
   // The product says what the offer is, the store whether this person can still have it. Not known is a no:
-  // the prices do not wait for it, and the store's own sheet says the same either way.
+  // the prices do not wait for it, and the store's own sheet says the same either way. Google answers by the
+  // offer itself: it leaves out what this person cannot have, buying takes the one that is there, and the
+  // question always gets "not known" (purchases-hybrid-common, common.kt).
   const trialOf = async (offer: PurchasesIntroPrice | null | undefined): Promise<number | null> => {
     const days = freeDays(offer)
-    if (!days) return null
+    if (!days || Platform.OS === 'android') return days
     const answer = await within(LIMITS.trial, Purchases.checkTrialOrIntroductoryPriceEligibility([WITH_TRIAL])).catch(() => null)
     return answer?.[WITH_TRIAL]?.status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE ? days : null
   }
@@ -239,7 +249,8 @@ export function revenueCat({ apiKey, who }: { apiKey: string; who: () => string 
       return [buyer, chosen, info] as const
     })())
     await settle(buyer, info)
-    const owns = (record: ProRecord) => record.status === 'on' && !(instead && record.plan !== 'once' && id === 'pro_once')
+    // Never beside a subscription of the other store: this one can neither show nor end it.
+    const owns = (record: ProRecord) => record.status === 'on' && !(instead && record.plan !== 'once' && id === 'pro_once' && !storeElsewhere(record))
     const has = known(info)
     if (owns(has)) return { outcome: 'owned', record: has }
 
@@ -324,10 +335,20 @@ export function revenueCat({ apiKey, who }: { apiKey: string; who: () => string 
     },
     restore: () => call(LIMITS.restore, async () => known(await restore())),
     manage: () => call(LIMITS.prices, async () => {
+      const kept = await Purchases.getCustomerInfo().catch(() => null)
+      const other = kept && storeElsewhere(recordOf(kept))
+      if (other) {
+        // This phone's own sheet would not show it.
+        const held = Object.values(kept.subscriptionsByProductIdentifier).find((sub) => STORES[sub.store] === other && sub.isActive)
+        const page = held?.managementURL ?? kept.managementURL
+        if (!page) throw new Error('store: no page for the subscription')
+        await Linking.openURL(page)
+        return
+      }
       try {
         await Purchases.showManageSubscriptions()
       } catch (error) {
-        // The sheet is iOS's and not in Expo Go: the store's web page for it, where there is one.
+        // The sheet is iOS's, not Android's and not in Expo Go: the store's web page for it, where there is one.
         const url = (await Purchases.getCustomerInfo()).managementURL
         if (!url) throw error
         await Linking.openURL(url)

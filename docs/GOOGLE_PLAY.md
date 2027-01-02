@@ -7,22 +7,24 @@ you fill the form.
 
 ## Build and upload
 
-- `apps/app/eas.json` → `build.production`: `app-bundle`, `autoIncrement`, store
-  distribution; `cli.appVersionSource: remote`, so EAS owns `versionCode` (shared with
-  preview APKs, so it only ever goes up). `submit.production.android`: track `internal`,
+- `apps/app/eas.json` → `build.play`: `app-bundle`, `autoIncrement`, store
+  distribution, and `EXPO_PUBLIC_PLAY_STORE=1`, which puts the store library in
+  ([the two Android builds](guides/demo-and-registration.md#the-store-revenuecat)); `cli.appVersionSource: remote`, so EAS owns `versionCode` (shared with
+  preview APKs, so it only ever goes up). `submit.play.android`: track `internal`,
   `releaseStatus: draft`.
 - Target API: Expo SDK 58 builds with compileSdk 37 / **targetSdk 36**
   ([Expo SDK table](https://docs.expo.dev/versions/latest/)), which meets Play's rule for
   new apps from 31 Aug 2026
   ([target API requirements](https://developer.android.com/google/play/requirements/target-sdk)).
-  Nothing in the repo overrides it.
+  Nothing in the repo overrides it. Read again on 1 January 2027: 36 is still the number.
 - `.github/workflows/play-submit.yml` (manual only): builds the AAB on the runner with the
   EAS keystore, checks it, then `eas submit` to internal as a draft. Needs `EXPO_TOKEN` and
   a Play service-account key uploaded to EAS (never committed; the workflow header has the
   steps). Releasing a draft to testers is done in Play Console. The workflow has never run.
 - A store build's version is three plain numbers (`1.0.0`): `app.config.js` fails a
-  `production` build without one, on a runner or on hosted EAS.
-- Do not use `eas-build.yml`'s manual `production` option for Play: it builds on hosted
+  `play` build without one, on a runner or on hosted EAS. It also fails one without the values in
+  [Small fixes](guides/updates.md#values-to-set-at-expo), and an Android build of `production`.
+- Do not use `eas-build.yml` for Play: it builds on hosted
   EAS, where `LYFTR_VERSION` from the runner never arrives
   ([Expo: config mismatch](https://github.com/expo/fyi/blob/main/eas-config-mismatch.md)),
   so the build now stops with an error.
@@ -33,7 +35,9 @@ you fill the form.
   Give it that key, and Play installs and GitHub-release APKs can update one another; keep
   an offline backup of it.
 - Package id: permanent after the first upload. `local.lyftr.app` is a placeholder; decide
-  it, with the name, before anything is uploaded.
+  it, with the name, before anything is uploaded. The one place to change it is
+  `android.package` in `apps/app/app.json`; then correct the texts that name it (this page,
+  the header of `play-submit.yml`, the site's delete-account page).
 - Developer verification: from 2027 certified Android phones also refuse unregistered apps
   installed outside Play, updates included. Creating the app in Play Console registers the
   id; add the GitHub signing key there too
@@ -47,7 +51,10 @@ opens, with a "denied" state that explains how to re-enable). `app.json`
 (template and `expo-file-system` defaults the app never uses) and `RECORD_AUDIO`.
 AndroidX and Play-services libraries can still merge normal permissions (for example
 `ACCESS_NETWORK_STATE`, and `USE_BIOMETRIC` / `USE_FINGERPRINT` from the secure store): check
-the list Play shows under App bundle explorer after the first upload. Choosing a photo uses
+the list Play shows under App bundle explorer after the first upload. The Play build adds
+`com.android.vending.BILLING` (Pro) and `SCHEDULE_EXACT_ALARM` (the end of a rest, on time; the
+person grants it in the phone's settings). Google asks a declaration for `USE_EXACT_ALARM`, which
+the app does not use ([policy](https://support.google.com/googleplay/android-developer/answer/16558241)). Choosing a photo uses
 the system photo picker and needs no permission.
 
 At target SDK 37 the app will not reach a server on the home network until the person
@@ -79,7 +86,9 @@ user's own server or user-initiated.
 | Device or other IDs | Yes | No | No | App functionality, Analytics | the random installation id sent to Expo with each question for a fix; also ML Kit's per-installation id when the barcode scanner runs |
 | Photos and videos → Photos | Yes | No | Yes | App functionality | pictures attached to custom exercises, uploaded to the user's server, or to ours with an account there once photos are on; camera frames of the barcode scanner are processed on device only |
 | Files and docs | Yes | No | Yes | App functionality | a workout history file you choose to import |
-| Location, Contacts, Financial, Messages, Audio, Calendar, Web browsing | No | | | | |
+| Financial info → Purchase history | Yes | No | No | App functionality, Analytics | Pro on our server: RevenueCat gets what was bought in Google Play, with the account's random `shop_id` ([RevenueCat's answers for this form](https://www.revenuecat.com/docs/platform-resources/google-platform-resources/google-plays-data-safety)) |
+| Location → Approximate location | Yes | No | No | App functionality | the same page asks for it: RevenueCat can tell the country from the IP address |
+| Precise location, Contacts, Messages, Audio, Calendar, Web browsing | No | | | | |
 
 - **Required, not optional,** for Expo's two rows, although Settings has a switch: it is on from the
   start, so the app sends them before anybody chooses. That is also how Expo fills the form.
@@ -102,7 +111,7 @@ user's own server or user-initiated.
   under Medical, not a medical device, no health research.
 - **Content rating (IARC):** a utility/fitness app. No violence, sexual content, profanity,
   drugs or gambling; users cannot talk to or share content with other users; no location
-  sharing; no purchases. Expect the lowest rating in every region.
+  sharing; digital purchases: yes, Pro. Expect the lowest rating in every region.
 - **Target audience:** 18 and over (keeps it out of the Families policy; the privacy
   policy says it is not directed at children). Not designed for children.
 - **Ads:** No ads.

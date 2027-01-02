@@ -1,7 +1,15 @@
-import type { ProRecord } from '@lyftr/shared'
+import { Platform } from 'react-native'
+import type { ProRecord, ProStore } from '@lyftr/shared'
 import type { OpenPurchase } from './openPurchase'
 
 // All the app asks of a store: RevenueCat (revenuecat.ts) or the pretend one (fake.ts).
+
+/** The store this phone buys in. */
+export const storeHere = (): ProStore => (Platform.OS === 'android' ? 'google' : 'apple')
+
+/** The other phone's store, where that one holds the subscription: only there can it be changed or ended. */
+export const storeElsewhere = (record: ProRecord | null): ProStore | null =>
+  (record?.status === 'on' && record.store && record.store !== storeHere() ? record.store : null)
 
 export type ProductId = 'pro_yearly' | 'pro_monthly' | 'pro_once'
 

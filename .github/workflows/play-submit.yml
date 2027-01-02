@@ -2,15 +2,15 @@
 # as a DRAFT release. Opt-in and manual only: it never runs on a push, a tag or a PR.
 #
 # What it does
-#   1. Builds the `production` profile (apps/app/eas.json: app-bundle, autoIncrement,
+#   1. Builds the `play` profile (apps/app/eas.json: app-bundle, Pro sold through Google, autoIncrement,
 #      versionCode from EAS's remote counter) with `eas build --local` on this runner —
 #      the same recipe and the same EAS-held upload keystore as hosted EAS, but no build
 #      queue, no EAS build credit, and the version you type below actually reaches the
 #      binary (app.config.js reads LYFTR_VERSION; a hosted worker would not see this
 #      runner's environment). eas-build.yml's release job builds on the runner for the
 #      same reasons.
-#   2. Checks the bundle carries that version and the network security config.
-#   3. `eas submit` to Play using submit.production in eas.json: track internal,
+#   2. Checks the bundle carries that version, the network security config and the billing library.
+#   3. `eas submit` to Play using submit.play in eas.json: track internal,
 #      releaseStatus draft. Nothing reaches testers until someone rolls the draft out in
 #      Play Console. Draft is also what Expo suggests for an app whose Play setup is not
 #      finished yet (https://docs.expo.dev/submit/android/).
@@ -22,8 +22,11 @@
 #     its JSON key to EAS, not to GitHub: expo.dev → project → Credentials → Android →
 #     local.lyftr.app → Service credentials (or `eas credentials --platform android`).
 #     `eas submit --non-interactive` then uses that key. Never commit the key file; if you
-#     prefer a file, keep it outside the repo and set submit.production.android
+#     prefer a file, keep it outside the repo and set submit.play.android
 #     .serviceAccountKeyPath locally.
+#   • The values the build asks for, in the EAS environment `production` (docs/guides/updates.md):
+#     EXPO_PUBLIC_PHONE, EXPO_PUBLIC_CLOUD_SERVER_URL, EXPO_PUBLIC_REVENUECAT_ANDROID_KEY. Without
+#     one of them it stops and names it.
 #   • Optional but recommended: add protection rules (required reviewer) to the
 #     `google-play` environment this job uses: Settings → Environments → google-play.
 #
@@ -107,7 +110,7 @@ jobs:
         run: |
           eas build \
             --platform android \
-            --profile production \
+            --profile play \
             --local \
             --non-interactive \
             --output "$GITHUB_WORKSPACE/lyftr.aab"
@@ -126,6 +129,9 @@ jobs:
             || { echo "::error::AAB manifest does not carry versionName $VERSION"; exit 1; }
           grep -aq networkSecurityConfig "$M/base/manifest/AndroidManifest.xml" \
             || { echo "::error::AAB has no networkSecurityConfig — see issue #79"; exit 1; }
+          # Without the billing library the Pro page would have no shop, and Play no products to set up.
+          grep -aqF com.android.vending.BILLING "$M/base/manifest/AndroidManifest.xml" \
+            || { echo "::error::AAB has no billing permission: the store library is not linked (apps/app/react-native.config.js)"; exit 1; }
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -141,6 +147,6 @@ jobs:
         run: |
           eas submit \
             --platform android \
-            --profile production \
+            --profile play \
             --path "$GITHUB_WORKSPACE/lyftr.aab" \
             --non-interactive

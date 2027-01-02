@@ -2,11 +2,13 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
-import { AppText, Button } from '../ui'
+import { AppText } from '../ui'
 import { openPurchasesHere, shop, useAccess, useOwnServer } from '../../shop'
-import { stillBilled } from './words'
+import { storeElsewhere } from '../../shop/shop'
+import { ManageSubscription } from './Manage'
+import { byStore, stillBilled } from './words'
 
-/** Deleting an account ends nothing at Apple. Nothing for who the store says is not billed. */
+/** Deleting an account ends nothing at the store. Nothing for who the store says is not billed. */
 export function StillBilled() {
   const { t } = useTranslation()
   const { record } = useAccess()
@@ -15,14 +17,14 @@ export function StillBilled() {
   // An account of somebody's own server has bought nothing.
   if (own) return null
   // No shop, or no answer of it: they may have subscribed all the same.
-  if (!shop || !record) return <AppText variant="body" color="secondary" className="mb-3">{t('pro.deleteNeutral')}</AppText>
+  if (!shop || !record) return <AppText variant="body" color="secondary" className="mb-3">{t(byStore('deleteNeutral'))}</AppText>
   if (!stillBilled(record)) return null
   const manage = () => { setSilent(false); shop?.manage().catch(() => setSilent(true)) }
   return (
     <View className="mb-3 gap-1">
-      <AppText variant="bodySemibold">{t('pro.deleteBilled')}</AppText>
+      <AppText variant="bodySemibold">{t(byStore('deleteBilled', storeElsewhere(record) ?? undefined))}</AppText>
       {silent ? <AppText variant="caption" accessibilityRole="alert">{t('pro.noPrices')}</AppText> : null}
-      <Button variant="secondary" title={t('pro.manage')} onPress={manage} />
+      <ManageSubscription record={record} onManage={manage} />
     </View>
   )
 }

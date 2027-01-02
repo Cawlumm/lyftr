@@ -17,7 +17,7 @@ docker compose up -d                    # prod, needs .env with JWT_SECRET
 cd apps/app && eas build --platform android --profile preview
 ```
 
-`apps/app/eas.json` defines **`preview` (the APK on GitHub), `production` (the stores) and `testflight` (production's twin for our own phones, channel `test`)** — no `development` profile, so nothing produces a `developmentClient` build; add one if you need native modules on device. For JS-only work, **Expo Go plus `npx expo start` loads the working tree directly**.
+`apps/app/eas.json` defines **`preview` (the APK on GitHub), `production` (the App Store), `play` (Google Play, the only Android build that sells Pro) and `testflight` (production's twin for our own phones, channel `test`)** — no `development` profile, so nothing produces a `developmentClient` build; add one if you need native modules on device. For JS-only work, **Expo Go plus `npx expo start` loads the working tree directly**.
 
 ### Upgrading Expo: the exercise figures
 
