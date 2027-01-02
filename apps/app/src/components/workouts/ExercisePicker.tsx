@@ -153,7 +153,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const yoursView = yoursOn && tab === 'yours' && !filtered && !mineOn
   const params = exerciseBrowseParams({ query: debouncedQuery, muscle: only, equipment })
 
-  // Every page comes from the server's copy of open-exercise-db. The client
+  // Every page comes from the server's catalog. The client
   // used to cache the whole unfiltered catalog on first open and slice it locally;
   // that made each install a copy of a database it does not own, and on a phone it
   // is the difference between one 50-row response and ~873 rows of JSON.

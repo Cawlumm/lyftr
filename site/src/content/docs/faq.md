@@ -25,17 +25,15 @@ Raspberry Pi.
 
 In one `data` folder on your server. Backing up is copying that folder while the server is [stopped for a moment](/backups/).
 
-Your logs never leave it. The server does talk to two outside services, and only for public data:
-it downloads the exercise catalog from open-exercise-db, and when you search for a food or scan a
-barcode it sends that search or barcode to [Open Food Facts](https://world.openfoodfacts.org).
-Your browser or phone loads the full exercise photos from open-exercise-db and food photos from
-Open Food Facts directly; the small list pictures come from your own server.
+Your logs never leave it. The server talks to one outside service, and only for public data: when
+you search for a food or scan a barcode it sends that search or barcode to
+[Open Food Facts](https://world.openfoodfacts.org). Your browser or phone loads food photos from
+Open Food Facts directly.
 
 ## Do I need an API key or account for the exercise library?
 
-No. Your server downloads the whole open-exercise-db
-catalog (800+ exercises, with Spanish translations) on first startup and refreshes it every day. No
-key, no setup. See [Exercise Library](../exercise-library/).
+No. The list of 800+ exercises, in English and Spanish, is part of the server. Nothing is
+downloaded. See [Exercise Library](../exercise-library/).
 
 ## Which languages does Lyftr support?
 

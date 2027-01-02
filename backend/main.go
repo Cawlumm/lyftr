@@ -220,12 +220,11 @@ func startSQLite(ctx context.Context) backend {
 	} else {
 		seed.WarnLeftoverDemoUser(db.DB)
 	}
-	// The background pass below imports the whole open-exercise-db catalog at boot and
-	// daily, and reads record rows too, so a fresh instance is usable before that pass
-	// finishes.
+	// The background pass below fills the exercise catalog, so a fresh instance answers before
+	// that pass finishes.
 	s := stores.New(db.DB)
-	if len(config.C.OEDBCatalogURLs) > 0 && !config.C.PhonesOnly {
-		s.Exercise.UseSnapshot(oedb.NewSnapshot(config.C.OEDBCatalogURLs, config.Version()))
+	if !config.C.PhonesOnly {
+		useCatalog(s.Exercise)
 	}
 	// Thumbnails live beside the database, so they share its volume and its backups.
 	s.Thumbs = stores.NewThumbStore(db.DB, filepath.Join(filepath.Dir(config.C.DBPath), "thumbs"), config.C.OEDBCatalogURLs)
@@ -252,6 +251,17 @@ func startSQLite(ctx context.Context) backend {
 	}()
 
 	return backend{h, syncDone, db.DB.Close}
+}
+
+// useCatalog gives the store the exercise catalog the settings ask for.
+func useCatalog(exercises *stores.ExerciseStore) {
+	switch {
+	case config.C.CatalogOff:
+	case len(config.C.OEDBCatalogURLs) > 0:
+		exercises.UseSnapshot(oedb.NewSnapshot(config.C.OEDBCatalogURLs, config.Version()))
+	default:
+		exercises.UseBuiltIn()
+	}
 }
 
 func runStartupSync(ctx context.Context, conn *sql.DB, exercises *stores.ExerciseStore, demoMode, phonesOnly bool, interval time.Duration) {

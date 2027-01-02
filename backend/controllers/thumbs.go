@@ -34,7 +34,7 @@ func (h *Handler) ExerciseThumb(c *gin.Context) {
 		c.Status(http.StatusNotFound)
 	case errors.Is(err, stores.ErrThumbUpstream):
 		log.Printf("exercise thumb: %s", logSafe(err))
-		// Not cached: the next request should try oedb again.
+		// Not cached: the next request should try the catalog again.
 		c.Header("Cache-Control", "no-store")
 		c.Status(http.StatusBadGateway)
 	default:

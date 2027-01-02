@@ -729,8 +729,8 @@ export function createClient(
       api.get<Blob>(`/exercises/${id}/photo`, { params: { size, v: photoId }, responseType: 'blob' }).then((r) => r.data),
     getPRs: (id: number) => api.get<{ data: types.PersonalRecord }>(`/exercises/${id}/prs`).then(unwrap),
     getHistory: (id: number, limit = EXERCISE_HISTORY_LIMIT) => api.get<{ data: types.ExerciseHistoryPoint[] }>(`/exercises/${id}/history`, { params: { limit } }).then(unwrap),
-    // The server imports the whole open-exercise-db catalog in a daily background pass;
-    // these two report its size and run that pass now.
+    // The server fills its catalog from its built-in list at start, or daily from an operator's own
+    // copy; these two report its size and run that pass now.
     cacheStatus: () => api.get<{ data: types.ExerciseCacheStatus }>('/admin/seed-status').then(unwrap),
     // Runs the full catalog pass now: imports every upstream exercise and refreshes every
     // language. On a cold server that runs past the

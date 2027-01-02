@@ -96,7 +96,7 @@ test.describe('Exercise Detail', () => {
     const headers = { Authorization: `Bearer ${authToken}` }
     const found = (await (await request.get(`${API}/exercises?q=${encodeURIComponent(DRAWN)}&limit=5`, { headers })).json()).data as { id: number; name: string }[]
     const drawn = found.find((e) => e.name === DRAWN)
-    expect(drawn, `${DRAWN} is in the stub's catalogue`).toBeTruthy()
+    expect(drawn, `${DRAWN} is in the catalogue`).toBeTruthy()
     await page.goto(`/workouts/exercise/${drawn!.id}`)
     await page.getByRole('button', { name: 'Pause the movement' }).click()
     await expect(page.getByRole('button', { name: 'Play the movement' })).toBeVisible()
@@ -135,17 +135,13 @@ test.describe('Exercise browser URL filters', () => {
   })
 })
 
-// Scrolling the library to its end pages through the whole catalogue. The stub catalogue CI
-// serves holds 72 exercises, so at 50 a page this reaches page 2 and its last row; the third
-// page and beyond are pinned in jest (ExerciseBrowser.test.tsx, useServerList.test.ts).
+// Scrolling the library pages through the catalogue: the last row of page 2 is reached here; the end
+// of the list is pinned in jest (ExerciseBrowser.test.tsx, useServerList.test.ts).
 test.describe('Exercise browser paging', () => {
-  test('scrolling to the end loads the next page and reaches the last exercise', async ({ page, request, workerAuth }) => {
+  test('scrolling loads the next page and reaches its last exercise', async ({ page, request, workerAuth }) => {
     const headers = { Authorization: `Bearer ${workerAuth.token}` }
     const second = (await (await request.get(`${API}/exercises?limit=50&page=2`, { headers })).json()).data
-    // A short second page is what lets the footer go: this pins the stub's size, so a change to
-    // it fails here with a reason rather than on the footer below.
-    expect(second.length).toBeGreaterThan(0)
-    expect(second.length).toBeLessThan(50)
+    expect(second).toHaveLength(50)
     const last: string = second[second.length - 1].name
 
     await page.setViewportSize({ width: 390, height: 844 })
@@ -157,10 +153,10 @@ test.describe('Exercise browser paging', () => {
 
     await expect(async () => {
       await page.mouse.move(195, 600)
-      await page.mouse.wheel(0, 4000)
+      // Less than a screen, so the row is not jumped over.
+      await page.mouse.wheel(0, 600)
       await expect(page.getByText(last, { exact: true })).toBeVisible({ timeout: 500 })
-    }).toPass({ timeout: 20_000 })
+    }).toPass({ timeout: 25_000 })
     await pageTwo
-    await expect(page.getByText('Loading more…')).toHaveCount(0)
   })
 })

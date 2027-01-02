@@ -1,16 +1,16 @@
 package stores
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/Cawlumm/lyftr-backend/oedb"
 )
 
-// What open-exercise-db uses, counted over the whole published English catalog (873 exercises,
-// https://cawlumm.github.io/open-exercise-db/v1/, 2026-11): muscle_group and secondary_muscles
-// draw on the same 17. Inlined because the e2e stub is a 64-row slice of it and cannot show
-// that a value is never used.
+// What the catalog uses: muscle_group and secondary_muscles draw on the same 17.
 var (
 	catalogMuscles = []string{
 		"abdominals", "abductors", "adductors", "biceps", "calves", "chest", "forearms", "glutes",
@@ -68,41 +68,19 @@ func TestTaxonomy_CustomSetsMatchTheApp(t *testing.T) {
 	sameSet(t, "categories", CustomCategories, app.Categories)
 }
 
-// The e2e stub is a recorded slice of the real catalog, so every value it serves must be one the
-// catalog lists above know.
-func TestTaxonomy_MatchesOedbStubFixture(t *testing.T) {
-	raw, err := os.ReadFile("../../apps/app/e2e/oedb-stub/catalog.json")
+// The built-in list uses every value above and no other.
+func TestTaxonomy_IsWhatTheBuiltInListUses(t *testing.T) {
+	list, err := oedb.BuiltIn{}.Load(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var doc struct {
-		Exercises []struct {
-			MuscleGroup      string   `json:"muscle_group"`
-			SecondaryMuscles []string `json:"secondary_muscles"`
-			Equipment        string   `json:"equipment"`
-			Category         string   `json:"category"`
-		} `json:"exercises"`
+	var muscles, equipment, categories []string
+	for _, e := range list.Exercises["en"] {
+		muscles = append(append(muscles, e.MuscleGroup), e.SecondaryMuscles...)
+		equipment = append(equipment, e.Equipment)
+		categories = append(categories, e.Category)
 	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		t.Fatal(err)
-	}
-	if len(doc.Exercises) == 0 {
-		t.Fatal("fixture holds no exercises")
-	}
-	for _, e := range doc.Exercises {
-		if !inList(catalogMuscles, e.MuscleGroup) {
-			t.Errorf("muscle_group %q is not in catalogMuscles", e.MuscleGroup)
-		}
-		for _, m := range e.SecondaryMuscles {
-			if !inList(catalogMuscles, m) {
-				t.Errorf("secondary muscle %q is not in catalogMuscles", m)
-			}
-		}
-		if !inList(catalogEquipment, e.Equipment) {
-			t.Errorf("equipment %q is not in catalogEquipment", e.Equipment)
-		}
-		if !inList(catalogCategories, e.Category) {
-			t.Errorf("category %q is not in catalogCategories", e.Category)
-		}
-	}
+	sameSet(t, "muscles", slices.Compact(sorted(muscles)), catalogMuscles)
+	sameSet(t, "equipment", slices.Compact(sorted(equipment)), catalogEquipment)
+	sameSet(t, "categories", slices.Compact(sorted(categories)), catalogCategories)
 }

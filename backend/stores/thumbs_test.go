@@ -262,3 +262,30 @@ func TestThumbFetchesStoredURLThenCatalogBases(t *testing.T) {
 		})
 	}
 }
+
+// With the built-in list there is no catalog host: a picture made before is still served, one that
+// was not is missing, and nobody is asked for it.
+func TestThumbWithoutACatalogAsksNobody(t *testing.T) {
+	conn := testDB(t)
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	t.Cleanup(srv.Close)
+	if _, err := conn.Exec(`INSERT INTO exercises (name, muscle_group, category, image_url) VALUES ('Row', 'back', 'strength', ?)`, srv.URL+"/v1/images/"+thumbTestID+".jpg"); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	s := NewThumbStore(conn, dir, nil)
+	if _, err := s.Path(context.Background(), thumbTestID); !errors.Is(err, ErrThumbUnknown) {
+		t.Errorf("a picture not made before: err = %v, want ErrThumbUnknown", err)
+	}
+	made := filepath.Join(dir, thumbTestID+".jpg")
+	if err := os.WriteFile(made, []byte("made before"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Path(context.Background(), thumbTestID); err != nil || got != made {
+		t.Errorf("a picture made before: %q, %v", got, err)
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("%d requests to the stored address, want none", n)
+	}
+}

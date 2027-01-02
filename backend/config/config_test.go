@@ -114,25 +114,28 @@ func TestResolveCatalogURLs(t *testing.T) {
 	cases := []struct {
 		name, raw string
 		want      []string
+		off       bool
 		wantErr   bool
 	}{
-		{"nothing set uses the published snapshots", "", oedb.DefaultSnapshotURLs, false},
-		{"spaces only is nothing set", "  ", oedb.DefaultSnapshotURLs, false},
-		{"off", "off", nil, false},
-		{"OFF with spaces", " OFF ", nil, false},
-		{"explicit list, slashes trimmed", "http://a/v1/, https://b/v1", []string{"http://a/v1", "https://b/v1"}, false},
-		{"junk entry", "a/v1", nil, true},
+		{"nothing set is the built-in list", "", nil, false, false},
+		{"spaces only is nothing set", "  ", nil, false, false},
+		{"off", "off", nil, true, false},
+		{"OFF with spaces", " OFF ", nil, true, false},
+		{"explicit list, slashes trimmed", "http://a/v1/, https://b/v1", []string{"http://a/v1", "https://b/v1"}, false, false},
+		{"the retired addresses are the built-in list", strings.Join(oedb.RetiredSnapshotURLs, ",") + "/", nil, false, false},
+		{"a mirror beside a retired address", oedb.RetiredSnapshotURLs[0] + ",http://a/v1", []string{"http://a/v1"}, false, false},
+		{"junk entry", "a/v1", nil, false, true},
 	}
 	for _, tc := range cases {
-		got, err := ResolveCatalogURLs(tc.raw)
-		if (err != nil) != tc.wantErr || !slices.Equal(got, tc.want) {
-			t.Errorf("%s: got %v, %v; want %v (err %v)", tc.name, got, err, tc.want, tc.wantErr)
+		got, off, err := ResolveCatalogURLs(tc.raw)
+		if (err != nil) != tc.wantErr || off != tc.off || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, off %v, %v; want %v, off %v (err %v)", tc.name, got, off, err, tc.want, tc.off, tc.wantErr)
 		}
 	}
 }
 
 // The hosted API is retired: a leftover OEDB_BASE_URL must neither redirect the catalog nor
-// switch the default snapshots off (it used to do both), and the operator is told once.
+// switch the built-in list off (it used to do both), and the operator is told once.
 func TestLoad_IgnoresOEDBBaseURL(t *testing.T) {
 	t.Setenv("OEDB_CATALOG_URLS", "")
 	t.Setenv("OEDB_BASE_URL", "http://oedb-stub:8090")
@@ -140,8 +143,8 @@ func TestLoad_IgnoresOEDBBaseURL(t *testing.T) {
 	log.SetOutput(&buf)
 	defer log.SetOutput(os.Stderr)
 	Load()
-	if !slices.Equal(C.OEDBCatalogURLs, oedb.DefaultSnapshotURLs) {
-		t.Errorf("OEDBCatalogURLs = %v, want the default snapshots", C.OEDBCatalogURLs)
+	if len(C.OEDBCatalogURLs) != 0 || C.CatalogOff {
+		t.Errorf("OEDBCatalogURLs = %v, CatalogOff = %v, want the built-in list", C.OEDBCatalogURLs, C.CatalogOff)
 	}
 	if got := strings.Count(buf.String(), IgnoredBaseURLNotice); got != 1 {
 		t.Errorf("ignored-env notice logged %d times, want once: %q", got, buf.String())

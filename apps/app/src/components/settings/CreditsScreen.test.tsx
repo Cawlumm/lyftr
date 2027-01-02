@@ -39,6 +39,6 @@ it.each(['en', 'es'])('says for the phone version that the how-to lines and figu
   await view.unmount()
   jest.replaceProperty(Platform, 'OS', 'web')
   await render(<CreditsScreen />)
-  expect(screen.getByText(/instructions and pictures come|instrucciones e imágenes vienen/)).toBeTruthy()
+  expect(screen.getByText(/written steps and photos|pasos escritos y las fotos/)).toBeTruthy()
   jest.restoreAllMocks()
 })

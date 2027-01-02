@@ -6,7 +6,7 @@ import { API_BASE as API } from './config'
 // A custom exercise end to end: made from the picker in a new workout (the "I searched and it
 // isn't there" path), found under Mine in the library, then archived from its page.
 //
-// The name is random and not in the oedb stub's catalog, so the picker offers Create for it
+// The name is random and not in the catalog, so the picker offers Create for it
 // and nothing else matches. The account is the worker's own, so no cleanup is needed.
 test('create a custom exercise from the picker, find it under Mine, archive it', async ({ page, request, workerAuth }) => {
   const name = `Zz Custom Lift ${Date.now().toString(36).toUpperCase()}`

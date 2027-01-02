@@ -10,7 +10,7 @@ import { isHome, isOnboarding, registerFreshUser, signInAs, submitRegister } fro
 // Four questions, a page each: goal, experience, days, equipment. A tap on an answer moves on. Then
 // building, and the plan. Building is not a question: it asks the server for a starter plan and
 // moves on by itself, so assertions wait on headings, never on its captions. The e2e stack's catalog
-// is the oedb stub: a few dozen exercises, enough for a plan from any answer, floor moves included, so a
+// is the built-in list, enough for a plan from any answer, so a
 // failed build is made by answering the request here.
 test.use({ storageState: { cookies: [], origins: [] } })
 // These walk the list: a new account's workout shows one set at a time unless the list was picked.

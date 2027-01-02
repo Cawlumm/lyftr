@@ -71,9 +71,10 @@ The scan button only appears on an `https://` page (or on `localhost` on the ser
 
 ## No exercises show up
 
-The server downloads the exercise library after its first start. While it has none, the picker says
-**The exercise library is still loading**. It keeps trying by itself. The server needs outbound HTTPS
-to `cawlumm.github.io` or `raw.githubusercontent.com`. The log says what went wrong:
+The server fills the exercise library from its own list in the first seconds after it starts. While
+it has none, the picker says **The exercise library is still loading**. If that stays, check that
+`OEDB_CATALOG_URLS` is not set to `off` or to an address your server cannot reach. The log says what
+went wrong:
 
 ```bash
 docker compose logs backend | grep -i exercises

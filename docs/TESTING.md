@@ -70,21 +70,15 @@ test('scanner opens', { tag: '@mobile' }, async ({ page }) => { ... })
   `JWT_SECRET`, `PORT=8081` and `CORS_ORIGIN=http://localhost,http://localhost:8081` in `.env`, then:
   ```bash
   # repo root; needs .env with JWT_SECRET
-  PORT=8081 docker compose -f docker-compose.yml -f apps/app/e2e/oedb-stub/compose.yml up -d --wait
+  PORT=8081 docker compose up -d --wait
   cd apps/app && npm run test:e2e
   ```
   `npx expo start` also listens on 8081 but is **not** the e2e target; stop it first or the
   stack cannot bind the port.
-- **The exercise catalog is a stub, never the published oedb.** `apps/app/e2e/oedb-stub/compose.yml`
-  adds `server.mjs`, which serves a recorded 72-exercise subset (`catalog.json`, English and
-  Spanish) on `:8090` as a static snapshot (`/v1/manifest.json`, content-addressed locale files
-  built at startup, and `/v1/images/<id>.png`), and points the backend's `OEDB_CATALOG_URLS` at
-  it. Without the overlay the backend syncs from GitHub Pages and every browser loads its
-  images from there, so the suite would depend on a service outside the stack. CI fails a shard
-  whose stub log has no `GET /v1/manifest.json 200`, or has any request for `/api/v1/` (oedb's
-  retired API). A spec that needs an exercise the fixture lacks adds its search term to `TERMS` (or its slug to `FLOOR`)
-  in `record.mjs` and re-records once from the published catalog (`node record.mjs >
-  catalog.json.new`, then move it over `catalog.json`); never record from CI.
+- **The exercise catalog is the built-in list** (`backend/oedb/exercises.json`), all of it, so the
+  suite depends on nothing outside the stack. CI fails a shard whose backend did not say it read
+  that list. It has no pictures and no written steps: a spec that needs either answers the request
+  itself.
 - **Speed:** minutes. Keep this layer **thin** — it's the slowest and most fragile.
 - **Workers:** CI runs four (`playwright.config.ts`: the public-repo `ubuntu-24.04` runner
   has 4 vCPUs and 16 GB; four ran the suite in 4.5 min against 6.3 for three) on each of four

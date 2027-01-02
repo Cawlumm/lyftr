@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -32,19 +31,14 @@ func demoSyncTestDB(t *testing.T) *sql.DB {
 
 func demoStubSnapshotServer(t *testing.T, allow *atomic.Bool) *httptest.Server {
 	t.Helper()
-	raw, err := os.ReadFile("../apps/app/e2e/oedb-stub/catalog.json")
+	list, err := oedb.BuiltIn{}.Load(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cat struct {
-		Exercises []json.RawMessage `json:"exercises"`
-	}
-	if err := json.Unmarshal(raw, &cat); err != nil {
-		t.Fatal(err)
-	}
+	english := list.Exercises["en"]
 	enBody, err := json.Marshal(map[string]any{
-		"exercises": cat.Exercises,
-		"total":     len(cat.Exercises),
+		"exercises": english,
+		"total":     len(english),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +54,7 @@ func demoStubSnapshotServer(t *testing.T, allow *atomic.Bool) *httptest.Server {
 		"published_at":   now,
 		"source":         "test-stub",
 		"locales": []map[string]any{
-			{"code": "en", "file": enFile, "total": len(cat.Exercises), "sha256": shaHex},
+			{"code": "en", "file": enFile, "total": len(english), "sha256": shaHex},
 		},
 	})
 	if err != nil {

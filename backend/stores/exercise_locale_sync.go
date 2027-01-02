@@ -34,7 +34,8 @@ const (
 // A var so a test can shrink it.
 var localeSyncTimeout = 2 * time.Minute
 
-// RunCatalogSync imports every catalog exercise in English and then re-reads every held
+// RunCatalogSync runs the catalog passes. The built-in list changes only with the binary, so it is
+// read at every start, until a pass comes back clean, and then no more. From an operator's copy it imports every catalog exercise in English and then re-reads every held
 // one in every other language the catalog offers, once at start and then every interval,
 // sooner while a pass is failing. A start within the interval of the last clean pass
 // waits out the rest of it instead, so a restart loop is not a sync loop. Optional after
@@ -42,16 +43,17 @@ var localeSyncTimeout = 2 * time.Minute
 // demo account once a retried download succeeds). No request triggers it or waits on it;
 // it blocks until ctx is done, so callers run it in a goroutine.
 func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration, after ...func()) {
-	if s.snapshot == nil {
+	if s.catalog == nil {
 		return
 	}
+	_, builtIn := s.catalog.(oedb.BuiltIn)
 	if err := s.loadSyncState(); err != nil {
 		log.Printf("exercises: reading the last catalog pass failed, syncing now: %v", err)
 	}
 	s.statusMu.Lock()
 	st := s.status
 	s.statusMu.Unlock()
-	if next, ok := bootSkip(st, s.catalogHeld(), time.Now(), every); ok {
+	if next, ok := bootSkip(st, s.catalogHeld(), time.Now(), every); ok && !builtIn {
 		s.setNextAttempt(&next)
 		log.Printf("exercises: catalog last synced at %s, next pass at %s", st.LastSyncedAt.Format(time.RFC3339), next.Format(time.RFC3339))
 		select {
@@ -79,6 +81,9 @@ func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration,
 				}
 			}
 		}
+		if builtIn && err == nil {
+			return
+		}
 		next := time.Now().Add(wait).UTC()
 		s.setNextAttempt(&next)
 		select {
@@ -98,9 +103,10 @@ func (s *ExerciseStore) setNextAttempt(t *time.Time) {
 // bootSkip decides whether the first pass after a start can wait, and until when. Only a
 // clean last pass inside the interval, over a catalog still held in English and at least
 // one other language, may skip: never synced, failed, stale, a clock set back, or a
-// stamp over an emptied catalog all sync now.
+// stamp over an emptied catalog all sync now, and so does an operator's copy after the built-in list.
 func bootSkip(st models.ExerciseCacheStatus, held bool, now time.Time, every time.Duration) (time.Time, bool) {
-	if !held || st.LastSyncedAt == nil || st.LastFailure != nil {
+	if !held || st.LastSyncedAt == nil || st.LastFailure != nil ||
+		(st.CatalogSource != nil && *st.CatalogSource == oedb.BuiltInSource) {
 		return time.Time{}, false
 	}
 	age := now.Sub(*st.LastSyncedAt)
@@ -178,12 +184,10 @@ func (s *ExerciseStore) loadSyncState() error {
 type passRecord struct {
 	source      string
 	generatedAt *time.Time
-	// manifestSource is the catalog the snapshot says it was built from; set with generatedAt.
+	// manifestSource is the catalog the snapshot says it was built from.
 	manifestSource string
 }
 
-// (A nil generatedAt keeps the recorded one.)
-//
 // recordPass is the one place a finished pass is written to the status, in memory and in
 // catalog_sync. A failed pass leaves LastSyncedAt, the source and its generated_at at the
 // last clean one.
@@ -198,12 +202,10 @@ func (s *ExerciseStore) recordPass(started time.Time, err error, rec passRecord)
 		if rec.source != "" {
 			src := rec.source
 			s.status.CatalogSource = &src
-			// A nil stamp leaves the recorded one alone.
-			if rec.generatedAt != nil {
-				s.status.CatalogGeneratedAt = rec.generatedAt
-				ms := rec.manifestSource
-				s.status.CatalogManifestSource = &ms
-			}
+			// Nil for the built-in list, which has no date.
+			s.status.CatalogGeneratedAt = rec.generatedAt
+			ms := rec.manifestSource
+			s.status.CatalogManifestSource = &ms
 		}
 	} else {
 		reason := syncFailureOther
@@ -273,7 +275,7 @@ func (s *ExerciseStore) FirstSyncRunning() bool {
 
 // syncCatalogWith is syncCatalog with the shrink guard optionally lifted for this pass.
 func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) (_ int, err error) {
-	if s.snapshot == nil {
+	if s.catalog == nil {
 		return 0, ErrNoCatalog
 	}
 	if !s.syncing.CompareAndSwap(false, true) {
@@ -297,11 +299,13 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", ErrCatalogUnreachable, err)
 	}
-	gen := snap.GeneratedAt
-	rec = passRecord{source: snapshotSource(snap), generatedAt: &gen, manifestSource: snap.Source}
+	rec = passRecord{source: snapshotSource(snap), manifestSource: snap.Source}
+	if !snap.BuiltIn {
+		rec.generatedAt = &snap.GeneratedAt
+	}
 	if snap.Unchanged {
 		held, _ := s.cachedOedbIDs()
-		log.Printf("exercises: snapshot generated %s is the one already applied; nothing to import", gen.Format(time.RFC3339))
+		log.Printf("exercises: the catalog from %s is the one already applied; nothing to import", rec.source)
 		return len(held), nil
 	}
 	seen := map[string]bool{}
@@ -318,7 +322,10 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 	for l := range seen {
 		offered = append(offered, l)
 	}
-	if err := s.purgeDroppedLocales(offered); err != nil {
+	// The built-in list keeps every translation an earlier catalog left.
+	if snap.BuiltIn {
+		log.Printf("exercises: reading the list that comes with Lyftr")
+	} else if err := s.purgeDroppedLocales(offered); err != nil {
 		errs = append(errs, err)
 		log.Printf("exercises: purging dropped languages failed: %.200v", err)
 	}
@@ -399,7 +406,12 @@ func (p *snapshotPass) items(locale string) []oedb.Exercise {
 	return p.Exercises[locale]
 }
 
-func snapshotSource(p *snapshotPass) string { return "snapshot:" + p.URL }
+func snapshotSource(p *snapshotPass) string {
+	if p.BuiltIn {
+		return oedb.BuiltInSource
+	}
+	return "snapshot:" + p.URL
+}
 
 // loadSnapshot reads the configured snapshots and returns the first that validates, or the
 // reason every one failed. Only loading and validation fail here: once a snapshot is
@@ -407,7 +419,7 @@ func snapshotSource(p *snapshotPass) string { return "snapshot:" + p.URL }
 func (s *ExerciseStore) loadSnapshot(ctx context.Context) (*snapshotPass, error) {
 	lctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
 	defer cancel()
-	got, err := s.snapshot.Load(lctx, s.snapshotAccept)
+	got, err := s.catalog.Load(lctx, s.snapshotAccept)
 	if err != nil {
 		return nil, err
 	}
@@ -419,6 +431,15 @@ func (s *ExerciseStore) loadSnapshot(ctx context.Context) (*snapshotPass, error)
 // reason: static data built from git is as valid in a year as on the day it was built. A
 // manifest equal to the copy the last clean pass applied from a snapshot needs no import.
 func (s *ExerciseStore) snapshotAccept(m oedb.Manifest) error {
+	if m.BuiltIn {
+		s.statusMu.Lock()
+		st := s.status
+		s.statusMu.Unlock()
+		if st.CatalogManifestSource != nil && *st.CatalogManifestSource == m.Source && st.LastFailure == nil && st.LastSyncedAt != nil && s.catalogHeld() {
+			return oedb.ErrSnapshotUnchanged
+		}
+		return nil
+	}
 	now := time.Now()
 	// A clock set wrong on the publisher must not pin the install to a stamp nothing newer can beat.
 	if m.GeneratedAt.After(now.Add(maxSnapshotSkew)) || m.Published().After(now.Add(maxSnapshotSkew)) {

@@ -14,4 +14,15 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
-Nothing since v1.1.0.
+## Since v1.1.0
+
+- **The exercise list is built into the server.** With `OEDB_CATALOG_URLS` unset nothing is
+  downloaded any more. On a new server `image_url`, `image_url_end`, `description` and
+  `instructions` of a catalog exercise are empty. An existing server keeps what it holds.
+- **Four catalog exercises have another name**, in English and Spanish: `battling-ropes` is Rope
+  Waves, `bosu-ball-cable-crunch-with-side-bends` Half-Ball Cable Crunch With Side Bends,
+  `prowler-sprint` Sled Sprint, `stairmaster` Stair Climber. Ids and slugs are as they were.
+- **`GET /media/exercise-thumbs/:id`** answers 404, not 502, for a picture the server never made,
+  unless `OEDB_CATALOG_URLS` names a catalog to fetch it from.
+- **`GET /admin/seed-status`**: `catalog_source` is `built-in`, `catalog_generated_at` and
+  `next_attempt_at` are null.

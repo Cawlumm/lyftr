@@ -7,7 +7,6 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
-	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/Cawlumm/lyftr-backend/seed"
 	"github.com/Cawlumm/lyftr-backend/stores"
 )
@@ -37,9 +36,7 @@ func runDemoReset(args []string) int {
 	defer db.DB.Close()
 
 	s := stores.New(db.DB)
-	if len(config.C.OEDBCatalogURLs) > 0 {
-		s.Exercise.UseSnapshot(oedb.NewSnapshot(config.C.OEDBCatalogURLs, config.Version()))
-	}
+	useCatalog(s.Exercise)
 	if err := seed.ResetDemo(db.DB, s.Exercise, time.Now()); err != nil {
 		fmt.Fprintf(os.Stderr, "demo reset failed, nothing changed: %v\n", err)
 		return 1
